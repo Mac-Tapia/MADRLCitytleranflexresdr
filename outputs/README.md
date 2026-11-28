@@ -20,6 +20,8 @@ outputs/
   Piloto y etapas oficiales usan el mismo cuaderno; no se guardan copias por etapa aquí.
 - El ZIP lo genera `python -B tools/colab/build_colab_bundle.py`. No se regenera durante
   una campaña preparada: cambiar las fuentes cambia su identidad.
+- `python tools/colab/publish_bundle_to_drive.py` copia el ZIP a Google Drive para escritorio
+  (`Mi unidad/MADRL_campaigns/`), verifica su SHA-256 y espera la confirmación de subida; la celda 1.1b lo toma de ahí.
 - En Colab, los intentos terminados se copian a Drive (`MyDrive/MADRL_campaigns/`).
 
 No van aquí:

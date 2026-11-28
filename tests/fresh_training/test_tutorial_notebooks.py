@@ -364,9 +364,31 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert sorted(p.name for p in campaigns.iterdir()) == [alias, f'{alias}_9b10130e_colab_modular_overlay.zip']
     assert [p.name for p in (campaigns / alias).iterdir()] == [campaign_id]
     assert not any(p.exists() for p in old)
-    # A second run finds nothing left to clean.
+    # A second run finds nothing left to clean; without finished attempts there is no projection yet.
     exec(cell, state)
-    assert 'ya está limpio' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert 'ya está limpio' in out and 'GiB libres' in out and 'tras el piloto' in out
+    # Finished pilot attempts in Drive give the per-algorithm size and the projection per stage.
+    pilot = campaigns / alias / campaign_id / 'outputs/pilot'
+    for algorithm, size in (('HAPPO', 2**20), ('MASAC', 3 * 2**20)):
+        root = pilot / algorithm.lower()
+        root.mkdir(parents=True)
+        for name in ('attempt.json', 'completion.json'):
+            (root / name).write_text('{}', encoding='utf-8')
+        (root / 'resolved_treatment.json').write_text(json.dumps({'algorithm': algorithm}), encoding='utf-8')
+        (root / 'policy.pt').write_bytes(b'0' * size)
+    project = tmp_path / 'project'
+    stages = project / 'outputs/campaigns' / alias / 'stages'
+    stages.mkdir(parents=True)
+    plan = {'pilot': ['HAPPO', 'MASAC'], 'hpo': ['HAPPO'] * 1024 + ['MASAC'] * 1024, 'confirm': ['MATD3']}
+    for stage, algorithms in plan.items():
+        (stages / f'{stage}.json').write_text(json.dumps(
+            {'stage': stage, 'treatments': [{'algorithm': a} for a in algorithms]}), encoding='utf-8')
+    exec(cell, {**state, 'PROJECT_DIR': str(project)})
+    out = capsys.readouterr().out
+    assert 'HAPPO: 1 intentos' in out and 'MASAC: 1 intentos' in out
+    assert 'hpo: 4.0 GiB previstos' in out
+    assert 'confirm: sin medida de todos sus algoritmos' in out
 
 
 def _markdown_cell(prefix):

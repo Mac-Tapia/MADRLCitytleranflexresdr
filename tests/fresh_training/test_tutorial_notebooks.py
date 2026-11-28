@@ -310,6 +310,65 @@ def test_tutorial_copies_the_bundle_from_drive_before_the_verified_checkout(tmp_
         exec(patched, {'IN_COLAB': True})
 
 
+def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys):
+    import zipfile
+
+    sources = _code(_load(NOTEBOOKS[2]))
+    index = next(i for i, s in enumerate(sources) if s.startswith('# 1.5b '))
+    assert sources[index - 1].startswith('# 1.5 ') and sources[index + 1].startswith('# 2.1 ')
+    cell = sources[index]
+    assert re.search(r'^CLEAN_DRIVE = False\b', cell, re.MULTILINE), 'deleting must be an explicit opt-in'
+    exec(cell, {'IN_COLAB': False})
+    assert 'no hay Drive que limpiar' in capsys.readouterr().out
+
+    alias, campaign_id = 'iquitos_factura_v9', 'fresh_iquitos_20261128_factura_v9'
+    my_drive = tmp_path / 'MyDrive'
+    campaigns = my_drive / 'MADRL_campaigns'
+
+    def bundle(path, campaign):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(path, 'w') as archive:
+            archive.writestr('colab_bundle_manifest.json', json.dumps({'alias': alias, 'campaign_id': campaign}))
+
+    def touch(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('x', encoding='utf-8')
+
+    keep = [campaigns / alias / campaign_id / 'outputs/pilot/a1/result.json',
+            campaigns / alias / campaign_id / 'figures/f.png']
+    for path in keep:
+        touch(path)
+    bundle(campaigns / f'{alias}_9b10130e_colab_modular_overlay.zip', campaign_id)
+    old = [campaigns / alias / 'fresh_iquitos_old' / 'outputs/x.json',
+           campaigns / 'iquitos_factura_v8' / 'fresh_v8' / 'outputs/y.json',
+           my_drive / 'MADRL_CityLearn_v3/run/z.pt', my_drive / 'MADRL_modular_training/m.json',
+           my_drive / 'MADRLCitytleranflexresdr/outputs/r.json', my_drive / 'outputs/madrl_v3_run/c.pt']
+    for path in old:
+        touch(path)
+    bundle(campaigns / f'{alias}_aaaaaaaa_colab_modular_overlay.zip', 'fresh_iquitos_old')
+    bundle(campaigns / 'iquitos_factura_v8_b852bd52_colab_modular_overlay.zip', 'fresh_v8')
+    unrelated = [my_drive / 'outputs/otro_proyecto/n.txt', my_drive / 'MADRLCitytleranflexresdr/notas.txt',
+                 my_drive / 'Colab Notebooks/t.ipynb']
+    for path in unrelated:
+        touch(path)
+    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns,
+             'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}}
+    # Listing only: nothing is deleted while CLEAN_DRIVE is False.
+    exec(cell, state)
+    assert len(state['plan']) == 8 and all(p.exists() for p in old)
+    assert 'CLEAN_DRIVE = True' in capsys.readouterr().out
+    exec(cell.replace('CLEAN_DRIVE = False', 'CLEAN_DRIVE = True', 1), state)
+    assert 'Papelera' in capsys.readouterr().out
+    assert all(p.exists() for p in keep + unrelated)
+    assert (campaigns / f'{alias}_9b10130e_colab_modular_overlay.zip').is_file()
+    assert sorted(p.name for p in campaigns.iterdir()) == [alias, f'{alias}_9b10130e_colab_modular_overlay.zip']
+    assert [p.name for p in (campaigns / alias).iterdir()] == [campaign_id]
+    assert not any(p.exists() for p in old)
+    # A second run finds nothing left to clean.
+    exec(cell, state)
+    assert 'ya está limpio' in capsys.readouterr().out
+
+
 def _markdown_cell(prefix):
     return next(_source(c) for c in _load(NOTEBOOKS[2])['cells']
                 if c['cell_type'] == 'markdown' and _source(c).startswith(prefix))

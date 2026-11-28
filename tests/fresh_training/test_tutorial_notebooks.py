@@ -293,6 +293,16 @@ def test_tutorial_copies_the_bundle_from_drive_before_the_verified_checkout(tmp_
     bundle(content / f'{alias}_abc12345_colab_modular_overlay.zip', alias, 'uploaded')
     exec(patched, {'IN_COLAB': True})
     assert tag() == 'uploaded'
+    # A browser-renamed upload ('... (1).zip') is found by its manifest, never one of another campaign.
+    target.unlink()
+    (content / f'{alias}_abc12345_colab_modular_overlay.zip').unlink()
+    bundle(content / 'iquitos_factura_v8_b852bd52_colab_modular_overlay (1).zip', 'iquitos_factura_v8', 'v8')
+    bundle(content / f'{alias}_abc12345_colab_modular_overlay (1).zip', alias, 'renamed-upload')
+    exec(patched, {'IN_COLAB': True})
+    assert tag() == 'renamed-upload'
+    (content / f'{alias}_abc12345_colab_modular_overlay (1).zip').unlink()
+    (content / 'iquitos_factura_v8_b852bd52_colab_modular_overlay (1).zip').unlink()
+    bundle(content / f'{alias}_abc12345_colab_modular_overlay.zip', alias, 'uploaded')
     # A ZIP left in /content by an earlier campaign is discarded, not reused by cell 1.2.
     bundle(target, 'iquitos_factura_v8', 'stale')
     exec(patched, {'IN_COLAB': True})

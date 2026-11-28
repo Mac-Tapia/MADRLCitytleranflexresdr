@@ -391,6 +391,35 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'confirm: sin medida de todos sus algoritmos' in out
 
 
+def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():
+    sources = _code(_load(NOTEBOOKS[2]))
+    gate = next(i for i, s in enumerate(sources) if s.startswith('# 9.2b '))
+    gate_source = sources[gate]
+    assert re.search(r'^RUN_GATE = False\b', gate_source, re.MULTILINE)
+    # Same steps as scripts/quality/run_fresh_training_gates.ps1, bound to the campaign manifest.
+    for flag in ("'--capture'", "'--collect-only'", "'--gate-mode=collection'", "'--gate-mode=execution'",
+                 "'--manifest'", "'uc3m.application.training.gate_pytest'", 'PYTEST_DISABLE_PLUGIN_AUTOLOAD'):
+        assert flag in gate_source, flag
+    users = [i for i, s in enumerate(sources) if 'verify_fresh_acceptance(' in s or "'deliver'" in s]
+    assert users and all(i > gate for i in users)
+    assert all("gate_report=globals().get('GATE_REPORT')" in sources[i] for i in users if "'deliver'" not in sources[i])
+    delivery = next(s for s in sources if "'deliver'" in s)
+    assert "'--gate-report', str(GATE_REPORT)" in delivery
+
+
+def test_tutorial_reads_the_analysis_where_the_pipeline_writes_it_and_answers_each_objective():
+    sources = _code(_load(NOTEBOOKS[2]))
+    protocol = next(s for s in sources if '9.1  Protocolo estadistico' in s)
+    assert "ARTIFACT_ROOT / 'analysis'" in protocol and "'reports' / 'scientific_report.json'" not in protocol
+    objectives = next(s for s in sources if s.startswith('# 9.4 '))
+    for objective, axis in (('OE.1', 'flexibility'), ('OE.2', 'co2_emissions'), ('OE.3', 'energy_cost')):
+        assert f"('{objective}', '{axis}'" in objectives
+    assert 'campaign_statistical_report.json' in objectives and 'model_selection.json' in objectives
+    assert "'algorithm_difference'" in objectives
+    from tools.eval import build_campaign_statistical_report as report
+    assert report.REPORT_JSON == 'campaign_statistical_report.json' and report.DEFAULT_OUTPUT_SUBDIR == 'reports'
+
+
 def _markdown_cell(prefix):
     return next(_source(c) for c in _load(NOTEBOOKS[2])['cells']
                 if c['cell_type'] == 'markdown' and _source(c).startswith(prefix))

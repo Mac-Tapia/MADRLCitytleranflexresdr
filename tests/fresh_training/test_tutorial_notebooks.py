@@ -317,7 +317,9 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     index = next(i for i, s in enumerate(sources) if s.startswith('# 1.5b '))
     assert sources[index - 1].startswith('# 1.5 ') and sources[index + 1].startswith('# 2.1 ')
     cell = sources[index]
-    assert re.search(r'^CLEAN_DRIVE = False\b', cell, re.MULTILINE), 'deleting must be an explicit opt-in'
+    # Owner request 2026-11-28: the cell cleans Drive without edits; it keeps the current campaign.
+    assert re.search(r'^CLEAN_DRIVE = True\b', cell, re.MULTILINE)
+    cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
     exec(cell, {'IN_COLAB': False})
     assert 'no hay Drive que limpiar' in capsys.readouterr().out
 
@@ -389,6 +391,24 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'HAPPO: 1 intentos' in out and 'MASAC: 1 intentos' in out
     assert 'hpo: 4.0 GiB previstos' in out
     assert 'confirm: sin medida de todos sus algoritmos' in out
+
+
+def test_tutorial_standing_authorization_covers_only_the_pilot_of_this_campaign():
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    head = stage[:stage.index('stage_command =')]
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+
+    def state(run_stage, campaign_id, in_colab):
+        namespace = {'CAMPAIGN_ID': campaign_id, 'IN_COLAB': in_colab}
+        exec(head.replace("RUN_STAGE = 'pilot'", f"RUN_STAGE = '{run_stage}'", 1), namespace)
+        return namespace['EXECUTE_STAGE'], namespace['OWNER_DECISION']
+
+    execute, decision = state('pilot', campaign, True)
+    assert execute is True and 'Piloto' in decision and 'autorizado por el propietario' in decision
+    for later in ('hpo', 'confirm', 'sensitivity'):
+        assert state(later, campaign, True) == (False, '')
+    assert state('pilot', 'fresh_other_campaign', True) == (False, '')
+    assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():

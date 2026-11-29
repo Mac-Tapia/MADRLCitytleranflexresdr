@@ -421,7 +421,7 @@ def test_tutorial_standing_authorization_covers_only_the_pilot_of_this_campaign(
     assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
 
 
-def test_tutorial_stage_cell_reports_progress_while_training(tmp_path):
+def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     assert 'monitor = start_progress_monitor(ARTIFACT_ROOT, RUN_STAGE, MONITOR_SECONDS)' in stage
     assert stage.index('start_progress_monitor(ARTIFACT_ROOT') < stage.index('cs.run_stage_with_sync(')
@@ -445,8 +445,16 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path):
     assert len(rows) == 2
     assert 'HAPPO' in rows[0] and 'terminado' in rows[0] and 'episode 3/3' in rows[0]
     assert 'MASAC' in rows[1] and 'entrenando' in rows[1] and rows[1].endswith('episode 1/3')
+    # The first report is printed at once, not after the interval.
+    import time
     stop = namespace['start_progress_monitor'](tmp_path, 'pilot', 3600)
+    deadline = time.monotonic() + 10
+    out = ''
+    while '[avance' not in out and time.monotonic() < deadline:
+        time.sleep(0.05)
+        out += capsys.readouterr().out
     stop.set()
+    assert '[avance' in out and '1 terminados, 1 entrenando' in out
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():

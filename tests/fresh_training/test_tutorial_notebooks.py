@@ -421,6 +421,34 @@ def test_tutorial_standing_authorization_covers_only_the_pilot_of_this_campaign(
     assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
 
 
+def test_tutorial_stage_cell_reports_progress_while_training(tmp_path):
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    assert 'monitor = start_progress_monitor(ARTIFACT_ROOT, RUN_STAGE, MONITOR_SECONDS)' in stage
+    assert stage.index('start_progress_monitor(ARTIFACT_ROOT') < stage.index('cs.run_stage_with_sync(')
+    assert 'monitor.set()' in stage[stage.index('cs.run_stage_with_sync('):]
+    namespace = {'CAMPAIGN_ID': 'x', 'IN_COLAB': False}
+    exec(stage[:stage.index('stage_command =')], namespace)
+    for algorithm, done, log in (('HAPPO', True, 'episode 3/3 reward -1.2\n'), ('MASAC', False, 'step 4000\nepisode 1/3\n\n')):
+        attempt = tmp_path / 'pilot' / algorithm.lower() / 'try_01'
+        attempt.mkdir(parents=True)
+        (attempt / 'attempt.json').write_text('{}', encoding='utf-8')
+        (attempt / 'resolved_treatment.json').write_text(json.dumps({'algorithm': algorithm, 'stage': 'pilot'}),
+                                                         encoding='utf-8')
+        (attempt / 'child.log').write_text(log, encoding='utf-8')
+        if done:
+            (attempt / 'completion.json').write_text('{}', encoding='utf-8')
+    other = tmp_path / 'hpo' / 'maac' / 'try_01'
+    other.mkdir(parents=True)
+    (other / 'attempt.json').write_text('{}', encoding='utf-8')
+    (other / 'resolved_treatment.json').write_text(json.dumps({'algorithm': 'MAAC', 'stage': 'hpo'}), encoding='utf-8')
+    rows = namespace['stage_progress_lines'](tmp_path, 'pilot')
+    assert len(rows) == 2
+    assert 'HAPPO' in rows[0] and 'terminado' in rows[0] and 'episode 3/3' in rows[0]
+    assert 'MASAC' in rows[1] and 'entrenando' in rows[1] and rows[1].endswith('episode 1/3')
+    stop = namespace['start_progress_monitor'](tmp_path, 'pilot', 3600)
+    stop.set()
+
+
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():
     sources = _code(_load(NOTEBOOKS[2]))
     gate = next(i for i, s in enumerate(sources) if s.startswith('# 9.2b '))

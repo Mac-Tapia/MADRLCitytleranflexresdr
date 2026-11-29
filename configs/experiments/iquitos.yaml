@@ -3,6 +3,10 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v14 (propietario, 2026-11-29): un solo pool por etapa. Cada intento reserva la RAM y la VRAM de su
+# algoritmo; la fase 1 entra primero (MASAC antes que HAPPO, que entrena a su lado) y cada intento que termina
+# cede su lugar a uno de la fase 1 que quepa o, si no, al más liviano de la fase 2
+# (uc3m/application/training/phases.py). factura_v13 dejaba a HAPPO y MASAC en serie y a la fase 2 esperando.
 # factura_v13 (propietario, 2026-11-29): MATD3 conserva el calentamiento de su autor (num_random_episodes 5,
 # 6 episodios aleatorios por intento fuera del presupuesto de entrenamiento); queda declarado en
 # configs/algorithms/native.yaml y el presupuesto lo cuenta (warmup_episodes, simulated_env_steps).
@@ -16,18 +20,17 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261129_factura_v13
-storage_alias: iquitos_factura_v13
+campaign_id: fresh_iquitos_20261129_factura_v14
+storage_alias: iquitos_factura_v14
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml
 bill_tariffs: data/tariffs/osinergmin/bill_tariffs.csv
 algorithms: [HAPPO, MASAC, MATD3, MAAC]
-# Owner decision 2026-11-01: every stage trains by phases. Phase 2 starts only when
-# every treatment of phase 1 is training_complete; inside a phase treatments run in
-# parallel up to the worker limit measured from RAM, VRAM and CPUs
-# (uc3m/application/training/phases.py, runtime_requirements in native.yaml).
+# Owner decision 2026-11-01: every stage trains by phases. Owner decision 2026-11-29: the phases order
+# who enters one pool of the stage (phase 1 first); they are no longer a barrier. Each attempt reserves
+# its algorithm's runtime_requirements in native.yaml (uc3m/application/training/phases.py).
 training_phases: [[HAPPO, MASAC], [MATD3, MAAC]]
 scenarios: [E1, E2, E3]
 seeds:

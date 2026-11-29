@@ -111,9 +111,10 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     pilot = plan['pilot']
     assert [p['algorithms'] for p in pilot] == PHASES
     assert [p['treatments'] for p in pilot] == [2, 2]
-    # Pilot episodes are full years: MASAC's 72 GiB RAM / 82 GiB VRAM leave room for one
-    # phase-1 worker; MATD3's 40 GiB RAM allows two, capped by the two phase-2 treatments.
-    assert [p['workers'] for p in pilot] == [1, 2]
+    # Owner 2026-11-29: each attempt reserves its own requirement. MASAC (50 GiB RAM, 74 GiB VRAM) and
+    # HAPPO (8 / 4 GiB) fit together on 100 / 100 GiB, and so do MATD3 and MAAC: two per phase.
+    assert [p['workers'] for p in pilot] == [2, 2]
+    assert pilot[0]['reservations']['MASAC']['vram_gib'] == 74 and pilot[0]['capacity']['vram_gib'] == 100.0
     assert pilot[0]['episode_time_steps'] == 8760
     confirm = plan['confirm']
     assert [p['treatments'] for p in confirm] == [72, 72]
@@ -130,7 +131,11 @@ def test_pilot_on_an_80_gb_gpu_fits_one_masac_worker_and_keeps_phase_two(tmp_pat
     monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 74.5, 'cpu_count': 12})
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
-    assert pilot[0]['workers'] == 1 and pilot[0]['reasons'] == []
+    # MASAC fits alone; beside HAPPO it would need 74 + 4 > 74.5 GiB, so the packing runs them one after
+    # the other although two may be admitted.
+    assert pilot[0]['reasons'] == [] and pilot[0]['workers'] == 2
+    reserved = pilot[0]['reservations']
+    assert reserved['MASAC']['vram_gib'] + reserved['HAPPO']['vram_gib'] > 74.5
     assert pilot[1]['workers'] == 2
 
 
@@ -180,7 +185,7 @@ def test_first_execute_freezes_buffers_and_records_adjustments(tmp_path, monkeyp
     assert budget['phases'][0]['workers'] == 0 and budget['phases'][1]['workers'] >= 1
     assert any(r.startswith('insufficient_resources') for r in budget['phases'][0]['reasons'])
     _, _, roomy = _stage_budget(tmp_path/'roomy', monkeypatch, {'ram_gib': 60.0, 'vram_gib': 100.0, 'cpu_count': 8})
-    assert roomy['phases'][0]['workers'] == 1
+    assert roomy['phases'][0]['workers'] == 2  # MASAC (50 GiB) and HAPPO (8 GiB) fit together in 60 GiB
     assert 'HAPPO' not in frozen['buffers'] and 'MASAC' not in frozen['buffers']
     execution = budget['execution']['MATD3']
     assert execution['torch_threads'] >= 1 and 0 < execution['cuda_memory_fraction'] <= 1
@@ -255,3 +260,33 @@ def test_stage_result_keeps_a_history_of_execution_per_launch(tmp_path):
     assert [launch['workers'] for launch in history] == [[1, 1], [2, 2]]
     assert [launch['execution']['MAAC']['torch_threads'] for launch in history] == [8, 4]
     assert result['execution_may_vary_between_launches'] is True
+
+
+def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings(tmp_path, monkeypatch):
+    # Owner 2026-11-29: the CLI plans one pool for the stage on the figures Colab measured (80 GB GPU);
+    # MASAC and HAPPO of the pilot are inside the learner at the same time and HAPPO may use only what
+    # MASAC's 74 GiB leave.
+    from uc3m.application.training import cli
+    manifest_path = _prepared(tmp_path)
+    config = fc.load_campaign_config(CONFIG, REPO)
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    measured = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
+    budget = cli._stage_budget(manifest, manifest_path.parent, config, measured, 'pilot', freeze=False)
+    assert budget['pool']['workers'] == 4
+    algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
+    good = _stage_learner(algorithm_config, 17)
+    barrier, seen = threading.Barrier(2, timeout=30), {}
+
+    def learner(treatment, attempt_root):
+        seen[treatment['algorithm']] = dict(treatment['execution'])
+        if treatment['algorithm'] in ('HAPPO', 'MASAC'):
+            barrier.wait()   # both phase-1 attempts are training at once
+        return good(treatment, attempt_root)
+
+    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True,
+                          workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
+                          pool=budget['pool'])
+    assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
+    assert seen['HAPPO']['worker_vram_gib'] == pytest.approx(78.83 - 74)
+    assert seen['MASAC']['worker_vram_gib'] >= 74
+    assert seen['HAPPO']['torch_threads'] + seen['MASAC']['torch_threads'] <= 12

@@ -2,13 +2,17 @@
 
 Owner instruction 2026-11-01: the new CLI keeps the two phases of the retired
 Colab launcher, {HAPPO, MASAC} then {MATD3, MAAC}, for an efficient use of
-resources. Every function is pure except ``run_phases``, which only calls the
-injected ``run_treatment``; nothing here measures hardware or trains.
+resources. Owner decision 2026-11-29: every phase of a stage shares one pool.
+Each attempt reserves its own algorithm's requirement; the phases order who
+enters (phase 1 first, heaviest first; then the lightest of phase 2 as soon as
+an attempt ends), they are no longer a barrier. Every function is pure except
+``run_phases``, which only calls the injected ``run_treatment``; nothing here
+measures hardware or trains.
 """
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from typing import Any, Callable, Dict, List, Mapping, Sequence, Tuple, Union
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 Phases = Tuple[Tuple[str, ...], ...]
 
@@ -49,36 +53,57 @@ def requirement_ceiling(requirement: Mapping[str, Any], what: str) -> float:
     return float(requirement.get(f'min_{what}_gib', 0) or 0)
 
 
+def reservation(requirement: Mapping[str, Any], *, episode_time_steps: int) -> Dict[str, float]:
+    """RAM and VRAM one attempt of an algorithm reserves: its declared ceiling from the binding horizon, else 0."""
+    requirement = dict(requirement or {})
+    if int(episode_time_steps) < int(requirement.get('applies_from_episode_time_steps', 0)):
+        return {'ram_gib': 0.0, 'vram_gib': 0.0}
+    return {'ram_gib': requirement_ceiling(requirement, 'ram'), 'vram_gib': requirement_ceiling(requirement, 'vram')}
+
+
 def worker_limit(algorithms_in_phase: Sequence[str], runtime_requirements: Mapping[str, Mapping[str, Any]],
                  measured: Mapping[str, Any], *, episode_time_steps: int) -> Dict[str, Any]:
-    """Concurrent treatments of one phase that fit the measured RAM, VRAM and CPUs.
+    """Most treatments of one phase that may run at once, each reserving its own RAM and VRAM.
 
-    Any mix of the phase's algorithms may run together, so each worker reserves
-    the largest requirement among them. Requirements bind from
-    ``applies_from_episode_time_steps``, as in the native entrypoint's check;
-    below it only the CPU count bounds the phase.
+    Owner decision 2026-11-29: inside a phase every attempt reserves its own algorithm's requirement
+    (configs/algorithms/native.yaml), not the heaviest one of the phase, so HAPPO and MASAC train together
+    and the lighter algorithm fills what the heavier leaves. ``run_phases`` packs the attempts against
+    the measured capacity; this bound (the concurrency of the lightest algorithm, capped by the CPUs)
+    sizes the executor. A phase is refused when its heaviest algorithm does not fit alone. Requirements
+    bind from ``applies_from_episode_time_steps``, as in the native entrypoint's check; below it only
+    the CPU count bounds the phase.
     """
     cpus = int(measured.get('cpu_count') or 0)
     reasons, bounds = [], {'cpu': cpus}
+    needs = {a: reservation(runtime_requirements.get(a) or {}, episode_time_steps=episode_time_steps)
+             for a in algorithms_in_phase}
     for what in ('ram', 'vram'):
-        need, heaviest = 0.0, None
-        for algorithm in algorithms_in_phase:
-            requirement = dict(runtime_requirements.get(algorithm) or {})
-            if int(episode_time_steps) < int(requirement.get('applies_from_episode_time_steps', 0)):
-                continue
-            value = requirement_ceiling(requirement, what)
-            if value > need:
-                need, heaviest = value, algorithm
-        if need <= 0:
+        values = {a: needs[a][f'{what}_gib'] for a in algorithms_in_phase if needs[a][f'{what}_gib'] > 0}
+        if not values:
             continue
+        heaviest = max(values, key=lambda a: values[a])
         have = measured.get(f'{what}_gib')
-        bounds[what] = int(float(have)//need) if have is not None else 0
-        if bounds[what] < 1:
+        if have is None or float(have) < values[heaviest]:
+            bounds[what] = 0
             reasons.append(f'insufficient_resources:{heaviest}:{what}')
+        else:
+            bounds[what] = max(int(float(have)//need) for need in values.values())
     if cpus < 1:
         reasons.append('insufficient_resources:cpu')
     workers = 0 if reasons else min(bounds.values())
     return {'workers': workers, 'reasons': reasons, 'bounds': bounds, 'measured': dict(measured)}
+
+
+def _uniform_workers(algorithms_in_phase, runtime_requirements, measured, *, episode_time_steps) -> int:
+    """Workers when each reserves the heaviest requirement of the phase: the equal share a buffer rule sizes to."""
+    counts = [int(measured.get('cpu_count') or 0)]
+    for what in ('ram', 'vram'):
+        need = max([reservation(runtime_requirements.get(a) or {}, episode_time_steps=episode_time_steps)
+                    [f'{what}_gib'] for a in algorithms_in_phase] or [0.0])
+        have = measured.get(f'{what}_gib')
+        if need > 0:
+            counts.append(0 if have is None else int(float(have)//need))
+    return max(0, min(counts))
 
 
 def _check_rule(algorithm: str, rule: Mapping[str, Any]) -> None:
@@ -93,15 +118,22 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
                  runtime_requirements: Mapping[str, Mapping[str, Any]],
                  buffer_rules: Mapping[str, Mapping[str, Any]], *, episode_time_steps: int,
                  treatments: int) -> Dict[str, Any]:
-    """Workers of one phase and each worker's share, with runtime flags and buffers sized to it.
+    """Concurrency of one phase, each algorithm's reservation, runtime flags and buffers.
 
-    Owner decision 2026-11-01 ("Ejecución + buffers"): concurrent workers split the
-    measured RAM, VRAM and CPUs. An algorithm with a buffer rule reserves its floor
-    (``base_ram_gib + min_value*ram_gib_per_unit``) instead of its native
-    ``min_ram_gib``, so more workers fit; its buffer then takes the largest value
-    the RAM share holds, never above native nor below the floor, and every
-    reduction is listed in ``adjustments`` for the attempt evidence. VRAM needs
-    (e.g. MASAC's critic update) are not buffers and still refuse the phase.
+    Owner decision 2026-11-29: each attempt reserves its own requirement (``reservations``) against
+    the measured ``capacity``, and ``run_phases`` admits an attempt only while the reservations of the
+    running ones and its own fit. Its ceiling is what the most other attempts that fit beside it leave
+    (``_co_runners``): RAM and VRAM ceilings (``worker_ram_gib``, ``worker_vram_gib``, and the CUDA
+    memory fraction when several may run) and torch threads (the CPUs split among it and those others),
+    so every running attempt keeps at least its reservation. HAPPO beside MASAC on 78.8 GiB may use
+    4.8 GiB and MASAC keeps its 74 GiB.
+
+    Owner decision 2026-11-01 ("Ejecución + buffers"): an algorithm with a buffer rule reserves its
+    floor (``base_ram_gib + min_value*ram_gib_per_unit``) to decide whether it fits; its buffer takes
+    the largest value the equal share of the phase holds (``share``: one heaviest requirement per
+    worker), never above native nor below the floor, and it then reserves the RAM of that buffer. Every
+    reduction is listed in ``adjustments``. VRAM needs (e.g. MASAC's critic update) are not buffers and
+    still refuse the phase.
     """
     for algorithm, rule in buffer_rules.items():
         _check_rule(algorithm, rule)
@@ -116,43 +148,257 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
             binding[algorithm] = requirement
     limit = worker_limit(algorithms_in_phase, binding, measured, episode_time_steps=episode_time_steps)
     workers = min(limit['workers'], max(0, int(treatments)))
+    ram, vram = measured.get('ram_gib'), measured.get('vram_gib')
+    cpus = int(measured.get('cpu_count') or 0)
     budget = {'workers': workers, 'reasons': limit['reasons'], 'bounds': limit['bounds'],
-              'measured': dict(measured), 'share': None, 'algorithms': {}, 'adjustments': []}
+              'measured': dict(measured), 'share': None, 'algorithms': {}, 'adjustments': [],
+              'reservations': {}, 'capacity': {'ram_gib': None if ram is None else float(ram),
+                                               'vram_gib': None if vram is None else float(vram),
+                                               'cpu_count': cpus}}
     if workers < 1:
         return budget
-    ram, vram = measured.get('ram_gib'), measured.get('vram_gib')
-    share = {'ram_gib': None if ram is None else float(ram)/workers,
-             'vram_gib': None if vram is None else float(vram)/workers,
-             'cpu_count': int(measured['cpu_count'])//workers}
+    uniform = max(1, min(workers, _uniform_workers(algorithms_in_phase, binding, measured,
+                                                   episode_time_steps=episode_time_steps)))
+    share = {'ram_gib': None if ram is None else float(ram)/uniform,
+             'vram_gib': None if vram is None else float(vram)/uniform,
+             'cpu_count': cpus//uniform}
     budget['share'] = share
-    threads = max(1, share['cpu_count'])
     for algorithm in algorithms_in_phase:
         rule, arguments, buffer = buffer_rules.get(algorithm), [], None
+        reserved = reservation(binding.get(algorithm) or {}, episode_time_steps=episode_time_steps)
         if rule is not None:
             effective = int(rule['native'])
             if algorithm in binding and share['ram_gib'] is not None:
                 fits = int((share['ram_gib'] - float(rule['base_ram_gib']))//float(rule['ram_gib_per_unit']))
                 effective = max(int(rule['min_value']), min(effective, fits))
+                reserved['ram_gib'] = float(rule['base_ram_gib']) + effective*float(rule['ram_gib_per_unit'])
             buffer = {'key': rule['key'], 'flag': rule['flag'], 'native': int(rule['native']),
                       'effective': effective, 'reduced': effective < int(rule['native'])}
             arguments += [rule['flag'], str(effective)]
             if buffer['reduced']:
                 budget['adjustments'].append({'algorithm': algorithm, 'key': rule['key'],
                                               'native': buffer['native'], 'effective': effective})
-        arguments += ['--torch-threads', str(threads)]
-        budget['algorithms'][algorithm] = {'buffer': buffer, 'torch_threads': threads,
-                                           'cuda_memory_fraction': 1/workers, 'arguments': arguments}
+        budget['reservations'][algorithm] = reserved
+        budget['algorithms'][algorithm] = {'buffer': buffer, 'arguments': arguments}
+    for algorithm in algorithms_in_phase:
+        reserved, entry = budget['reservations'][algorithm], budget['algorithms'][algorithm]
+        others = _co_runners(algorithm, budget['reservations'], budget['capacity'], slots=workers - 1)
+        # Threads: the CPUs split among the most attempts that can run beside this one.
+        own_threads = max(1, cpus//(1 + others['count']))
+        # Ceiling: what the co-runners' own reservations leave, so each keeps its reservation.
+        vram_cap = None if vram is None else float(vram) - others['vram_gib']
+        ram_cap = None if ram is None else float(ram) - others['ram_gib']
+        if workers == 1:
+            fraction = 1.0
+        elif vram and reserved['vram_gib'] > 0:
+            fraction = min(1.0, vram_cap/float(vram))
+        else:
+            fraction = 1/workers
+        reserved['cpu_count'] = own_threads
+        entry['arguments'] = entry['arguments'] + ['--torch-threads', str(own_threads)]
+        entry.update({'torch_threads': own_threads, 'cuda_memory_fraction': fraction,
+                      'worker_ram_gib': ram_cap if reserved['ram_gib'] > 0 else (None if ram is None else float(ram)/workers),
+                      'worker_vram_gib': vram_cap if reserved['vram_gib'] > 0 else (None if vram is None else float(vram)/workers)})
     return budget
+
+
+def _co_runners(algorithm, reservations, capacity, *, slots, counts=None):
+    """The most VRAM, RAM and attempts the other running attempts may reserve beside one of ``algorithm``.
+
+    Enumerates how many attempts of each algorithm fit (RAM and VRAM) next to this one, up to ``slots``
+    others and, with ``counts``, no more attempts of an algorithm than the stage holds; keeps the largest
+    VRAM, the largest RAM and the largest count.
+    """
+    names = list(reservations)
+    most = {name: (None if counts is None else max(0, int(counts.get(name, 0)) - (name == algorithm)))
+            for name in names}
+    own = reservations[algorithm]
+    room = {key: (float('inf') if capacity.get(key) is None else float(capacity[key]) - float(own[key]))
+            for key in ('ram_gib', 'vram_gib')}
+    best = {'vram_gib': 0.0, 'ram_gib': 0.0, 'count': 0}
+
+    def walk(index, left, used, count):
+        if index == len(names):
+            for key in ('vram_gib', 'ram_gib'):
+                best[key] = max(best[key], used[key])
+            best['count'] = max(best['count'], count)
+            return
+        need = reservations[names[index]]
+        n = 0
+        while True:
+            total = {key: used[key] + n*float(need[key]) for key in ('ram_gib', 'vram_gib')}
+            if n > left or (most[names[index]] is not None and n > most[names[index]]) \
+                    or any(total[key] > room[key] + 1e-9 for key in total):
+                break
+            walk(index + 1, left - n, total, count + n)
+            if not any(float(need[key]) > 0 for key in total):
+                free = left if most[names[index]] is None else min(left, most[names[index]])
+                walk(index + 1, left - free, total, count + free)
+                break
+            n += 1
+
+    walk(0, max(0, int(slots)), {'ram_gib': 0.0, 'vram_gib': 0.0}, 0)
+    return best
+
+
+_PACKED = ('ram_gib', 'vram_gib', 'cpu_count')
+
+
+def pool_execution(reservations: Mapping[str, Mapping[str, float]], capacity: Mapping[str, Any],
+                   counts: Mapping[str, int], *, workers: int) -> Dict[str, Dict[str, Any]]:
+    """Threads, CUDA fraction and RAM/VRAM ceilings of each algorithm in the stage pool.
+
+    Owner decision 2026-11-29: the attempts of every phase share one pool, so an attempt may run beside
+    attempts of its own or of the other phase. Its ceiling is what the most other attempts that fit beside
+    it leave (``_co_runners`` over the stage counts), and its torch threads split the CPUs among it and
+    those others; every running attempt keeps at least its reservation. The returned ``cpu_count`` is
+    the CPU reservation the pool packs.
+    """
+    ram, vram = capacity.get('ram_gib'), capacity.get('vram_gib')
+    cpus = int(capacity.get('cpu_count') or 0)
+    out = {}
+    for algorithm, reserved in reservations.items():
+        others = _co_runners(algorithm, reservations, capacity, slots=int(workers) - 1, counts=counts)
+        threads = max(1, cpus//(1 + others['count']))
+        vram_cap = None if vram is None else float(vram) - others['vram_gib']
+        ram_cap = None if ram is None else float(ram) - others['ram_gib']
+        if int(workers) <= 1:
+            fraction = 1.0
+        elif vram and float(reserved['vram_gib']) > 0:
+            fraction = min(1.0, vram_cap/float(vram))
+        else:
+            fraction = 1/max(1, int(workers))
+        out[algorithm] = {'torch_threads': threads, 'cuda_memory_fraction': fraction,
+                          'worker_ram_gib': ram_cap if float(reserved['ram_gib']) > 0 else
+                          (None if ram is None else float(ram)/max(1, int(workers))),
+                          'worker_vram_gib': vram_cap if float(reserved['vram_gib']) > 0 else
+                          (None if vram is None else float(vram)/max(1, int(workers))),
+                          'cpu_count': threads}
+    return out
+
+
+def _run_pool(phases, guarded, limits, pool, executor_factory, report):
+    """Run every admitted phase in one pool; a phase orders who enters, it is no longer a barrier.
+
+    Owner decision 2026-11-29: phase 1 enters first, heaviest first (MASAC is never starved by HAPPO);
+    whenever an attempt ends, its reservation is released and the queue is walked again in order, so a
+    phase-1 attempt that fits takes the place and otherwise the lightest phase-2 attempt that fits enters
+    at once. A phase whose heaviest algorithm does not fit alone (limit < 1) and every later phase are not
+    admitted. After the first failed attempt nothing new starts; the running ones finish.
+
+    Each attempt gets its ceiling when it enters (``_admission``): the VRAM and RAM free at that moment
+    minus what the pending attempts that could still enter beside it reserve, and the free CPUs split
+    among it and those attempts (at least one each). So HAPPO beside MASAC may use 4.8 GiB, while MAAC
+    entering after the last MASAC may use what the remaining attempts leave.
+    """
+    reservations = pool.get('reservations') or {}
+    capacity = pool.get('capacity') or {}
+    limit = int(pool.get('workers') or 0)
+    cut = next((index for index, (phase, lim) in enumerate(zip(phases, limits))
+                if phase['treatments'] and lim < 1), len(phases))
+    items = [(index, position, treatment) for index, phase in enumerate(phases[:cut])
+             for position, treatment in enumerate(phase['treatments'])]
+    needs = [{'ram_gib': float((reservations.get(t['algorithm']) or {}).get('ram_gib') or 0),
+              'vram_gib': float((reservations.get(t['algorithm']) or {}).get('vram_gib') or 0),
+              'cpu_count': 1.0} for _, _, t in items]
+
+    def order(k):
+        index, position, _ = items[k]
+        sign = -1 if index == 0 else 1   # phase 1 heaviest first, later phases lightest first
+        return (index, sign*needs[k]['vram_gib'], sign*needs[k]['ram_gib'], position)
+
+    free = {key: (float('inf') if capacity.get(key) is None else float(capacity[key])) for key in _PACKED}
+    pending = sorted(range(len(items)), key=order)
+    taken: Dict[int, Dict[str, float]] = {}
+    results: Dict[int, Any] = {}
+
+    def admission(k, running_count):
+        """Ceiling and threads of attempt ``k`` entering now, so every later entrant keeps its reservation."""
+        waiting: Dict[str, int] = {}
+        for other in pending:
+            name = items[other][2]['algorithm']
+            waiting[name] = waiting.get(name, 0) + 1
+        algorithm = items[k][2]['algorithm']
+        waiting[algorithm] = waiting.get(algorithm, 0) + 1   # _co_runners counts the entering one out
+        plain = {name: {'ram_gib': float((reservations.get(name) or {}).get('ram_gib') or 0),
+                        'vram_gib': float((reservations.get(name) or {}).get('vram_gib') or 0)}
+                 for name in set(waiting) | {algorithm}}
+        others = _co_runners(algorithm, plain, {key: free[key] for key in ('ram_gib', 'vram_gib')},
+                             slots=limit - running_count - 1, counts=waiting)
+        threads = max(1, int(free['cpu_count'])//(1 + others['count'])) if free['cpu_count'] != float('inf') else None
+        grant = {'cpu_count': float(threads or 1),
+                 'ram_gib': free['ram_gib'] - others['ram_gib'], 'vram_gib': free['vram_gib'] - others['vram_gib']}
+        execution = dict(items[k][2].get('execution') or {})
+        if threads is not None:
+            execution['torch_threads'] = threads
+        if capacity.get('ram_gib') is not None and plain[algorithm]['ram_gib'] > 0:
+            execution['worker_ram_gib'] = grant['ram_gib']
+        if capacity.get('vram_gib') is not None and plain[algorithm]['vram_gib'] > 0:
+            execution['worker_vram_gib'] = grant['vram_gib']
+            execution['cuda_memory_fraction'] = (1.0 if limit <= 1 else
+                                                 min(1.0, grant['vram_gib']/float(capacity['vram_gib'])))
+        return grant, dict(items[k][2], execution=execution)
+
+    failed_phase = None
+    if limit >= 1 and items:
+        with executor_factory(max_workers=limit) as executor:
+            running: Dict[Any, int] = {}
+            while (pending and failed_phase is None) or running:
+                for k in (list(pending) if failed_phase is None else []):
+                    if len(running) >= limit:
+                        break
+                    if all(needs[k][key] <= free[key] + 1e-9 for key in _PACKED):
+                        pending.remove(k)
+                        grant, treatment = admission(k, len(running))
+                        # The pool packs reservations; the CPUs are the threads this attempt was given.
+                        taken[k] = {'ram_gib': needs[k]['ram_gib'], 'vram_gib': needs[k]['vram_gib'],
+                                    'cpu_count': grant['cpu_count']}
+                        for key in _PACKED:
+                            free[key] -= taken[k][key]
+                        running[executor.submit(guarded, treatment)] = k
+                if not running:
+                    for k in pending:
+                        treatment = items[k][2]
+                        results[k] = {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
+                                      'error': f"insufficient_resources:{treatment['algorithm']}:reservation"}
+                    pending = []
+                    break
+                done, _ = wait(list(running), return_when=FIRST_COMPLETED)
+                for future in done:
+                    k = running.pop(future)
+                    results[k] = future.result()
+                    for key in _PACKED:
+                        free[key] += taken[k][key]
+                    if results[k].get('training_complete') is not True:
+                        failed_phase = items[k][0] if failed_phase is None else min(failed_phase, items[k][0])
+    shown = cut + 1 if cut < len(phases) else len(phases)
+    for index in range(shown):
+        phase = phases[index]
+        entry = {'algorithms': list(phase['algorithms']), 'workers': limits[index] if index >= cut else limit,
+                 'results': [results[k] for k in range(len(items)) if items[k][0] == index and k in results],
+                 'failed': []}
+        entry['failed'] = [r.get('treatment_id') for r in entry['results'] if r.get('training_complete') is not True]
+        report['phases'].append(entry)
+    first_failed = next((index for index, entry in enumerate(report['phases']) if entry['failed']), None)
+    if first_failed is not None:
+        report.update(stopped_at_phase=first_failed, status='incomplete')
+    elif cut < len(phases):
+        report.update(stopped_at_phase=cut, status='insufficient_resources')
+    return report
 
 
 def run_phases(phases: Sequence[Mapping[str, Any]], run_treatment: Callable[[Mapping[str, Any]], Mapping[str, Any]],
                *, workers: Union[int, Sequence[int]],
-               executor_factory: Callable[..., Any] = ThreadPoolExecutor) -> Dict[str, Any]:
+               executor_factory: Callable[..., Any] = ThreadPoolExecutor,
+               pool: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
     """Run each phase in parallel up to its worker limit; stop at the first incomplete phase.
 
     ``phases`` comes from ``group_by_phase``; ``workers`` is one limit for every
-    phase or one per phase (from ``worker_limit``). A treatment that raises
-    counts as not training_complete, so the next phase never starts on it.
+    phase or one per phase (from ``worker_limit``). A treatment that raises counts
+    as not training_complete. Without ``pool`` a phase starts only when the previous
+    one is complete. With ``pool`` (``reservations``, ``capacity`` and ``workers`` of
+    the stage, owner 2026-11-29) every phase shares one pool and the phases only
+    order who enters (``_run_pool``).
     """
     limits = [int(workers)]*len(phases) if isinstance(workers, int) else [int(w) for w in workers]
     if len(limits) != len(phases):
@@ -166,6 +412,8 @@ def run_phases(phases: Sequence[Mapping[str, Any]], run_treatment: Callable[[Map
                     'error': f'{type(exc).__name__}: {exc}'}
 
     report: Dict[str, Any] = {'phases': [], 'stopped_at_phase': None, 'status': 'training_complete'}
+    if pool is not None:
+        return _run_pool(phases, guarded, limits, pool, executor_factory, report)
     for index, (phase, limit) in enumerate(zip(phases, limits)):
         entry = {'algorithms': list(phase['algorithms']), 'workers': limit, 'results': [], 'failed': []}
         report['phases'].append(entry)

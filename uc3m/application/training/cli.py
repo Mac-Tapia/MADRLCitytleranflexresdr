@@ -97,6 +97,7 @@ def main(argv=None):
                           'budget': manifest['budget'], 'stage': stage,
                           'training_phases': manifest['training_phases'], 'measured_resources': measured,
                           'phase_plan': {name: entry['phases'] for name, entry in plan.items()},
+                          'pool_plan': {name: entry['pool'] for name, entry in plan.items()},
                           'buffer_plan': {name: {'buffers': entry['buffers'], 'adjustments': entry['adjustments']}
                                           for name, entry in plan.items()}}))
         return 0
@@ -114,7 +115,7 @@ def main(argv=None):
         with cancellation_scope():
             result = fc.run_stage(manifest_path, args.stage, learner, root, authorized=authorized,
                                   workers=[phase['workers'] for phase in budget['phases']],
-                                  execution=budget['execution'])
+                                  execution=budget['execution'], pool=budget['pool'])
     except PermissionError as refused:
         print(json.dumps({'status': 'not_authorized', 'stage': args.stage, 'reason': str(refused)}))
         return 2
@@ -185,14 +186,17 @@ def _record_owner_authorization(artifacts: Path, stage: str, decision: str) -> N
 
 
 def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_rules=None, freeze=True):
-    """Workers, shares, buffers and execution parameters of every phase of ``stage``.
+    """Workers, shares, buffers, the stage pool and execution parameters of ``stage``.
 
     Buffers are sized to the parallel share once and frozen in stages/<stage>_budget.json
     (never changed afterwards, per algorithm the first time its phase gets a worker); a
     relaunch only refits how many workers fit those frozen buffers on the measured hardware.
+    Owner decision 2026-11-29: every phase shares one ``pool`` (each algorithm's reservation,
+    the measured capacity and the stage concurrency); the execution of each algorithm is its
+    ceiling beside any other attempt of the stage (phases.pool_execution).
     """
     from uc3m.application.training import fresh_policy
-    from uc3m.application.training.phases import group_by_phase, phase_budget
+    from uc3m.application.training.phases import group_by_phase, phase_budget, pool_execution, worker_limit
     rules = _buffer_rules(config) if buffer_rules is None else dict(buffer_rules)
     algorithms = config['_algorithm_config']['algorithms']
     requirements = {name: dict(row.get('runtime_requirements') or {}) for name, row in algorithms.items()}
@@ -209,21 +213,46 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
                               episode_time_steps=steps, treatments=treatments)
         phases.append({'algorithms': list(group['algorithms']), 'treatments': treatments,
                        'episode_time_steps': steps, 'workers': budget['workers'] if treatments else 0,
-                       'reasons': budget['reasons'], 'bounds': budget['bounds'], 'share': budget['share']})
+                       'reasons': budget['reasons'], 'bounds': budget['bounds'], 'share': budget['share'],
+                       'reservations': budget['reservations'], 'capacity': budget['capacity']})
         for name, entry in budget['algorithms'].items():
             if entry['buffer'] is not None and name not in buffers:
                 buffers[name] = {**entry['buffer'], 'native': rules[name]['native'],
                                  'reduced': entry['buffer']['effective'] < rules[name]['native']}
-            share = budget['share'] or {}
-            execution[name] = {'torch_threads': entry['torch_threads'],
-                               'cuda_memory_fraction': entry['cuda_memory_fraction'],
-                               'worker_ram_gib': share.get('ram_gib'), 'worker_vram_gib': share.get('vram_gib')}
+            # A phase outside the pool (an earlier phase does not fit) keeps its own figures for the plan.
+            execution[name] = {key: entry[key] for key in ('torch_threads', 'cuda_memory_fraction',
+                                                             'worker_ram_gib', 'worker_vram_gib')}
+    # One pool for the stage: the algorithms of the phases that fit, packed by their own reservations.
+    admitted = []
+    for phase in phases:
+        if phase['treatments'] and phase['workers'] < 1:
+            break
+        admitted.append(phase)
+    reservations = {name: {k: v for k, v in res.items() if k != 'cpu_count'}
+                    for phase in admitted for name, res in phase['reservations'].items()}
+    counts = {}
+    for row in rows:
+        counts[row['algorithm']] = counts.get(row['algorithm'], 0) + 1
+    capacity = phases[0]['capacity'] if phases else {}
+    names = [name for phase in admitted for name in phase['algorithms']]
+    limit = worker_limit(names, {name: requirements.get(name) or {} for name in names}, measured,
+                         episode_time_steps=steps) if names else {'workers': 0}
+    pool_workers = min(int(limit['workers']), sum(counts.get(name, 0) for name in names))
+    per_algorithm = pool_execution(reservations, capacity, counts, workers=pool_workers) if reservations else {}
+    pool = {'workers': pool_workers, 'capacity': dict(capacity),
+            'reservations': {name: {**reservations[name], 'cpu_count': per_algorithm[name]['cpu_count']}
+                             for name in reservations}}
+    for name, entry in per_algorithm.items():
+        # Each attempt is held to its own ceiling in the pool (owner 2026-11-29), not an equal share.
+        execution[name] = {key: entry[key] for key in ('torch_threads', 'cuda_memory_fraction',
+                                                         'worker_ram_gib', 'worker_vram_gib')}
     if freeze and buffers != frozen:
         fresh_policy.write_json_atomic(frozen_path, {'stage': stage, 'buffers': buffers,
                                                      'frozen_with_measured': dict(measured)})
     adjustments = [{'algorithm': name, 'key': b['key'], 'native': b['native'], 'effective': b['effective']}
                    for name, b in sorted(buffers.items()) if b.get('reduced')]
-    return {'phases': phases, 'buffers': buffers, 'adjustments': adjustments, 'execution': execution}
+    return {'phases': phases, 'buffers': buffers, 'adjustments': adjustments, 'execution': execution,
+            'pool': pool}
 
 
 if __name__ == '__main__':

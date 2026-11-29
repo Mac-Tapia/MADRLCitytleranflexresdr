@@ -83,8 +83,9 @@ algorithms:
     # buffer_size > 16384 is the TOTAL across the 17 per-agent policies (native rule
     # effective_matd3_per_policy_buffer_size): 744600 // 17 = 43800 transitions per
     # policy = five 8760-step episodes, the MAAC horizon. The 40 GiB per worker is the
-    # reservation already tuned for the Colab campaign (owner 2026-11-06: not to be changed);
-    # it fixes the phase-2 parallelism. It was sized on iquitos_v1 (obs 357, joint 6069,
+    # reservation already tuned for the Colab campaign (owner 2026-11-06: not to be changed).
+    # Since the stage pool (owner 2026-11-29) it is MATD3's own reservation, not every phase-2
+    # worker's: MAAC attempts pack with their 8 GiB beside it. It was sized on iquitos_v1 (obs 357, joint 6069,
     # action 44: 35.8 GiB) and covers iquitos_v5 (obs 37, joint 629, action 4: 3.72 GiB),
     # which tests/fresh_training/test_runtime_requirements.py checks. The entrypoint sets
     # MATD3_MAX_REPLAY_RAM_GIB to the measured available RAM, so the launcher refuses

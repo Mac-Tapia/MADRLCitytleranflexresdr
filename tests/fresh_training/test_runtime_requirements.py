@@ -159,13 +159,15 @@ def test_every_requirement_is_finite_and_at_least_the_floor():
 
 def test_a_phase_reserves_the_largest_candidate_not_zero():
     # Any candidate of the grid may run in the phase. Reading a missing min_vram_gib as 0 would let
-    # MASAC reserve no VRAM and plan about 20 concurrent workers on an 80 GB GPU instead of 1.
-    from uc3m.application.training.phases import worker_limit
+    # MASAC reserve no VRAM and pack about 20 MASAC attempts on an 80 GB GPU instead of 1.
+    from uc3m.application.training.phases import phase_budget, worker_limit
     requirements = {name: row['runtime_requirements'] for name, row in NATIVE['algorithms'].items()}
     largest = max(requirements['MASAC']['min_vram_gib_by_rnn_hidden_dim'].values())
-    plan = worker_limit(['HAPPO', 'MASAC'], requirements, {'ram_gib': 500.0, 'vram_gib': 80.0, 'cpu_count': 32},
-                        episode_time_steps=EPISODE)
-    assert plan['bounds']['vram'] == int(80.0//largest) == 1 and plan['workers'] == 1
+    measured = {'ram_gib': 500.0, 'vram_gib': 80.0, 'cpu_count': 32}
+    plan = worker_limit(['HAPPO', 'MASAC'], requirements, measured, episode_time_steps=EPISODE)
+    assert plan['bounds']['vram'] == int(80.0//requirements['HAPPO']['min_vram_gib']) and plan['workers'] >= 1
+    budget = phase_budget(['HAPPO', 'MASAC'], measured, requirements, {}, episode_time_steps=EPISODE, treatments=36)
+    assert budget['reservations']['MASAC']['vram_gib'] == largest and int(80.0//largest) == 1
     short = worker_limit(['HAPPO', 'MASAC'], requirements, {'ram_gib': 500.0, 'vram_gib': largest - 1, 'cpu_count': 32},
                          episode_time_steps=EPISODE)
     assert short['workers'] == 0 and 'insufficient_resources:MASAC:vram' in short['reasons']

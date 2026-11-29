@@ -74,10 +74,17 @@ igual para los 4 MADRL. MATD3 simula además 6 episodios aleatorios de calentami
 intento antes de entrenar (valor del autor `num_random_episodes` 5, decisión del
 propietario del 2026-11-29); el manifiesto los cuenta en `warmup_episodes` y
 `simulated_env_steps`: piloto 6 / 157 680, HPO 432 / 25 859 520, confirmación 216 /
-64 964 160 y sensibilidad 108 / 32 482 080. Cada etapa entrena por fases
-({HAPPO, MASAC} y luego {MATD3, MAAC}) con trabajadores limitados por los recursos
-medidos: `prepare` no entrena, pero mide la RAM y la VRAM libres y las CPU para
-imprimir `phase_plan`.
+64 964 160 y sensibilidad 108 / 32 482 080. Cada etapa entrena en un solo pool
+(decisión del propietario del 2026-11-29): cada intento reserva la RAM y la VRAM de su
+propio algoritmo (`runtime_requirements` de `native.yaml`) y entra cuando su reserva cabe
+en lo que dejan los que ya corren. Las fases ({HAPPO, MASAC} y luego {MATD3, MAAC}) fijan
+el orden de entrada, no una barrera: la fase 1 entra primero, MASAC antes que HAPPO, y
+cada vez que termina un intento su lugar lo toma un intento de la fase 1 que quepa o, si
+no, el más liviano de la fase 2. Así HAPPO entrena junto a MASAC y la fase 2 empieza en
+cuanto se libera sitio. Cada intento recibe al entrar su techo de VRAM y RAM (lo libre
+menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos. Tras
+el primer intento fallido no entra ninguno nuevo. `prepare` no entrena, pero mide la RAM
+y la VRAM libres y las CPU para imprimir `phase_plan` y `pool_plan`.
 Confirmación y sensibilidad exigen `configuration_freezes.json` (congelado por
 algoritmo seleccionado en validación); sensibilidad genera catálogos de pesos
 derivados con hash en `stages/sensitivity_catalogs/`. Cada intento escribe

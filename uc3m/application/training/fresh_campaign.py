@@ -769,8 +769,8 @@ def _apply_frozen_buffer(row: Mapping[str, object], buffer: Mapping[str, object]
 
 
 def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, authorized: bool,
-              max_attempts: int = 1, workers=1, execution: Optional[Mapping[str, Mapping]] = None
-              ) -> Dict[str, object]:
+              max_attempts: int = 1, workers=1, execution: Optional[Mapping[str, Mapping]] = None,
+              pool=None) -> Dict[str, object]:
     """Run every treatment of a stage through the injected learner, each attempt from zero.
 
     learner(treatment, attempt_root) -> evidence mapping (see attempt_completion).
@@ -783,7 +783,10 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     (written by the CLI on the first launch): they replace the native buffer value and are
     part of the treatment identity. ``execution`` (per algorithm: torch threads, CUDA memory
     fraction, worker RAM/VRAM share) is recorded with the attempt but is not identity, so a
-    relaunch on other hardware still reuses the verified attempts.
+    relaunch on other hardware still reuses the verified attempts. ``pool`` (each algorithm's
+    reservation, the measured capacity and the stage concurrency, owner 2026-11-29) runs every phase in
+    one pool: phase 1 enters first and, as attempts end, the freed reservation goes to a phase-1 attempt
+    that fits or else to the lightest phase-2 one (phases.run_phases).
     """
     from uc3m.application.training.phases import group_by_phase, run_phases, validate_phases
     from uc3m.application.training import fresh_policy
@@ -889,7 +892,8 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         raise ValueError('one worker limit per training phase is required')
     # Phases without treatments in this stage are skipped, not run with a zero limit.
     kept = [(group, limit) for group, limit in zip(groups, limits) if group['treatments']]
-    report = run_phases([group for group, _ in kept], run_treatment, workers=[limit for _, limit in kept])
+    report = run_phases([group for group, _ in kept], run_treatment, workers=[limit for _, limit in kept],
+                        pool=pool)
     ran = {entry['treatment_id']: entry for phase in report['phases'] for entry in phase['results']}
     outcome = []
     for row in rows:  # stage order; treatments of phases that never started have no attempt

@@ -59,11 +59,13 @@ REQUIREMENTS = {
 }
 
 
-def test_worker_limit_takes_the_tightest_resource_for_the_heaviest_algorithm():
-    # Phase 2 on 167 GiB RAM / 79 GiB VRAM / 12 CPUs: RAM 167 // 40 = 4 is the bound.
+def test_worker_limit_is_the_concurrency_of_the_lightest_algorithm():
+    # Owner 2026-11-29: each attempt reserves its own requirement. Phase 2 on 167 GiB RAM / 79 GiB VRAM:
+    # MAAC (8 GiB RAM) fits 20 by RAM and 19 by VRAM, so the 12 CPUs bind; the packing keeps MATD3's 40 GiB.
     limit = worker_limit(['MATD3', 'MAAC'], REQUIREMENTS,
                          {'ram_gib': 167.0, 'vram_gib': 79.0, 'cpu_count': 12}, episode_time_steps=8760)
-    assert limit['workers'] == 4 and limit['reasons'] == []
+    assert limit['bounds'] == {'cpu': 12, 'ram': 20, 'vram': 19}
+    assert limit['workers'] == 12 and limit['reasons'] == []
     # Same measurement, 3 CPUs: the CPU count binds.
     limit = worker_limit(['MATD3', 'MAAC'], REQUIREMENTS,
                          {'ram_gib': 167.0, 'vram_gib': 79.0, 'cpu_count': 3}, episode_time_steps=8760)
@@ -101,26 +103,28 @@ LOOSE_VRAM = {a: dict(r, min_vram_gib=4) for a, r in REQUIREMENTS.items()}
 
 
 def test_phase_budget_shrinks_buffers_to_each_worker_share_and_records_it():
-    # 180 GiB RAM: native MASAC (72 GiB) fits 2 workers, at the MASAC floor
-    # (6.7 + 32 x 1.306 = 48.5 GiB) 3 workers fit; RAM share 60 GiB -> (60 - 6.7) // 1.306 = 40 episodes.
+    # 180 GiB RAM: at the MASAC floor (6.7 + 32 x 1.306 = 48.5 GiB) 3 equal shares fit; the buffer takes
+    # what one share holds, (60 - 6.7) // 1.306 = 40 episodes, and MASAC then reserves that buffer's RAM.
     budget = phase_budget(['HAPPO', 'MASAC'], {'ram_gib': 180.0, 'vram_gib': 79.0, 'cpu_count': 12},
                           LOOSE_VRAM, BUFFER_RULES, episode_time_steps=8760, treatments=6)
-    assert budget['workers'] == 3 and budget['reasons'] == []
+    assert budget['workers'] == 6 and budget['reasons'] == []  # HAPPO's 8 GiB: the 6 treatments bind
     assert budget['share'] == {'ram_gib': 60.0, 'vram_gib': pytest.approx(79.0/3), 'cpu_count': 4}
     masac = budget['algorithms']['MASAC']
     assert masac['buffer'] == {'key': 'buffer_size', 'flag': '--buffer-size', 'native': 50,
                                'effective': 40, 'reduced': True}
-    assert masac['arguments'] == ['--buffer-size', '40', '--torch-threads', '4']
-    assert budget['algorithms']['HAPPO'] == {'buffer': None, 'torch_threads': 4,
-                                             'cuda_memory_fraction': pytest.approx(1/3),
-                                             'arguments': ['--torch-threads', '4']}
+    assert budget['reservations']['MASAC']['ram_gib'] == pytest.approx(6.7 + 40*1.306)
+    assert masac['arguments'] == ['--buffer-size', '40', '--torch-threads', str(masac['torch_threads'])]
+    happo = budget['algorithms']['HAPPO']
+    assert happo['buffer'] is None and happo['arguments'] == ['--torch-threads', str(happo['torch_threads'])]
+    # 6 attempts may run at once, so each gets 12 // 6 CPUs.
+    assert masac['torch_threads'] == happo['torch_threads'] == 2
     assert budget['adjustments'] == [{'algorithm': 'MASAC', 'key': 'buffer_size', 'native': 50, 'effective': 40}]
 
 
 def test_phase_budget_keeps_native_buffers_when_the_share_holds_them():
     budget = phase_budget(['MATD3', 'MAAC'], {'ram_gib': 167.0, 'vram_gib': 79.0, 'cpu_count': 12},
                           REQUIREMENTS, BUFFER_RULES, episode_time_steps=8760, treatments=12)
-    assert budget['workers'] == 4  # MATD3 (40 GiB, no rule) binds RAM
+    assert budget['workers'] == 12  # MAAC's own 8 GiB: the 12 CPUs bind; MATD3 keeps its 40 GiB in the packing
     assert budget['algorithms']['MAAC']['buffer']['effective'] == 43800
     assert budget['algorithms']['MAAC']['buffer']['reduced'] is False
     assert budget['adjustments'] == []
@@ -163,7 +167,7 @@ def test_a_frozen_buffer_is_reused_or_refused_never_resized():
     frozen = {'MASAC': dict(BUFFER_RULES['MASAC'], native=40, min_value=40)}
     fits = phase_budget(['HAPPO', 'MASAC'], {'ram_gib': 177.0, 'vram_gib': 79.0, 'cpu_count': 12},
                         LOOSE_VRAM, frozen, episode_time_steps=8760, treatments=6)
-    assert fits['workers'] == 3 and fits['algorithms']['MASAC']['buffer']['effective'] == 40
+    assert fits['workers'] == 6 and fits['algorithms']['MASAC']['buffer']['effective'] == 40
     smaller = phase_budget(['HAPPO', 'MASAC'], {'ram_gib': 58.0, 'vram_gib': 79.0, 'cpu_count': 12},
                            LOOSE_VRAM, frozen, episode_time_steps=8760, treatments=6)
     assert smaller['workers'] == 0 and smaller['reasons'] == ['insufficient_resources:MASAC:ram']
@@ -223,3 +227,144 @@ def test_a_crashing_treatment_counts_as_failed_and_stops_the_campaign():
     assert report['status'] == 'incomplete' and len(report['phases']) == 1
     assert len(report['phases'][0]['failed']) == 6
     assert 'backend exploded' in report['phases'][0]['results'][0]['error']
+
+
+# Owner decision 2026-11-29: inside a phase each attempt reserves its own requirement, the heaviest
+# enter first and the lighter fill what they leave. Figures measured by Colab on an 80 GB GPU.
+COLAB = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
+V6 = {'HAPPO': {'min_ram_gib': 8, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000},
+      'MASAC': {'min_ram_gib': 50, 'min_vram_gib_by_rnn_hidden_dim': {128: 74},
+                'applies_from_episode_time_steps': 1000},
+      'MATD3': {'min_ram_gib': 40, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000},
+      'MAAC': {'min_ram_gib': 8, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000}}
+
+
+def test_happo_trains_beside_masac_and_each_keeps_its_reservation():
+    budget = phase_budget(['HAPPO', 'MASAC'], COLAB, V6, {}, episode_time_steps=8760, treatments=2)
+    assert budget['workers'] == 2
+    happo, masac = budget['algorithms']['HAPPO'], budget['algorithms']['MASAC']
+    # HAPPO may use what MASAC's 74 GiB leave; MASAC what HAPPO's 4 GiB leave.
+    assert happo['worker_vram_gib'] == pytest.approx(78.83 - 74)
+    assert masac['worker_vram_gib'] == pytest.approx(78.83 - 4)
+    assert happo['cuda_memory_fraction'] == pytest.approx((78.83 - 74)/78.83)
+    assert masac['cuda_memory_fraction'] == pytest.approx((78.83 - 4)/78.83)
+    assert happo['torch_threads'] == masac['torch_threads'] == 6
+    hpo = phase_budget(['HAPPO', 'MASAC'], COLAB, V6, {}, episode_time_steps=8760, treatments=108)
+    # MASAC fits beside one HAPPO at most (6 + 6 CPUs); HAPPO may run with 11 others (1 CPU each).
+    assert hpo['workers'] == 12
+    assert hpo['algorithms']['MASAC']['torch_threads'] == 6 and hpo['algorithms']['HAPPO']['torch_threads'] == 1
+
+
+def test_phase_two_mixes_matd3_and_maac_within_the_measured_memory():
+    budget = phase_budget(['MATD3', 'MAAC'], COLAB, V6, {}, episode_time_steps=8760, treatments=144)
+    assert budget['workers'] == 12
+    for name in ('MATD3', 'MAAC'):
+        entry = budget['algorithms'][name]
+        assert entry['torch_threads'] == 1
+        assert entry['worker_vram_gib'] == pytest.approx(78.83 - 11*4)  # 11 others of 4 GiB beside it
+        assert entry['worker_ram_gib'] >= V6[name]['min_ram_gib']
+
+
+def _pool(counts):
+    from uc3m.application.training.phases import pool_execution
+    reservations = {name: {'ram_gib': float(V6[name]['min_ram_gib']),
+                           'vram_gib': float(V6[name].get('min_vram_gib')
+                                             or max(V6[name]['min_vram_gib_by_rnn_hidden_dim'].values()))}
+                    for name in counts}
+    workers = worker_limit(list(counts), V6, COLAB, episode_time_steps=8760)['workers']
+    workers = min(workers, sum(counts.values()))
+    execution = pool_execution(reservations, dict(COLAB), counts, workers=workers)
+    return {'workers': workers, 'capacity': dict(COLAB),
+            'reservations': {n: {**reservations[n], 'cpu_count': execution[n]['cpu_count']} for n in counts}}
+
+
+def _recorder(seconds):
+    lock, active, log = threading.Lock(), [], []
+
+    def run(treatment):
+        execution = treatment.get('execution') or {}
+        with lock:
+            active.append((treatment['algorithm'], execution.get('torch_threads'), execution.get('worker_vram_gib')))
+            log.append(list(active))
+        time.sleep(seconds[treatment['algorithm']])
+        with lock:
+            active.remove((treatment['algorithm'], execution.get('torch_threads'), execution.get('worker_vram_gib')))
+        return _complete(treatment)
+    return run, log
+
+
+def _stage(counts):
+    rows = [{'treatment_id': f'hpo/{name.lower()}/{i}', 'algorithm': name}
+            for name, n in counts.items() for i in range(n)]
+    return group_by_phase(rows, PHASES)
+
+
+def test_pool_runs_happo_beside_masac_never_two_masac_and_never_above_capacity():
+    counts = {'HAPPO': 6, 'MASAC': 3, 'MATD3': 2, 'MAAC': 2}
+    pool = _pool(counts)
+    run, log = _recorder({'HAPPO': 0.02, 'MASAC': 0.04, 'MATD3': 0.02, 'MAAC': 0.02})
+    report = run_phases(_stage(counts), run, workers=[pool['workers'], pool['workers']], pool=pool)
+    assert report['status'] == 'training_complete' and report['stopped_at_phase'] is None
+    assert [len(entry['results']) for entry in report['phases']] == [9, 4]
+    assert [a for a, _, _ in log[0]] == ['MASAC']        # the heaviest of phase 1 enters first
+    assert max([a for a, _, _ in s].count('MASAC') for s in log) == 1   # 74 + 74 GiB never fit together
+    assert any({'MASAC', 'HAPPO'} <= {a for a, _, _ in s} for s in log)
+    for snapshot in log:
+        vram = sum(pool['reservations'][a]['vram_gib'] for a, _, _ in snapshot)
+        threads = sum(t for _, t, _ in snapshot)
+        assert vram <= COLAB['vram_gib'] and threads <= COLAB['cpu_count']
+        # Every running attempt keeps its reservation inside the ceilings the others were given.
+        for algorithm, _, ceiling in snapshot:
+            assert ceiling >= pool['reservations'][algorithm]['vram_gib'] - 1e-9
+
+
+def test_a_phase_two_attempt_enters_as_soon_as_a_phase_one_attempt_ends():
+    # Owner 2026-11-29: phase 1 enters first; when its HAPPO ends beside a long MASAC, the lightest phase-2
+    # attempt (MAAC, 8 GiB RAM) takes the freed place at once instead of waiting for the whole phase.
+    counts = {'HAPPO': 1, 'MASAC': 1, 'MATD3': 1, 'MAAC': 1}
+    pool = _pool(counts)
+    run, log = _recorder({'HAPPO': 0.02, 'MASAC': 0.3, 'MATD3': 0.02, 'MAAC': 0.02})
+    report = run_phases(_stage(counts), run, workers=[pool['workers'], pool['workers']], pool=pool)
+    assert report['status'] == 'training_complete'
+    entered = []
+    for snapshot in log:
+        newest = snapshot[-1][0]
+        entered.append(newest)
+    assert entered[:3] == ['MASAC', 'HAPPO', 'MAAC']
+    beside = next(s for s in log if s[-1][0] == 'MAAC')
+    assert 'MASAC' in [a for a, _, _ in beside]          # MAAC trains while MASAC still runs
+    maac_ceiling = beside[-1][2]
+    assert maac_ceiling == pytest.approx(COLAB['vram_gib'] - 74.0)   # MASAC keeps its 74 GiB
+
+
+def test_after_a_failure_the_pool_admits_nothing_new():
+    counts = {'HAPPO': 4, 'MASAC': 1, 'MATD3': 2, 'MAAC': 2}
+    pool = _pool(counts)
+    started = []
+
+    def run(treatment):
+        started.append(treatment['treatment_id'])
+        time.sleep(0.01)
+        return {'treatment_id': treatment['treatment_id'],
+                'training_complete': treatment['treatment_id'] != 'hpo/masac/0'}
+
+    report = run_phases(_stage(counts), run, workers=[pool['workers'], pool['workers']], pool=pool)
+    assert report['status'] == 'incomplete' and report['stopped_at_phase'] == 0
+    assert report['phases'][0]['failed'] == ['hpo/masac/0']
+    assert len(started) < sum(counts.values())
+
+
+def test_a_phase_that_does_not_fit_is_not_admitted_and_earlier_phases_run():
+    counts = {'HAPPO': 2, 'MASAC': 1, 'MATD3': 1, 'MAAC': 1}
+    pool = _pool({'HAPPO': 2, 'MASAC': 1})
+    ran = []
+    report = run_phases(_stage(counts), lambda t: ran.append(t['algorithm']) or _complete(t),
+                        workers=[pool['workers'], 0], pool=pool)
+    assert sorted(ran) == ['HAPPO', 'HAPPO', 'MASAC']
+    assert report['status'] == 'insufficient_resources' and report['stopped_at_phase'] == 1
+
+
+def test_an_algorithm_that_does_not_fit_alone_refuses_the_phase():
+    budget = phase_budget(['HAPPO', 'MASAC'], dict(COLAB, vram_gib=73.0), V6, {},
+                          episode_time_steps=8760, treatments=2)
+    assert budget['workers'] == 0 and budget['reasons'] == ['insufficient_resources:MASAC:vram']

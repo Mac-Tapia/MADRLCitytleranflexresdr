@@ -238,3 +238,14 @@ def test_phases_are_labelled_by_algorithms_when_the_first_phase_is_empty():
     assert 'stopped_at_phase=0' not in lines and 'Fase 1' not in lines
     assert cs.stopped_phase_label(final) == "['MATD3']"
     assert cs.stopped_phase_label({'stopped_at_phase': None, 'phases': []}) is None
+
+
+def test_phase_plan_lines_show_the_stage_pool_and_each_reservation():
+    # Owner 2026-11-29: one pool per stage; cell 7.2 shows how many attempts may run and what each reserves.
+    plan = dict(PREPARE, pool_plan={'pilot': {'workers': 4, 'capacity': {'vram_gib': 78.8},
+                                              'reservations': {'HAPPO': {'ram_gib': 8.0, 'vram_gib': 4.0},
+                                                               'MASAC': {'ram_gib': 50.0, 'vram_gib': 74.0}}}})
+    text = '\n'.join(cs.phase_plan_lines(plan, 'pilot'))
+    assert 'hasta 4 intentos a la vez' in text and 'la más liviana primero' in text
+    assert 'MASAC: RAM 50.0 GiB, VRAM 74.0 GiB' in text and 'HAPPO: RAM 8.0 GiB, VRAM 4.0 GiB' in text
+    assert 'Pool' not in '\n'.join(cs.phase_plan_lines(PREPARE, 'pilot'))

@@ -307,6 +307,14 @@ def phase_plan_lines(report: Optional[dict], stage: str) -> List[str]:
                      f"razones={phase.get('reasons') or []} límites={phase.get('bounds')}")
         if phase.get('workers') == 0:
             lines.append(f"    NO correrá en este runtime: {phase.get('reasons') or []}")
+    pool = (report.get('pool_plan') or {}).get(stage)
+    if pool:
+        # Owner 2026-11-29: one pool for the stage; phase 1 enters first and, as attempts end, a phase-1
+        # attempt that fits or else the lightest phase-2 one takes the freed reservation.
+        lines.append(f"Pool de la etapa: hasta {pool.get('workers')} intentos a la vez; cada uno reserva lo suyo "
+                     "(la fase 1 entra primero y la fase 2 ocupa lo que se libera, la más liviana primero):")
+        for name, reserved in (pool.get('reservations') or {}).items():
+            lines.append(f"  {name}: RAM {reserved.get('ram_gib')} GiB, VRAM {reserved.get('vram_gib')} GiB")
     return lines
 
 

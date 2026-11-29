@@ -66,7 +66,7 @@ Las cifras se obtuvieron ejecutando en memoria `load_campaign_config` y `build_d
 
 ### Reparto por fases
 
-Una etapa corre por fases. La fase 2 empieza solo si todos los tratamientos de la fase 1 terminan bien (`configs/experiments/iquitos.yaml:13-17`, `uc3m/application/training/phases.py:179`).
+Una etapa corre en un solo pool (decisión del propietario del 2026-11-29). Las fases fijan el orden de entrada: la fase 1 entra primero, MASAC antes que HAPPO, y cada vez que termina un intento su lugar lo toma uno de la fase 1 que quepa o, si no, el más liviano de la fase 2. Tras el primer intento fallido no entra ninguno nuevo (`uc3m/application/training/phases.py`, `_run_pool`).
 
 | Etapa | Fase 1: HAPPO y MASAC | Fase 2: MATD3 y MAAC |
 |---|---:|---:|
@@ -84,7 +84,7 @@ Requisitos por trabajador (`configs/algorithms/native.yaml`):
 | MATD3 | 40 | 4 |
 | MAAC | 8 | 4 |
 
-Cada trabajador reserva el mayor requisito de su fase (`uc3m/application/training/phases.py:43-71`). Con los valores de ejemplo que usa `tests/fresh_training/test_stage_phases.py:130` (83 GiB de RAM, 74,5 GiB de VRAM, 12 CPU), la fase 1 tendría 1 trabajador y la fase 2 tendría 2. Eso es aritmética sobre valores de prueba, no una medición de Colab: el dato real es `phase_plan` en la salida de C5.
+Cada intento reserva el requisito de su propio algoritmo y entra cuando su reserva cabe en lo que dejan los que corren. Con lo que midió Colab el 2026-11-29 (164 GiB de RAM, 78,8 GiB de VRAM, 12 CPU), MASAC (74 GiB) y HAPPO (4 GiB) entrenan juntos con 0,8 GiB de margen; en el piloto, al terminar HAPPO entra MAAC junto a MASAC. Al entrar, cada intento recibe su techo: lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado (HAPPO junto a MASAC: 4,8 GiB). Esto es aritmética sobre las reservas de `native.yaml`, no una medición: el dato real es `pool_plan` en la salida de C5 y `stages/<etapa>_gpu_memory.json`.
 
 ### Etapas que no entrenan
 
@@ -211,7 +211,7 @@ Esto prueba dos procesos en un mismo entorno. Si el bloqueo funciona entre dos e
 
 En este proyecto, «reanudar» significa repetir desde cero lo interrumpido y reutilizar lo verificado. **Ningún intento continúa desde un checkpoint** (`docs/architecture/runbook.md`, «Reglas que no cambian»).
 
-1. Esperar a que aparezca en Drive el `completion.json` del primer tratamiento. Con 1 trabajador en la fase 1 es HAPPO.
+1. Esperar a que aparezca en Drive el `completion.json` del primer tratamiento. Con el pool, HAPPO y MASAC entrenan juntos y HAPPO suele terminar primero.
 2. Con el segundo tratamiento ya en marcha, **Entorno de ejecución → Desconectar y eliminar**. Hacerlo pronto reduce el trabajo que se repite.
 3. Abrir un entorno nuevo y ejecutar C1 con el **mismo ZIP**, luego C2, C3 y C4. C4 debe mostrar 1 o más restaurados completos.
 4. **Anotar `stages/pilot_gpu_memory.json` antes de relanzar.** C6 empieza de nuevo la lectura en cada lanzamiento y sobrescribe el pico de la sesión anterior.

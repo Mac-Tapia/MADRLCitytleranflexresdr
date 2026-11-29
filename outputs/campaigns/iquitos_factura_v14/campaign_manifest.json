@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261129_factura_v13",
-  "storage_alias": "iquitos_factura_v13",
+  "campaign_id": "fresh_iquitos_20261129_factura_v14",
+  "storage_alias": "iquitos_factura_v14",
   "status": "planned",
-  "spec_hash": "43e16aca66627cd6dc560e186c67650f6bbe9c52460cd58993f5456195c263e6",
+  "spec_hash": "6dee50fe5df7e0c21b490283071843925c2417cd6ae6f5160324c8b434cc02aa",
   "identity": {
-    "config_sha256": "8f7c4729b6b06543f35d069afc4132ab9afd4bcf6943281245362eca659a831f",
-    "algorithm_config_sha256": "564d27b6f1168bccbb3c5096b6c3a7dc41336223f91c70eea22e47221d333885",
+    "config_sha256": "b5304f1b28b282d62d35b1a8198acd60cf20e4fc6ca5db9017570df62ecccd89",
+    "algorithm_config_sha256": "a1ae7247ea62d6cf449fe5c81362a9ccb1dc14ab8c138b6df6b0de86c1c443b9",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "88775d84041fcc04eb7dbcaaf8ee37fcff0ad80bd33d82192fcd3fe3bd708860",
-    "input_manifest_sha256": "90d1907f0bf22f9efb6f580662924d5e214f490df55df55700eb79910ff190e1",
+    "source_sha256": "ef7a271ef283b645742cb6b6c22010c6b2106fa905d759fa07033cb710d7df3b",
+    "input_manifest_sha256": "f471f9cfae1de320b07ccbccfbbddcdc7d07a1db7c0629f3e6414908de2b6839",
     "algorithm_contract_sha256": "179dbf803699566d4429c0019690b85236ff855667ac498ffa47c20cfe63de60",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "16308e83bad74d472c902a36e882cd7658649d73",
-    "test_source_sha256": "1bf105f0f4967f199229c4b98555b43d9f2ab623897d53ffdb8b7e4fbc4b5685",
+    "source_git_head": "a9a21de7f8b64b85df14fa2619b625e2a1a04fdc",
+    "test_source_sha256": "9b79c891bd2489c59566ef27413c3e0214ea35caecddafb23bcde13ce8fa18fe",
     "stage_plan_sha256": "1f2b7b319fa0b6d2ec7998e222d4386ebd60cc73d76725d495ee7e6fb39766e0",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -25,12 +25,12 @@
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "21b59fe3d940d533bdb1eade8b6b9f5179008f7fab438a87e61e314eb325f745"
+      "sha256": "6cfbec6e2710bbc3cefd580cab60947490eded2f0f199d28876b3e079c8f3336"
     },
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "5799d53f9835098123018274a1cc6aeec278a8412f3d519990a1b9320f2ba72e"
+      "sha256": "33f865c96081e021d600c73ab468c40969cd73876446ccbbd71d3ac629ffa0bc"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "88775d84041fcc04eb7dbcaaf8ee37fcff0ad80bd33d82192fcd3fe3bd708860"
+      "sha256": "ef7a271ef283b645742cb6b6c22010c6b2106fa905d759fa07033cb710d7df3b"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -1523,5 +1523,5 @@
   },
   "launch_authorized": {},
   "resume": "disabled; every attempt starts at episode zero",
-  "prepared_at": "2026-11-29T12:28:59.889010+00:00"
+  "prepared_at": "2026-11-29T13:36:24.048137+00:00"
 }

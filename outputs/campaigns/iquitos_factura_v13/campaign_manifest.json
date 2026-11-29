@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261129_factura_v12",
-  "storage_alias": "iquitos_factura_v12",
+  "campaign_id": "fresh_iquitos_20261129_factura_v13",
+  "storage_alias": "iquitos_factura_v13",
   "status": "planned",
-  "spec_hash": "3a708d35ad2078501def94e6950dfaefb3cac23ae72ab7b7f6ed35dc3fd9c92f",
+  "spec_hash": "43e16aca66627cd6dc560e186c67650f6bbe9c52460cd58993f5456195c263e6",
   "identity": {
-    "config_sha256": "32b11b867af7b65dedc1d4d3fcc98c9a100c1a79c6a3d656059f345d2463a97f",
-    "algorithm_config_sha256": "b16baef5a68923fe9648c31adc43b9299fed48f762f25324de839fa8737c9083",
+    "config_sha256": "8f7c4729b6b06543f35d069afc4132ab9afd4bcf6943281245362eca659a831f",
+    "algorithm_config_sha256": "564d27b6f1168bccbb3c5096b6c3a7dc41336223f91c70eea22e47221d333885",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "53d259de5f1f1b78ec14f3493b49949d5b22f27ea2ae56d61d892a838e84b942",
-    "input_manifest_sha256": "b12d2da40a088621cf5d5ce7683acec878dfe17e7227745b05d0f80fe1da8718",
-    "algorithm_contract_sha256": "b534c06953fc31656d948a38b72b74550819527d3dbc3ca5d2fb8c29d408b977",
+    "source_sha256": "88775d84041fcc04eb7dbcaaf8ee37fcff0ad80bd33d82192fcd3fe3bd708860",
+    "input_manifest_sha256": "90d1907f0bf22f9efb6f580662924d5e214f490df55df55700eb79910ff190e1",
+    "algorithm_contract_sha256": "179dbf803699566d4429c0019690b85236ff855667ac498ffa47c20cfe63de60",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "89c0ee79001ad53d10d609325b45af53d33e6291",
-    "test_source_sha256": "cf8eed646419854ce4feb2965179114318b68832c56fe139786e954519473525",
+    "source_git_head": "16308e83bad74d472c902a36e882cd7658649d73",
+    "test_source_sha256": "1bf105f0f4967f199229c4b98555b43d9f2ab623897d53ffdb8b7e4fbc4b5685",
     "stage_plan_sha256": "1f2b7b319fa0b6d2ec7998e222d4386ebd60cc73d76725d495ee7e6fb39766e0",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -25,12 +25,12 @@
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "32b11b867af7b65dedc1d4d3fcc98c9a100c1a79c6a3d656059f345d2463a97f"
+      "sha256": "21b59fe3d940d533bdb1eade8b6b9f5179008f7fab438a87e61e314eb325f745"
     },
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "b1f8be1232eae1c1ba485d25062f060c9eb160a2a1daf33530acf5f400120ecc"
+      "sha256": "5799d53f9835098123018274a1cc6aeec278a8412f3d519990a1b9320f2ba72e"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "53d259de5f1f1b78ec14f3493b49949d5b22f27ea2ae56d61d892a838e84b942"
+      "sha256": "88775d84041fcc04eb7dbcaaf8ee37fcff0ad80bd33d82192fcd3fe3bd708860"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -593,6 +593,7 @@
           "max_grad_norm": 10.0,
           "num_random_episodes": 5
         },
+        "uncounted_warmup_episodes": 6,
         "optimizer_owners": {
           "per_agent": [
             "policy_{i}/actor",
@@ -608,6 +609,7 @@
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
           "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+          "author warm-up of 5 random-action episodes kept (external/off-policy/offpolicy/config.py num_random_episodes 5, owner 2026-11-29): the author's runner simulates 6 of them before training (mpe_runner.py:16, base_runner.py:307), outside the training budget. With MPE's 25-step episodes they are about 150 steps; with 8760-step episodes they are 52560 random steps per attempt, so the pilot simulates 9 episodes instead of 3, HPO 16 instead of 10 and confirm 56 instead of 50. The budget counts them as warmup_episodes and simulated_env_steps; the training budget is the same as the other backends'.",
           "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the 17 Iquitos buildings differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
         ]
       },
@@ -1159,22 +1161,30 @@
     "pilot": {
       "treatments": 4,
       "episodes": 12,
-      "env_steps": 105120
+      "env_steps": 105120,
+      "warmup_episodes": 6,
+      "simulated_env_steps": 157680
     },
     "hpo": {
       "treatments": 252,
       "episodes": 2520,
-      "env_steps": 22075200
+      "env_steps": 22075200,
+      "warmup_episodes": 432,
+      "simulated_env_steps": 25859520
     },
     "confirm": {
       "treatments": 144,
       "episodes": 7200,
-      "env_steps": 63072000
+      "env_steps": 63072000,
+      "warmup_episodes": 216,
+      "simulated_env_steps": 64964160
     },
     "sensitivity": {
       "treatments": 72,
       "episodes": 3600,
-      "env_steps": 31536000
+      "env_steps": 31536000,
+      "warmup_episodes": 108,
+      "simulated_env_steps": 32482080
     }
   },
   "hpo_candidates": {
@@ -1480,6 +1490,7 @@
     "MATD3": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
       "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+      "author warm-up of 5 random-action episodes kept (external/off-policy/offpolicy/config.py num_random_episodes 5, owner 2026-11-29): the author's runner simulates 6 of them before training (mpe_runner.py:16, base_runner.py:307), outside the training budget. With MPE's 25-step episodes they are about 150 steps; with 8760-step episodes they are 52560 random steps per attempt, so the pilot simulates 9 episodes instead of 3, HPO 16 instead of 10 and confirm 56 instead of 50. The budget counts them as warmup_episodes and simulated_env_steps; the training budget is the same as the other backends'.",
       "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the 17 Iquitos buildings differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
     ],
     "MAAC": [
@@ -1512,5 +1523,5 @@
   },
   "launch_authorized": {},
   "resume": "disabled; every attempt starts at episode zero",
-  "prepared_at": "2026-11-29T05:47:58.236605+00:00"
+  "prepared_at": "2026-11-29T12:28:59.889010+00:00"
 }

@@ -474,6 +474,14 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     first = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
     assert ' sin actividad ' in first and 'ep 1 hechos, paso 4380/8760, gs 13140, 73 pasos/s' in first
     assert 'fin del episodio en ~1 min' in first
+    # With the frozen stage plan the row draws a bar over the attempt's episodes.
+    (tmp_path / 'stages').mkdir()
+    (tmp_path / 'stages' / 'pilot.json').write_text(json.dumps({'stage': 'pilot', 'treatments': [
+        {'treatment_id': 'pilot/matd3/e1/seed_901', 'episodes': 3, 'episode_time_steps': 8760}]}), encoding='utf-8')
+    namespace['_STEP_SEEN'].clear()
+    bar = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    assert '[##########..........]  50.0 % · episodio 2/3, paso 4380/8760, gs 13140, 73 pasos/s' in bar
+    assert 'fin del episodio en ~1 min, fin del intento en ~3 min' in bar
     beat(13200)
     moving = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
     assert ' entrenando ' in moving and 'gs 13200' in moving and moving.endswith('action_space:')

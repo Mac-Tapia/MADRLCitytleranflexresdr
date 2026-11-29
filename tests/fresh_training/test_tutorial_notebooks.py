@@ -505,7 +505,9 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
 
 def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):
     cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
-    assert re.search(r'^RESTART_CAMPAIGN = True\b', cell, re.MULTILINE)
+    # The v10 pilot has finished attempts that a relaunch reuses, so the cell ships with the restart off.
+    assert re.search(r'^RESTART_CAMPAIGN = False\b', cell, re.MULTILINE)
+    cell = re.sub(r'^RESTART_CAMPAIGN = False\b', 'RESTART_CAMPAIGN = True', cell, count=1, flags=re.MULTILINE)
     cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
     alias, campaign_id = 'iquitos_factura_v9', 'fresh_iquitos_20261128_factura_v9'
     campaigns = tmp_path / 'MyDrive' / 'MADRL_campaigns'

@@ -69,7 +69,12 @@ tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiem
 reales, pero no alcanza el lote de 32 episodios de MASAC; no cuenta como
 confirmación); HPO 252 / 22 075 200 (capacidad nativa sin recortes: 8
 configuraciones efectivas en HAPPO, MATD3 y MAAC, y 4 en MASAC por D-M3-8); confirmación 144 /
-63 072 000; sensibilidad 72 / 31 536 000. Cada etapa entrena por fases
+63 072 000; sensibilidad 72 / 31 536 000. Ese es el presupuesto de entrenamiento,
+igual para los 4 MADRL. MATD3 simula además 6 episodios aleatorios de calentamiento por
+intento antes de entrenar (valor del autor `num_random_episodes` 5, decisión del
+propietario del 2026-11-29); el manifiesto los cuenta en `warmup_episodes` y
+`simulated_env_steps`: piloto 6 / 157 680, HPO 432 / 25 859 520, confirmación 216 /
+64 964 160 y sensibilidad 108 / 32 482 080. Cada etapa entrena por fases
 ({HAPPO, MASAC} y luego {MATD3, MAAC}) con trabajadores limitados por los recursos
 medidos: `prepare` no entrena, pero mide la RAM y la VRAM libres y las CPU para
 imprimir `phase_plan`.

@@ -222,3 +222,21 @@ def test_matd3_per_building_policies_are_declared():
     source = _text(SCRIPTS/'train_citylearn_v3_matd3.py')
     assert 'all_args.share_policy = False' in source
     assert 'share_policy False' in ' '.join(ALGORITHMS['MATD3']['declared_limitations'])
+
+
+def test_matd3_uncounted_warmup_is_the_author_runner():
+    """Owner 2026-11-29: MATD3 keeps the author's num_random_episodes 5. The author runner turns it into 6
+    random-action episodes before training, outside total_env_steps; native.yaml declares and counts them."""
+    runner = _text(EXTERNAL/'off-policy/offpolicy/runner/mlp/mpe_runner.py')
+    base = _text(EXTERNAL/'off-policy/offpolicy/runner/mlp/base_runner.py')
+    assert ('num_warmup_episodes = max((int(self.batch_size//self.episode_length) + 1, '
+            'self.args.num_random_episodes))') in runner
+    assert 'for _ in range(int(num_warmup_episodes // self.num_envs) + 1):' in base
+    assert re.search(r'if training_episode:\s+self\.total_env_steps \+= n_rollout_threads', runner)
+    row = NATIVE['algorithms']['MATD3']
+    episode_length, num_envs = 8760, 1   # iquitos_v6 episode; one parallel environment (declared)
+    requested = max(row['fixed']['batch_size']//episode_length + 1, row['fixed']['num_random_episodes'])
+    assert row['uncounted_warmup_episodes'] == int(requested//num_envs) + 1 == 6
+    assert any('author warm-up' in text for text in row['declared_limitations'])
+    for name in ('HAPPO', 'MASAC', 'MAAC'):
+        assert 'uncounted_warmup_episodes' not in NATIVE['algorithms'][name]

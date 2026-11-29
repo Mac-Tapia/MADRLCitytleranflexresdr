@@ -38,7 +38,7 @@ CAMPAIGN_KEYS = {'schema_version', 'campaign_id', 'storage_alias', 'dataset_root
 STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual'}
 SUPERVISION_KEYS = {'max_constraint_dominance_ratio'}
 ALGORITHM_KEYS = {'mapping', 'fixed_flags', 'fixed', 'native_clamps', 'declared_limitations', 'optimizer_owners',
-                  'hyperparameter_grid_override',
+                  'hyperparameter_grid_override', 'uncounted_warmup_episodes',
                   'runtime_requirements', 'phase_buffer'}
 OWNER_KEYS = {'per_agent', 'shared'}
 CLAMP_KEYS = {'max', 'when_episode_time_steps_at_least'}
@@ -78,6 +78,9 @@ def load_algorithm_config(path: Path) -> Mapping[str, object]:
         for hyper, values in override.items():
             if not values or set(values) - set(payload['hyperparameter_grid'][hyper]):
                 raise ValueError(f'{name}.hyperparameter_grid_override.{hyper} must be a non-empty subset of the grid')
+        warmup = row.get('uncounted_warmup_episodes', 0)
+        if type(warmup) is not int or warmup < 0:
+            raise ValueError(f'{name}.uncounted_warmup_episodes must be a non-negative integer')
         clamps = row.get('native_clamps') or {}
         _strict(clamps, HYPERPARAMETERS, f'{name}.native_clamps')
         for hyper, clamp in clamps.items():
@@ -217,12 +220,24 @@ class CampaignDag:
     candidates_by_algorithm: Dict[str, Dict[str, Mapping[str, float]]] = field(default_factory=dict)
 
     def budget(self) -> Dict[str, Dict[str, int]]:
+        """Treatments, training episodes and steps per stage, plus the uncounted warm-up episodes.
+
+        ``episodes`` and ``env_steps`` are the training budget every backend is held to. A backend whose
+        author runner fills its replay with random-action episodes before training (MATD3,
+        ``uncounted_warmup_episodes`` of native.yaml) simulates them on top; ``simulated_env_steps`` is the
+        whole simulation the stage costs (owner 2026-11-29: keep the author's 5, declare it and count it).
+        """
+        algorithms = self.config['_algorithm_config']['algorithms'] if '_algorithm_config' in self.config else {}
         out: Dict[str, Dict[str, int]] = {}
         for t in self.treatments:
-            row = out.setdefault(t.stage, {'treatments': 0, 'episodes': 0, 'env_steps': 0})
+            row = out.setdefault(t.stage, {'treatments': 0, 'episodes': 0, 'env_steps': 0,
+                                           'warmup_episodes': 0, 'simulated_env_steps': 0})
+            warmup = int((algorithms.get(t.algorithm) or {}).get('uncounted_warmup_episodes', 0))
             row['treatments'] += 1
             row['episodes'] += t.episodes
             row['env_steps'] += t.env_steps
+            row['warmup_episodes'] += warmup
+            row['simulated_env_steps'] += t.env_steps + warmup*t.episode_time_steps
         return out
 
 

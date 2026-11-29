@@ -98,11 +98,18 @@ algorithms:
                   num_random_episodes: --num-random-episodes}
     fixed: {batch_size: 256, buffer_size: 744600, action_grid_levels: 5, train_interval: 100,
             max_grad_norm: 10.0, num_random_episodes: 5}
+    # Author warm-up (owner 2026-11-29: keep the author's 5, declare and count it): MPERunner.__init__ fills the
+    # replay with max(batch_size // episode_length + 1, num_random_episodes) = 5 random-action episodes and
+    # MlpRunner.warmup runs int(5 // n_rollout_threads) + 1 = 6 of them (external/off-policy mpe_runner.py:16,
+    # base_runner.py:307). They are not training steps (total_env_steps grows only in training episodes) and
+    # the budget adds them as simulated steps; bound by tests/fresh_training/test_author_capacity.py.
+    uncounted_warmup_episodes: 6
     optimizer_owners: {per_agent: ['policy_{i}/actor', 'policy_{i}/critic'], shared: []}
     runtime_requirements: {min_ram_gib: 40, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
+      - "author warm-up of 5 random-action episodes kept (external/off-policy/offpolicy/config.py num_random_episodes 5, owner 2026-11-29): the author's runner simulates 6 of them before training (mpe_runner.py:16, base_runner.py:307), outside the training budget. With MPE's 25-step episodes they are about 150 steps; with 8760-step episodes they are 52560 random steps per attempt, so the pilot simulates 9 episodes instead of 3, HPO 16 instead of 10 and confirm 56 instead of 50. The budget counts them as warmup_episodes and simulated_env_steps; the training budget is the same as the other backends'."
       - "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the 17 Iquitos buildings differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
   MAAC:
     mapping: {learning_rate: [--pi-lr, --q-lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}

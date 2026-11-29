@@ -27,15 +27,21 @@ def test_144_unique_confirmatory_treatments(dag):
     assert len(confirm) == 144 and len({t.treatment_id for t in confirm}) == 144
     assert {t.seed for t in confirm} == set(range(1001, 1013))
     budget = dag.budget()
-    assert budget['confirm'] == {'treatments': 144, 'episodes': 7200, 'env_steps': 63_072_000}
+    # MATD3's author warm-up (6 random episodes per attempt, native.yaml uncounted_warmup_episodes) is simulated on top
+    # of the training budget, which stays equal for the 4 backends (owner 2026-11-29).
+    assert budget['confirm'] == {'treatments': 144, 'episodes': 7200, 'env_steps': 63_072_000,
+                                 'warmup_episodes': 36*6, 'simulated_env_steps': 63_072_000 + 36*6*8760}
     # No native clamp (owner 2026-11-01): 8 distinct configurations for HAPPO, MATD3 and MAAC; MASAC searches
     # only rnn_hidden_dim 128 on iquitos_v6 (D-M3-8), 4 configurations: 36 HPO treatments fewer.
-    assert budget['hpo'] == {'treatments': 252, 'episodes': 2520, 'env_steps': 22_075_200}
-    assert budget['sensitivity'] == {'treatments': 72, 'episodes': 3600, 'env_steps': 31_536_000}
+    assert budget['hpo'] == {'treatments': 252, 'episodes': 2520, 'env_steps': 22_075_200,
+                             'warmup_episodes': 72*6, 'simulated_env_steps': 22_075_200 + 72*6*8760}
+    assert budget['sensitivity'] == {'treatments': 72, 'episodes': 3600, 'env_steps': 31_536_000,
+                                     'warmup_episodes': 18*6, 'simulated_env_steps': 31_536_000 + 18*6*8760}
     assert sum(budget[s]['env_steps'] for s in ('hpo', 'confirm', 'sensitivity')) == 116_683_200
     # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per algorithm so it
     # measures real RAM/VRAM and wall time; 4 treatments x 3 x 8760 = 105 120 steps.
-    assert budget['pilot'] == {'treatments': 4, 'episodes': 12, 'env_steps': 105_120}
+    assert budget['pilot'] == {'treatments': 4, 'episodes': 12, 'env_steps': 105_120,
+                               'warmup_episodes': 6, 'simulated_env_steps': 105_120 + 6*8760}
     pilot = [t for t in dag.treatments if t.stage == 'pilot']
     assert {t.seed for t in pilot} == {901} and {t.scenario for t in pilot} == {'E1'}
 

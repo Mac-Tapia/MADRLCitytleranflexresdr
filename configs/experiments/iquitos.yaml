@@ -3,6 +3,10 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v13 (propietario, 2026-11-29): MATD3 conserva el calentamiento de su autor (num_random_episodes 5,
+# 6 episodios aleatorios por intento fuera del presupuesto de entrenamiento); queda declarado en
+# configs/algorithms/native.yaml y el presupuesto lo cuenta (warmup_episodes, simulated_env_steps).
+# factura_v12 no lo declaraba ni lo contaba y nunca se lanzó.
 # factura_v12 (propietario, 2026-11-29): HAPPO mantiene la razón conjunta de sus autores (prod) solo sobre
 # los equipos reales: las salidas de relleno D03 quedan fuera (external/HARL happo.py log_ratio). Con prod
 # sobre las 44 salidas, 7 de 17 actores dejaban de aprender; factura_v11 nunca se lanzó.
@@ -12,8 +16,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261129_factura_v12
-storage_alias: iquitos_factura_v12
+campaign_id: fresh_iquitos_20261129_factura_v13
+storage_alias: iquitos_factura_v13
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml

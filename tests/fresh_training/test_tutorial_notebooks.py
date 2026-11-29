@@ -457,6 +457,30 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert 'HAPPO' in rows[0] and ' terminado ' in rows[0] and 'episode 3/3' in rows[0]
     assert 'MASAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
     assert rows[2].lstrip().startswith('MATD3') and ' sin actividad ' in rows[2] and 'hace 30.0 min' in rows[2]
+    # MATD3 writes its steps only to live_progress.json: an advancing global_step is activity even with a
+    # silent child.log, and a frozen one is not, however recently the heartbeat rewrote the file.
+    live = stopped / 'outputs' / 'live_progress.json'
+    live.parent.mkdir()
+
+    def beat(step):
+        live.write_text(json.dumps({'global_step': step, 'episode_step': 4380, 'episode_time_steps': 8760,
+                                    'completed_episode_count': 1, 'fps': 73.0,
+                                    'live_status': 'matd3_backend_training'}), encoding='utf-8')
+        os.utime(live, (old, old))
+    beat(13140)
+    namespace['_STEP_SEEN'].clear()
+    first = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    assert ' sin actividad ' in first and 'ep 1 hechos, paso 4380/8760, gs 13140, 73 pasos/s' in first
+    assert 'fin del episodio en ~1 min' in first
+    beat(13200)
+    moving = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    assert ' entrenando ' in moving and 'gs 13200' in moving and moving.endswith('action_space:')
+    os.utime(live, None)   # heartbeat only: same step, fresh file
+    namespace['_STEP_SEEN'][stopped] = (13200, old)
+    frozen = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    assert ' sin actividad ' in frozen
+    live.unlink()
+    namespace['_STEP_SEEN'].clear()
     # The first report is printed at once, not after the interval.
     import time
     stop = namespace['start_progress_monitor'](tmp_path, 'pilot', 3600)

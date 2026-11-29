@@ -100,11 +100,14 @@ def test_the_tuned_matd3_reservation_covers_the_active_dataset(matd3_dims):
 
 
 INTERFACE_KEYS = {'discrete_action_mode', 'action_grid_levels'}   # D-M3-9/D-M3-10: the action grid, not capacity
+# Author update rules (owner 2026-11-29), bound to external/ by test_author_capacity.py; not capacity either.
+UPDATE_RULE_KEYS = {'action_aggregation', 'max_grad_norm', 'grad_norm_clip', 'train_interval', 'num_random_episodes',
+                    'reward_scale', 'norm_rews'}
 
 
 def test_native_capacity_is_unchanged():
     algorithms = NATIVE['algorithms']
-    capacity = {name: {k: v for k, v in row['fixed'].items() if k not in INTERFACE_KEYS}
+    capacity = {name: {k: v for k, v in row['fixed'].items() if k not in INTERFACE_KEYS | UPDATE_RULE_KEYS}
                 for name, row in algorithms.items()}
     assert capacity['MASAC'] == {'buffer_size': 50, 'critic_batch_size': 32, 'critic_train_steps': 1}
     assert capacity['MATD3']['buffer_size'] == 744600

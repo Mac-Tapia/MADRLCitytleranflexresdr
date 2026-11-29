@@ -28,8 +28,11 @@ algorithms:
   HAPPO:
     mapping: {learning_rate: [--actor-lr, --critic-lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
     # SPEC-015 D-M3-7/D-M3-10: the continuous output is rounded to the common grid of 5 levels per equipment.
-    fixed_flags: {action_grid_levels: --action-grid-levels}
-    fixed: {action_grid_levels: 5}
+    # Author update rule of external/HARL happo.yaml (owner 2026-11-29): joint PPO ratio
+    # (action_aggregation prod) and gradient clip 10; bound by tests/fresh_training/test_author_capacity.py.
+    fixed_flags: {action_grid_levels: --action-grid-levels, action_aggregation: --action-aggregation,
+                  max_grad_norm: --max-grad-norm}
+    fixed: {action_grid_levels: 5, action_aggregation: prod, max_grad_norm: 10.0}
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
     # On-policy rollout of one 8760-step episode: ~1.2 GiB float32 (obs + state).
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5, one
@@ -49,9 +52,12 @@ algorithms:
     # keeps min(50, run episodes), a lossless bound. qmix/hyper widths follow the
     # author ratio to the grid rnn_hidden_dim (qmix = rnn/2, hyper = rnn).
     # D-M3-9/D-M3-10: one categorical of 5 levels per equipment (multi-discrete head, padded branches masked).
+    # Author gradient clip of external/MARL/src/common/arguments.py (grad_norm_clip 10, owner 2026-11-29).
     fixed_flags: {buffer_size: --buffer-size, critic_batch_size: --critic-batch-size,
-                  critic_train_steps: --critic-train-steps, discrete_action_mode: --discrete-action-mode}
-    fixed: {buffer_size: 50, critic_batch_size: 32, critic_train_steps: 1, discrete_action_mode: grid}
+                  critic_train_steps: --critic-train-steps, discrete_action_mode: --discrete-action-mode,
+                  grad_norm_clip: --grad-norm-clip}
+    fixed: {buffer_size: 50, critic_batch_size: 32, critic_train_steps: 1, discrete_action_mode: grid,
+            grad_norm_clip: 10.0}
     optimizer_owners: {per_agent: [], shared: [masac_policy, masac_critic_q1, masac_critic_q2, masac_alpha]}
     # SPEC-015: requirement = max(floor, ceil(1.10 x estimate)) on the ACTIVE dataset, bound by
     # tests/fresh_training/test_runtime_requirements.py. iquitos_v6_trial13 with the common grid of 5 levels per
@@ -82,13 +88,21 @@ algorithms:
     # which tests/fresh_training/test_runtime_requirements.py checks. The entrypoint sets
     # MATD3_MAX_REPLAY_RAM_GIB to the measured available RAM, so the launcher refuses
     # instead of shrinking.
-    fixed_flags: {batch_size: --batch-size, buffer_size: --buffer-size, action_grid_levels: --action-grid-levels}
-    fixed: {batch_size: 256, buffer_size: 744600, action_grid_levels: 5}
+    # Author update schedule of external/off-policy/offpolicy/config.py (owner 2026-11-29): one
+    # actor/critic update every 100 environment steps, gradient clip 10 and 5 random warm-up
+    # episodes. Before, the launcher updated every step with clip 1 and 1 warm-up episode
+    # (100 times the author's updates), never passed by the plan.
+    fixed_flags: {batch_size: --batch-size, buffer_size: --buffer-size, action_grid_levels: --action-grid-levels,
+                  train_interval: --train-interval, max_grad_norm: --max-grad-norm,
+                  num_random_episodes: --num-random-episodes}
+    fixed: {batch_size: 256, buffer_size: 744600, action_grid_levels: 5, train_interval: 100,
+            max_grad_norm: 10.0, num_random_episodes: 5}
     optimizer_owners: {per_agent: ['policy_{i}/actor', 'policy_{i}/critic'], shared: []}
     runtime_requirements: {min_ram_gib: 40, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
+      - "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the 17 Iquitos buildings differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
   MAAC:
     mapping: {learning_rate: [--pi-lr, --q-lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
     # Author schema of external/MAAC/main.py (owner 2026-11-06, SPEC-015 D-M3-5): buffer_length
@@ -96,11 +110,14 @@ algorithms:
     # min(1e6, run_steps + one episode), a lossless bound: 50 x 8760 + 8760 = 446760 holds the
     # whole run. Before 2026-11-06 it was 43800 transitions, batch 256 and 1 update per step.
     # D-M3-9/D-M3-10: one categorical of 5 levels per real equipment (MultiDiscrete action space).
+    # Author reward handling of external/MAAC (owner 2026-11-29): reward_scale 100 (main.py; entropy
+    # weight 1/100) and sampled rewards standardized (utils/buffer.py sample norm_rews=True).
     fixed_flags: {batch_size: --batch-size, buffer_length: --buffer-length,
                   steps_per_update: --steps-per-update, num_updates: --num-updates,
-                  discrete_action_mode: --discrete-action-mode}
+                  discrete_action_mode: --discrete-action-mode, reward_scale: --reward-scale,
+                  norm_rews: --norm-rews}
     fixed: {batch_size: 1024, buffer_length: 1000000, steps_per_update: 100, num_updates: 4,
-            discrete_action_mode: grid}
+            discrete_action_mode: grid, reward_scale: 100.0, norm_rews: 'true'}
     optimizer_owners: {per_agent: ['maac_agent{i}_policy'], shared: [maac_critic]}
     # Replay float32 upper bound on the active dataset, bound by
     # tests/fresh_training/test_author_capacity.py: 17 x 446760 x (2 x obs + actions + 1) x 4 B

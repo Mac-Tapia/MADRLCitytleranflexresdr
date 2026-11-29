@@ -84,7 +84,7 @@ def test_every_grid_width_is_at_least_the_authors(author):
 
 def test_happo_keeps_the_author_update(author):
     source = _text(SCRIPTS/'train_citylearn_v3_happo.py')
-    assert ALGORITHMS['HAPPO']['fixed'] == {'action_grid_levels': 5}      # D-M3-10: interface, not capacity
+    assert ALGORITHMS['HAPPO']['fixed']['action_grid_levels'] == 5      # D-M3-10: interface, not capacity
     assert _argparse_default(source, '--ppo-epoch') == author['HAPPO']['ppo_epoch']
     assert _argparse_default(source, '--critic-epoch') == author['HAPPO']['critic_epoch']
     # Automatic minibatches are ceil(n_rollout_threads / 8): one copy gives the author's single minibatch.
@@ -150,3 +150,75 @@ def test_maac_replay_on_the_active_dataset_fits_its_reservation():
     replay_gib = steps*sum((2*o + a + 1)*4 + 1 for o, a in zip(obs, actions))/2**30
     reservation = ALGORITHMS['MAAC']['runtime_requirements']['min_ram_gib']
     assert reservation >= requirement_from_estimate(replay_gib, RAM_FLOOR_GIB), replay_gib
+
+
+def _yaml_value(source, key):
+    match = re.search(r'^\s+' + re.escape(key) + r':\s*([^\s#]+)', source, re.M)
+    assert match, key
+    return yaml.safe_load(match.group(1))
+
+
+def _number_assignment(source, name):
+    match = re.search(r'args\.' + re.escape(name) + r'\s*=\s*([0-9.]+(?:e-?[0-9]+)?)', source)
+    assert match, name
+    return float(match.group(1))
+
+
+def _author_update_rules():
+    """Update rules the authors set outside the capacity above, read from their code (owner 2026-11-29)."""
+    happo = _text(EXTERNAL/'HARL/harl/configs/algos_cfgs/happo.yaml')
+    marl = _text(EXTERNAL/'MARL/src/common/arguments.py')
+    offpolicy = _text(EXTERNAL/'off-policy/offpolicy/config.py')
+    maac = _text(EXTERNAL/'MAAC/main.py')
+    buffer = _text(EXTERNAL/'MAAC/utils/buffer.py')
+    norm = re.search(r'def sample\(self, N, to_gpu=False, norm_rews=(True|False)\)', buffer)
+    assert norm and not re.search(r'\.sample\([^)]*norm_rews', maac), 'author MAAC samples with the default'
+    return {
+        'HAPPO': {'fixed': {'action_aggregation': _yaml_value(happo, 'action_aggregation'),
+                            'max_grad_norm': _yaml_value(happo, 'max_grad_norm')},
+                  'defaults': {'--actor-lr': _yaml_value(happo, 'lr'), '--critic-lr': _yaml_value(happo, 'critic_lr')}},
+        'MASAC': {'fixed': {'grad_norm_clip': _number_assignment(marl, 'grad_norm_clip')},
+                  'defaults': {'--actor-lr': _number_assignment(marl, 'actor_lr'),
+                               '--critic-lr': _argparse_default(marl, '--critic_lr')}},
+        'MATD3': {'fixed': {'train_interval': _argparse_default(offpolicy, '--train_interval'),
+                            'max_grad_norm': _argparse_default(offpolicy, '--max_grad_norm'),
+                            'num_random_episodes': _argparse_default(offpolicy, '--num_random_episodes')},
+                  'defaults': {'--lr': _argparse_default(offpolicy, '--lr')}},
+        'MAAC': {'fixed': {'reward_scale': _argparse_default(maac, '--reward_scale'),
+                           'norm_rews': norm.group(1).lower()},
+                 'defaults': {'--pi-lr': _argparse_default(maac, '--pi_lr'), '--q-lr': _argparse_default(maac, '--q_lr')}},
+    }
+
+
+LAUNCHERS = {'HAPPO': 'happo', 'MASAC': 'masac', 'MATD3': 'matd3', 'MAAC': 'maac'}
+
+
+@pytest.mark.parametrize('name', sorted(LAUNCHERS))
+def test_update_rules_are_the_authors_and_passed_by_the_plan(name):
+    """A launcher default the plan never passes silently changes the algorithm (MATD3 updated every step,
+    100 times the author's schedule): every author update rule is a fixed flag of native.yaml."""
+    expected = _author_update_rules()[name]
+    row = ALGORITHMS[name]
+    for key, value in expected['fixed'].items():
+        assert key in row['fixed_flags'], key
+        assert str(row['fixed'][key]).lower() == str(value).lower(), (key, row['fixed'][key], value)
+    source = _text(SCRIPTS/f'train_citylearn_v3_{LAUNCHERS[name]}.py')
+    for key, value in expected['fixed'].items():
+        flag = row['fixed_flags'][key]
+        if flag == '--norm-rews':
+            assert re.search(r'"--norm-rews", default=True', source)
+        elif flag == '--action-aggregation':
+            assert re.search(r'"--action-aggregation", default="' + value + '"', source)
+        else:
+            assert float(_argparse_default(source, flag)) == float(value), flag
+    # Learning rates are grid values in HPO; outside it (pilot) the launcher default must be the author's.
+    for flag, value in expected['defaults'].items():
+        assert float(_argparse_default(source, flag)) == float(value), flag
+
+
+def test_matd3_per_building_policies_are_declared():
+    offpolicy = _text(EXTERNAL/'off-policy/offpolicy/config.py')
+    assert re.search(r"'--share_policy', action='store_false',\s*default=True", offpolicy)
+    source = _text(SCRIPTS/'train_citylearn_v3_matd3.py')
+    assert 'all_args.share_policy = False' in source
+    assert 'share_policy False' in ' '.join(ALGORITHMS['MATD3']['declared_limitations'])

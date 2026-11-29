@@ -3,11 +3,14 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
-# factura_v10 (propietario, 2026-11-28): misma configuración que factura_v9, preparada de nuevo porque
-# uc3m escribe con LF los archivos con hash (916bacdd) y cambió la identidad de fuentes; factura_v9 nunca
-# terminó un intento (sus arranques del piloto se interrumpieron).
-campaign_id: fresh_iquitos_20261128_factura_v10
-storage_alias: iquitos_factura_v10
+# factura_v11 (propietario, 2026-11-29): los 4 MADRL usan las reglas de actualización de sus autores
+# (configs/algorithms/native.yaml, tests/fresh_training/test_author_capacity.py). En factura_v10 los
+# lanzadores usaban valores por defecto propios que el plan no pasaba: MATD3 actualizaba en cada paso
+# (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
+# acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
+# normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
+campaign_id: fresh_iquitos_20261129_factura_v11
+storage_alias: iquitos_factura_v11
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml

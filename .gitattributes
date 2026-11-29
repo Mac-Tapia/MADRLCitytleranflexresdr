@@ -19,6 +19,8 @@ tools/skills/task-coordination-strategies/** text=auto eol=lf
 
 # Native smoke manifests contain byte hashes; preserve their original bytes.
 outputs/modular_smoke/** -text
+# Campaign manifests record the byte hash of their stage files: Git must not turn LF into CRLF.
+outputs/campaigns/** -text
 
 # Git LFS for future large binary artifacts
 *.pt filter=lfs diff=lfs merge=lfs -text

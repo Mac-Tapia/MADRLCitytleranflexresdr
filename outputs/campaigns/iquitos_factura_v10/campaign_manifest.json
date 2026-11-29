@@ -1,31 +1,31 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261128_factura_v9",
-  "storage_alias": "iquitos_factura_v9",
+  "campaign_id": "fresh_iquitos_20261128_factura_v10",
+  "storage_alias": "iquitos_factura_v10",
   "status": "planned",
-  "spec_hash": "d8e515adbdc052112dcc5faf4cb03154c81f1ecc49033bdc880c5bc459204a75",
+  "spec_hash": "781906eb6ff4368497b8a451c8d822765d1120176cc12d048d8cc1532d8bed7b",
   "identity": {
-    "config_sha256": "ab41026d528984dc6e85001135f4e89fe0254a8798afc324f615f33214eb4dad",
+    "config_sha256": "e4bffe66f47b5a587ce3d36b434a448061c4ee1e3b06c0048c2297251605c3a1",
     "algorithm_config_sha256": "e37b58adc6ceba8c147dfa385f18690a95f23cc655618844a98da13254b0ec33",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "63e52f11393601bdc7bab22494a98bd1605490c8c2832d4049f78e77e61e1cfd",
-    "input_manifest_sha256": "29d569f3f7956b7fcaaacdd8284154f85257b6c6b8876212aa3aba93cee95a4b",
+    "source_sha256": "41aa5dff2575a165cb390ff59d8989262b57819f5e0b05ee7c2513fd60fd90bb",
+    "input_manifest_sha256": "ee766b4833a33b933e1957e051ff07982e0b26c76c26593c46494dba0f6ab685",
     "algorithm_contract_sha256": "080f834f4ea4c74b435d90b655e9c4354cd095e94a08e5a681e9246b088c4e86",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "9b10130ec2af1ea108f9321f74ffba7cf2e6dd79",
-    "test_source_sha256": "ab67b5cbb91c3d39dceb2c3931e69a4e0a5dc46be0890e21905ecdc37b2ae618",
-    "stage_plan_sha256": "18ff9474cc249bff0ba199fed7607700cb1ed930c68eb67c7d5a0f864e805934",
+    "source_git_head": "4088e4d4adb2fa08b2373a3fb2d847bc22332e0f",
+    "test_source_sha256": "e880f979bcbd17f629485c09ff647c2dd5c4ca21e597e9c77ebe981f623966e1",
+    "stage_plan_sha256": "7bebf316b3caf6fd3b0071de3c0ee076eca45146b3d5e47a2af8bb52c3479c51",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
   "inputs": {
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "ab41026d528984dc6e85001135f4e89fe0254a8798afc324f615f33214eb4dad"
+      "sha256": "e4bffe66f47b5a587ce3d36b434a448061c4ee1e3b06c0048c2297251605c3a1"
     },
     "algorithm_config": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "63e52f11393601bdc7bab22494a98bd1605490c8c2832d4049f78e77e61e1cfd"
+      "sha256": "41aa5dff2575a165cb390ff59d8989262b57819f5e0b05ee7c2513fd60fd90bb"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -1471,26 +1471,26 @@
   "stages": {
     "pilot": {
       "path": "stages/pilot.json",
-      "sha256": "4899b9ca445fccdc8a03fea99a5b4350f73a34817dacd665b16dbd8e5d32d9dc",
+      "sha256": "d335120e110e8d825c2a87c8199a6d6259c7be59411e50ade6ed37ed78237239",
       "treatments": 4
     },
     "hpo": {
       "path": "stages/hpo.json",
-      "sha256": "e993b42eefbfe92e5d2ff18ed99289f3dd35e83debb8a43ca61f89ac4bf19dfe",
+      "sha256": "f2ad1a7201e8481cdc54c5524ee4da291ee216685a93ee0ef8005a0b79a38c30",
       "treatments": 252
     },
     "confirm": {
       "path": "stages/confirm.json",
-      "sha256": "234017dfc8a6a885f0b13f2089f4a0f5578da4be4726bc220bca66af8b8bcdb3",
+      "sha256": "c76cc8ec93b51665ea0269721fffe7be0a5e90a9b7a77a3a200d115101ea90fa",
       "treatments": 144
     },
     "sensitivity": {
       "path": "stages/sensitivity.json",
-      "sha256": "5cacd1bea9b6c296635c887244974e2cfa6cd56c392033dc34019b3a71d56176",
+      "sha256": "6119f9e07c8cb2b08955a0dad5e80ebfc1bb54d9f4488503dd8ac9260555f480",
       "treatments": 72
     }
   },
   "launch_authorized": {},
   "resume": "disabled; every attempt starts at episode zero",
-  "prepared_at": "2026-11-28T15:31:18.671758+00:00"
+  "prepared_at": "2026-11-29T00:53:09.165420+00:00"
 }

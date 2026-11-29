@@ -441,10 +441,20 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     other.mkdir(parents=True)
     (other / 'attempt.json').write_text('{}', encoding='utf-8')
     (other / 'resolved_treatment.json').write_text(json.dumps({'algorithm': 'MAAC', 'stage': 'hpo'}), encoding='utf-8')
+    # An attempt stopped before a relaunch: no resolved_treatment.json, child.log silent for 30 min.
+    import os
+    import time
+    stopped = tmp_path / 'pilot' / 'matd3' / 'e1' / 'seed_901' / 'try_01'
+    stopped.mkdir(parents=True)
+    (stopped / 'attempt.json').write_text('{}', encoding='utf-8')
+    (stopped / 'child.log').write_text('action_space:\n', encoding='utf-8')
+    old = time.time() - 30 * 60
+    os.utime(stopped / 'child.log', (old, old))
     rows = namespace['stage_progress_lines'](tmp_path, 'pilot')
-    assert len(rows) == 2
-    assert 'HAPPO' in rows[0] and 'terminado' in rows[0] and 'episode 3/3' in rows[0]
-    assert 'MASAC' in rows[1] and 'entrenando' in rows[1] and rows[1].endswith('episode 1/3')
+    assert len(rows) == 3
+    assert 'HAPPO' in rows[0] and ' terminado ' in rows[0] and 'episode 3/3' in rows[0]
+    assert 'MASAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
+    assert rows[2].lstrip().startswith('MATD3') and ' sin actividad ' in rows[2] and 'hace 30.0 min' in rows[2]
     # The first report is printed at once, not after the interval.
     import time
     stop = namespace['start_progress_monitor'](tmp_path, 'pilot', 3600)
@@ -454,7 +464,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         time.sleep(0.05)
         out += capsys.readouterr().out
     stop.set()
-    assert '[avance' in out and '1 terminados, 1 entrenando' in out
+    assert '[avance' in out and '1 terminados, 1 entrenando, 1 sin actividad' in out
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():

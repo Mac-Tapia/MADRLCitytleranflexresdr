@@ -330,6 +330,8 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     # Owner request 2026-11-28: the cell cleans Drive without edits; it keeps the current campaign.
     assert re.search(r'^CLEAN_DRIVE = True\b', cell, re.MULTILINE)
     cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
+    # The restart of the current campaign is tested apart; here its results must stay.
+    cell = re.sub(r'^RESTART_CAMPAIGN = True\b', 'RESTART_CAMPAIGN = False', cell, count=1, flags=re.MULTILINE)
     exec(cell, {'IN_COLAB': False})
     assert 'no hay Drive que limpiar' in capsys.readouterr().out
 
@@ -465,6 +467,36 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         out += capsys.readouterr().out
     stop.set()
     assert '[avance' in out and '1 terminados, 1 entrenando, 1 sin actividad' in out
+
+
+def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):
+    cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
+    assert re.search(r'^RESTART_CAMPAIGN = True\b', cell, re.MULTILINE)
+    cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
+    alias, campaign_id = 'iquitos_factura_v9', 'fresh_iquitos_20261128_factura_v9'
+    campaigns = tmp_path / 'MyDrive' / 'MADRL_campaigns'
+    project = tmp_path / 'project'
+    drive_campaign = campaigns / alias / campaign_id
+    local_campaign = project / 'outputs' / 'campaigns' / alias
+    for root in (drive_campaign / 'outputs', local_campaign):
+        attempt = root / 'pilot' / 'happo' / 'e1' / 'seed_901' / 'try_01'
+        attempt.mkdir(parents=True)
+        (attempt / 'attempt.json').write_text('{}', encoding='utf-8')
+        (attempt / 'child.log').write_text('action_space:', encoding='utf-8')
+    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
+    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'PROJECT_DIR': str(project),
+             'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}}
+    exec(cell, state)
+    assert 'Arranques anteriores de esta campaña borrados' in capsys.readouterr().out
+    assert not drive_campaign.exists() and not local_campaign.exists()
+    # Once an attempt finished, a restart removes nothing.
+    finished = drive_campaign / 'outputs' / 'pilot' / 'happo' / 'e1' / 'seed_901' / 'try_02'
+    finished.mkdir(parents=True)
+    (finished / 'completion.json').write_text('{}', encoding='utf-8')
+    (local_campaign / 'pilot').mkdir(parents=True)
+    exec(cell, state)
+    assert 'No se reinicia la campaña: hay 1 intentos terminados' in capsys.readouterr().out
+    assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():

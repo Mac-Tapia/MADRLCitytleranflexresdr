@@ -72,12 +72,13 @@ def test_gym_stays_out_of_the_lock_so_it_cannot_pin_a_version_the_project_does_n
 def test_launch_tutorial_can_prepare_a_colab_runtime_with_insufficient_vram(capsys):
     tutorial = json.loads(builder.TUTORIAL.read_text(encoding='utf-8'))
     source = next(_source(cell) for cell in tutorial['cells'] if _source(cell).startswith('# 1.1 '))
-    namespace = {'IN_COLAB': True, 'RAM_FREE_GIB': 80.56, 'VRAM_FREE_GIB': 39.49}
+    # factura_v16: MASAC's reference is 11 GiB of VRAM (D-M3-11); below it the cell warns and still prepares.
+    namespace = {'IN_COLAB': True, 'RAM_FREE_GIB': 80.56, 'VRAM_FREE_GIB': 9.49}
 
     exec(compile(source, 'tutorial-1.1', 'exec'), namespace)
 
     assert namespace['COLAB_READY'] is True
-    assert '39.49' in capsys.readouterr().out
+    assert '9.49' in capsys.readouterr().out
 
 
 def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp_path):

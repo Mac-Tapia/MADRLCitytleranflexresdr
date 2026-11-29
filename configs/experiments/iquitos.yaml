@@ -3,6 +3,11 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v16 (propietario, 2026-11-29): MASAC entrena con ventanas de sus episodios (replay de secuencias de R2D2,
+# SPEC-015 D-M3-11), porque sobre episodios completos de 8760 pasos su actualización necesitaba ~80 GiB de VRAM en la
+# HPO y ~258 GiB en la confirmación (medido); con ventanas necesita 8-11 GiB y vuelve a buscar en la rejilla completa.
+# La HPO se hace por successive halving (hpo_screen y la promoción de hpo, D-M3-12) y cada intento reserva lo que su
+# corrida necesita, con el contexto CUDA de cada proceso (D-M3-13). factura_v15 se detuvo a los 30 minutos del piloto.
 # factura_v15 (propietario, 2026-11-29): corrige el reparto de VRAM del pool de la v14 (auditoría F1). El pool
 # retiene el techo concedido a cada intento, la fracción de CUDA se calcula sobre la VRAM total del dispositivo
 # y, en el pool, el hijo comprueba sus requisitos contra su techo y no contra la memoria libre del instante.
@@ -24,8 +29,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261129_factura_v15
-storage_alias: iquitos_factura_v15
+campaign_id: fresh_iquitos_20261129_factura_v16
+storage_alias: iquitos_factura_v16
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
@@ -49,11 +54,21 @@ stages:
     episode_time_steps: 8760
     seeds: [901]
     scenarios: [E1]
+  # SPEC-015 D-M3-12, factura_v16 (owner 2026-11-29): successive halving with one rung (Jamieson and Talwalkar 2016; Li et al.
+  # 2018, Hyperband; Li et al. 2020, ASHA). hpo_screen trains every grid candidate 3 episodes; on validation_2024
+  # the selection score ranks them and the best ceil(n/3) of each algorithm train the full hpo stage (10
+  # episodes, from zero), where the configuration is selected as before (uc3m/application/training/fresh_tuning.py).
+  hpo_screen:
+    episodes: 3
+    episode_time_steps: 8760
+    seeds: development
+    grid: true
   hpo:
     episodes: 10
     episode_time_steps: 8760
     seeds: development
     grid: true
+    promotion: {from: hpo_screen, eta: 3}
   confirm:
     episodes: 50
     episode_time_steps: 8760

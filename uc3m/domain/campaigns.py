@@ -18,7 +18,10 @@ from typing import Dict, Mapping, Optional, Tuple
 SCHEMA_VERSION = 1
 ALGORITHMS = ("HAPPO", "MASAC", "MATD3", "MAAC")
 SCENARIOS = ("E1", "E2", "E3")
-STAGES = ("pilot", "hpo", "confirm", "sensitivity")
+# factura_v16 (owner 2026-11-29): the HPO runs by successive halving; hpo_screen trains every grid candidate on
+# the short horizon and hpo trains the promoted ones on the full one (uc3m/application/training/fresh_tuning.py).
+STAGES = ("pilot", "hpo_screen", "hpo", "confirm", "sensitivity")
+GRID_STAGES = ("hpo_screen", "hpo")
 CAMPAIGN_ID = re.compile(r"^[a-z][a-z0-9_]*_v[0-9]+$")
 ATTEMPT_ID = re.compile(r"^a[0-9]{3}$")
 HEX_SHA256 = re.compile(r"^[0-9a-f]{64}$")

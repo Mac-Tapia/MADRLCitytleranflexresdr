@@ -1,6 +1,7 @@
 """Post-training pipeline of a fresh campaign: status, freeze, evaluate, analyze, deliver.
 
     python -m uc3m.application.pipeline status   --manifest outputs/campaigns/<alias>/campaign_manifest.json
+    python -m uc3m.application.pipeline promote  --manifest ... --config configs/experiments/iquitos.yaml --workers 4
     python -m uc3m.application.pipeline freeze   --manifest ... --config configs/experiments/iquitos.yaml
     python -m uc3m.application.pipeline evaluate --manifest ... --stage confirm --split validation_2024 --workers 4
     python -m uc3m.application.pipeline analyze  --manifest ... --stage confirm --split validation_2024
@@ -38,7 +39,8 @@ VALIDATION_SPLIT = 'validation_2024'
 
 
 def _validate_stage_split(stage, split):
-    if stage not in ('pilot', 'hpo', 'confirm', 'sensitivity') or split not in (
+    from uc3m.domain.campaigns import STAGES
+    if stage not in STAGES or split not in (
             'train_2023', 'validation_2024', 'test_2025'):
         raise ValueError('unknown stage or split')
 
@@ -114,6 +116,10 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
     planned = contract.stages.get(stage)
     if not planned:
         raise ValueError(f'{stage} has no planned treatments in this campaign')
+    promoted = promoted_treatment_ids(manifest_path, stage)
+    if promoted is not None:
+        # factura_v16: only the promoted candidates of a promoted stage are trained, so only they are planned.
+        planned = [treatment_id for treatment_id in planned if treatment_id in promoted]
     attempts = {a.planned_treatment_id: a for a in discover_attempts(manifest_path, accepted_only=False)
                 if a.stage == stage}
     pending, existing, failed = [], [], []
@@ -156,13 +162,25 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
             'evaluated': evaluated, 'existing': existing, 'failed': failed}
 
 
-def _validation_rows(manifest_path: Path, campaign_id: str) -> Dict[str, List[dict]]:
-    """One validation row per listed HPO treatment; unaccepted or unevaluated ones stay infeasible."""
+def promoted_treatment_ids(manifest_path: Path, stage: str):
+    """Treatment ids of the promoted candidates when ``stage`` trains only those, else None."""
+    from uc3m.application.training.fresh_campaign import load_hpo_promotion, promoted_rows, promotion_stage
+    manifest_path = Path(manifest_path)
+    manifest = _read(manifest_path)
+    plan = promotion_stage(manifest)
+    if plan is None or plan[0] != stage:
+        return None
+    rows = _read(manifest_path.parent/manifest['stages'][stage]['path'])['treatments']
+    return {row['treatment_id'] for row in promoted_rows(rows, load_hpo_promotion(manifest_path.parent, manifest))}
+
+
+def _validation_rows(manifest_path: Path, campaign_id: str, stage: str = 'hpo') -> Dict[str, List[dict]]:
+    """One validation row per listed treatment of ``stage``; unaccepted or unevaluated ones stay infeasible."""
     from uc3m.application.evaluation.results_catalog import discover_attempts, read_evaluation_report
     from uc3m.application.training.fresh_tuning import VALIDATION_SPLIT as SELECTION_SPLIT, validation_row
     rows: Dict[str, List[dict]] = {}
     for attempt in discover_attempts(manifest_path, accepted_only=False):
-        if attempt.stage != 'hpo':
+        if attempt.stage != stage:
             continue
         treatment = _read(attempt.attempt_root/'resolved_treatment.json')
         completion = _read(attempt.attempt_root/'completion.json') if attempt.accepted else {}
@@ -180,14 +198,23 @@ def _validation_rows(manifest_path: Path, campaign_id: str) -> Dict[str, List[di
 
 def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT) -> Dict[str, object]:
     """Select and freeze one configuration per algorithm on validation; any blocked algorithm blocks all."""
-    from uc3m.application.training.fresh_campaign import build_dag, load_campaign_config, write_configuration_freezes
+    from uc3m.application.training.fresh_campaign import (build_dag, load_campaign_config, load_hpo_promotion,
+                                                          promotion_stage, write_configuration_freezes)
     from uc3m.application.training.fresh_tuning import SelectionBlocked, protocol_from_dag, select_hyperparameters
     manifest_path = Path(manifest_path)
     campaign_id = _read(manifest_path)['campaign_id']
     config = load_campaign_config(Path(config_path), Path(project_root))
     if config['campaign_id'] != campaign_id:
         raise PermissionError(f"config {config['campaign_id']} is not the campaign {campaign_id}")
-    protocol = protocol_from_dag(build_dag(config, Path(project_root)), campaign_id)
+    manifest = _read(manifest_path)
+    promoted = None
+    if promotion_stage(manifest) is not None:
+        # SPEC-015 D-M3-12: the configuration is selected among the candidates the screening promoted.
+        if not manifest.get('hpo_promotion'):
+            return {'status': 'refused', 'reason': 'hpo_promotion_missing',
+                    'action': 'train hpo_screen and hpo (the hpo launch promotes first), then freeze'}
+        promoted = load_hpo_promotion(manifest_path.parent, manifest)
+    protocol = protocol_from_dag(build_dag(config, Path(project_root)), campaign_id, promoted=promoted)
     rows = _validation_rows(manifest_path, campaign_id)
     freezes, blocked = [], {}
     for algorithm in sorted(protocol.expected):
@@ -201,6 +228,51 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
     from uc3m.application.evaluation.test_access import write_test_unlock
     write_test_unlock(manifest_path)
     return {'status': 'ok', 'frozen': {f.algorithm: f.freeze_hash() for f in freezes}, 'manifest': written}
+
+
+def promote_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT, *,
+                workers: int = 1, evaluate: Callable = default_evaluate) -> Dict[str, object]:
+    """Evaluate the screening stage on validation and publish the promoted candidates (SPEC-015 D-M3-12).
+
+    Successive halving with one rung (Jamieson and Talwalkar 2016; Li et al. 2018; Li et al. 2020): the
+    selection score ranks the hpo_screen candidates of each algorithm and the best ceil(n/eta) feasible
+    ones train the hpo stage. An existing promotion is verified and returned, never recomputed. Any
+    algorithm without a feasible candidate, or an incomplete evaluation, refuses the promotion.
+    """
+    from uc3m.application.training.fresh_campaign import (build_dag, load_campaign_config, load_hpo_promotion,
+                                                          promotion_stage, write_hpo_promotion)
+    from uc3m.application.training.fresh_tuning import (VALIDATION_SPLIT as SELECTION_SPLIT, SelectionBlocked,
+                                                        promote_candidates, protocol_from_dag)
+    manifest_path = Path(manifest_path)
+    manifest = _read(manifest_path)
+    plan = promotion_stage(manifest)
+    if plan is None:
+        raise PermissionError('this campaign declares no promotion')
+    stage, source, eta = plan
+    if manifest.get('hpo_promotion'):
+        return {'status': 'ok', 'stage': stage, 'from': source, 'eta': eta, 'reused': True,
+                'promoted': load_hpo_promotion(manifest_path.parent, manifest)}
+    config = load_campaign_config(Path(config_path), Path(project_root))
+    if config['campaign_id'] != manifest['campaign_id']:
+        raise PermissionError(f"config {config['campaign_id']} is not the campaign {manifest['campaign_id']}")
+    evaluated = evaluate_stage(manifest_path, project_root=project_root, stage=source, split=SELECTION_SPLIT,
+                               evaluate=evaluate, workers=workers)
+    if evaluated['failed']:
+        return {'status': 'refused', 'reason': f'{source}_evaluation_incomplete', 'evaluation': evaluated}
+    protocol = protocol_from_dag(build_dag(config, Path(project_root)), manifest['campaign_id'], stage=source)
+    rows = _validation_rows(manifest_path, manifest['campaign_id'], stage=source)
+    entries, blocked = [], {}
+    for algorithm in sorted(protocol.expected):
+        try:
+            entries.append(promote_candidates(rows.get(algorithm, []), protocol, eta))
+        except (SelectionBlocked, ValueError) as refused:
+            blocked[algorithm] = str(refused)
+    if blocked:
+        return {'status': 'refused', 'reason': 'promotion_blocked', 'blocked': blocked}
+    record = write_hpo_promotion(manifest_path, entries)
+    return {'status': 'ok', 'stage': stage, 'from': source, 'eta': eta, 'reused': False, 'manifest': record,
+            'promoted': {entry['algorithm']: entry['promoted'] for entry in entries},
+            'evaluated': len(evaluated['evaluated']), 'existing': len(evaluated['existing'])}
 
 
 def analyze_stage(manifest_path: Path, *, stage: str = 'confirm', split: str = VALIDATION_SPLIT,
@@ -458,7 +530,7 @@ def deliver(manifest_path: Path, destination: Path, *, stage: str = 'confirm',
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('command', choices=('status', 'freeze', 'evaluate', 'analyze', 'select', 'deliver'))
+    parser.add_argument('command', choices=('status', 'promote', 'freeze', 'evaluate', 'analyze', 'select', 'deliver'))
     parser.add_argument('--manifest', type=Path, required=True)
     parser.add_argument('--stage', default='confirm')
     parser.add_argument('--split', default=VALIDATION_SPLIT)
@@ -479,6 +551,10 @@ def _run(args) -> Dict[str, object]:
         raise FileNotFoundError(f'no campaign manifest at {args.manifest}')
     if args.command == 'status':
         return {'status': 'ok', 'treatments': stage_status(args.manifest)}
+    if args.command == 'promote':
+        if args.config is None:
+            raise ValueError('promote needs --config')
+        return promote_hpo(args.manifest, args.config, args.project_root, workers=args.workers)
     if args.command == 'freeze':
         if args.config is None:
             raise ValueError('freeze needs --config')

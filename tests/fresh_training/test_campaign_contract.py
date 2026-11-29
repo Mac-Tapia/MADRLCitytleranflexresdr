@@ -31,13 +31,16 @@ def test_144_unique_confirmatory_treatments(dag):
     # of the training budget, which stays equal for the 4 backends (owner 2026-11-29).
     assert budget['confirm'] == {'treatments': 144, 'episodes': 7200, 'env_steps': 63_072_000,
                                  'warmup_episodes': 36*6, 'simulated_env_steps': 63_072_000 + 36*6*8760}
-    # No native clamp (owner 2026-11-01): 8 distinct configurations for HAPPO, MATD3 and MAAC; MASAC searches
-    # only rnn_hidden_dim 128 on iquitos_v6 (D-M3-8), 4 configurations: 36 HPO treatments fewer.
-    assert budget['hpo'] == {'treatments': 252, 'episodes': 2520, 'env_steps': 22_075_200,
-                             'warmup_episodes': 72*6, 'simulated_env_steps': 22_075_200 + 72*6*8760}
+    # No native clamp (owner 2026-11-01): 8 distinct configurations for the 4 MADRL (D-M3-8 retired by D-M3-11).
+    # factura_v16 (D-M3-12): hpo_screen trains all 288 for 3 episodes; hpo trains the 3 promoted of 8 per algorithm.
+    assert budget['hpo_screen'] == {'treatments': 288, 'episodes': 864, 'env_steps': 7_568_640,
+                                    'warmup_episodes': 72*6, 'simulated_env_steps': 7_568_640 + 72*6*8760}
+    assert budget['hpo'] == {'treatments': 108, 'episodes': 1080, 'env_steps': 9_460_800,
+                             'warmup_episodes': 27*6, 'simulated_env_steps': 9_460_800 + 27*6*8760,
+                             'grid_treatments': 288, 'promotion': {'from': 'hpo_screen', 'eta': 3}}
     assert budget['sensitivity'] == {'treatments': 72, 'episodes': 3600, 'env_steps': 31_536_000,
                                      'warmup_episodes': 18*6, 'simulated_env_steps': 31_536_000 + 18*6*8760}
-    assert sum(budget[s]['env_steps'] for s in ('hpo', 'confirm', 'sensitivity')) == 116_683_200
+    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 111_637_440
     # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per algorithm so it
     # measures real RAM/VRAM and wall time; 4 treatments x 3 x 8760 = 105 120 steps.
     assert budget['pilot'] == {'treatments': 4, 'episodes': 12, 'env_steps': 105_120,
@@ -420,11 +423,10 @@ def test_masac_grid_has_eight_distinct_native_configurations(dag):
     for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
         rows = [t for t in hpo if t.algorithm == algorithm and t.scenario == 'E1' and t.seed == 901]
         effective = [tuple(sorted(t.effective_hyperparameters.items())) for t in rows]
-        expected = 4 if algorithm == 'MASAC' else 8                     # D-M3-8: MASAC only rnn 128 on v6
-        assert len(rows) == expected and len(set(effective)) == expected, algorithm
+        assert len(rows) == 8 and len(set(effective)) == 8, algorithm   # D-M3-11: the whole grid for MASAC too
         assert all(not t.native_clamps for t in rows), algorithm
     masac = [t for t in hpo if t.algorithm == 'MASAC']
-    assert {t.effective_hyperparameters['hidden_dimension'] for t in masac} == {128}
+    assert {t.effective_hyperparameters['hidden_dimension'] for t in masac} == {128, 256}
     for t in masac:
         args = t.native_arguments
         assert args[args.index('--rnn-hidden-dim') + 1] == str(t.hyperparameters['hidden_dimension'])

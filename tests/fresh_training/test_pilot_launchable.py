@@ -1,7 +1,8 @@
 """Module 8 prerequisites found by its plan: the pilot must be launchable and authorizing a stage must keep the campaign.
 
-- SPEC-015 D-M3-8: MASAC's guard refuses an attempt without its rnn_hidden_dim candidate; the pilot has no grid values,
-  so it runs with the single width MASAC searches. Otherwise phase 1 never ends and MATD3 and MAAC never start.
+- MASAC's guard refuses an attempt without its rnn_hidden_dim candidate; the pilot has no grid values, so it runs with
+  the heaviest declared width (factura_v16; until then the single width of SPEC-015 D-M3-8) and measures the most any
+  grid attempt needs. Otherwise phase 1 never ends and MATD3 and MAAC never start.
 - The YAML is a hashed input of the campaign: editing authorized_stages between stages would invalidate the campaign
   and its configuration freezes. Authorization is an explicit option of each launch, recorded outside the identity.
 """
@@ -26,11 +27,12 @@ def pilot():
     return [t for t in fc.build_dag(config, REPO).treatments if t.stage == 'pilot']
 
 
-def test_the_masac_pilot_runs_with_the_width_it_searches_and_the_guard_accepts_it(pilot):
+def test_the_masac_pilot_runs_its_heaviest_width_and_the_guard_accepts_it(pilot):
     masac = next(t for t in pilot if t.algorithm == 'MASAC')
     args = list(masac.native_arguments)
-    searched = NATIVE['algorithms']['MASAC']['hyperparameter_grid_override']['hidden_dimension']
-    assert args[args.index('--rnn-hidden-dim') + 1] == str(searched[0])
+    widths = NATIVE['algorithms']['MASAC']['runtime_requirements']['min_vram_gib_by_rnn_hidden_dim']
+    assert args[args.index('--rnn-hidden-dim') + 1] == str(max(int(w) for w in widths)) == '256'
+    assert args[args.index('--sequence-length') + 1] == '168' and args[args.index('--sequence-burn-in') + 1] == '24'
     check = ne.check_runtime_resources('MASAC', NATIVE['algorithms']['MASAC']['runtime_requirements'],
                                        episode_time_steps=8760, native_args=args,
                                        measure=lambda: {'ram_gib': 83.0, 'vram_gib': 74.5})
@@ -38,7 +40,7 @@ def test_the_masac_pilot_runs_with_the_width_it_searches_and_the_guard_accepts_i
 
 
 def test_the_masac_pilot_is_labelled_with_the_width_it_runs(pilot):
-    assert next(t for t in pilot if t.algorithm == 'MASAC').hyperparameter_source == 'single_searched_candidate'
+    assert next(t for t in pilot if t.algorithm == 'MASAC').hyperparameter_source == 'pilot_declared_candidate'
     assert {t.hyperparameter_source for t in pilot if t.algorithm != 'MASAC'} == {'native_default'}
 
 

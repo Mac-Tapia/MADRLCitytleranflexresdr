@@ -9,6 +9,12 @@ training weights); ties go to the lower variance across development seeds,
 then to the lexicographic candidate id. No feasible candidate blocks the
 algorithm: the least bad one is never promoted. One configuration per
 algorithm is frozen for E1/E2/E3 alike.
+
+SPEC-015 D-M3-12, factura_v16 (owner 2026-11-29): the HPO runs by successive halving with one rung (Jamieson and
+Talwalkar 2016; Li et al. 2018, Hyperband; Li et al. 2020, ASHA; for RL, Eimer, Lindauer and Raileanu
+2023). ``hpo_screen`` trains every candidate on the short horizon; the same score on validation_2024
+ranks them (``promote_candidates``) and only the best ceil(n/eta) of each algorithm train the ``hpo``
+stage, from zero, where ``select_hyperparameters`` freezes the configuration among them.
 """
 from __future__ import annotations
 
@@ -29,6 +35,12 @@ ROW_KEYS = {'campaign_id', 'stage', 'split', 'algorithm', 'candidate', 'scenario
             'training_complete', 'energy_balance_passed', 'axis_gains', 'trace_hash', 'baseline_trace_hash',
             'evaluation_manifest_sha256'}
 SCORE_DECIMALS = 12
+SCREEN_STAGE = 'hpo_screen'
+SELECTION_STAGE = 'hpo'
+PROMOTION_FILE = 'hpo_promotion.json'
+PROMOTION_RULE = ('successive halving, one rung: hpo_screen candidates ranked on validation_2024 by the selection '
+                  'score (feasible; max mean axis gain vs fresh RBC with weights 1/3; tie: min variance across '
+                  'development seeds, then candidate id); the best ceil(n/eta) feasible ones of each algorithm train hpo')
 
 
 class SelectionBlocked(RuntimeError):
@@ -44,19 +56,24 @@ class TuningProtocol:
     hyperparameters: Mapping[Tuple[str, str], Mapping[str, float]]
     # algorithm -> kept candidate -> grid candidates it stands for (native clamps).
     equivalents: Mapping[str, Mapping[str, List[str]]]
+    stage: str = SELECTION_STAGE
 
 
-def protocol_from_dag(dag, campaign_id: str) -> TuningProtocol:
+def protocol_from_dag(dag, campaign_id: str, *, stage: str = SELECTION_STAGE,
+                      promoted: Mapping[str, Sequence[str]] = None) -> TuningProtocol:
+    """The planned grid of ``stage``; with ``promoted``, only the promoted candidates of each algorithm."""
     expected, treatments, hyper = {}, {}, {}
     for t in dag.treatments:
-        if t.stage != 'hpo':
+        if t.stage != stage:
+            continue
+        if promoted is not None and t.candidate not in set(promoted.get(t.algorithm) or ()):
             continue
         expected.setdefault(t.algorithm, set()).add((t.candidate, t.scenario, t.seed))
         row = t.as_dict()
         treatments[(t.algorithm, t.candidate, t.scenario, t.seed)] = row
         hyper[(t.algorithm, t.candidate)] = dict(row['effective_hyperparameters'])
     return TuningProtocol(campaign_id, expected, treatments, hyper,
-                          dict(dag.collapsed_candidates.get('hpo', {})))
+                          dict(dag.collapsed_candidates.get(stage, {})), stage)
 
 
 def validation_row(treatment: Mapping[str, object], completion: Mapping[str, object], kpi_report: Mapping[str, object],
@@ -81,22 +98,24 @@ def _feasible(row) -> bool:
             and all(g is not None and math.isfinite(float(g)) for g in gains))
 
 
-def select_hyperparameters(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol) -> ConfigurationFreeze:
+def _ranking(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol):
+    """Algorithm, rows, rows by candidate and the feasible candidates best first as (-score, spread, id)."""
     rows = [dict(r) for r in validation_rows]
     for row in rows:
         if set(row) != ROW_KEYS:
             raise ValueError(f'validation row keys differ from the contract: {sorted(set(row) ^ ROW_KEYS)}')
         if row['campaign_id'] != protocol.campaign_id:
             raise PermissionError(f"row of {row['campaign_id']} cannot select for {protocol.campaign_id}")
-        if row['split'] != VALIDATION_SPLIT or row['stage'] != 'hpo':
-            raise PermissionError(f"only {VALIDATION_SPLIT} rows of the hpo stage select; got {row['stage']}/{row['split']}")
+        if row['split'] != VALIDATION_SPLIT or row['stage'] != protocol.stage:
+            raise PermissionError(f"only {VALIDATION_SPLIT} rows of the {protocol.stage} stage rank; "
+                                  f"got {row['stage']}/{row['split']}")
     algorithms = {row['algorithm'] for row in rows}
     if len(algorithms) != 1:
         raise ValueError(f'one algorithm per selection, got {sorted(algorithms)}')
     algorithm = algorithms.pop()
     keys = [(r['candidate'], r['scenario'], r['seed']) for r in rows]
     if len(keys) != len(set(keys)) or set(keys) != protocol.expected[algorithm]:
-        raise SelectionBlocked(f'{algorithm}: validation rows do not cover the planned HPO grid exactly '
+        raise SelectionBlocked(f'{algorithm}: validation rows do not cover the planned {protocol.stage} grid exactly '
                                f'({len(set(keys))}/{len(protocol.expected[algorithm])})')
     by_candidate: Dict[str, List[dict]] = {}
     for row in rows:
@@ -115,8 +134,13 @@ def select_hyperparameters(validation_rows: Sequence[Mapping[str, object]], prot
         spread = round(pvariance([mean(v) for v in by_seed.values()]), SCORE_DECIMALS)
         scored.append((-score, spread, candidate))
     if not scored:
-        raise SelectionBlocked(f'{algorithm}: no feasible HPO candidate on {VALIDATION_SPLIT}')
-    _, spread, chosen = min(scored)
+        raise SelectionBlocked(f'{algorithm}: no feasible {protocol.stage} candidate on {VALIDATION_SPLIT}')
+    return algorithm, rows, by_candidate, sorted(scored)
+
+
+def select_hyperparameters(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol) -> ConfigurationFreeze:
+    algorithm, rows, by_candidate, scored = _ranking(validation_rows, protocol)
+    _, spread, chosen = scored[0]
     hyper = protocol.hyperparameters[(algorithm, chosen)]
     reason = json.dumps({'chosen': chosen, 'stands_for': protocol.equivalents.get(algorithm, {}).get(chosen, [chosen]),
                          'rule_weights': [1/3, 1/3, 1/3],
@@ -125,6 +149,26 @@ def select_hyperparameters(validation_rows: Sequence[Mapping[str, object]], prot
     return freeze_configuration(protocol.campaign_id, algorithm, {k: hyper[k] for k in HYPERPARAMETERS},
                                 sorted({r['evaluation_manifest_sha256'] for r in rows}),
                                 selection_rule=SELECTION_RULE, candidates=sorted(by_candidate), reason=reason)
+
+
+def promote_candidates(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol,
+                       eta: int) -> Dict[str, object]:
+    """The best ceil(n/eta) feasible screening candidates of one algorithm (n = its planned candidates).
+
+    Fewer feasible candidates than that promotes only the feasible ones; none blocks the algorithm, as
+    in the selection (the least bad one is never promoted).
+    """
+    from uc3m.application.training.fresh_campaign import promoted_count
+    if protocol.stage != SCREEN_STAGE:
+        raise ValueError(f'promotion ranks the {SCREEN_STAGE} stage, not {protocol.stage}')
+    algorithm, rows, by_candidate, scored = _ranking(validation_rows, protocol)
+    planned = sorted({candidate for candidate, _, _ in protocol.expected[algorithm]})
+    keep = promoted_count(len(planned), eta)
+    promoted = sorted(candidate for _, _, candidate in scored[:keep])
+    return {'algorithm': algorithm, 'eta': int(eta), 'planned_candidates': planned, 'promoted': promoted,
+            'ranking': [{'candidate': c, 'score': -s, 'seed_variance': v} for s, v, c in scored],
+            'infeasible': sorted(set(by_candidate) - {c for _, _, c in scored}),
+            'evaluation_manifest_sha256': sorted({r['evaluation_manifest_sha256'] for r in rows})}
 
 
 def build_weight_sensitivity(dag) -> List[Dict[str, object]]:

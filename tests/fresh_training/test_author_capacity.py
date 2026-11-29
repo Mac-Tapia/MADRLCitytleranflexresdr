@@ -141,11 +141,14 @@ def test_maac_replay_on_the_active_dataset_fits_its_reservation():
     from uc3m.adapters.algorithms.native_entrypoint import RAM_FLOOR_GIB, requirement_from_estimate
     campaign = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
     schema = REPO/campaign['dataset_root']/'splits/train_2023/schema.json'
+    # The action interface the campaign trains (D-M3-10: the common grid, a MultiDiscrete head), not 'axis'.
+    mode = ALGORITHMS['MAAC']['fixed']['discrete_action_mode']
     env = CityLearnMAACVecEnv(schema_path=str(schema), scenario='E1', seed=0, episode_time_steps=EPISODE,
-                              action_bins=3, discrete_action_mode='axis', algorithm='MAAC')
+                              action_bins=3, discrete_action_mode=mode, algorithm='MAAC')
     steps = LONGEST_STAGE_EPISODES*EPISODE + EPISODE
     obs = [int(space.shape[0]) for space in env.observation_space]
-    actions = [int(space.n) for space in env.action_space]
+    actions = [int(space.n) if hasattr(space, 'n') else int(sum(space.nvec)) for space in env.action_space]
+    assert mode == 'grid' and type(env.action_space[0]).__name__ == 'MultiDiscrete'
     # external/MAAC/utils/buffer.py: float32 obs, next_obs, actions and reward; uint8 done.
     replay_gib = steps*sum((2*o + a + 1)*4 + 1 for o, a in zip(obs, actions))/2**30
     reservation = ALGORITHMS['MAAC']['runtime_requirements']['min_ram_gib']

@@ -25,7 +25,8 @@ def campaign_path(spec, naming_registry: Path) -> Path:
 def treatment_path(campaign_manifest: Path, phase: str, algorithm: str,
                    scenario: str, seed: int, attempt: int,
                    candidate: Optional[str] = None) -> Path:
-    if phase not in {'pilot', 'hpo', 'confirm', 'sensitivity'}:
+    from uc3m.domain.campaigns import GRID_STAGES, STAGES
+    if phase not in STAGES:
         raise ValueError('unknown treatment phase')
     algorithm, scenario = algorithm.lower(), scenario.lower()
     if algorithm not in {'happo', 'masac', 'matd3', 'maac'} or scenario not in {'e1', 'e2', 'e3'}:
@@ -34,7 +35,7 @@ def treatment_path(campaign_manifest: Path, phase: str, algorithm: str,
             type(attempt) is not int or not 1 <= attempt < 10000):
         raise ValueError('seed/attempt needs an explicit short-path policy')
     path = Path(campaign_manifest)/phase/algorithm/scenario
-    if phase in {'hpo', 'sensitivity'} and candidate is None:
+    if (phase in GRID_STAGES or phase == 'sensitivity') and candidate is None:
         raise ValueError('candidate label required')
     if candidate is not None:
         path /= storage_label(candidate)

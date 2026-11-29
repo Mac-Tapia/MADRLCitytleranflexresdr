@@ -142,9 +142,19 @@ def test_main_prints_json_and_exit_codes(campaign, tmp_path, capsys):
 
 
 def test_freeze_without_hpo_results_is_blocked_not_hidden(campaign, capsys):
+    # SPEC-015 D-M3-12: without the screening's promotion there is nothing to select among.
     code = pipeline.main(['freeze', '--manifest', str(campaign), '--config', str(CONFIG)])
     assert code == 2
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert report['status'] == 'refused' and 'blocked' in report
+    assert report['status'] == 'refused' and report['reason'] == 'hpo_promotion_missing'
+    assert not (campaign.parent/fc.FREEZES_FILE).exists()
+    # With a promotion but no HPO results every algorithm is blocked, never a hidden choice.
+    entries = [{'algorithm': a, 'eta': 3, 'planned_candidates': [f'c{i}' for i in range(1, 9)], 'promoted': ['c1'],
+                'ranking': [], 'infeasible': [], 'evaluation_manifest_sha256': ['e'*64]}
+               for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')]
+    fc.write_hpo_promotion(campaign, entries)
+    code = pipeline.main(['freeze', '--manifest', str(campaign), '--config', str(CONFIG)])
+    report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert code == 2 and report['status'] == 'refused' and 'blocked' in report
     assert set(report['blocked']) == {'HAPPO', 'MASAC', 'MATD3', 'MAAC'}
     assert not (campaign.parent/fc.FREEZES_FILE).exists()

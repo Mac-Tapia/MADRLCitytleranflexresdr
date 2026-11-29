@@ -19,7 +19,9 @@ from pathlib import Path
 from uc3m.application.training import fresh_campaign as fc
 from uc3m.application.training.integrity import verify_campaign_inputs
 
-STAGES = ('prepare', 'pilot', 'hpo', 'confirm', 'sensitivity')
+from uc3m.domain.campaigns import STAGES as CAMPAIGN_STAGES
+
+STAGES = ('prepare',) + CAMPAIGN_STAGES
 
 
 def _artifact_root(project_root: Path, config) -> Path:
@@ -105,6 +107,18 @@ def main(argv=None):
     authorized = bool(decision) or args.stage in config['resource_authorization'].get('authorized_stages', [])
     if decision:
         _record_owner_authorization(artifacts, args.stage, decision)
+    plan = fc.promotion_stage(manifest)
+    if authorized and plan is not None and plan[0] == args.stage and not manifest.get('hpo_promotion'):
+        # factura_v16: the screening stage is evaluated on validation and its best candidates promoted
+        # before the promoted stage trains (successive halving); a refusal stops here with its reason.
+        from uc3m.application.pipeline import promote_hpo
+        promotion = promote_hpo(manifest_path, args.config, root, workers=max(1, int(measured.get('cpu_count') or 1)))
+        print(json.dumps({'promotion': promotion}, default=str))
+        if promotion.get('status') != 'ok':
+            print(json.dumps({'status': 'promotion_refused', 'stage': args.stage, 'promotion': promotion},
+                             default=str))
+            return 2
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     # Buffers are frozen only for a launch the campaign authorizes on these resources.
     budget = _stage_budget(manifest, artifacts, config, measured, args.stage, freeze=authorized)
     learner = native_learner(root, config['campaign_id'], root/config['dataset_root'])
@@ -196,15 +210,24 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
     ceiling beside any other attempt of the stage (phases.pool_execution).
     """
     from uc3m.application.training import fresh_policy
-    from uc3m.application.training.phases import group_by_phase, phase_budget, pool_execution, worker_limit
+    from uc3m.application.training.phases import (group_by_phase, phase_budget, pool_execution,
+                                                  requirement_for_run, worker_limit)
     rules = _buffer_rules(config) if buffer_rules is None else dict(buffer_rules)
     algorithms = config['_algorithm_config']['algorithms']
-    requirements = {name: dict(row.get('runtime_requirements') or {}) for name, row in algorithms.items()}
+    rows = json.loads((artifacts/manifest['stages'][stage]['path']).read_text(encoding='utf-8'))['treatments']
+    if manifest.get('hpo_promotion') and any('hpo_promotion' in row['requires'] for row in rows):
+        # factura_v16: once promoted, the stage trains only the promoted candidates.
+        rows = fc.promoted_rows(rows, fc.load_hpo_promotion(artifacts, manifest))
+    # factura_v16: each algorithm reserves what an attempt of this stage needs (its longest attempt).
+    episodes = {}
+    for row in rows:
+        episodes[row['algorithm']] = max(episodes.get(row['algorithm'], 0), int(row['episodes']))
+    requirements = {name: requirement_for_run(row.get('runtime_requirements'), episodes.get(name))
+                    for name, row in algorithms.items()}
     frozen_path = artifacts/'stages'/f'{stage}_budget.json'
     frozen = json.loads(frozen_path.read_text(encoding='utf-8')).get('buffers', {}) if frozen_path.is_file() else {}
     effective_rules = {name: (dict(rule, native=frozen[name]['effective'], min_value=frozen[name]['effective'])
                               if name in frozen else rule) for name, rule in rules.items()}
-    rows = json.loads((artifacts/manifest['stages'][stage]['path']).read_text(encoding='utf-8'))['treatments']
     steps = max((int(row['episode_time_steps']) for row in rows), default=0)
     phases, buffers, execution = [], dict(frozen), {}
     for group in group_by_phase(rows, manifest['training_phases']):

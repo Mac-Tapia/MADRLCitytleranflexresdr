@@ -6,6 +6,8 @@ the four real learners are verified separately by test_real_learning.py.
 """
 import hashlib
 import json
+
+import pytest
 import subprocess
 import uuid
 from pathlib import Path
@@ -62,13 +64,25 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     fc.prepare_campaign(config_path, REPO, artifact_root=tmp_path/'campaign')
     manifest = tmp_path/'campaign/campaign_manifest.json'
     learner = _stage_learner(fc.load_algorithm_config(algorithm_path), 17)
+    # SPEC-015 D-M3-12: the screening trains every candidate; hpo refuses to train before the promotion.
+    assert fc.run_stage(manifest, 'hpo_screen', learner, REPO, authorized=True)['status'] == 'training_complete'
+    with pytest.raises(PermissionError, match='promotion'):
+        fc.run_stage(manifest, 'hpo', learner, REPO, authorized=True)
+    assert pipeline.freeze_hpo(manifest, config_path)['reason'] == 'hpo_promotion_missing'
+    promoted = pipeline.promote_hpo(manifest, config_path, REPO, evaluate=_physical_contract_evaluate)
+    # Two configurations per algorithm in this bounded fixture: ceil(2/3) = 1 promoted each.
+    assert promoted['status'] == 'ok' and promoted['evaluated'] == 24
+    assert {len(labels) for labels in promoted['promoted'].values()} == {1}
+    assert pipeline.promote_hpo(manifest, config_path, REPO)['reused'] is True       # published once
     assert fc.run_stage(manifest, 'hpo', learner, REPO, authorized=True)['status'] == 'training_complete'
     evaluated = pipeline.evaluate_stage(manifest, stage='hpo', split='validation_2024',
                                         evaluate=_physical_contract_evaluate)
-    assert len(evaluated['evaluated']) == 24 and not evaluated['failed']
-    # Two configurations share one development seed in this bounded contract
-    # fixture. Production still has eight configurations x three seeds.
+    # Only the promoted candidates train and are evaluated: 4 algorithms x 1 candidate x 3 scenarios x 1 seed.
+    assert len(evaluated['evaluated']) == 12 and not evaluated['failed']
     selected = pipeline.freeze_hpo(manifest, config_path)
+    frozen = json.loads((manifest.parent/fc.FREEZES_FILE).read_text(encoding='utf-8'))['freezes']
+    for algorithm, labels in promoted['promoted'].items():
+        assert json.loads(frozen[algorithm]['reason'])['chosen'] in labels      # chosen among the promoted
     assert selected['status'] == 'ok' and (manifest.parent/'test_unlock.json').is_file()
     assert fc.run_stage(manifest, 'confirm', learner, REPO, authorized=True)['status'] == 'training_complete'
     # The test split stays closed until the candidate is chosen on validation.

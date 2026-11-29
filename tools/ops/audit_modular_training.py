@@ -25,7 +25,7 @@ from uc3m.adapters.algorithms.evidence import checkpoint_bundle, finite_kpis
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = Path('configs/experiments/iquitos.yaml')
 ALGORITHMS = frozenset({'HAPPO', 'MASAC', 'MATD3', 'MAAC'})
-LATER_STAGES = ('hpo', 'confirm', 'sensitivity')
+LATER_STAGES = ('hpo_screen', 'hpo', 'confirm', 'sensitivity')   # SPEC-015 D-M3-12: hpo_screen precedes hpo
 
 
 def audit(output_root):
@@ -84,6 +84,10 @@ def audit_campaign(manifest_path: Path, *, project_root: Path = ROOT) -> dict:
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     attempts = discover_attempts(manifest_path, accepted_only=False)
     planned = {stage: int(info.get('treatments', 0)) for stage, info in (manifest.get('stages') or {}).items()}
+    for stage, budget in (manifest.get('budget') or {}).items():
+        if stage in planned and budget.get('promotion'):
+            # A promoted stage trains only its promoted candidates (SPEC-015 D-M3-12), not its whole grid.
+            planned[stage] = int(budget['treatments'])
     stages = {}
     for stage, count in planned.items():
         accepted = {a.planned_treatment_id for a in attempts if a.stage == stage and a.accepted}
@@ -96,7 +100,8 @@ def audit_campaign(manifest_path: Path, *, project_root: Path = ROOT) -> dict:
     four = pilot_algorithms >= ALGORITHMS
     if not four:
         pending.insert(0, 'pilot_four_algorithms')
-    for stage in LATER_STAGES:
+    # The stages the campaign declares (a campaign without a screening stage has no hpo_screen to wait for).
+    for stage in [name for name in LATER_STAGES if name in planned] or list(LATER_STAGES):
         info = stages.get(stage)
         if info is None or info['accepted_treatments'] < info['planned_treatments']:
             pending.append(f'stage_{stage}')

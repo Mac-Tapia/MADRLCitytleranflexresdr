@@ -35,7 +35,9 @@ from uc3m.domain.objectives import CANONICAL_AXES
 CAMPAIGN_KEYS = {'schema_version', 'campaign_id', 'storage_alias', 'dataset_root', 'scenario_catalog', 'training_phases',
                  'algorithm_config', 'kpi_catalog', 'algorithms', 'scenarios', 'seeds', 'splits', 'stages',
                  'supervision', 'resource_authorization', 'bill_tariffs'}
-STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual'}
+STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual',
+              'promotion'}
+PROMOTION_KEYS = {'from', 'eta'}
 SUPERVISION_KEYS = {'max_constraint_dominance_ratio'}
 ALGORITHM_KEYS = {'mapping', 'fixed_flags', 'fixed', 'native_clamps', 'declared_limitations', 'optimizer_owners',
                   'hyperparameter_grid_override', 'uncounted_warmup_episodes',
@@ -90,6 +92,36 @@ def load_algorithm_config(path: Path) -> Mapping[str, object]:
     return payload
 
 
+def _check_promotion(stages: Mapping[str, Mapping[str, object]]) -> None:
+    """SPEC-015 D-M3-12 (factura_v16): a grid stage may train only the candidates an earlier, shorter grid stage promotes.
+
+    Successive halving (Jamieson and Talwalkar 2016; Li et al. 2018, Hyperband; Li et al. 2020, ASHA) with
+    one rung: ``from`` names the screening stage (same seeds and scenarios, fewer episodes) and ``eta`` the
+    reduction factor; the best ceil(n/eta) candidates of each algorithm go on.
+    """
+    for name, stage in stages.items():
+        promotion = stage.get('promotion')
+        if promotion is None:
+            continue
+        _strict(promotion, PROMOTION_KEYS, f'stages.{name}.promotion')
+        source = promotion['from']
+        if not stage.get('grid') or source not in stages or not stages[source].get('grid'):
+            raise ValueError(f'stages.{name}.promotion: both {name} and {source} must be grid stages')
+        if STAGES.index(source) >= STAGES.index(name):   # the domain order of the stages, not the YAML order
+            raise ValueError(f'stages.{name}.promotion: {source} must come before {name}')
+        eta = promotion['eta']
+        if isinstance(eta, bool) or not isinstance(eta, int) or eta < 2:
+            raise ValueError(f'stages.{name}.promotion.eta must be an integer >= 2')
+        first, second = stages[source], stage
+        if (first.get('seeds') != second.get('seeds') or first.get('scenarios') != second.get('scenarios')
+                or int(first['episode_time_steps']) != int(second['episode_time_steps'])
+                or int(first['episodes']) >= int(second['episodes'])):
+            raise ValueError(f'stages.{name}.promotion: {source} needs the same seeds, scenarios and horizon '
+                             f'and fewer episodes')
+    if sum(1 for stage in stages.values() if stage.get('promotion')) > 1:
+        raise ValueError('one promotion per campaign')
+
+
 def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]:
     payload = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     _strict(payload, CAMPAIGN_KEYS, str(path))
@@ -99,6 +131,7 @@ def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]
         raise ValueError(f'stages must be members of {STAGES}')
     for name, stage in payload['stages'].items():
         _strict(stage, STAGE_KEYS, f'stages.{name}')
+    _check_promotion(payload['stages'])
     if set(payload['algorithms']) - set(ALGORITHMS) or set(payload['scenarios']) - set(SCENARIOS):
         raise ValueError('unknown algorithm or scenario')
     supervision = payload.get('supervision')
@@ -228,10 +261,19 @@ class CampaignDag:
         whole simulation the stage costs (owner 2026-11-29: keep the author's 5, declare it and count it).
         """
         algorithms = self.config['_algorithm_config']['algorithms'] if '_algorithm_config' in self.config else {}
+        stages = self.config.get('stages') or {}
         out: Dict[str, Dict[str, int]] = {}
         for t in self.treatments:
             row = out.setdefault(t.stage, {'treatments': 0, 'episodes': 0, 'env_steps': 0,
                                            'warmup_episodes': 0, 'simulated_env_steps': 0})
+            promotion = (stages.get(t.stage) or {}).get('promotion')
+            if promotion is not None:
+                # factura_v16: only the promoted candidates train (ceil(n/eta) of n per algorithm).
+                row.setdefault('grid_treatments', 0)
+                row['grid_treatments'] += 1
+                row['promotion'] = {'from': promotion['from'], 'eta': int(promotion['eta'])}
+                if t.candidate not in self.promoted_budget_candidates(t.stage, t.algorithm, int(promotion['eta'])):
+                    continue
             warmup = int((algorithms.get(t.algorithm) or {}).get('uncounted_warmup_episodes', 0))
             row['treatments'] += 1
             row['episodes'] += t.episodes
@@ -239,6 +281,17 @@ class CampaignDag:
             row['warmup_episodes'] += warmup
             row['simulated_env_steps'] += t.env_steps + warmup*t.episode_time_steps
         return out
+
+    def promoted_budget_candidates(self, stage: str, algorithm: str, eta: int) -> List[str]:
+        """The first ceil(n/eta) candidate labels: stands in for the promoted ones, which equal them in number."""
+        labels = sorted((self.collapsed_candidates.get(stage) or {}).get(algorithm) or {},
+                        key=lambda label: int(label[1:]) if label[1:].isdigit() else label)
+        return labels[:promoted_count(len(labels), eta)]
+
+
+def promoted_count(candidates: int, eta: int) -> int:
+    """Successive halving keeps ceil(n/eta) of n candidates, never fewer than one."""
+    return max(1, math.ceil(int(candidates)/int(eta))) if candidates else 0
 
 
 def algorithm_candidates(algorithm, candidates, algorithm_config):
@@ -249,12 +302,19 @@ def algorithm_candidates(algorithm, candidates, algorithm_config):
 
 
 def single_candidate_arguments(algorithm, algorithm_config) -> List[str]:
-    """SPEC-015 D-M3-8: the pilot has no grid values, but an algorithm that searches a single network width runs with
-    it (MASAC's guard refuses an attempt without its candidate, and the pilot must measure the width it will train)."""
+    """The network width of a pilot attempt whose requirement is declared per candidate.
+
+    The pilot has no grid values, but MASAC's guard refuses an attempt without its candidate. An algorithm
+    that searches a single width runs with it (SPEC-015 D-M3-8); otherwise (factura_v16) the pilot runs the
+    heaviest declared candidate, so it measures the most any attempt of the grid will need.
+    """
     row = algorithm_config['algorithms'][algorithm]
     values = (row.get('hyperparameter_grid_override') or {}).get('hidden_dimension') or ()
     if len(values) != 1:
-        return []
+        by_candidate = (row.get('runtime_requirements') or {}).get('min_vram_gib_by_rnn_hidden_dim') or {}
+        if not by_candidate:
+            return []
+        values = [max(int(width) for width in by_candidate)]
     return [token for flag in row['mapping']['hidden_dimension'] for token in (flag, str(values[0]))]
 
 
@@ -293,7 +353,7 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
         scenarios = stage.get('scenarios') or config['scenarios']
         steps = int(stage['episode_time_steps'])
         for algorithm in config['algorithms']:
-            if stage_name == 'hpo':
+            if stage.get('grid'):
                 kept, members = _distinct_candidates(algorithm, algorithm_candidates(algorithm, candidates,
                                                                                     algorithm_config),
                                                      algorithm_config, steps)
@@ -312,7 +372,10 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
                         base, dominance, stage['secondary_to_residual'])
                     effective, clamps = effective_hyperparameters(algorithm, hyper, algorithm_config, steps)
                     for seed in stage_seeds:
-                        requires = () if stage_name in {'pilot', 'hpo'} else ('configuration_freeze',)
+                        if stage.get('grid'):
+                            requires = ('hpo_promotion',) if stage.get('promotion') else ()
+                        else:
+                            requires = () if stage_name == 'pilot' else ('configuration_freeze',)
                         if stage_name == 'sensitivity':
                             requires += ('derived_scenario_catalog',)
                         identity = ['--schema-path', schema, '--scenario', scenario, '--seed', str(seed),
@@ -326,7 +389,7 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
                         native += single
                         source = ('grid' if hyper is not None else
                                   'configuration_freeze' if 'configuration_freeze' in requires else
-                                  'single_searched_candidate' if single else 'native_default')
+                                  'pilot_declared_candidate' if single else 'native_default')
                         dag.treatments.append(Treatment(
                             stage_name, algorithm, scenario, int(seed), label, weights, int(stage['episodes']),
                             steps, hyper, tuple(native), schema,
@@ -493,6 +556,9 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
                 'budget': dag.budget(), 'hpo_candidates': dag.candidates,
                 'hpo_candidates_by_algorithm': dag.candidates_by_algorithm,
                 'collapsed_candidates': dag.collapsed_candidates,
+                'promotion': next(({'stage': name, 'from': stage['promotion']['from'],
+                                    'eta': int(stage['promotion']['eta'])}
+                                   for name, stage in config['stages'].items() if stage.get('promotion')), None),
                 'declared_limitations': {name: list(row.get('declared_limitations') or [])
                                          for name, row in algorithms.items()},
                 'stages': stages,
@@ -635,6 +701,84 @@ def load_configuration_freezes(artifacts: Path, manifest: Mapping[str, object]) 
             raise PermissionError(f'{algorithm}: configuration freeze does not verify')
         out[algorithm] = freeze
     return out
+
+
+# --- Successive-halving promotion (factura_v16) ---------------------------------------------------
+
+PROMOTION_FILE = 'hpo_promotion.json'
+PROMOTION_ENTRY_KEYS = {'algorithm', 'eta', 'planned_candidates', 'promoted', 'ranking', 'infeasible',
+                        'evaluation_manifest_sha256'}
+
+
+def promotion_stage(manifest: Mapping[str, object]):
+    """(stage, source, eta) of the campaign's promotion, or None (from the hashed stage plan in the manifest)."""
+    promotion = manifest.get('promotion')
+    if not promotion:
+        return None
+    return promotion['stage'], promotion['from'], int(promotion['eta'])
+
+
+def write_hpo_promotion(manifest_path: Path, entries: Sequence[Mapping[str, object]]) -> Dict[str, object]:
+    """Publish the promoted candidates once; a retry must carry the identical promotion."""
+    from uc3m.application.dataset.provenance import contained_path
+    from uc3m.application.training.lock import run_lock
+    from uc3m.application.training.persistence import write_json_atomic
+    manifest_path = Path(manifest_path)
+    target = contained_path(manifest_path.parent, PROMOTION_FILE)
+    with run_lock(contained_path(manifest_path.parent, '.hpo_promotion.lock')):
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        plan = promotion_stage(manifest)
+        if plan is None:
+            raise PermissionError('this campaign declares no promotion')
+        stage, source, eta = plan
+        by_algorithm = {}
+        for entry in entries:
+            entry = dict(entry)
+            if set(entry) != PROMOTION_ENTRY_KEYS or entry['eta'] != eta or entry['algorithm'] in by_algorithm:
+                raise ValueError(f"invalid promotion entry for {entry.get('algorithm')}")
+            if not entry['promoted'] or set(entry['promoted']) - set(entry['planned_candidates']):
+                raise ValueError(f"{entry['algorithm']}: promoted candidates must be planned and nonempty")
+            by_algorithm[entry['algorithm']] = entry
+        if set(by_algorithm) != set(manifest.get('optimizer_owners') or ()):   # the campaign's algorithms
+            raise ValueError('a promotion covers every algorithm of the campaign')
+        payload = {'schema_version': 1, 'campaign_id': manifest['campaign_id'], 'stage': stage, 'from': source,
+                   'eta': eta, 'promotions': by_algorithm}
+        if target.exists():
+            stored = json.loads(target.read_text(encoding='utf-8'))
+            if stored != payload:
+                raise FileExistsError('the promotion is already published with a different content')
+        else:
+            write_json_atomic(target, payload)
+        record = {'path': PROMOTION_FILE, 'sha256': _sha256(target)}
+        if 'hpo_promotion' in manifest:
+            if manifest['hpo_promotion'] != record:
+                raise PermissionError('registered promotion content or digest changed; preserved')
+            return record
+        manifest['hpo_promotion'] = record
+        write_json_atomic(manifest_path, manifest)
+        return record
+
+
+def load_hpo_promotion(artifacts: Path, manifest: Mapping[str, object]) -> Dict[str, List[str]]:
+    """Promoted candidate labels by algorithm; a missing, modified or foreign promotion is refused."""
+    from uc3m.application.dataset.provenance import contained_path
+    record = manifest.get('hpo_promotion')
+    if not isinstance(record, Mapping) or set(record) != {'path', 'sha256'}:
+        raise PermissionError('no promotion of the screening stage recorded in the campaign manifest')
+    path = contained_path(Path(artifacts), record['path'])
+    if not path.is_file() or _sha256(path) != record['sha256']:
+        raise PermissionError('promotion file missing or modified after it was recorded')
+    payload = json.loads(path.read_text(encoding='utf-8'))
+    plan = promotion_stage(manifest)
+    if (plan is None or payload.get('campaign_id') != manifest['campaign_id']
+            or (payload.get('stage'), payload.get('from'), payload.get('eta')) != plan):
+        raise PermissionError('promotion does not belong to this campaign plan')
+    return {algorithm: list(entry['promoted']) for algorithm, entry in payload['promotions'].items()}
+
+
+def promoted_rows(rows: Sequence[Mapping[str, object]], promotion: Mapping[str, Sequence[str]]) -> List[dict]:
+    """The treatments of the promoted candidates only, in stage order."""
+    return [dict(row) for row in rows if row['candidate'] in set(promotion.get(row['algorithm']) or ())]
 
 
 # --- Derived scenario catalog (sensitivity) ---------------------------------------------------------
@@ -806,6 +950,9 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     if _sha256(stage_path) != manifest['stages'][stage]['sha256']:
         raise PermissionError(f'{stage} manifest was modified after preparation')
     rows = json.loads(stage_path.read_text(encoding='utf-8'))['treatments']
+    if any('hpo_promotion' in row['requires'] for row in rows):
+        # factura_v16: only the candidates the screening stage promoted train this stage.
+        rows = promoted_rows(rows, load_hpo_promotion(artifacts, manifest))
     freezes = {}
     if any('configuration_freeze' in row['requires'] for row in rows):
         try:

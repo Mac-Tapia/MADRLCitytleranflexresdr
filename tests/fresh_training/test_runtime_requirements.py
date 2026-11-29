@@ -73,41 +73,50 @@ def test_masac_requirements_follow_the_active_dataset_and_every_candidate(masac_
     declared = NATIVE['algorithms']['MASAC']['runtime_requirements']
     replay = masac.estimate_replay_buffer_gib(buffer_size=fixed['buffer_size'], episode_limit=EPISODE, **masac_dims)
     assert declared['min_ram_gib'] == ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB)
+    assert declared['declared_for_episodes'] == {'ram': fixed['buffer_size']}   # the replay holds min(50, run) episodes
     by_candidate = {int(k): v for k, v in declared['min_vram_gib_by_rnn_hidden_dim'].items()}
     searched = NATIVE['algorithms']['MASAC'].get('hyperparameter_grid_override', {}).get('hidden_dimension', GRID)
-    assert set(by_candidate) == set(searched)                 # D-M3-8: only the candidates MASAC searches
+    assert set(by_candidate) == set(searched) == set(GRID)    # factura_v16: the whole shared grid (D-M3-8 retired)
+    # factura_v16: the update runs on critic_batch_size windows of burn-in + length steps (sequence replay), with
+    # the measured calibration of the estimator (MASAC_CRITIC_GPU_CALIBRATION).
+    window = fixed['sequence_burn_in'] + fixed['sequence_length']
+    assert masac.MASAC_CRITIC_GPU_CALIBRATION >= 4.41
     for rnn in searched:
         critic = masac.estimate_masac_critic_gpu_gib(
-            batch_episodes=fixed['critic_batch_size'], episode_limit=EPISODE, rnn_hidden_dim=rnn,
+            batch_episodes=fixed['critic_batch_size'], episode_limit=window, rnn_hidden_dim=rnn,
             qmix_hidden_dim=rnn//2, hyper_hidden_dim=rnn, n_agents=masac_dims['n_agents'],
             obs_shape=masac_dims['obs_shape'], n_actions=masac_dims['n_actions'],
             state_shape=masac_dims['state_shape'])
         assert by_candidate[rnn] == ne.requirement_from_estimate(critic, ne.VRAM_FLOOR_GIB), rnn
 
 
-def test_the_tuned_matd3_reservation_covers_the_active_dataset(matd3_dims):
-    # 40 GiB is the per-worker reservation tuned for the Colab campaign (owner 2026-11-06: not to be
-    # changed); it sets the phase-2 parallelism. It must still cover what the active dataset needs.
+def test_the_matd3_reservation_follows_its_replay_on_the_active_dataset(matd3_dims):
+    # SPEC-015 D-M3-13 (owner 2026-11-29): MATD3 reserves max(floor, ceil(1.10 x replay)) like the others,
+    # not the 40 GiB sized on iquitos_v1.
     _scripts()
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size, estimate_matd3_replay_ram_gib
     row = NATIVE['algorithms']['MATD3']
     per_policy = effective_matd3_per_policy_buffer_size(int(row['fixed']['buffer_size']),
                                                         num_agents=matd3_dims['num_agents'])
     replay = estimate_matd3_replay_ram_gib(per_policy_buffer=per_policy, **matd3_dims)
-    assert row['runtime_requirements'] == {'min_ram_gib': 40, 'min_vram_gib': 4,
-                                           'applies_from_episode_time_steps': 1000}
-    assert row['runtime_requirements']['min_ram_gib'] >= ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB)
+    assert row['runtime_requirements'] == {'min_ram_gib': ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB),
+                                           'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000}
+    assert row['runtime_requirements']['min_ram_gib'] == 8
 
 
 INTERFACE_KEYS = {'discrete_action_mode', 'action_grid_levels'}   # D-M3-9/D-M3-10: the action grid, not capacity
 # Author update rules (owner 2026-11-29), bound to external/ by test_author_capacity.py; not capacity either.
 UPDATE_RULE_KEYS = {'action_aggregation', 'max_grad_norm', 'grad_norm_clip', 'train_interval', 'num_random_episodes',
                     'reward_scale', 'norm_rews'}
+# factura_v16: MASAC's sequence replay is a declared adaptation of its update, not capacity
+# (tests/fresh_training/test_masac_sequence_replay.py).
+SEQUENCE_KEYS = {'sequence_length', 'sequence_burn_in'}
 
 
 def test_native_capacity_is_unchanged():
     algorithms = NATIVE['algorithms']
-    capacity = {name: {k: v for k, v in row['fixed'].items() if k not in INTERFACE_KEYS | UPDATE_RULE_KEYS}
+    capacity = {name: {k: v for k, v in row['fixed'].items()
+                       if k not in INTERFACE_KEYS | UPDATE_RULE_KEYS | SEQUENCE_KEYS}
                 for name, row in algorithms.items()}
     assert capacity['MASAC'] == {'buffer_size': 50, 'critic_batch_size': 32, 'critic_train_steps': 1}
     assert capacity['MATD3']['buffer_size'] == 744600
@@ -127,14 +136,14 @@ def _masac_check(native_args, ram=500.0, vram=200.0, steps=EPISODE):
 def test_the_guard_applies_the_vram_of_the_attempts_candidate():
     by_candidate = {int(k): v for k, v in
                     NATIVE['algorithms']['MASAC']['runtime_requirements']['min_vram_gib_by_rnn_hidden_dim'].items()}
-    # D-M3-8: on iquitos_v6 MASAC searches only rnn_hidden_dim 128; the guard applies its VRAM and refuses a
-    # candidate it has no requirement for (the 256 of the shared grid, 105 GiB, above an 80 GB GPU).
-    (searched,) = by_candidate
-    assert _masac_check(['--rnn-hidden-dim', str(searched)], vram=by_candidate[searched])['accepted'] is True
-    short = _masac_check(['--rnn-hidden-dim', str(searched)], vram=by_candidate[searched] - 1)
-    assert short['accepted'] is False and 'insufficient_resources:MASAC:vram' in short['reasons']
-    assert short['requirements']['min_vram_gib'] == by_candidate[searched]
-    assert _masac_check(['--rnn-hidden-dim', str(max(GRID))])['accepted'] is False
+    # factura_v16: with sequence replay every width of the shared grid has its own requirement; the guard applies
+    # the attempt's own and refuses a candidate it has none for (test_a_candidate_without_a_declared_requirement).
+    assert set(by_candidate) == set(GRID)
+    for searched in GRID:
+        assert _masac_check(['--rnn-hidden-dim', str(searched)], vram=by_candidate[searched])['accepted'] is True
+        short = _masac_check(['--rnn-hidden-dim', str(searched)], vram=by_candidate[searched] - 1)
+        assert short['accepted'] is False and 'insufficient_resources:MASAC:vram' in short['reasons']
+        assert short['requirements']['min_vram_gib'] == by_candidate[searched]
 
 
 @pytest.mark.parametrize('native_args', [['--rnn-hidden-dim', '64'], [], ['--rnn-hidden-dim', 'wide']])
@@ -159,15 +168,16 @@ def test_every_requirement_is_finite_and_at_least_the_floor():
 
 def test_a_phase_reserves_the_largest_candidate_not_zero():
     # Any candidate of the grid may run in the phase. Reading a missing min_vram_gib as 0 would let
-    # MASAC reserve no VRAM and pack about 20 MASAC attempts on an 80 GB GPU instead of 1.
-    from uc3m.application.training.phases import phase_budget, worker_limit
+    # MASAC reserve no VRAM and pack 17 MASAC attempts on an 80 GB GPU instead of 6.
+    from uc3m.application.training.phases import device_vram, phase_budget, worker_limit
     requirements = {name: row['runtime_requirements'] for name, row in NATIVE['algorithms'].items()}
     largest = max(requirements['MASAC']['min_vram_gib_by_rnn_hidden_dim'].values())
     measured = {'ram_gib': 500.0, 'vram_gib': 80.0, 'cpu_count': 32}
     plan = worker_limit(['HAPPO', 'MASAC'], requirements, measured, episode_time_steps=EPISODE)
-    assert plan['bounds']['vram'] == int(80.0//requirements['HAPPO']['min_vram_gib']) and plan['workers'] >= 1
+    # Each worker also holds its CUDA context on the device (factura_v16).
+    assert plan['bounds']['vram'] == int(80.0//device_vram(requirements['HAPPO']['min_vram_gib'])) and plan['workers'] >= 1
     budget = phase_budget(['HAPPO', 'MASAC'], measured, requirements, {}, episode_time_steps=EPISODE, treatments=36)
-    assert budget['reservations']['MASAC']['vram_gib'] == largest and int(80.0//largest) == 1
+    assert budget['reservations']['MASAC']['vram_gib'] == largest and int(80.0//device_vram(largest)) == 6
     short = worker_limit(['HAPPO', 'MASAC'], requirements, {'ram_gib': 500.0, 'vram_gib': largest - 1, 'cpu_count': 32},
                          episode_time_steps=EPISODE)
     assert short['workers'] == 0 and 'insufficient_resources:MASAC:vram' in short['reasons']

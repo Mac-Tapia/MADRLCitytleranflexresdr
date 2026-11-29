@@ -1,6 +1,6 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261129_factura_v15`, alias de almacenamiento `iquitos_factura_v15`, sobre el dataset
+Campaña `fresh_iquitos_20261129_factura_v16`, alias de almacenamiento `iquitos_factura_v16`, sobre el dataset
 `data/campaigns/iquitos_v6_trial13` (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
@@ -63,28 +63,42 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v15/campaign_manifest.json` y
-`stages/{pilot,hpo,confirm,sensitivity}.json`. Presupuesto: piloto 4
+Crea `outputs/campaigns/iquitos_factura_v16/campaign_manifest.json` y
+`stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Presupuesto: piloto 4
 tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiempo
-reales, pero no alcanza el lote de 32 episodios de MASAC; no cuenta como
-confirmación); HPO 252 / 22 075 200 (capacidad nativa sin recortes: 8
-configuraciones efectivas en HAPPO, MATD3 y MAAC, y 4 en MASAC por D-M3-8); confirmación 144 /
-63 072 000; sensibilidad 72 / 31 536 000. Ese es el presupuesto de entrenamiento,
-igual para los 4 MADRL. MATD3 simula además 6 episodios aleatorios de calentamiento por
-intento antes de entrenar (valor del autor `num_random_episodes` 5, decisión del
-propietario del 2026-11-29); el manifiesto los cuenta en `warmup_episodes` y
-`simulated_env_steps`: piloto 6 / 157 680, HPO 432 / 25 859 520, confirmación 216 /
-64 964 160 y sensibilidad 108 / 32 482 080. Cada etapa entrena en un solo pool
+reales; MASAC corre su candidato más pesado, `rnn_hidden_dim` 256; no cuenta como
+confirmación). La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
+Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena las 8
+configuraciones de la rejilla de los 4 MADRL, 288 tratamientos / 864 episodios / 7 568 640
+pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
+algoritmo con la puntuación de la selección y publica en `hpo_promotion.json` (con su hash
+en el manifiesto) los ⌈8/3⌉ = 3 mejores factibles, que entrenan `hpo`: 108 tratamientos de
+288 planificados / 1 080 episodios / 9 460 800 pasos, desde cero. La configuración se
+congela entre los promovidos. Confirmación 144 / 63 072 000; sensibilidad 72 / 31 536 000.
+Ese es el presupuesto de entrenamiento, igual para los 4 MADRL. MATD3 simula además 6
+episodios aleatorios de calentamiento por intento antes de entrenar (valor del autor
+`num_random_episodes` 5, decisión del propietario del 2026-11-29); el manifiesto los cuenta
+en `warmup_episodes` y `simulated_env_steps`: piloto 6 / 157 680, cribado 432 / 11 352 960,
+HPO 162 / 10 879 920, confirmación 216 / 64 964 160 y sensibilidad 108 / 32 482 080.
+MASAC entrena su crítico y su actor con 32 ventanas de 168 pasos tras 24 de *burn-in*
+(replay de secuencias de R2D2, SPEC-015 D-M3-11): sobre los 32 episodios completos de su
+autor necesitaba, medido, ~80 GiB de VRAM en la HPO y ~258 GiB en la confirmación; con
+ventanas necesita 8 GiB (`rnn_hidden_dim` 128, medido 5,96) u 11 (256), y busca en la
+rejilla completa. Cada etapa entrena en un solo pool
 (decisión del propietario del 2026-11-29): cada intento reserva la RAM y la VRAM de su
 propio algoritmo (`runtime_requirements` de `native.yaml`) y entra cuando su reserva cabe
 en lo que dejan los que ya corren. Las fases ({HAPPO, MASAC} y luego {MATD3, MAAC}) fijan
 el orden de entrada, no una barrera: la fase 1 entra primero, MASAC antes que HAPPO, y
 cada vez que termina un intento su lugar lo toma un intento de la fase 1 que quepa o, si
 no, el más liviano de la fase 2. Así HAPPO entrena junto a MASAC y la fase 2 empieza en
-cuanto se libera sitio. Cada intento recibe al entrar su techo de VRAM y RAM (lo libre
-menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos, y el
-pool le retiene ese techo entero, no solo su reserva: la suma de techos nunca supera la
-capacidad medida (MASAC 74,83 GiB y HAPPO a su lado 4,0 GiB sobre 78,83). La fracción
+cuanto se libera sitio. Cada intento reserva lo que su corrida necesita (SPEC-015 D-M3-13): la RAM del replay de
+MASAC sigue a sus episodios (8 GiB en piloto y cribado, 10 en HPO, 50 en confirmación) y el
+pool cuenta junto a cada intento CUDA su contexto en el dispositivo (0,6 GiB, medido en la
+H100), que el asignador de torch no ve. Cada intento recibe al entrar su techo de VRAM y RAM
+(lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos,
+y el pool le retiene ese techo entero, no solo su reserva: la suma de techos y contextos
+nunca supera la capacidad medida. En una H100 caben así 12 intentos a la vez y las 12 CPU
+son el límite. Cada intento registra su pico CUDA real (`cuda_peak` en `learning_evidence.json`). La fracción
 de CUDA es el techo dividido por la VRAM total del dispositivo, que es sobre la que
 torch la aplica, y en el pool el hijo comprueba sus requisitos contra el techo concedido,
 no contra la memoria libre de ese instante; esta última queda registrada como
@@ -111,11 +125,13 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    crea `outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modular_overlay.zip`, y
    `tools/colab/publish_bundle_to_drive.py` lo copia a `Mi unidad/MADRL_campaigns/`, de donde
    lo toma la celda 1.1b. Conservar ese ZIP mientras dure la campaña.
-   El piloto y la HPO de `factura_v15` tienen autorización vigente (`STANDING_AUTHORIZATION`): en
-   Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado y sincronizado, sigue
-   con la HPO (`CONTINUE_AFTER_PILOT = 'hpo'`). `confirm` y `sensitivity` siguen los pasos 3 y 4.
-3. En el tutorial, fijar `RUN_STAGE` en la celda 7.2 (`pilot`, y luego `hpo`, `confirm`,
-   `sensitivity`) y revisar el plan que imprime.
+   El piloto, el cribado y la HPO de `factura_v16` tienen autorización vigente
+   (`STANDING_AUTHORIZATION`): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina
+   verificado y sincronizado, sigue con el cribado y, completo este, con la HPO
+   (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`), que empieza con la promoción.
+   `confirm` y `sensitivity` siguen los pasos 3 y 4.
+3. En el tutorial, fijar `RUN_STAGE` en la celda 7.2 (`pilot`, y luego `hpo_screen`, `hpo`,
+   `confirm`, `sensitivity`) y revisar el plan que imprime.
 4. En la misma celda 7.2, poner `EXECUTE_STAGE = True`, escribir en `OWNER_DECISION` dónde y cuándo
    quedó la decisión, y ejecutarla. La celda pasa `--owner-authorized <texto>` a la CLI,
    que añade una línea a `stages/owner_authorizations.jsonl`. Al relanzar la misma

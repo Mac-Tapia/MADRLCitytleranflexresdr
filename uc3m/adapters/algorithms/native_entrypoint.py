@@ -33,6 +33,7 @@ from typing import List
 
 from uc3m.adapters.algorithms.learning_observer import LearningObserver
 from uc3m.adapters.citylearn.tariff import recorded_tariff
+from uc3m.application.training.phases import RAM_FLOOR_GIB, VRAM_FLOOR_GIB, requirement_for_run
 
 TRAINERS = {'HAPPO': 'train_citylearn_v3_happo.py', 'MASAC': 'train_citylearn_v3_masac.py',
             'MATD3': 'train_citylearn_v3_matd3.py', 'MAAC': 'train_citylearn_v3_maac.py'}
@@ -234,8 +235,7 @@ def measure_runtime_resources() -> dict:
 # earlier fixed numbers carried (72 GiB for a 65.3 GiB replay); the floor is the one already declared
 # for HAPPO and MAAC, which have no estimator. A design rule, not a measurement.
 REQUIREMENT_MARGIN = 1.10
-RAM_FLOOR_GIB = 8
-VRAM_FLOOR_GIB = 4
+# RAM_FLOOR_GIB and VRAM_FLOOR_GIB live with the planner (phases.py), which reserves the same requirement.
 # A pool grant is a difference of measured floats (78.83 - 74.83 = 3.999999999999986 GiB); the same
 # tolerance the pool uses to admit it keeps the child from refusing the grant it was admitted with.
 RESOURCE_TOLERANCE_GIB = 1e-6
@@ -294,6 +294,39 @@ def thread_arguments(native, environ) -> List[str]:
     """The worker's share of CPU threads for the trainer's own flag (never recorded as an identity argument)."""
     value = environ.get('UC3M_TORCH_THREADS')
     return ['--torch-threads', str(value)] if value and '--torch-threads' not in native else []
+
+
+def cuda_peak() -> dict:
+    """Peak CUDA memory of this attempt's process (GiB), measured by torch; None without CUDA.
+
+    factura_v16: the pool reserves each attempt's declared requirement; this records what the
+    attempt really allocated (and what the caching allocator held), so every pilot measures the
+    margin. torch is read only if the trainer already imported it (never re-imported after a failed
+    DLL initialization).
+    """
+    torch = sys.modules.get('torch')
+    try:
+        if torch is None or not torch.cuda.is_available() or not torch.cuda.is_initialized():
+            return {'allocated_gib': None, 'reserved_gib': None}
+        return {'allocated_gib': torch.cuda.max_memory_allocated()/float(1024**3),
+                'reserved_gib': torch.cuda.max_memory_reserved()/float(1024**3)}
+    except Exception as exc:  # noqa: BLE001 - a measurement, never a reason to fail the attempt
+        return {'allocated_gib': None, 'reserved_gib': None, 'error': f'{type(exc).__name__}: {exc}'}
+
+
+def ram_peak_gib():
+    """Peak resident memory of this attempt's process (GiB), from the kernel; None where it is not reported.
+
+    SPEC-015 D-M3-13: the trainer runs in this process (runpy), so the peak covers its replay, environment
+    and torch. Linux reports ru_maxrss in KiB; on other systems the value is not comparable and is not given.
+    """
+    try:
+        import resource
+    except ImportError:
+        return None
+    if not sys.platform.startswith('linux'):
+        return None
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/float(1024**2)
 
 
 def pooled(environ) -> bool:
@@ -371,7 +404,11 @@ def main(argv=None) -> int:
         from uc3m.adapters.citylearn.fresh_observations import frozen_observation_limits, load_normalizer
         limits = frozen_observation_limits(load_normalizer(args.normalizer))
     script = trainer_script(root, args.algorithm)
-    resources = check_runtime_resources(args.algorithm, _runtime_requirements(root, args.algorithm),
+    # SPEC-015 D-M3-13 (factura_v16): the requirement of this attempt's episodes, the one the pool reserved.
+    episodes = _option(native, '--episodes')
+    requirement = requirement_for_run(_runtime_requirements(root, args.algorithm),
+                                      int(episodes) if episodes is not None and str(episodes).isdigit() else None)
+    resources = check_runtime_resources(args.algorithm, requirement,
                                         episode_time_steps=int(_option(native, '--episode-time-steps', '8760')),
                                         native_args=native, measure=lambda: measure_worker_resources(os.environ))
     (attempt_root/'runtime_resources.json').write_bytes((json.dumps(resources, indent=2)).encode('utf-8'))
@@ -401,6 +438,8 @@ def main(argv=None) -> int:
         record['error'] = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
     finally:
         sys.argv = saved_argv
+    record['cuda_peak'] = cuda_peak()
+    record['ram_peak_gib'] = ram_peak_gib()
 
     if record['exit_code'] != 0:
         # A failed Torch DLL initialization cannot safely be imported again to

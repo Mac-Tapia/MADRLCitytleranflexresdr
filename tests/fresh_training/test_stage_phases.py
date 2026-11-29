@@ -111,10 +111,12 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     pilot = plan['pilot']
     assert [p['algorithms'] for p in pilot] == PHASES
     assert [p['treatments'] for p in pilot] == [2, 2]
-    # Owner 2026-11-29: each attempt reserves its own requirement. MASAC (50 GiB RAM, 74 GiB VRAM) and
-    # HAPPO (8 / 4 GiB) fit together on 100 / 100 GiB, and so do MATD3 and MAAC: two per phase.
+    # Owner 2026-11-29: each attempt reserves its own requirement. factura_v16: MASAC reserves the RAM of its 3
+    # pilot episodes (8 GiB) and the VRAM of its heaviest candidate's windows (11 GiB); with HAPPO (8 / 4 GiB) it
+    # fits on 100 / 100 GiB, and so do MATD3 and MAAC: two per phase.
     assert [p['workers'] for p in pilot] == [2, 2]
-    assert pilot[0]['reservations']['MASAC']['vram_gib'] == 74 and pilot[0]['capacity']['vram_gib'] == 100.0
+    assert pilot[0]['reservations']['MASAC'] == {'ram_gib': 8, 'vram_gib': 11, 'cpu_count': 4}
+    assert pilot[0]['capacity']['vram_gib'] == 100.0
     assert pilot[0]['episode_time_steps'] == 8760
     confirm = plan['confirm']
     assert [p['treatments'] for p in confirm] == [72, 72]
@@ -122,27 +124,27 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     assert report['measured_resources']['cpu_count'] == 8
 
 
-def test_pilot_on_an_80_gb_gpu_fits_one_masac_worker_and_keeps_phase_two(tmp_path, monkeypatch, capsys):
-    # A100 80 GB exposes ~74.5 GiB. On iquitos_v1, MASAC needed 82 GiB and phase 1 had no worker.
-    # On iquitos_v5 its largest candidate needs 71 GiB (SPEC-015): one worker fits. Phase 2 keeps
-    # the tuned Colab plan of two workers (owner 2026-11-06: not to be changed).
+def test_pilot_on_an_80_gb_gpu_trains_masac_beside_happo_and_keeps_phase_two(tmp_path, monkeypatch, capsys):
+    # A100 80 GB exposes ~74.5 GiB. Until factura_v15 MASAC reserved 74 GiB and ran without HAPPO; with sequence
+    # replay (factura_v16) it needs 11 GiB and both train together. Phase 2 keeps the tuned Colab plan of two
+    # workers (owner 2026-11-06: not to be changed).
     from uc3m.application.training import cli
     monkeypatch.setattr(cli, '_artifact_root', lambda root, cfg: tmp_path/'campaign')
     monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 74.5, 'cpu_count': 12})
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
-    # MASAC fits alone; beside HAPPO it would need 74 + 4 > 74.5 GiB, so the packing runs them one after
-    # the other although two may be admitted.
+    from uc3m.application.training.phases import device_vram
     assert pilot[0]['reasons'] == [] and pilot[0]['workers'] == 2
     reserved = pilot[0]['reservations']
-    assert reserved['MASAC']['vram_gib'] + reserved['HAPPO']['vram_gib'] > 74.5
+    assert device_vram(reserved['MASAC']['vram_gib']) + device_vram(reserved['HAPPO']['vram_gib']) <= 74.5
     assert pilot[1]['workers'] == 2
 
 
-def test_a_40_gb_gpu_still_refuses_masac_with_its_reason(tmp_path, monkeypatch, capsys):
+def test_a_gpu_below_masacs_requirement_refuses_it_with_its_reason(tmp_path, monkeypatch, capsys):
+    # factura_v16: MASAC's heaviest candidate needs 11 GiB plus its CUDA context; 11 GiB refuse phase 1.
     from uc3m.application.training import cli
     monkeypatch.setattr(cli, '_artifact_root', lambda root, cfg: tmp_path/'campaign')
-    monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 37.25, 'cpu_count': 12})
+    monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 11.0, 'cpu_count': 12})
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
     assert pilot[0]['workers'] == 0 and 'insufficient_resources:MASAC:vram' in pilot[0]['reasons']
@@ -180,12 +182,12 @@ def test_first_execute_freezes_buffers_and_records_adjustments(tmp_path, monkeyp
     assert matd3['native'] == 744600 and 148920 <= matd3['effective'] < 744600 and matd3['reduced'] is True
     assert {'algorithm': 'MATD3', 'key': 'buffer_size', 'native': 744600,
             'effective': matd3['effective']} in budget['adjustments']
-    # D-M3-10: on iquitos_v6 with the common grid MASAC's searched candidate needs 50 GiB RAM and 74 GiB VRAM, so
-    # 26 GiB refuse phase 1 with the figures while phase 2 still runs; 60 GiB give phase 1 its worker.
-    assert budget['phases'][0]['workers'] == 0 and budget['phases'][1]['workers'] >= 1
-    assert any(r.startswith('insufficient_resources') for r in budget['phases'][0]['reasons'])
-    _, _, roomy = _stage_budget(tmp_path/'roomy', monkeypatch, {'ram_gib': 60.0, 'vram_gib': 100.0, 'cpu_count': 8})
-    assert roomy['phases'][0]['workers'] == 2  # MASAC (50 GiB) and HAPPO (8 GiB) fit together in 60 GiB
+    # factura_v16: on the pilot MASAC reserves the RAM of its 3 episodes (8 GiB), so 26 GiB hold phase 1 too;
+    # 6 GiB refuse it with the figures.
+    assert budget['phases'][0]['workers'] == 2 and budget['phases'][1]['workers'] >= 1
+    _, _, tight = _stage_budget(tmp_path/'tight', monkeypatch, {'ram_gib': 6.0, 'vram_gib': 100.0, 'cpu_count': 8})
+    assert tight['phases'][0]['workers'] == 0
+    assert any(r.startswith('insufficient_resources') for r in tight['phases'][0]['reasons'])
     assert 'HAPPO' not in frozen['buffers'] and 'MASAC' not in frozen['buffers']
     execution = budget['execution']['MATD3']
     assert execution['torch_threads'] >= 1 and 0 < execution['cuda_memory_fraction'] <= 1
@@ -264,8 +266,7 @@ def test_stage_result_keeps_a_history_of_execution_per_launch(tmp_path):
 
 def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings(tmp_path, monkeypatch):
     # Owner 2026-11-29: the CLI plans one pool for the stage on the figures Colab measured (80 GB GPU);
-    # MASAC and HAPPO of the pilot are inside the learner at the same time and HAPPO may use only what
-    # MASAC's 74 GiB leave.
+    # MASAC and HAPPO of the pilot are inside the learner at the same time and each keeps its reservation.
     from uc3m.application.training import cli
     manifest_path = _prepared(tmp_path)
     config = fc.load_campaign_config(CONFIG, REPO)
@@ -287,8 +288,10 @@ def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings
                           workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
                           pool=budget['pool'])
     assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
-    # MASAC enters first and holds 78.83 - 4 = 74.83 GiB; HAPPO gets the 4.0 GiB left (audit F1).
-    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - 4)
-    assert seen['HAPPO']['worker_vram_gib'] == pytest.approx(4.0)
-    assert seen['HAPPO']['worker_vram_gib'] + seen['MASAC']['worker_vram_gib'] <= 78.83 + 1e-9
+    # MASAC enters first and holds what the 3 other pilot attempts (4 GiB + 0.6 GiB of CUDA context each) leave,
+    # minus its own context; HAPPO gets what MATD3 and MAAC leave beside it (audit F1; factura_v16).
+    from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
+    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - 3*(4 + ctx) - ctx)
+    assert seen['HAPPO']['worker_vram_gib'] >= 4.0 - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
+    assert seen['HAPPO']['worker_vram_gib'] + seen['MASAC']['worker_vram_gib'] + 2*ctx <= 78.83 + 1e-9
     assert seen['HAPPO']['torch_threads'] + seen['MASAC']['torch_threads'] <= 12

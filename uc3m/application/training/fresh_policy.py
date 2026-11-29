@@ -236,12 +236,13 @@ def attempt_base(roots: CampaignRoots, key: TreatmentKey) -> Path:
         candidate = None
         group = [row for row in registry['treatments'] if row['treatment']['stage'] == key.stage
                  and row['treatment']['algorithm'] == key.algorithm and row['treatment']['scenario'] == key.scenario]
-        if key.stage in {'hpo', 'sensitivity'}:
+        from uc3m.domain.campaigns import GRID_STAGES
+        if key.stage in GRID_STAGES or key.stage == 'sensitivity':
             identity = key.as_dict()
             identity.pop('seed')
             candidate_hash = canonical_hash(identity)
             same = [row for row in group if row.get('candidate_hash') == candidate_hash]
-            prefix = 'config' if key.stage == 'hpo' else 'weight'
+            prefix = 'config' if key.stage in GRID_STAGES else 'weight'
             candidate = same[0]['candidate'] if same else f'{prefix}_{len({r["candidate"] for r in group})+1:02d}'
         else:
             candidate_hash = None

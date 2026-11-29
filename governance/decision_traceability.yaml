@@ -30,11 +30,23 @@ decisions:
   D-M3-7:
     code: [CityLearn/citylearn/v3/action_grid.py, configs/algorithms/native.yaml]
   D-M3-8:
-    code: [uc3m/application/training/fresh_campaign.py, configs/algorithms/native.yaml]
+    no_code:
+      kind: superseded
+      reason: "with sequence replay the rnn 256 candidate needs 11 GiB, so MASAC searches the whole shared grid (factura_v16)"
+      superseded_by: D-M3-11
   D-M3-9:
     code: [CityLearn/citylearn/v3/action_grid.py, CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/citylearn_v3_training_common.py]
   D-M3-10:
     code: [CityLearn/citylearn/v3/action_grid.py, configs/algorithms/native.yaml]
+  D-M3-11:
+    code: [CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/train_citylearn_v3_masac.py,
+           configs/algorithms/native.yaml]
+  D-M3-12:
+    code: [uc3m/application/training/fresh_campaign.py, uc3m/application/training/fresh_tuning.py,
+           uc3m/application/pipeline.py, configs/experiments/iquitos.yaml]
+  D-M3-13:
+    code: [uc3m/application/training/phases.py, uc3m/adapters/algorithms/native_entrypoint.py,
+           configs/algorithms/native.yaml]
   P-M3-1:
     no_code:
       kind: superseded

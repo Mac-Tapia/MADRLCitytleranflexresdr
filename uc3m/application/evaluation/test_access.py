@@ -31,9 +31,14 @@ def _contract(manifest_path):
         raise PermissionError('every algorithm needs its frozen configuration')
     from uc3m.application.pipeline import _validation_rows
     from uc3m.application.training.fresh_tuning import TuningProtocol, select_hyperparameters
+    from uc3m.application.training.fresh_campaign import load_hpo_promotion, promotion_stage
+    # factura_v16: the selection is replayed over the promoted candidates only, as freeze_hpo made it.
+    promoted = load_hpo_promotion(manifest_path.parent, manifest) if promotion_stage(manifest) else None
     expected, treatments, hyper = {}, {}, {}
     for row in trust.rows.values():
         if row['stage'] != 'hpo':
+            continue
+        if promoted is not None and row['candidate'] not in set(promoted.get(row['algorithm']) or ()):
             continue
         a, c, s, seed = row['algorithm'], row['candidate'], row['scenario'], row['seed']
         expected.setdefault(a, set()).add((c, s, seed))

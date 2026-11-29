@@ -55,13 +55,14 @@ Las cifras se obtuvieron ejecutando en memoria `load_campaign_config` y `build_d
 | Etapa | Composición | Tratamientos | Episodios por tratamiento | Pasos por tratamiento | Episodios en total | Pasos de entorno en total |
 |---|---|---:|---:|---:|---:|---:|
 | `pilot` | 4 algoritmos × E1 × semilla 901 | 4 | 3 | 26 280 | 12 | 105 120 |
-| `hpo` | (8 + 8 + 8 + 4 candidatos) × 3 escenarios × 3 semillas (901, 902, 903) | 252 | 10 | 87 600 | 2 520 | 22 075 200 |
+| `hpo_screen` | 8 candidatos × 4 algoritmos × 3 escenarios × 3 semillas (901, 902, 903) | 288 | 3 | 26 280 | 864 | 7 568 640 |
+| `hpo` | los 3 mejores de 8 por algoritmo (de 288 planificados) × 3 escenarios × 3 semillas | 108 | 10 | 87 600 | 1 080 | 9 460 800 |
 | `confirm` | 4 × 3 escenarios × 12 semillas (1001 a 1012) | 144 | 50 | 438 000 | 7 200 | 63 072 000 |
 | `sensitivity` | 4 × 3 escenarios × 2 dominancias (0,55 y 0,65) × 3 semillas (1001 a 1003) | 72 | 50 | 438 000 | 3 600 | 31 536 000 |
-| **Total** | | **472** | | | **13 332** | **116 788 320** |
+| **Total** | | **616** | | | **12 756** | **111 742 560** |
 
 - Un episodio dura 8 760 pasos (`configs/experiments/iquitos.yaml:27-41`).
-- En HPO, MASAC tiene 4 candidatos porque solo busca `rnn_hidden_dim` 128 (D-M3-8, `configs/algorithms/native.yaml:67`). Los otros tres tienen 8.
+- La HPO va por *successive halving* (SPEC-015 D-M3-12): `hpo_screen` entrena las 8 configuraciones de cada algoritmo 3 episodios; al empezar `hpo` la CLI evalúa el cribado en `validation_2024`, publica en `hpo_promotion.json` los ⌈8/3⌉ = 3 mejores factibles de cada algoritmo y solo esos entrenan `hpo`. Con las ventanas de D-M3-11 MASAC busca de nuevo en la rejilla completa (D-M3-8 queda sustituida).
 - Un paso de entorno es una hora del distrito completo de 17 edificios.
 
 ### Reparto por fases
@@ -71,7 +72,8 @@ Una etapa corre en un solo pool (decisión del propietario del 2026-11-29). Las 
 | Etapa | Fase 1: HAPPO y MASAC | Fase 2: MATD3 y MAAC |
 |---|---:|---:|
 | `pilot` | 2 | 2 |
-| `hpo` | 108 | 144 |
+| `hpo_screen` | 144 | 144 |
+| `hpo` | 54 | 54 |
 | `confirm` | 72 | 72 |
 | `sensitivity` | 36 | 36 |
 
@@ -80,19 +82,22 @@ Requisitos por trabajador (`configs/algorithms/native.yaml`):
 | Algoritmo | RAM (GiB) | VRAM (GiB) |
 |---|---:|---:|
 | HAPPO | 8 | 4 |
-| MASAC | 50 | 74 |
-| MATD3 | 40 | 4 |
+| MASAC | 8 en piloto y cribado, 10 en HPO, 50 en `confirm` y `sensitivity` (D-M3-13) | 8 con `rnn` 128, 11 con 256 (D-M3-11) |
+| MATD3 | 8 (su replay ocupa 4,03 GiB; hasta la v15 reservaba 40, D-M3-13) | 4 |
 | MAAC | 8 | 4 |
 
-Cada intento reserva el requisito de su propio algoritmo y entra cuando su reserva cabe en lo que dejan los que corren. Con lo que midió Colab el 2026-11-29 (164 GiB de RAM, 78,8 GiB de VRAM, 12 CPU), MASAC y HAPPO entrenan juntos; en el piloto, al terminar HAPPO entra MAAC junto a MASAC. Al entrar, cada intento recibe su techo (lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y el pool lo retiene entero: MASAC entra primero y retiene 74,83 GiB, y HAPPO a su lado recibe los 4,0 GiB restantes, así que la suma de techos no supera 78,83 GiB (v15, auditoría del 2026-11-29). La fracción de CUDA se calcula sobre la VRAM total y cada intento comprueba sus requisitos contra su techo, no contra la memoria libre del instante. Esto es aritmética sobre las reservas de `native.yaml`, no una medición: el dato real es `pool_plan` en la salida de 7.1 y `stages/<etapa>_gpu_memory.json`.
+Además, cada intento CUDA ocupa 0,6 GiB de contexto en el dispositivo, que el pool reserva aparte (D-M3-13).
+
+Cada intento reserva el requisito de su propio algoritmo y entra cuando su reserva cabe en lo que dejan los que corren. Con lo que midió Colab el 2026-11-29 (164 GiB de RAM, 78,8 GiB de VRAM, 12 CPU), los 4 intentos del piloto entrenan a la vez y en las demás etapas caben 12 intentos simultáneos: las 12 CPU son el límite. Al entrar, cada intento recibe su techo (lo libre menos lo que reservan, con su contexto CUDA, los pendientes que aún pueden entrar a su lado) y el pool lo retiene entero, así que la suma de techos y contextos no supera 78,83 GiB (v15, auditoría del 2026-11-29; v16, contextos). La fracción de CUDA se calcula sobre la VRAM total y cada intento comprueba sus requisitos contra su techo, no contra la memoria libre del instante. Esto es aritmética sobre las reservas de `native.yaml`, no una medición: el dato real es `pool_plan` en la salida de 7.1 y `stages/<etapa>_gpu_memory.json`.
 
 ### Etapas que no entrenan
 
-El orden es: `hpo` en 7.2, C9 con `EVAL_STAGE='hpo'` y C8. Después, `confirm` en 7.2, C9 en `validation_2024`, C10 con análisis y selección, y `sensitivity` en 7.2, C9 y C10 sobre `validation_2024`. Al final, C9 y C10 de `confirm` en `test_2025`. En el cuaderno, C9 va antes que C8, su valor por defecto es `hpo`, y C10 usa la etapa y la partición fijadas en C9.
+El orden es: `hpo_screen` y `hpo` en 7.2 (la promoción ocurre al empezar `hpo`, dentro de la CLI), C9 con `EVAL_STAGE='hpo'` y C8. Después, `confirm` en 7.2, C9 en `validation_2024`, C10 con análisis y selección, y `sensitivity` en 7.2, C9 y C10 sobre `validation_2024`. Al final, C9 y C10 de `confirm` en `test_2025`. En el cuaderno, C9 va antes que C8, su valor por defecto es `hpo`, y C10 usa la etapa y la partición fijadas en C9.
 
 | Paso | Qué hace | Comando o celda | Requisito |
 |---|---|---|---|
-| Evaluación de HPO | Evalúa los 252 intentos en `validation_2024`. El congelado la exige. | C9 con `EVAL_STAGE='hpo'`, `EVAL_SPLIT='validation_2024'` | HPO completo |
+| Promoción del cribado | Evalúa los 288 intentos de `hpo_screen` en `validation_2024`, ordena cada algoritmo con la puntuación de la selección y publica en `hpo_promotion.json` los 3 mejores factibles. Un algoritmo sin ninguno la rechaza. | La CLI de `hpo` al lanzarse (`pipeline promote`) | `hpo_screen` completo |
+| Evaluación de HPO | Evalúa los 108 intentos promovidos en `validation_2024`. El congelado la exige. | C9 con `EVAL_STAGE='hpo'`, `EVAL_SPLIT='validation_2024'` | HPO completo |
 | Congelado | Elige una configuración por algoritmo y escribe `configuration_freezes.json` y `test_unlock.json`. Si un algoritmo queda bloqueado, no se congela ninguno. | C8 (`pipeline freeze`) | Evaluación de HPO (`freeze_hpo` en `uc3m/application/pipeline.py`) |
 | Evaluación de `confirm` en validación | Evalúa los 144 intentos de `confirm` en `validation_2024`. `pipeline select` la necesita. C9 copia a Drive mientras corre. | C9 con `EVAL_STAGE='confirm'`, `EVAL_SPLIT='validation_2024'` | `confirm` completo |
 | Análisis en validación | `pipeline analyze` calcula la tabla por semilla y las pruebas. Un análisis incompleto se rechaza sin publicarse: C10 no usa `--publish-incomplete`, y un análisis publicado no se reemplaza. | C10 con `RUN_ANALYSIS = True` | Evaluación completa |
@@ -107,7 +112,7 @@ La sección 4 de `docs/architecture/runbook.md` fija el mismo orden. El código 
 
 ## 4. Autorizar una etapa
 
-Cada etapa necesita una decisión explícita del propietario. Ni este plan, ni un agente, ni una sesión anterior pueden darla. **El piloto y la HPO de `factura_v15` están autorizados por el propietario (chat del 29 de noviembre de 2026); `confirm` y `sensitivity` no.** La celda 7.2 los trae en `STANDING_AUTHORIZATION`: lanza el piloto sin editar nada y, si sus 4 intentos terminan verificados y sincronizados, sigue con la HPO sin cortar (`CONTINUE_AFTER_PILOT = 'hpo'`). Para `confirm` y `sensitivity` se siguen estos pasos:
+Cada etapa necesita una decisión explícita del propietario. Ni este plan, ni un agente, ni una sesión anterior pueden darla. **El piloto, el cribado y la HPO de `factura_v16` están autorizados por el propietario (chat del 29 de noviembre de 2026); `confirm` y `sensitivity` no.** La celda 7.2 los trae en `STANDING_AUTHORIZATION`: lanza el piloto sin editar nada y, si sus 4 intentos terminan verificados y sincronizados, sigue sin cortar con el cribado y la HPO (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Para `confirm` y `sensitivity` se siguen estos pasos:
 
 1. **El propietario decide y lo deja escrito,** con fecha y etapa. El lugar propuesto es `docs/plans/traspaso_sesiones.md`.
 2. En Colab, deja `RUN_STAGE` en esa etapa en la celda 7.2 y revisa el plan que imprime (7.1 muestra el de todas).
@@ -296,45 +301,17 @@ El piloto no es un resultado de tesis. Sus cifras son de infraestructura y `scie
 
 ### La VRAM de MASAC (G9)
 
-**Requisito:** 74 GiB, que salen de un estimado de 66,47 GiB más el 10 % (`configs/algorithms/native.yaml:60` y `:68`, `native_entrypoint.py:226-229`). **Límite supuesto:** 74,5 GiB. Quedan 0,5 GiB de margen, y sobre un estimado, no sobre una medición.
+**Resuelto en `factura_v16` con medición (SPEC-015 D-M3-11).** El autor actualiza el crítico y el actor sobre `min(episodios guardados, 32)` episodios completos (`external/MARL/src/runner_msac.py:68`). Medido en local el 2026-11-29 (RTX 4060, torch 2.8, `rnn` 128), el pico reservado fue 2,293 GiB con 2 episodios de 1 095 pasos y 4,549 GiB con 2 de 2 190: lineal en episodios × pasos, 1,04·10⁻³ GiB por episodio-paso, 4,4 veces la estimación del código. Con episodios de 8 760 pasos eso daba ~24 GiB en el piloto, ~80 GiB en la HPO y ~258 GiB en `confirm`: la HPO habría fallado en una H100 y `confirm` en cualquier GPU. La `factura_v15` se detuvo a los 30 minutos de su piloto por este motivo.
 
-**Lo que el piloto puede y no puede medir.** El crítico toma `min(episodios guardados, 32)` episodios en cada actualización (`external/MARL/src/runner_msac.py:68`). El búfer guarda como mucho los episodios de la corrida. Este es el estimado del propio código, con 17 agentes, 39 observaciones, estado 633 y las 220 acciones de D-M3-10 (5 niveles por equipo) del alias activo:
+MASAC entrena ahora con 32 ventanas de 168 pasos tras 24 de *burn-in* de la GRU (R2D2, Kapturowski et al. 2019; DRQN, Hausknecht y Stone 2015). La memoria ya no depende de la etapa:
 
-| Situación | Episodios del lote | Crítico, `rnn` 128 (GiB) | Búfer en RAM (GiB) |
-|---|---:|---:|---:|
-| Piloto, episodios 1, 2 y 3 | 1, 2 y 3 | 2,08; 4,15; 6,23 | 2,71 con 3 episodios |
-| HPO, último episodio | 10 | 20,77 | 9,03 |
-| `confirm` y `sensitivity`, desde el episodio 32 | 32 | **66,47** | 45,14 al llegar al episodio 50 |
+| Medida | `rnn` 128 | `rnn` 256 |
+|---|---:|---:|
+| Estimación calibrada (GiB) | 6,43 | 9,19 |
+| Requisito, `max(4, techo(1,10 × estimación))` (GiB) | 8 | 11 |
+| Pico medido en local (GiB reservados) | 5,96 (corrida de 2 × 2 190 pasos) y 5,80 (intento verificado por el punto de entrada) | no cabe en 8 GB; se mide en el piloto de Colab |
 
-- El pico real aparece por primera vez en el episodio 32 de un tratamiento de MASAC en `confirm`, después de pagar HPO. Ni el piloto ni HPO lo alcanzan.
-- La frase «to measure real RAM/VRAM» de `configs/experiments/iquitos.yaml:24-25` es cierta solo para lotes de hasta 3 episodios. El pico de `stages/pilot_gpu_memory.json` tiene ese mismo límite.
-- El piloto de MASAC corre con `rnn` 128, el mismo ancho de HPO y `confirm` (B1).
-
-**Cómo estimar con el piloto.** En `gpu.csv`, tomar `memory.used` antes de la primera actualización y tras las de 1, 2 y 3 episodios. Con esos puntos se ajusta una recta y se proyecta a 32 episodios:
-
-`VRAM_32 = base + pendiente × 32`
-
-Con `memory.used` puede fallar esa lectura, porque PyTorch no siempre reserva por pasos. Si no se distinguen los 3 puntos, el resultado es **no concluyente**.
-
-**Lectura:**
-
-- `VRAM_32` mayor que la VRAM libre medida en 7.1: **detenerse**.
-- `VRAM_32` menor, pero por menos de lo que varía entre lecturas: **no concluyente**. Es una extrapolación de 3 a 32 episodios; la fragmentación no se ve con lotes pequeños.
-- Claramente menor: la puerta se cumple **como estimación**. Queda el riesgo de fallo en el episodio 32 o más. Un fallo así deja el tratamiento incompleto y la fase 2 no empieza.
-
-**Si no cabe o no se puede confirmar.** Estas son las opciones que existen; el propietario decide, y este plan no recomienda ninguna:
-
-| Opción | Choca con |
-|---|---|
-| GPU con más memoria. El cuaderno prevé una RTX PRO 6000 (celda 1.1); su disponibilidad y capacidad en Colab están **sin verificar**. | D-M3-4 si cambia el plan de Colab; coste |
-| Prueba específica de MASAC con 32 o más episodios antes de HPO (280 320 pasos o más) | No hay etapa para ello: exige cambio de configuración y de código |
-| Lanzar primero un tratamiento MASAC de `confirm` para medir | El orden de etapas: necesita el congelado, que necesita HPO |
-| Reducir el lote del crítico, 32 episodios, de MASAC | D-M3-1 y D-M3-5, capacidad nativa; hay que declarar la limitación |
-| Reducir `rnn_hidden_dim` por debajo de 128 | La rejilla y su prueba; hay que declarar la limitación |
-| Reducir el tamaño de observación, estado o acciones, como hicieron D-V6-49 y D-M3-10 | Dataset o rejilla nuevos, y campaña nueva |
-| Cambiar la implementación del crítico, por ejemplo en tramos o con otra precisión numérica | Se aparta del autor; necesita spec y pruebas |
-| Quitar MASAC del estudio o limitar su campaña | Objetivo de 4 algoritmos; el congelado exige una configuración por algoritmo |
-| Usar otro proveedor de cómputo | `configs/experiments/iquitos.yaml:55`, solo Colab |
+El piloto de MASAC corre `rnn` 256, el candidato más pesado, y cada intento registra su pico en `learning_evidence.json` (`cuda_peak`). **Lectura en el piloto:** si el `cuda_peak.reserved_gib` de MASAC supera 11 GiB, detenerse antes de la HPO.
 
 ### La RAM (G10)
 
@@ -372,14 +349,15 @@ Para cada etapa y cada fase, donde `w` es `workers` de `phase_plan`:
 
 | Etapa | Tratamientos en fases 1 y 2 | Pasos por tratamiento | Evaluaciones | Horas | Coste |
 |---|---|---:|---:|---|---|
-| `hpo` | 108 y 144 | 87 600 | 252 en validación | sin medir | sin medir |
+| `hpo_screen` | 144 y 144 | 26 280 | 288 en validación (promoción) | sin medir | sin medir |
+| `hpo` | 54 y 54 | 87 600 | 108 en validación | sin medir | sin medir |
 | `confirm` | 72 y 72 | 438 000 | 144 en validación y 144 en test | sin medir | sin medir |
 | `sensitivity` | 36 y 36 | 438 000 | 72 en `validation_2024` | sin medir | sin medir |
 
 ### Por qué el resultado será una cota inferior
 
-- **MASAC:** cada actualización crece con el lote, de 3 episodios en el piloto a 32 después. Multiplicar `s_a` por los pasos subestima su tiempo. Es necesario recalcularlo con el primer dato real de HPO.
-- **Hiperparámetros:** el piloto no usa candidatos de la rejilla, sino los valores por defecto del lanzador; la excepción es el ancho 128 de MASAC (B1). Un `hidden_dimension` distinto en HPO cambia el tiempo de los otros tres. Ver `resolved_backend_config.json` de cada intento.
+- **MASAC:** con ventanas (D-M3-11) cada actualización tiene el mismo tamaño en todas las etapas, así que su `s_a` del piloto sirve para las demás.
+- **Hiperparámetros:** el piloto no usa candidatos de la rejilla, sino los valores por defecto del lanzador; la excepción es MASAC, que corre su ancho más pesado, 256. Un `hidden_dimension` distinto en HPO cambia el tiempo de los otros tres. Ver `resolved_backend_config.json` de cada intento.
 - **Paralelismo:** `s_a` de la fase 2 se mide con los trabajadores de esa sesión. Con otro reparto cambia.
 - **Repeticiones:** cada corte o rechazo repite el tratamiento desde cero.
 - **GPU:** Colab puede dar otro equipo en otra sesión.
@@ -399,7 +377,8 @@ Para cada etapa y cada fase, donde `w` es `workers` de `phase_plan`:
   - La capacidad térmica de Iquitos adopta la mediana de ese edificio (2,27 veces la clase media, D-V6-56).
   - Por eso conviene leer los ahorros por hora de refrigeración con cautela, como resultado del modelo y no como medición de Iquitos.
 - **Facturas (D-V6-20, cerrada por D-V6-58, [SPEC-016](../../specs/016-iquitos-v6/spec.md)).** La factura de B11 era parcial y se completa con su segundo suministro, `0104007T`. Sus meses sin medir quedan como `modeled`, con el supuesto declarado de que ese suministro existía en 2023 y 2024. Los otros 9 edificios (B09, B03, B14, B02, B12, B16, B17, B08 y B13) no tienen otro identificador en el repositorio: se tratan como completos y su brecha sigue bajo el tope de D-V6-19.
-- **El espacio de búsqueda de MASAC es más estrecho:** 4 configuraciones frente a 8 (D-M3-8).
+- **MASAC entrena con ventanas:** 32 ventanas de 168 pasos tras 24 de *burn-in* en lugar de episodios completos (D-M3-11); su estado recurrente ve como mucho 192 pasos de historia dentro de una actualización.
+- **HPO por *successive halving*:** los candidatos se ordenan tras 3 episodios y solo el tercio mejor entrena 10 (D-M3-12); un candidato que aprende tarde puede quedar fuera.
 - **Actualizaciones no comparables:** MASAC y MAAC difieren de los demás en actualizaciones por paso de entorno; es una limitación declarada (`configs/algorithms/native.yaml:72` y `:112`).
 - **Un solo entorno paralelo** en HAPPO y MAAC, frente a 20 y 12 de los autores (`native.yaml:40` y `:111`).
 - **Cabeza de acción cambiada:** MASAC y MAAC usan una rejilla común con varias salidas discretas, y HAPPO y MATD3 redondean su salida continua.

@@ -66,19 +66,28 @@ def test_masac_launcher_has_no_silent_clamp_left():
 
 def test_masac_refuses_with_numbers_instead_of_shrinking():
     masac = _masac()
-    gpu_256 = masac.estimate_masac_critic_gpu_gib(
-        batch_episodes=32, episode_limit=EPISODE, n_agents=AGENTS, obs_shape=OBS, n_actions=N_DISCRETE,
-        state_shape=STATE, rnn_hidden_dim=256, qmix_hidden_dim=128, hyper_hidden_dim=256)
-    gpu_128 = masac.estimate_masac_critic_gpu_gib(
+    # factura_v16: the campaign trains on 32 windows of 24 + 168 steps (sequence replay); the author's 32 whole
+    # 8760-step episodes would need far more than any 80 GB GPU, which is why the windows exist.
+    window = 24 + 168
+    whole = masac.estimate_masac_critic_gpu_gib(
         batch_episodes=32, episode_limit=EPISODE, n_agents=AGENTS, obs_shape=OBS, n_actions=N_DISCRETE,
         state_shape=STATE, rnn_hidden_dim=128, qmix_hidden_dim=64, hyper_hidden_dim=128)
+    assert whole > 80.0
+    gpu_256 = masac.estimate_masac_critic_gpu_gib(
+        batch_episodes=32, episode_limit=window, n_agents=AGENTS, obs_shape=OBS, n_actions=N_DISCRETE,
+        state_shape=STATE, rnn_hidden_dim=256, qmix_hidden_dim=128, hyper_hidden_dim=256)
+    gpu_128 = masac.estimate_masac_critic_gpu_gib(
+        batch_episodes=32, episode_limit=window, n_agents=AGENTS, obs_shape=OBS, n_actions=N_DISCRETE,
+        state_shape=STATE, rnn_hidden_dim=128, qmix_hidden_dim=64, hyper_hidden_dim=128)
     assert gpu_256 > gpu_128 > 1.0
+    with pytest.raises(MemoryError, match=r'critic .* GiB .* free VRAM'):
+        masac.check_masac_capacity(replay_gib=1.0, available_ram_gib=80.0, critic_gpu_gib=whole, free_vram_gib=80.0)
     with pytest.raises(MemoryError, match=r'replay .* GiB .* available'):
         masac.check_masac_capacity(replay_gib=65.0, available_ram_gib=12.0, critic_gpu_gib=gpu_128,
                                    free_vram_gib=80.0)
     with pytest.raises(MemoryError, match=r'critic .* GiB .* free VRAM'):
         masac.check_masac_capacity(replay_gib=1.0, available_ram_gib=80.0, critic_gpu_gib=gpu_256,
-                                   free_vram_gib=10.0)
+                                   free_vram_gib=gpu_256 - 1.0)
     masac.check_masac_capacity(replay_gib=1.0, available_ram_gib=80.0, critic_gpu_gib=gpu_128,
                                free_vram_gib=80.0)
 
@@ -142,8 +151,8 @@ def test_resource_check_refuses_insufficient_ram_and_vram():
                                          measure=lambda: {'ram_gib': 4.0, 'vram_gib': 200.0})
     assert not low_ram['accepted'] and 'insufficient_resources:MASAC:ram' in low_ram['reasons']
     low_vram = ne.check_runtime_resources('MASAC', requirements, episode_time_steps=EPISODE, native_args=candidate,
-                                          measure=lambda: {'ram_gib': 500.0, 'vram_gib': 8.0})
-    assert 'insufficient_resources:MASAC:vram' in low_vram['reasons']
+                                          measure=lambda: {'ram_gib': 500.0, 'vram_gib': 7.0})
+    assert 'insufficient_resources:MASAC:vram' in low_vram['reasons']    # rnn 128 needs 8 GiB (factura_v16)
     no_gpu = ne.check_runtime_resources('MASAC', requirements, episode_time_steps=EPISODE, native_args=candidate,
                                         measure=lambda: {'ram_gib': 500.0, 'vram_gib': None})
     assert 'insufficient_resources:MASAC:vram' in no_gpu['reasons']

@@ -11,10 +11,59 @@ measures hardware or trains.
 """
 from __future__ import annotations
 
+import math
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
+from fractions import Fraction
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 Phases = Tuple[Tuple[str, ...], ...]
+
+# SPEC-015 D-M3-3: the floors already declared for HAPPO and MAAC, which have no estimator
+# (re-exported by the native entrypoint, which applies the same requirement in the child).
+RAM_FLOOR_GIB = 8
+VRAM_FLOOR_GIB = 4
+_FLOORS = {'ram': RAM_FLOOR_GIB, 'vram': VRAM_FLOOR_GIB}
+# factura_v16: every CUDA process holds a context on the device that torch's allocator does not count, so
+# set_per_process_memory_fraction does not bound it. Measured on the Colab H100 on 2026-11-29: 1.1 GiB of
+# device memory with two attempts that had just started (factura_v15 pilot monitor, 19:22). The pool
+# reserves it beside each attempt's VRAM requirement, so the device total, not only the allocators, fits.
+CUDA_CONTEXT_GIB = 0.6
+
+
+def device_vram(vram_gib: float) -> float:
+    """Device memory an attempt takes: its allocator requirement plus its CUDA context (0 without CUDA)."""
+    return float(vram_gib) + CUDA_CONTEXT_GIB if float(vram_gib) > 0 else 0.0
+
+
+def requirement_for_run(requirement: Optional[Mapping[str, Any]], run_episodes: Optional[int]) -> Dict[str, Any]:
+    """The requirement of one attempt of ``run_episodes`` episodes.
+
+    SPEC-015 D-M3-13, owner decision 2026-11-29 (factura_v16): a requirement may declare, in ``declared_for_episodes``,
+    the episodes its RAM and VRAM numbers cover. MASAC's replay holds min(buffer_size, run episodes)
+    episodes and its critic update unrolls min(critic_batch_size, buffer) of them
+    (CityLearn/scripts/train_citylearn_v3_masac.py), both linear in those episodes, so an attempt of
+    E episodes needs max(floor, ceil(value * min(E, n) / n)): 74 GiB of VRAM at 32 episodes are 24 for
+    a 10-episode HPO attempt and 7 for a 3-episode pilot. Without the declaration, or without a known
+    episode count, the declared numbers stay whole.
+    """
+    resolved = dict(requirement or {})
+    declared = resolved.pop('declared_for_episodes', None)
+    if not declared or run_episodes is None:
+        return resolved
+    for what, covered in declared.items():
+        covered = int(covered)
+        if what not in _FLOORS or covered < 1:
+            raise ValueError(f'declared_for_episodes needs ram/vram with a positive count, got {what}: {covered}')
+        factor = Fraction(min(int(run_episodes), covered), covered)
+
+        def scaled(value, floor=_FLOORS[what]):
+            return max(floor, math.ceil(Fraction(str(value))*factor))
+        if f'min_{what}_gib' in resolved:
+            resolved[f'min_{what}_gib'] = scaled(resolved[f'min_{what}_gib'])
+        by_candidate = resolved.get(f'min_{what}_gib_by_rnn_hidden_dim')
+        if by_candidate:
+            resolved[f'min_{what}_gib_by_rnn_hidden_dim'] = {k: scaled(v) for k, v in by_candidate.items()}
+    return resolved
 
 
 def validate_phases(phases: Sequence[Sequence[str]], algorithms: Sequence[str]) -> Phases:
@@ -78,7 +127,8 @@ def worker_limit(algorithms_in_phase: Sequence[str], runtime_requirements: Mappi
     needs = {a: reservation(runtime_requirements.get(a) or {}, episode_time_steps=episode_time_steps)
              for a in algorithms_in_phase}
     for what in ('ram', 'vram'):
-        values = {a: needs[a][f'{what}_gib'] for a in algorithms_in_phase if needs[a][f'{what}_gib'] > 0}
+        values = {a: (device_vram if what == 'vram' else float)(needs[a][f'{what}_gib'])
+                  for a in algorithms_in_phase if needs[a][f'{what}_gib'] > 0}
         if not values:
             continue
         heaviest = max(values, key=lambda a: values[a])
@@ -183,13 +233,17 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
                                               'native': buffer['native'], 'effective': effective})
         budget['reservations'][algorithm] = reserved
         budget['algorithms'][algorithm] = {'buffer': buffer, 'arguments': arguments}
+    # factura_v16: on the device every CUDA attempt takes its requirement plus its context.
+    device = {name: {'ram_gib': float(res['ram_gib']), 'vram_gib': device_vram(res['vram_gib'])}
+              for name, res in budget['reservations'].items()}
     for algorithm in algorithms_in_phase:
         reserved, entry = budget['reservations'][algorithm], budget['algorithms'][algorithm]
-        others = _co_runners(algorithm, budget['reservations'], budget['capacity'], slots=workers - 1)
+        others = _co_runners(algorithm, device, budget['capacity'], slots=workers - 1)
         # Threads: the CPUs split among the most attempts that can run beside this one.
         own_threads = max(1, cpus//(1 + others['count']))
-        # Ceiling: what the co-runners' own reservations leave, so each keeps its reservation.
-        vram_cap = None if vram is None else float(vram) - others['vram_gib']
+        # Ceiling: what the co-runners' own reservations and contexts leave, minus this attempt's context.
+        vram_cap = None if vram is None else (float(vram) - others['vram_gib']
+                                              - (device_vram(reserved['vram_gib']) - float(reserved['vram_gib'])))
         ram_cap = None if ram is None else float(ram) - others['ram_gib']
         if workers == 1:
             fraction = 1.0
@@ -271,11 +325,15 @@ def pool_execution(reservations: Mapping[str, Mapping[str, float]], capacity: Ma
     """
     ram, vram = capacity.get('ram_gib'), capacity.get('vram_gib')
     cpus = int(capacity.get('cpu_count') or 0)
+    device = {name: {'ram_gib': float(res['ram_gib']), 'vram_gib': device_vram(res['vram_gib'])}
+              for name, res in reservations.items()}
     out = {}
     for algorithm, reserved in reservations.items():
-        others = _co_runners(algorithm, reservations, capacity, slots=int(workers) - 1, counts=counts)
+        others = _co_runners(algorithm, device, capacity, slots=int(workers) - 1, counts=counts)
         threads = max(1, cpus//(1 + others['count']))
-        vram_cap = None if vram is None else float(vram) - others['vram_gib']
+        # The allocator ceiling: what the co-runners leave on the device minus this attempt's own context.
+        vram_cap = None if vram is None else (float(vram) - others['vram_gib']
+                                              - (device_vram(reserved['vram_gib']) - float(reserved['vram_gib'])))
         ram_cap = None if ram is None else float(ram) - others['ram_gib']
         if int(workers) <= 1:
             fraction = 1.0
@@ -315,8 +373,9 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
                 if phase['treatments'] and lim < 1), len(phases))
     items = [(index, position, treatment) for index, phase in enumerate(phases[:cut])
              for position, treatment in enumerate(phase['treatments'])]
+    # Device memory each attempt takes: its VRAM requirement plus its CUDA context (factura_v16).
     needs = [{'ram_gib': float((reservations.get(t['algorithm']) or {}).get('ram_gib') or 0),
-              'vram_gib': float((reservations.get(t['algorithm']) or {}).get('vram_gib') or 0),
+              'vram_gib': device_vram((reservations.get(t['algorithm']) or {}).get('vram_gib') or 0),
               'cpu_count': 1.0} for _, _, t in items]
 
     def order(k):
@@ -338,7 +397,7 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
         algorithm = items[k][2]['algorithm']
         waiting[algorithm] = waiting.get(algorithm, 0) + 1   # _co_runners counts the entering one out
         plain = {name: {'ram_gib': float((reservations.get(name) or {}).get('ram_gib') or 0),
-                        'vram_gib': float((reservations.get(name) or {}).get('vram_gib') or 0)}
+                        'vram_gib': device_vram((reservations.get(name) or {}).get('vram_gib') or 0)}
                  for name in set(waiting) | {algorithm}}
         others = _co_runners(algorithm, plain, {key: free[key] for key in ('ram_gib', 'vram_gib')},
                              slots=limit - running_count - 1, counts=waiting)
@@ -351,8 +410,10 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
         if capacity.get('ram_gib') is not None and plain[algorithm]['ram_gib'] > 0:
             execution['worker_ram_gib'] = grant['ram_gib']
         if capacity.get('vram_gib') is not None and plain[algorithm]['vram_gib'] > 0:
-            execution['worker_vram_gib'] = grant['vram_gib']
-            execution['cuda_memory_fraction'] = 1.0 if limit <= 1 else cuda_fraction(grant['vram_gib'], capacity)
+            # The allocator gets the device grant minus this attempt's own CUDA context.
+            allocator = grant['vram_gib'] - CUDA_CONTEXT_GIB
+            execution['worker_vram_gib'] = allocator
+            execution['cuda_memory_fraction'] = 1.0 if limit <= 1 else cuda_fraction(allocator, capacity)
         # The pool holds what it granted, not only the reservation: the ceilings of the running attempts
         # never add up to more than the capacity, so a later entrant always finds its own grant free.
         held = {key: (max(needs[k][key], grant[key]) if capacity.get(key) is not None and plain[algorithm][key] > 0

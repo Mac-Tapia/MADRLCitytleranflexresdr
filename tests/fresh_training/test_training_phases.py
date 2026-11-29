@@ -11,7 +11,9 @@ import time
 import pytest
 
 from uc3m.application.training.phases import (
-    group_by_phase, phase_budget, run_phases, validate_phases, worker_limit)
+    CUDA_CONTEXT_GIB, group_by_phase, phase_budget, run_phases, validate_phases, worker_limit)
+
+CTX = CUDA_CONTEXT_GIB   # factura_v16: each CUDA attempt also holds its context on the device
 
 ALGORITHMS = ['HAPPO', 'MASAC', 'MATD3', 'MAAC']
 PHASES = [['HAPPO', 'MASAC'], ['MATD3', 'MAAC']]
@@ -61,10 +63,11 @@ REQUIREMENTS = {
 
 def test_worker_limit_is_the_concurrency_of_the_lightest_algorithm():
     # Owner 2026-11-29: each attempt reserves its own requirement. Phase 2 on 167 GiB RAM / 79 GiB VRAM:
-    # MAAC (8 GiB RAM) fits 20 by RAM and 19 by VRAM, so the 12 CPUs bind; the packing keeps MATD3's 40 GiB.
+    # MAAC (8 GiB RAM) fits 20 by RAM and 17 by VRAM (4 GiB + its CUDA context each), so the 12 CPUs bind;
+    # the packing keeps MATD3's 40 GiB.
     limit = worker_limit(['MATD3', 'MAAC'], REQUIREMENTS,
                          {'ram_gib': 167.0, 'vram_gib': 79.0, 'cpu_count': 12}, episode_time_steps=8760)
-    assert limit['bounds'] == {'cpu': 12, 'ram': 20, 'vram': 19}
+    assert limit['bounds'] == {'cpu': 12, 'ram': 20, 'vram': int(79.0//(4 + CTX))} == {'cpu': 12, 'ram': 20, 'vram': 17}
     assert limit['workers'] == 12 and limit['reasons'] == []
     # Same measurement, 3 CPUs: the CPU count binds.
     limit = worker_limit(['MATD3', 'MAAC'], REQUIREMENTS,
@@ -230,10 +233,12 @@ def test_a_crashing_treatment_counts_as_failed_and_stops_the_campaign():
 
 
 # Owner decision 2026-11-29: inside a phase each attempt reserves its own requirement, the heaviest
-# enter first and the lighter fill what they leave. Figures measured by Colab on an 80 GB GPU.
+# enter first and the lighter fill what they leave. The capacity is the one Colab measured on an 80 GB GPU;
+# MASAC is a synthetic heavy algorithm (73 GiB: with its CUDA context and HAPPO's it just fits beside HAPPO),
+# the case the pool mechanics must hold. The campaign's own figures are in test_hpo_successive_halving.py.
 COLAB = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
 V6 = {'HAPPO': {'min_ram_gib': 8, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000},
-      'MASAC': {'min_ram_gib': 50, 'min_vram_gib_by_rnn_hidden_dim': {128: 74},
+      'MASAC': {'min_ram_gib': 50, 'min_vram_gib_by_rnn_hidden_dim': {128: 73},
                 'applies_from_episode_time_steps': 1000},
       'MATD3': {'min_ram_gib': 40, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000},
       'MAAC': {'min_ram_gib': 8, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000}}
@@ -243,11 +248,11 @@ def test_happo_trains_beside_masac_and_each_keeps_its_reservation():
     budget = phase_budget(['HAPPO', 'MASAC'], COLAB, V6, {}, episode_time_steps=8760, treatments=2)
     assert budget['workers'] == 2
     happo, masac = budget['algorithms']['HAPPO'], budget['algorithms']['MASAC']
-    # HAPPO may use what MASAC's 74 GiB leave; MASAC what HAPPO's 4 GiB leave.
-    assert happo['worker_vram_gib'] == pytest.approx(78.83 - 74)
-    assert masac['worker_vram_gib'] == pytest.approx(78.83 - 4)
-    assert happo['cuda_memory_fraction'] == pytest.approx((78.83 - 74)/78.83)
-    assert masac['cuda_memory_fraction'] == pytest.approx((78.83 - 4)/78.83)
+    # HAPPO's allocator may use what MASAC's 73 GiB and both contexts leave; MASAC's what HAPPO's 4 GiB leave.
+    assert happo['worker_vram_gib'] == pytest.approx(78.83 - (73 + CTX) - CTX)
+    assert masac['worker_vram_gib'] == pytest.approx(78.83 - (4 + CTX) - CTX)
+    assert happo['cuda_memory_fraction'] == pytest.approx((78.83 - 73 - 2*CTX)/78.83)
+    assert masac['cuda_memory_fraction'] == pytest.approx((78.83 - 4 - 2*CTX)/78.83)
     assert happo['torch_threads'] == masac['torch_threads'] == 6
     hpo = phase_budget(['HAPPO', 'MASAC'], COLAB, V6, {}, episode_time_steps=8760, treatments=108)
     # MASAC fits beside one HAPPO at most (6 + 6 CPUs); HAPPO may run with 11 others (1 CPU each).
@@ -261,7 +266,8 @@ def test_phase_two_mixes_matd3_and_maac_within_the_measured_memory():
     for name in ('MATD3', 'MAAC'):
         entry = budget['algorithms'][name]
         assert entry['torch_threads'] == 1
-        assert entry['worker_vram_gib'] == pytest.approx(78.83 - 11*4)  # 11 others of 4 GiB beside it
+        # 11 others of 4 GiB beside it, each with its CUDA context, and its own context
+        assert entry['worker_vram_gib'] == pytest.approx(78.83 - 11*(4 + CTX) - CTX)
         assert entry['worker_ram_gib'] >= V6[name]['min_ram_gib']
 
 
@@ -316,8 +322,9 @@ def test_pool_runs_happo_beside_masac_never_two_masac_and_never_above_capacity()
         # Every running attempt keeps its reservation inside the ceilings the others were given.
         for algorithm, _, ceiling in snapshot:
             assert ceiling >= pool['reservations'][algorithm]['vram_gib'] - 1e-9
-        # The pool holds the grants: the ceilings of the running attempts never exceed the capacity.
-        assert sum(ceiling for _, _, ceiling in snapshot) <= COLAB['vram_gib'] + 1e-9
+        # The pool holds the grants: the ceilings of the running attempts and their CUDA contexts never
+        # exceed the device capacity.
+        assert sum(ceiling + CTX for _, _, ceiling in snapshot) <= COLAB['vram_gib'] + 1e-9
 
 
 def test_a_phase_two_attempt_enters_as_soon_as_a_phase_one_attempt_ends():
@@ -336,11 +343,13 @@ def test_a_phase_two_attempt_enters_as_soon_as_a_phase_one_attempt_ends():
     beside = next(s for s in log if s[-1][0] == 'MAAC')
     assert 'MASAC' in [a for a, _, _ in beside]          # MAAC trains while MASAC still runs
     maac_ceiling = beside[-1][2]
-    # MASAC entered first and holds its whole grant (78.83 - 4 = 74.83 GiB): MAAC entering beside it
-    # gets the 4.0 GiB left, so both ceilings fit the capacity together (audit 2026-11-29, F1).
+    # MASAC entered first and holds its whole grant (78.83 - 4.6 GiB on the device, its allocator 0.6 less):
+    # MAAC entering beside it gets the 4.6 GiB left, 4.0 for its allocator, so both ceilings and both
+    # contexts fit the capacity together (audit 2026-11-29, F1; factura_v16, CUDA contexts).
     masac_ceiling = next(c for a, _, c in beside if a == 'MASAC')
-    assert masac_ceiling == pytest.approx(COLAB['vram_gib'] - 4.0)
-    assert maac_ceiling == pytest.approx(4.0) and maac_ceiling + masac_ceiling <= COLAB['vram_gib'] + 1e-9
+    assert masac_ceiling == pytest.approx(COLAB['vram_gib'] - (4.0 + CTX) - CTX)
+    assert maac_ceiling == pytest.approx(4.0)
+    assert maac_ceiling + masac_ceiling + 2*CTX <= COLAB['vram_gib'] + 1e-9
 
 
 def test_the_cuda_fraction_is_a_share_of_the_device_total():

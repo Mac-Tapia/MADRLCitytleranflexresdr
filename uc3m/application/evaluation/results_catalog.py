@@ -260,7 +260,8 @@ def build_seed_table(manifest_path: Path, *, stage: str = "confirm", split: str 
     a changed report or a report whose context is not this attempt is refused.
     """
     from uc3m.application.evaluation.fresh_analysis import SeedTable, rows_from_kpi_report
-    if stage not in ('pilot', 'hpo', 'confirm', 'sensitivity') or split not in (
+    from uc3m.domain.campaigns import STAGES
+    if stage not in STAGES or split not in (
             'train_2023', 'validation_2024', 'test_2025'):
         raise ValueError('unknown stage or split')
 

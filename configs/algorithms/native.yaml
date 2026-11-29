@@ -40,6 +40,7 @@ algorithms:
     runtime_requirements: {min_ram_gib: 8, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
+      - "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning."
       - "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
   MASAC:

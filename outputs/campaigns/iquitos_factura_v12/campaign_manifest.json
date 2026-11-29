@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261129_factura_v11",
-  "storage_alias": "iquitos_factura_v11",
+  "campaign_id": "fresh_iquitos_20261129_factura_v12",
+  "storage_alias": "iquitos_factura_v12",
   "status": "planned",
-  "spec_hash": "84ed022556bd238521d858de6bf5ce58b3bee1d46072195c6ccdc0a30bbfa770",
+  "spec_hash": "3a708d35ad2078501def94e6950dfaefb3cac23ae72ab7b7f6ed35dc3fd9c92f",
   "identity": {
-    "config_sha256": "5b91815d20bb316c52424fa2ceb1b3bd4ec44bb0038c1bd4116ce674017c453b",
-    "algorithm_config_sha256": "a856dcd2d99945646ea09b774dfef63ec9b2c1e4892d6ce1eae05ec7ee3a099d",
+    "config_sha256": "32b11b867af7b65dedc1d4d3fcc98c9a100c1a79c6a3d656059f345d2463a97f",
+    "algorithm_config_sha256": "b16baef5a68923fe9648c31adc43b9299fed48f762f25324de839fa8737c9083",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "7b36d64c4718cbdd511973e8540a69909ecd0cbc492b9dd7a873c28c185de97e",
-    "input_manifest_sha256": "347bcadb6a3238d79374b49c147bbc5a547fbfbc8407ebdb0a077bb799bb7d6e",
-    "algorithm_contract_sha256": "7b9c4c3d48bcaaad09d2a300d66d2556f96b369a90e36ada741348ebaa88fb2c",
+    "source_sha256": "53d259de5f1f1b78ec14f3493b49949d5b22f27ea2ae56d61d892a838e84b942",
+    "input_manifest_sha256": "b12d2da40a088621cf5d5ce7683acec878dfe17e7227745b05d0f80fe1da8718",
+    "algorithm_contract_sha256": "b534c06953fc31656d948a38b72b74550819527d3dbc3ca5d2fb8c29d408b977",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "4f9664ed71040ebd47ea59b51638bbb76318a6dd",
-    "test_source_sha256": "aa3c34877f82bcec73b52167e875f17ac6759771e4e0a0a2f959364a56da03b4",
+    "source_git_head": "89c0ee79001ad53d10d609325b45af53d33e6291",
+    "test_source_sha256": "cf8eed646419854ce4feb2965179114318b68832c56fe139786e954519473525",
     "stage_plan_sha256": "1f2b7b319fa0b6d2ec7998e222d4386ebd60cc73d76725d495ee7e6fb39766e0",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -25,12 +25,12 @@
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "5b91815d20bb316c52424fa2ceb1b3bd4ec44bb0038c1bd4116ce674017c453b"
+      "sha256": "32b11b867af7b65dedc1d4d3fcc98c9a100c1a79c6a3d656059f345d2463a97f"
     },
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "416b9eb781dacfe04c30b67ad3841b068833cd90899d37fdc235da711b4ce3df"
+      "sha256": "b1f8be1232eae1c1ba485d25062f060c9eb160a2a1daf33530acf5f400120ecc"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "7b36d64c4718cbdd511973e8540a69909ecd0cbc492b9dd7a873c28c185de97e"
+      "sha256": "53d259de5f1f1b78ec14f3493b49949d5b22f27ea2ae56d61d892a838e84b942"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -506,6 +506,7 @@
         },
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
           "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000.",
           "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
         ]
@@ -1467,6 +1468,7 @@
   "declared_limitations": {
     "HAPPO": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
       "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000.",
       "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
     ],
@@ -1510,5 +1512,5 @@
   },
   "launch_authorized": {},
   "resume": "disabled; every attempt starts at episode zero",
-  "prepared_at": "2026-11-29T04:13:07.240179+00:00"
+  "prepared_at": "2026-11-29T05:47:58.236605+00:00"
 }

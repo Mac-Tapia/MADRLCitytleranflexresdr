@@ -454,7 +454,9 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     os.utime(stopped / 'child.log', (old, old))
     rows = namespace['stage_progress_lines'](tmp_path, 'pilot')
     assert len(rows) == 3
-    assert 'HAPPO' in rows[0] and ' terminado ' in rows[0] and 'episode 3/3' in rows[0]
+    # A finished attempt is closed: it shows how long it ran, never minutes that keep growing.
+    assert 'HAPPO' in rows[0] and ' terminado ' in rows[0] and 'cerrado, duró' in rows[0]
+    assert 'última actividad' not in rows[0]
     assert 'MASAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
     assert rows[2].lstrip().startswith('MATD3') and ' sin actividad ' in rows[2] and 'hace 30.0 min' in rows[2]
     # MATD3 writes its steps only to live_progress.json: an advancing global_step is activity even with a

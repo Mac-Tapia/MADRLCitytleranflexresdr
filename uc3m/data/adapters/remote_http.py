@@ -236,7 +236,7 @@ class RemoteHttpDatasetAdapter:
         except BaseException:
             shutil.rmtree(partial, ignore_errors=True)
             raise
-        (partial / _COMPLETE).write_text("ok\n", encoding="utf-8")
+        (partial / _COMPLETE).write_bytes(("ok\n").encode('utf-8'))
         shutil.rmtree(destination, ignore_errors=True)
         partial.rename(destination)
 

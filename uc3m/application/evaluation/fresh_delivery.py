@@ -50,7 +50,7 @@ def _retired_roots(manifest) -> Tuple[str, ...]:
 
 def _write(path: Path, payload) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(payload, indent=2, default=str), encoding='utf-8')
+    path.write_bytes((json.dumps(payload, indent=2, default=str)).encode('utf-8'))
 
 
 def build_fresh_delivery(manifest_path: Path, destination: Path, *, gate_report: Optional[Path] = None,

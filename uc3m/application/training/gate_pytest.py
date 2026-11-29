@@ -327,4 +327,4 @@ def pytest_sessionfinish(session, exitstatus):
     state["liveness"]["gaps"] = session.config._cut_gate_liveness.gaps
     path = Path(session.config.getoption("gate_evidence"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(state, indent=2, ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    path.write_bytes((json.dumps(state, indent=2, ensure_ascii=False, allow_nan=False)).encode('utf-8'))

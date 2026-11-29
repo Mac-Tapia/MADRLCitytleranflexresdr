@@ -431,7 +431,7 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
     for stage in config['stages']:
         rows = [t.as_dict() for t in dag.treatments if t.stage == stage]
         path = artifact_root/'stages'/f'{stage}.json'
-        path.write_text(json.dumps({'stage': stage, 'treatments': rows}, indent=2), encoding='utf-8')
+        path.write_bytes((json.dumps({'stage': stage, 'treatments': rows}, indent=2)).encode('utf-8'))
         stages[stage] = {'path': f'stages/{stage}.json', 'sha256': _sha256(path), 'treatments': len(rows)}
     normalizer = root/config['dataset_root']/'normalizer.json'
     from uc3m.application.evaluation.endpoint_applicability import classify_endpoint_applicability
@@ -484,12 +484,11 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
                 'launch_authorized': {s: True for s in config['resource_authorization'].get('authorized_stages', [])},
                 'resume': 'disabled; every attempt starts at episode zero',
                 'prepared_at': datetime.now(timezone.utc).isoformat()}
-    (artifact_root/'campaign_manifest.json').write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+    (artifact_root/'campaign_manifest.json').write_bytes((json.dumps(manifest, indent=2)).encode('utf-8'))
     # Ownership claim checked by fresh_policy before any attempt directory is created.
-    (artifact_root/'campaign.json').write_text(json.dumps({
+    (artifact_root/'campaign.json').write_bytes((json.dumps({
         'schema_version': 1, 'campaign_id': config['campaign_id'], 'storage_alias': config['storage_alias'],
-        'spec_hash': manifest['spec_hash'], 'status': 'planned', 'scientific_acceptance': False}, indent=2),
-        encoding='utf-8')
+        'spec_hash': manifest['spec_hash'], 'status': 'planned', 'scientific_acceptance': False}, indent=2)).encode('utf-8'))
     return manifest
 
 
@@ -648,16 +647,15 @@ def write_derived_scenario_catalog(base_catalog: Path, scenario: str, weights: S
     else:
         out_dir.mkdir(parents=True)
         for name, text in files.items():
-            (out_dir/name).write_text(text, encoding='utf-8')
+            (out_dir/name).write_bytes((text).encode('utf-8'))
     loaded = load_scenario_catalog(out_dir/'scenarios.yaml')[scenario].objective_policy
     if any(abs(loaded.weights[axis] - float(w)) > 1e-12 for axis, w in zip(CANONICAL_AXES, weights)):
         raise ValueError(f'derived catalog {out_dir} does not reproduce the treatment weights')
     digest = catalog_sha256(out_dir/'scenarios.yaml')
-    (out_dir/'derivation.json').write_text(json.dumps({
+    (out_dir/'derivation.json').write_bytes((json.dumps({
         'scenario': scenario, 'label': label, 'objective_policy_id': policy_id, 'weights': list(weights),
         'axis_order': [axis.value for axis in CANONICAL_AXES], 'base_catalog_sha256': catalog_sha256(base_catalog),
-        'catalog_sha256': digest, 'rule': 'dominance p, rest split secondary:residual 5:3'}, indent=2),
-        encoding='utf-8')
+        'catalog_sha256': digest, 'rule': 'dominance p, rest split secondary:residual 5:3'}, indent=2)).encode('utf-8'))
     return {'path': out_dir/'scenarios.yaml', 'sha256': digest}
 
 
@@ -856,7 +854,7 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                     attempt_root=attempt_root, campaign_id=manifest['campaign_id'], attempt_id=identity.attempt_id,
                     treatment_id=key.treatment_id, seed=key.seed,
                     expected_owners=expected_optimizer_owners(row['algorithm'], algorithm_config, n_agents=n_agents))
-            (attempt_root/'resolved_treatment.json').write_text(json.dumps(row, indent=2), encoding='utf-8')
+            (attempt_root/'resolved_treatment.json').write_bytes((json.dumps(row, indent=2)).encode('utf-8'))
             # completion.json is published last and atomically: its presence marks a finished
             # attempt for the Drive sync, which must never copy a half-written decision.
             fresh_policy.write_json_atomic(attempt_root/'completion.json', decision)

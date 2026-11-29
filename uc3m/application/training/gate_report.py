@@ -422,7 +422,7 @@ def main(argv=None) -> int:
         if args.collection is not None and payload['collection'] is not None:
             payload['collection']['path'] = args.collection.resolve().relative_to(args.output.parent.resolve()).as_posix()
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(json.dumps(payload, indent=2), encoding='utf-8')
+    args.output.write_bytes((json.dumps(payload, indent=2)).encode('utf-8'))
     return 0
 
 

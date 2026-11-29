@@ -158,9 +158,9 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
         runs = json.dumps({'control': _run_record(control), 'baseline': _run_record(baseline)},
                           indent=2, default=str, allow_nan=False).encode('utf-8')
         (staging/'frozen_runs.json').write_bytes(runs)
-        (staging/'evaluation_manifest.json').write_text(json.dumps({
+        (staging/'evaluation_manifest.json').write_bytes((json.dumps({
             'schema_version': 2, 'split': split_id, 'expected_full_split_rows': expected_rows,
             'files': {'kpi_report.json': digest, 'frozen_runs.json': hashlib.sha256(runs).hexdigest()}},
-            indent=2), encoding='utf-8')
+            indent=2)).encode('utf-8'))
         staging.rename(folder)
     return {'folder': str(folder), 'kpi_report_sha256': digest, 'axis_gains': dict(report.axis_gains)}

@@ -262,12 +262,12 @@ def _analyze_stage(manifest_path, *, stage, split, protocol, candidate=None, pub
     digests = {}
     for name, payload in payloads.items():
         path = staging/name
-        path.write_text(json.dumps(payload, indent=2, default=str), encoding='utf-8')
+        path.write_bytes((json.dumps(payload, indent=2, default=str)).encode('utf-8'))
         digests[name] = hashlib.sha256(path.read_bytes()).hexdigest()
-    (staging/'analysis_manifest.json').write_text(json.dumps(
+    (staging/'analysis_manifest.json').write_bytes((json.dumps(
         {'campaign_id': manifest['campaign_id'], 'spec_hash': manifest['spec_hash'],
          'stage': stage, 'split': split, 'protocol': dataclasses.asdict(protocol), 'files': digests},
-        indent=2), encoding='utf-8')
+        indent=2)).encode('utf-8'))
     manifest.setdefault('analyses', {})[f'{stage}:{split}' + (f':{candidate}' if candidate else '')] = {
         'path': (folder/'analysis_manifest.json').relative_to(manifest_path.parent).as_posix(),
         'sha256': hashlib.sha256((staging/'analysis_manifest.json').read_bytes()).hexdigest()}

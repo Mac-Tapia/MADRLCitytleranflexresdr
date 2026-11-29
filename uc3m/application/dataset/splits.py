@@ -177,7 +177,7 @@ def materialize_splits(dataset_dir: Path, output_dir: Path, *, campaign_id: str,
             _fix_devices(building, sizes)
             buildings[key] = building
         split_schema['buildings'] = buildings
-        (output_dir/split_id/'schema.json').write_text(json.dumps(split_schema, indent=2), encoding='utf-8')
+        (output_dir/split_id/'schema.json').write_bytes((json.dumps(split_schema, indent=2)).encode('utf-8'))
         _, digest = hash_directory(output_dir/split_id)
         records.append(SplitRecord(split_id, split_id, f'{split_id}/schema.json', _iso(year, 0),
                                    _iso(year, length - 1), length, digest))

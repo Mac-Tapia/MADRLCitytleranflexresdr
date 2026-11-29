@@ -501,6 +501,5 @@ def build_dataset(sources: RawSourceManifest, config: DatasetBuildConfig, output
                                     config.config_hash(), files, dataset_hash,
                                     (output.parent/'quality_flags.csv').relative_to(root).as_posix(),
                                     checks, tuple(limitations), datetime.now(timezone.utc).isoformat())
-    (output.parent/'dataset_build_manifest.json').write_text(json.dumps(manifest.as_dict(), indent=2),
-                                                            encoding='utf-8')
+    (output.parent/'dataset_build_manifest.json').write_bytes((json.dumps(manifest.as_dict(), indent=2)).encode('utf-8'))
     return manifest

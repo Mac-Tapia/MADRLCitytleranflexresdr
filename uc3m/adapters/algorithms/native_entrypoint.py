@@ -346,10 +346,10 @@ def main(argv=None) -> int:
     resources = check_runtime_resources(args.algorithm, _runtime_requirements(root, args.algorithm),
                                         episode_time_steps=int(_option(native, '--episode-time-steps', '8760')),
                                         native_args=native, measure=lambda: measure_worker_resources(os.environ))
-    (attempt_root/'runtime_resources.json').write_text(json.dumps(resources, indent=2), encoding='utf-8')
+    (attempt_root/'runtime_resources.json').write_bytes((json.dumps(resources, indent=2)).encode('utf-8'))
     if not resources['accepted']:
         refused = {**record, 'verified': False, 'reasons': resources['reasons'], 'runtime_resources': resources}
-        (attempt_root/'learning_evidence.json').write_text(json.dumps(refused, indent=2), encoding='utf-8')
+        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(refused, indent=2)).encode('utf-8'))
         return 1
     if resources['measured']['ram_gib'] is not None:
         # The MATD3 launcher refuses (never shrinks) replay above this cap: use the measured RAM.
@@ -381,7 +381,7 @@ def main(argv=None) -> int:
         failed = {**record, 'verified': False, 'reasons': [f"native_exit_code:{record['exit_code']}"],
                   'env_steps': None, 'completed_episodes': None,
                   'env_steps_source': 'not_certified_after_native_failure', 'runtime_resources': resources}
-        (attempt_root/'learning_evidence.json').write_text(json.dumps(failed, indent=2), encoding='utf-8')
+        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(failed, indent=2)).encode('utf-8'))
         return 1
 
     stage = 'evidence'
@@ -409,7 +409,7 @@ def main(argv=None) -> int:
         if record['exit_code'] != 0:
             reasons.append(f'native_exit_code:{record["exit_code"]}')
         stage = 'supervision'
-        (attempt_root/'supervision.json').write_text(json.dumps(runtime, indent=2, default=str), encoding='utf-8')
+        (attempt_root/'supervision.json').write_bytes((json.dumps(runtime, indent=2, default=str)).encode('utf-8'))
         if runtime['reward_aggregation'] != ['team_mean']:
             reasons.append(f"reward_aggregation:{runtime['reward_aggregation']}")
         if len(runtime['effective_axis_weights_seen']) > 1:
@@ -440,7 +440,7 @@ def main(argv=None) -> int:
     except BaseException as exc:  # noqa: BLE001
         result = {**record, 'verified': False, 'reasons': [f'{stage}_failed'],
                   'evidence_error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))}
-    (attempt_root/'learning_evidence.json').write_text(json.dumps(result, indent=2, default=str), encoding='utf-8')
+    (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
     return 0 if result['verified'] else 1
 
 

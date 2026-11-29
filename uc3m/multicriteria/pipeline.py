@@ -274,9 +274,8 @@ def run_selection_pipeline(
                 for row in master.to_dict(orient="records")
             ],
         }
-        report_path.write_text(
-            json.dumps(serializable, indent=2, ensure_ascii=False, allow_nan=False),
-            encoding="utf-8",
+        report_path.write_bytes(
+            json.dumps(serializable, indent=2, ensure_ascii=False, allow_nan=False).encode("utf-8")
         )
         saved_paths["selection_report"] = str(report_path)
 

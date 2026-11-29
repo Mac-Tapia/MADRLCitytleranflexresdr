@@ -1,36 +1,36 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261129_factura_v15",
-  "storage_alias": "iquitos_factura_v15",
+  "campaign_id": "fresh_iquitos_20261129_factura_v16",
+  "storage_alias": "iquitos_factura_v16",
   "status": "planned",
-  "spec_hash": "78f5805cce534f2ddd43b5b07182bdf4bf9b55793b817df1444ada1e3b82382e",
+  "spec_hash": "d7fc46e3c5430f250ce21c4b3a316c1b6f9bddc53b422c4121b9ad2895719dc2",
   "identity": {
-    "config_sha256": "21e505296475a806c1edbd9ae6c36c81a83691215c7ceeeb1ef23af893ef6a1d",
-    "algorithm_config_sha256": "a1ae7247ea62d6cf449fe5c81362a9ccb1dc14ab8c138b6df6b0de86c1c443b9",
+    "config_sha256": "9dcefd49770cfca4551675322a9048fa768c17ee2361c6fbf4cf86635adbef6d",
+    "algorithm_config_sha256": "593fc6cd7ac8077d0a619256fc61f25235c29e18d046f52bcfa8b8c73607e7c7",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "7d139ef63a34150c1b3934bc16f8810c281f4702cc571b7b5003db27440fc6b9",
-    "input_manifest_sha256": "61ffb252b7df2f07670e0446520c9a90bb63661099f0481270ccb38866e8311f",
-    "algorithm_contract_sha256": "179dbf803699566d4429c0019690b85236ff855667ac498ffa47c20cfe63de60",
+    "source_sha256": "026e5fa6d53031bcccb09fd856537e4590eda666a2c08c13b0223f2501d24059",
+    "input_manifest_sha256": "849e2f712e59987b42d661064abb06aa957edb51766cc8abd9f54fe5145fd720",
+    "algorithm_contract_sha256": "f4f19d61e15a8941bef0af4e694c7550a18e72eb94ea31da2cbb2a172e2bf0e3",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "d2cc673bb058b5c41a89725b8b86708c83ce5579",
-    "test_source_sha256": "de8c6ab5b6fe51cd199393ca822ef8ad2a7c43d25282368eaa939dbf0acfdf0a",
-    "stage_plan_sha256": "1f2b7b319fa0b6d2ec7998e222d4386ebd60cc73d76725d495ee7e6fb39766e0",
+    "source_git_head": "08f14c8a2218e085e7a0a037d1ec227b7369a8b5",
+    "test_source_sha256": "bca528ab51fabf377111c30cf43ba01ce4ccdac2daecac35e3479513d5f9af4f",
+    "stage_plan_sha256": "2d3f3f99fe69ab1896775477e9e57b4e8517b8aebe9dc0aa12993776dc070502",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
   "inputs": {
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "9cc7c9495bae324b7e95be29210f9da24088de7b2d6019c506b4646208a7ce94"
+      "sha256": "0cefdcc96771a1305c1008adb3510aca28f1bbdd3b3179030c48bccfd1a580b2"
     },
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "33f865c96081e021d600c73ab468c40969cd73876446ccbbd71d3ac629ffa0bc"
+      "sha256": "81bd43122df02b9e9cd81bb882a012b46c4a0f3602e77373b67357a5f49c11f5"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "7d139ef63a34150c1b3934bc16f8810c281f4702cc571b7b5003db27440fc6b9"
+      "sha256": "026e5fa6d53031bcccb09fd856537e4590eda666a2c08c13b0223f2501d24059"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -529,14 +529,18 @@
           "critic_batch_size": "--critic-batch-size",
           "critic_train_steps": "--critic-train-steps",
           "discrete_action_mode": "--discrete-action-mode",
-          "grad_norm_clip": "--grad-norm-clip"
+          "grad_norm_clip": "--grad-norm-clip",
+          "sequence_length": "--sequence-length",
+          "sequence_burn_in": "--sequence-burn-in"
         },
         "fixed": {
           "buffer_size": 50,
           "critic_batch_size": 32,
           "critic_train_steps": 1,
           "discrete_action_mode": "grid",
-          "grad_norm_clip": 10.0
+          "grad_norm_clip": 10.0,
+          "sequence_length": 168,
+          "sequence_burn_in": 24
         },
         "optimizer_owners": {
           "per_agent": [],
@@ -547,22 +551,21 @@
             "masac_alpha"
           ]
         },
-        "hyperparameter_grid_override": {
-          "hidden_dimension": [
-            128
-          ]
-        },
         "runtime_requirements": {
           "min_ram_gib": 50,
           "min_vram_gib_by_rnn_hidden_dim": {
-            "128": 74
+            "128": 8,
+            "256": 11
+          },
+          "declared_for_episodes": {
+            "ram": 50
           },
           "applies_from_episode_time_steps": 1000
         },
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
-          "one QMIX critic update per episode (author critic_train_steps=1) over a 32-episode batch; the update budget per environment step differs from the other backends (declared confound).",
-          "SPEC-015 D-M3-8: on iquitos_v6 MASAC searches only rnn_hidden_dim 128 (74 GiB of VRAM, an 80 GB GPU of 74.5 GiB); the 256 candidate of the shared grid needs 105 GiB and is not trainable on an 80 GB GPU, so MASAC's search space is narrower than the other three backends' (declared). The 220 actions of the common grid (D-M3-10: 44 equipments x 5 levels) set the size."
+          "one QMIX critic update per episode (author critic_train_steps=1) over a 32-window batch; the update budget per environment step differs from the other backends (declared confound).",
+          "sequence replay (factura_v16, owner 2026-11-29): the critic and the actor train on 32 windows of 168 steps after a 24-step GRU burn-in from zero state (R2D2, Kapturowski et al. 2019; DRQN, Hausknecht and Stone 2015) instead of the author's 32 whole episodes, which on 8760-step episodes need ~258 GiB of GPU memory; the recurrent state carries at most 192 steps of history inside an update and the first 24 steps of every window are out of the loss."
         ]
       },
       "MATD3": {
@@ -602,7 +605,7 @@
           "shared": []
         },
         "runtime_requirements": {
-          "min_ram_gib": 40,
+          "min_ram_gib": 8,
           "min_vram_gib": 4,
           "applies_from_episode_time_steps": 1000
         },
@@ -1165,12 +1168,24 @@
       "warmup_episodes": 6,
       "simulated_env_steps": 157680
     },
-    "hpo": {
-      "treatments": 252,
-      "episodes": 2520,
-      "env_steps": 22075200,
+    "hpo_screen": {
+      "treatments": 288,
+      "episodes": 864,
+      "env_steps": 7568640,
       "warmup_episodes": 432,
-      "simulated_env_steps": 25859520
+      "simulated_env_steps": 11352960
+    },
+    "hpo": {
+      "treatments": 108,
+      "episodes": 1080,
+      "env_steps": 9460800,
+      "warmup_episodes": 162,
+      "simulated_env_steps": 10879920,
+      "grid_treatments": 288,
+      "promotion": {
+        "from": "hpo_screen",
+        "eta": 3
+      }
     },
     "confirm": {
       "treatments": 144,
@@ -1283,6 +1298,16 @@
         "hidden_dimension": 128,
         "gamma": 0.9999
       },
+      "c3": {
+        "learning_rate": 0.0001,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c4": {
+        "learning_rate": 0.0001,
+        "hidden_dimension": 256,
+        "gamma": 0.9999
+      },
       "c5": {
         "learning_rate": 0.0003,
         "hidden_dimension": 128,
@@ -1291,6 +1316,16 @@
       "c6": {
         "learning_rate": 0.0003,
         "hidden_dimension": 128,
+        "gamma": 0.9999
+      },
+      "c7": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
         "gamma": 0.9999
       }
     },
@@ -1380,6 +1415,112 @@
     }
   },
   "collapsed_candidates": {
+    "hpo_screen": {
+      "HAPPO": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MASAC": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MATD3": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MAAC": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      }
+    },
     "hpo": {
       "HAPPO": {
         "c1": [
@@ -1414,11 +1555,23 @@
         "c2": [
           "c2"
         ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
         "c5": [
           "c5"
         ],
         "c6": [
           "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
         ]
       },
       "MATD3": {
@@ -1475,6 +1628,11 @@
       }
     }
   },
+  "promotion": {
+    "stage": "hpo",
+    "from": "hpo_screen",
+    "eta": 3
+  },
   "declared_limitations": {
     "HAPPO": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
@@ -1484,8 +1642,8 @@
     ],
     "MASAC": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
-      "one QMIX critic update per episode (author critic_train_steps=1) over a 32-episode batch; the update budget per environment step differs from the other backends (declared confound).",
-      "SPEC-015 D-M3-8: on iquitos_v6 MASAC searches only rnn_hidden_dim 128 (74 GiB of VRAM, an 80 GB GPU of 74.5 GiB); the 256 candidate of the shared grid needs 105 GiB and is not trainable on an 80 GB GPU, so MASAC's search space is narrower than the other three backends' (declared). The 220 actions of the common grid (D-M3-10: 44 equipments x 5 levels) set the size."
+      "one QMIX critic update per episode (author critic_train_steps=1) over a 32-window batch; the update budget per environment step differs from the other backends (declared confound).",
+      "sequence replay (factura_v16, owner 2026-11-29): the critic and the actor train on 32 windows of 168 steps after a 24-step GRU burn-in from zero state (R2D2, Kapturowski et al. 2019; DRQN, Hausknecht and Stone 2015) instead of the author's 32 whole episodes, which on 8760-step episodes need ~258 GiB of GPU memory; the recurrent state carries at most 192 steps of history inside an update and the first 24 steps of every window are out of the loss."
     ],
     "MATD3": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
@@ -1502,26 +1660,31 @@
   "stages": {
     "pilot": {
       "path": "stages/pilot.json",
-      "sha256": "937acef114dfad8de31c1ffc0c45fd779bb0b6e4fd1f60d7ddb88b5d51bea445",
+      "sha256": "df13fa1327f3fbf51059a3739e39f5e16494d02c06be44054e026ebbba12d2b5",
       "treatments": 4
+    },
+    "hpo_screen": {
+      "path": "stages/hpo_screen.json",
+      "sha256": "56f3f9e7139863821189c366303365bd9f097d548763a5232841aebf1b68d6e4",
+      "treatments": 288
     },
     "hpo": {
       "path": "stages/hpo.json",
-      "sha256": "14cc2f2092756a2418bffd01f057e47363592ab03af9521713267f1f2960c18c",
-      "treatments": 252
+      "sha256": "7375794b3971b599d90f92af571f21eb1c217b2a121c286f490e95ec8708c1d3",
+      "treatments": 288
     },
     "confirm": {
       "path": "stages/confirm.json",
-      "sha256": "95eb4bca1df188b27767fe062b3292cc09de45ad78ccfbf8002f74f452e10383",
+      "sha256": "9386d7e2c49da6af23a17d1dd2ddfdb4062969d3e361c8cf851fb844e20fac92",
       "treatments": 144
     },
     "sensitivity": {
       "path": "stages/sensitivity.json",
-      "sha256": "dadd917313d68aee6535ce50abad1f4a8ada30c61ecc685d7778e7fc30a6b3c6",
+      "sha256": "9389d323f7315446e1d4f865ee07a6ab9e9423d4e3078bc39ebc43b8ded01f90",
       "treatments": 72
     }
   },
   "launch_authorized": {},
   "resume": "disabled; every attempt starts at episode zero",
-  "prepared_at": "2026-11-29T17:49:45.533339+00:00"
+  "prepared_at": "2026-11-29T22:04:12.509734+00:00"
 }

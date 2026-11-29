@@ -81,7 +81,7 @@
       "hyperparameters": null,
       "effective_hyperparameters": null,
       "native_clamps": {},
-      "hyperparameter_source": "single_searched_candidate",
+      "hyperparameter_source": "pilot_declared_candidate",
       "identity_arguments": [
         "--schema-path",
         "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",
@@ -119,9 +119,13 @@
         "grid",
         "--grad-norm-clip",
         "10.0",
+        "--sequence-length",
+        "168",
+        "--sequence-burn-in",
+        "24",
         "--cuda",
         "--rnn-hidden-dim",
-        "128"
+        "256"
       ],
       "schema_path": "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",
       "tariff_policy": "billed",

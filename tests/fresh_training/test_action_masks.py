@@ -130,7 +130,11 @@ def test_continuous_action_map_declares_every_padded_output(masac_env):
                                            ('masac', 'discrete_action_map'), ('maac', 'discrete_action_map')])
 def test_every_launcher_records_the_action_map_of_its_backend(launcher, key):
     source = (SCRIPTS/f'train_citylearn_v3_{launcher}.py').read_text(encoding='utf-8')
-    assert re.search(rf'"{key}":\s*[\w.]*adapter\.{key}\(\)', source), launcher
+    # The recorded map is the adapter's own: called in place, or through one name bound to that call
+    # (HAPPO reuses it for the masks of its real equipment) and recorded unchanged.
+    direct = re.search(rf'"{key}":\s*[\w.]*adapter\.{key}\(\)', source)
+    bound = re.search(rf'^\s*(\w+)\s*=\s*[\w.]*adapter\.{key}\(\)\s*$', source, re.M)
+    assert direct or (bound and re.search(rf'"{key}":\s*{bound.group(1)}\s*,', source)), launcher
 
 
 def test_frozen_masac_evaluation_uses_the_same_mask():

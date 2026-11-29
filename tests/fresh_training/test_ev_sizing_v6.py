@@ -180,3 +180,15 @@ def test_each_class_declares_its_charging_mode_connector_and_direction(rules):
     assert pickup['charging']['direction'] == 'v2b_through_v2l' and pickup['charging']['category'] == 'semi_fast'
     assert pickup['discharge_kw']['value'] == pytest.approx(6.6) and pickup['discharge_kw']['origin'] == 'cited'
     assert classes['moto']['charging']['category'] == classes['mototaxi']['charging']['category'] == 'slow'
+
+
+def test_a_v6_build_declares_the_ev_fleet_not_the_v5_pilot():
+    # Audit 2026-11-29: dataset_acceptance.json of iquitos_v6_trial13 still lists the v5 limitation
+    # ("only a 2-motorcycle pilot at B01") although the v6 schema has chargers in every building.
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools'/'dataset'))
+    import build_fresh_campaign_dataset as builder
+    source = Path(builder.__file__).read_text(encoding='utf-8')
+    assert builder.EV_PILOT_LIMITATION in builder.LIMITATIONS
+    assert 'D-V6-45' in builder.EV_V6_LIMITATION and 'every building' in builder.EV_V6_LIMITATION
+    assert "EV_V6_LIMITATION if text == EV_PILOT_LIMITATION else text" in source

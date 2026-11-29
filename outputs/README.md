@@ -12,7 +12,7 @@ outputs/
     campaign_manifest.json
     stages/{pilot,hpo,confirm,sensitivity}.json
   colab_delivery/<alias>/         # paquete para Colab (no versionado, .gitignore)
-    colab_modular_overlay.zip
+    <alias>_<commit8>_colab_modular_overlay.zip   # tools/colab/build_colab_bundle.py
 ```
 
 - Campaña vigente: `configs/experiments/iquitos.yaml` (`storage_alias` = `iquitos_factura_v14`; dataset `iquitos_v6_trial13`).

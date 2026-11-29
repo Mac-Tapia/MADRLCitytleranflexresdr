@@ -150,11 +150,14 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
     workers = min(limit['workers'], max(0, int(treatments)))
     ram, vram = measured.get('ram_gib'), measured.get('vram_gib')
     cpus = int(measured.get('cpu_count') or 0)
+    total = measured.get('vram_total_gib')
     budget = {'workers': workers, 'reasons': limit['reasons'], 'bounds': limit['bounds'],
               'measured': dict(measured), 'share': None, 'algorithms': {}, 'adjustments': [],
               'reservations': {}, 'capacity': {'ram_gib': None if ram is None else float(ram),
                                                'vram_gib': None if vram is None else float(vram),
                                                'cpu_count': cpus}}
+    if total is not None:
+        budget['capacity']['vram_total_gib'] = float(total)
     if workers < 1:
         return budget
     uniform = max(1, min(workers, _uniform_workers(algorithms_in_phase, binding, measured,
@@ -191,7 +194,7 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
         if workers == 1:
             fraction = 1.0
         elif vram and reserved['vram_gib'] > 0:
-            fraction = min(1.0, vram_cap/float(vram))
+            fraction = cuda_fraction(vram_cap, budget['capacity'])
         else:
             fraction = 1/workers
         reserved['cpu_count'] = own_threads
@@ -244,6 +247,18 @@ def _co_runners(algorithm, reservations, capacity, *, slots, counts=None):
 _PACKED = ('ram_gib', 'vram_gib', 'cpu_count')
 
 
+def cuda_fraction(grant_vram_gib: float, capacity: Mapping[str, Any]) -> float:
+    """CUDA memory fraction that holds an attempt to ``grant_vram_gib``.
+
+    torch.cuda.set_per_process_memory_fraction multiplies the fraction by the device TOTAL memory,
+    while the pool capacity is the FREE memory measured (mem_get_info()[0]); dividing by the free
+    memory let MASAC grow to about 75.1 GiB instead of its 74.83 GiB ceiling on an 80 GB GPU.
+    The total is used when measured; the free memory remains the fallback of older measurements.
+    """
+    total = capacity.get('vram_total_gib') or capacity.get('vram_gib')
+    return min(1.0, max(0.0, float(grant_vram_gib))/float(total))
+
+
 def pool_execution(reservations: Mapping[str, Mapping[str, float]], capacity: Mapping[str, Any],
                    counts: Mapping[str, int], *, workers: int) -> Dict[str, Dict[str, Any]]:
     """Threads, CUDA fraction and RAM/VRAM ceilings of each algorithm in the stage pool.
@@ -265,7 +280,7 @@ def pool_execution(reservations: Mapping[str, Mapping[str, float]], capacity: Ma
         if int(workers) <= 1:
             fraction = 1.0
         elif vram and float(reserved['vram_gib']) > 0:
-            fraction = min(1.0, vram_cap/float(vram))
+            fraction = cuda_fraction(vram_cap, capacity)
         else:
             fraction = 1/max(1, int(workers))
         out[algorithm] = {'torch_threads': threads, 'cuda_memory_fraction': fraction,
@@ -288,8 +303,10 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
 
     Each attempt gets its ceiling when it enters (``_admission``): the VRAM and RAM free at that moment
     minus what the pending attempts that could still enter beside it reserve, and the free CPUs split
-    among it and those attempts (at least one each). So HAPPO beside MASAC may use 4.8 GiB, while MAAC
-    entering after the last MASAC may use what the remaining attempts leave.
+    among it and those attempts (at least one each). The pool then holds that grant, not only the
+    reservation, so the ceilings of the running attempts never exceed the capacity: MASAC entering first
+    holds 74.83 GiB and HAPPO beside it the 4.0 GiB left, and an attempt entering later beside MASAC finds
+    its grant free.
     """
     reservations = pool.get('reservations') or {}
     capacity = pool.get('capacity') or {}
@@ -335,9 +352,12 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
             execution['worker_ram_gib'] = grant['ram_gib']
         if capacity.get('vram_gib') is not None and plain[algorithm]['vram_gib'] > 0:
             execution['worker_vram_gib'] = grant['vram_gib']
-            execution['cuda_memory_fraction'] = (1.0 if limit <= 1 else
-                                                 min(1.0, grant['vram_gib']/float(capacity['vram_gib'])))
-        return grant, dict(items[k][2], execution=execution)
+            execution['cuda_memory_fraction'] = 1.0 if limit <= 1 else cuda_fraction(grant['vram_gib'], capacity)
+        # The pool holds what it granted, not only the reservation: the ceilings of the running attempts
+        # never add up to more than the capacity, so a later entrant always finds its own grant free.
+        held = {key: (max(needs[k][key], grant[key]) if capacity.get(key) is not None and plain[algorithm][key] > 0
+                      else needs[k][key]) for key in ('ram_gib', 'vram_gib')}
+        return grant, held, dict(items[k][2], execution=execution)
 
     failed_phase = None
     if limit >= 1 and items:
@@ -349,9 +369,9 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
                         break
                     if all(needs[k][key] <= free[key] + 1e-9 for key in _PACKED):
                         pending.remove(k)
-                        grant, treatment = admission(k, len(running))
-                        # The pool packs reservations; the CPUs are the threads this attempt was given.
-                        taken[k] = {'ram_gib': needs[k]['ram_gib'], 'vram_gib': needs[k]['vram_gib'],
+                        grant, held, treatment = admission(k, len(running))
+                        # The pool holds each attempt's granted ceilings and the threads it was given.
+                        taken[k] = {'ram_gib': held['ram_gib'], 'vram_gib': held['vram_gib'],
                                     'cpu_count': grant['cpu_count']}
                         for key in _PACKED:
                             free[key] -= taken[k][key]

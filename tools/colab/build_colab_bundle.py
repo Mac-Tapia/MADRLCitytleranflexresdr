@@ -21,9 +21,14 @@ from uc3m.application.training.preflight import (_FRESH_FOLDERS, _FRESH_ROOT_FIL
 
 ROOT = Path(__file__).resolve().parents[2]
 TUTORIAL = ROOT/'examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb'
-BUNDLE = ROOT/'outputs/colab_delivery/colab_modular_overlay.zip'
+DELIVERY = ROOT/'outputs/colab_delivery'
 CAMPAIGN_CONFIG = ROOT/'configs/experiments/iquitos.yaml'
 SESSION_MODULE = ROOT/'tools/colab/colab_session.py'
+
+
+def default_bundle_path(alias: str, commit: str, delivery: Path = DELIVERY) -> Path:
+    """Where publish_bundle_to_drive.campaign_bundle looks: one ZIP per campaign, named by its commit."""
+    return Path(delivery)/alias/f'{alias}_{commit[:8]}_colab_modular_overlay.zip'
 
 
 def campaign_identity(root: Path) -> dict:
@@ -62,12 +67,16 @@ def main(argv=None):
     import yaml
 
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--output', type=Path, default=BUNDLE)
+    parser.add_argument('--output', type=Path, default=None,
+                        help='default: outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modular_overlay.zip, '
+                             'the single campaign ZIP that publish_bundle_to_drive.py looks for')
     parser.add_argument('--config', type=Path, default=CAMPAIGN_CONFIG)
     args = parser.parse_args(argv)
     commit, submodules = repository_revision(ROOT)
     identity = campaign_identity(ROOT)
     alias, dataset_root = campaign_from_config(args.config)
+    if args.output is None:
+        args.output = default_bundle_path(alias, commit)
     acceptance = json.loads((ROOT/dataset_root/'dataset_acceptance.json').read_text(encoding='utf-8'))
     paths = bundle_paths(ROOT, dataset_root)
     config = yaml.safe_load(args.config.read_text(encoding='utf-8'))

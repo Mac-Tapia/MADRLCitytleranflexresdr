@@ -25,8 +25,9 @@ calibrated with CityLearn's own COP and frozen in the schema; controlled machine
 inside the bills; TOU blocks scaled to the printed total; one constant carbon
 factor; rooftop PV and BESS sized by the MicroGrids LP on pvlib AC per kWp (all
 buildings grid-connected, export credited at the purchase price, no curtailment);
-EV only as a 2-motorcycle pilot at B01; bills closed against a no-control
-CityLearn simulation of the train split.
+EV only as a 2-motorcycle pilot at B01 (v5; v6 writes the EV fleet of SPEC-016
+D-V6-45 in every building); bills closed against a no-control CityLearn simulation
+of the train split.
 """
 from __future__ import annotations
 
@@ -1436,6 +1437,10 @@ def main(argv=None):
         B01_TARIFF_ASSUMPTION = design['b01_rules']['tariff']['value']  # P-V6-19: one tariff for bill and price
     design_inputs = [REGISTRY_PATH, ECONOMICS_PATH, EV_PILOT_PATH, EMISSIONS_PATH]
     limitations = list(LIMITATIONS)
+    if args.dataset_version == 'v6':
+        # SPEC-016 v6 replaces the B01 pilot by the EV fleet (D-V6-27 to D-V6-35, D-V6-45) written by
+        # write_v6_fleet_and_bills; the v5 limitation would contradict the schema of every v6 building.
+        limitations = [EV_V6_LIMITATION if text == EV_PILOT_LIMITATION else text for text in limitations]
     bess_parameter = 'MicroGrids LP with hourly tariff and peak-block demand charge; prosumpy and CityLearn peak-shaving checks'
     bess_method = 'MicroGrids LP, verified with prosumpy dispatch_max_sc'
     if bess_rule_applies(args):  # v6: D-V6-30 uses the rule's shave fraction
@@ -1580,6 +1585,10 @@ def main(argv=None):
     return 0 if acceptance['dataset_verified'] else 3
 
 
+EV_PILOT_LIMITATION = 'EV: only a declared 2-motorcycle pilot at B01; all other buildings have no EV and no charger.'
+EV_V6_LIMITATION = ('EV (v6, SPEC-016 D-V6-27 to D-V6-35 and D-V6-45): a declared queue fleet with chargers in every '
+                    'building, sized by configs/dataset/ev_v6.yaml; motorcycles and mototaxis charge grid-to-vehicle '
+                    'only and pickups are bidirectional (V2L/V2B); arrivals and energy needs are modeled, not measured.')
 LIMITATIONS = [
     'B01: measured monthly energy only for 2024-01..2025-10 (study workbook, sheet 8.ELOR) with the peak split '
     'from same-year Office peers; 2025-11/12 are modeled from B01 2025 months. B_01.csv is project-generated '
@@ -1601,7 +1610,7 @@ LIMITATIONS = [
     'official tariff; export is credited at the energy charge (net billing, not available in Iquitos today) and '
     'nothing is curtailed; the PV bound is the lower of the covered built area x 0.63 (user decision), not a roof '
     'survey, and the capacity at PV/load = 1.0 (SPEC-014, a project criterion with no norm behind it).',
-    'EV: only a declared 2-motorcycle pilot at B01; all other buildings have no EV and no charger.',
+    EV_PILOT_LIMITATION,
     'Controlled machine energy, cooling design COP and schedules are assumptions carried from the earlier tools.',
 ]
 

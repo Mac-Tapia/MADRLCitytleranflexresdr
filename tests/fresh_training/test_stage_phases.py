@@ -287,6 +287,8 @@ def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings
                           workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
                           pool=budget['pool'])
     assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
-    assert seen['HAPPO']['worker_vram_gib'] == pytest.approx(78.83 - 74)
-    assert seen['MASAC']['worker_vram_gib'] >= 74
+    # MASAC enters first and holds 78.83 - 4 = 74.83 GiB; HAPPO gets the 4.0 GiB left (audit F1).
+    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - 4)
+    assert seen['HAPPO']['worker_vram_gib'] == pytest.approx(4.0)
+    assert seen['HAPPO']['worker_vram_gib'] + seen['MASAC']['worker_vram_gib'] <= 78.83 + 1e-9
     assert seen['HAPPO']['torch_threads'] + seen['MASAC']['torch_threads'] <= 12

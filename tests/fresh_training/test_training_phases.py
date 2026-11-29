@@ -316,6 +316,8 @@ def test_pool_runs_happo_beside_masac_never_two_masac_and_never_above_capacity()
         # Every running attempt keeps its reservation inside the ceilings the others were given.
         for algorithm, _, ceiling in snapshot:
             assert ceiling >= pool['reservations'][algorithm]['vram_gib'] - 1e-9
+        # The pool holds the grants: the ceilings of the running attempts never exceed the capacity.
+        assert sum(ceiling for _, _, ceiling in snapshot) <= COLAB['vram_gib'] + 1e-9
 
 
 def test_a_phase_two_attempt_enters_as_soon_as_a_phase_one_attempt_ends():
@@ -334,7 +336,36 @@ def test_a_phase_two_attempt_enters_as_soon_as_a_phase_one_attempt_ends():
     beside = next(s for s in log if s[-1][0] == 'MAAC')
     assert 'MASAC' in [a for a, _, _ in beside]          # MAAC trains while MASAC still runs
     maac_ceiling = beside[-1][2]
-    assert maac_ceiling == pytest.approx(COLAB['vram_gib'] - 74.0)   # MASAC keeps its 74 GiB
+    # MASAC entered first and holds its whole grant (78.83 - 4 = 74.83 GiB): MAAC entering beside it
+    # gets the 4.0 GiB left, so both ceilings fit the capacity together (audit 2026-11-29, F1).
+    masac_ceiling = next(c for a, _, c in beside if a == 'MASAC')
+    assert masac_ceiling == pytest.approx(COLAB['vram_gib'] - 4.0)
+    assert maac_ceiling == pytest.approx(4.0) and maac_ceiling + masac_ceiling <= COLAB['vram_gib'] + 1e-9
+
+
+def test_the_cuda_fraction_is_a_share_of_the_device_total():
+    from uc3m.application.training.phases import cuda_fraction
+    # torch multiplies the fraction by the device total (79.15 GiB on an 80 GB card), not by the free 78.83.
+    assert cuda_fraction(74.83, {'vram_gib': 78.83, 'vram_total_gib': 79.15}) * 79.15 == pytest.approx(74.83)
+    assert cuda_fraction(74.83, {'vram_gib': 78.83}) == pytest.approx(74.83/78.83)   # older measurement
+    assert cuda_fraction(200.0, {'vram_gib': 78.83, 'vram_total_gib': 79.15}) == 1.0
+    assert cuda_fraction(-1.0, {'vram_gib': 78.83, 'vram_total_gib': 79.15}) == 0.0
+
+
+def test_the_pool_fraction_uses_the_measured_device_total():
+    counts = {'HAPPO': 1, 'MASAC': 1, 'MATD3': 1, 'MAAC': 1}
+    pool = _pool(counts)
+    pool['capacity'] = dict(pool['capacity'], vram_total_gib=79.15)
+    run, _ = _recorder({'HAPPO': 0.01, 'MASAC': 0.05, 'MATD3': 0.01, 'MAAC': 0.01})
+    seen = {}
+
+    def recording(treatment):
+        seen[treatment['algorithm']] = dict(treatment['execution'])
+        return run(treatment)
+    report = run_phases(_stage(counts), recording, workers=[pool['workers'], pool['workers']], pool=pool)
+    assert report['status'] == 'training_complete'
+    for algorithm, execution in seen.items():
+        assert execution['cuda_memory_fraction']*79.15 == pytest.approx(execution['worker_vram_gib']), algorithm
 
 
 def test_after_a_failure_the_pool_admits_nothing_new():

@@ -215,14 +215,19 @@ def measure_runtime_resources() -> dict:
             status.dwLength = ctypes.sizeof(_Status)
             if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
                 ram = status.ullAvailPhys/GIB
-    vram, torch_error = None, None
+    vram, vram_total, torch_error = None, None, None
     try:
         import torch
         if torch.cuda.is_available():
-            vram = torch.cuda.mem_get_info()[0]/GIB
+            free, total = torch.cuda.mem_get_info()
+            vram, vram_total = free/GIB, total/GIB
     except Exception as exc:  # noqa: BLE001 - resource failure is recorded and refuses the native launch
         torch_error = f'{type(exc).__name__}: {exc}'
-    return {'ram_gib': ram, 'vram_gib': vram, 'torch_import_error': torch_error}
+    measured = {'ram_gib': ram, 'vram_gib': vram, 'torch_import_error': torch_error}
+    if vram_total is not None:
+        # torch applies a CUDA memory fraction to the device total, not to the free memory.
+        measured['vram_total_gib'] = vram_total
+    return measured
 
 
 # SPEC-015 D-M3-3: requirement = max(floor, ceil(1.10 x estimate)). The 10 % margin is the one the
@@ -231,6 +236,9 @@ def measure_runtime_resources() -> dict:
 REQUIREMENT_MARGIN = 1.10
 RAM_FLOOR_GIB = 8
 VRAM_FLOOR_GIB = 4
+# A pool grant is a difference of measured floats (78.83 - 74.83 = 3.999999999999986 GiB); the same
+# tolerance the pool uses to admit it keeps the child from refusing the grant it was admitted with.
+RESOURCE_TOLERANCE_GIB = 1e-6
 
 
 def requirement_from_estimate(estimate_gib: float, floor_gib: int) -> int:
@@ -270,7 +278,7 @@ def check_runtime_resources(algorithm: str, requirements, *, episode_time_steps:
         for key, what in (('min_ram_gib', 'ram'), ('min_vram_gib', 'vram')):
             need = float(requirements.get(key, 0) or 0)
             have = measured.get(f'{what}_gib')
-            if need > 0 and (have is None or have < need):
+            if need > 0 and (have is None or float(have) + RESOURCE_TOLERANCE_GIB < need):
                 reasons.append(f'insufficient_resources:{algorithm}:{what}')
     return {'accepted': not reasons, 'reasons': reasons, 'enforced': enforced, 'measured': measured,
             'requirements': requirements}
@@ -288,14 +296,34 @@ def thread_arguments(native, environ) -> List[str]:
     return ['--torch-threads', str(value)] if value and '--torch-threads' not in native else []
 
 
+def pooled(environ) -> bool:
+    """True when the stage pool runs several attempts on this machine (CUDA fraction below 1)."""
+    value = environ.get('UC3M_CUDA_MEMORY_FRACTION')
+    try:
+        return bool(value) and float(value) < 1.0
+    except ValueError:
+        return False
+
+
 def measure_worker_resources(environ, measure=measure_runtime_resources) -> dict:
-    """Measured memory bounded by this worker's share of the machine; the whole-machine value stays recorded."""
+    """Measured memory bounded by this worker's share of the machine; the whole-machine value stays recorded.
+
+    A sole worker keeps the smaller of the measured memory and its share. In the stage pool the share
+    is the grant the pool already accounted against the capacity it measured at the stage start, net
+    of the grants of every running attempt; the memory free at this instant also lacks what the running
+    attempts' allocators cache below their own ceilings, so it would refuse an attempt the pool admitted
+    (a MAAC entering beside a MASAC grown to its ceiling). The pooled check uses the grant
+    (``share_source: stage_pool``); the measured value stays recorded as ``machine_<ram|vram>_gib``.
+    """
     measured = dict(measure())
+    shared = pooled(environ)
     for what, name in (('ram', 'UC3M_WORKER_RAM_GIB'), ('vram', 'UC3M_WORKER_VRAM_GIB')):
         have, share = measured.get(f'{what}_gib'), environ.get(name)
         if have is not None and share:
             measured[f'machine_{what}_gib'] = have
-            measured[f'{what}_gib'] = min(float(have), float(share))
+            measured[f'{what}_gib'] = float(share) if shared else min(float(have), float(share))
+    if shared:
+        measured['share_source'] = 'stage_pool'
     return measured
 
 

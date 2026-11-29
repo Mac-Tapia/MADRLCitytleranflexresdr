@@ -1,7 +1,7 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261108_v6_trial11`, alias de almacenamiento `iquitos_v6_trial13`
-(`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Campaña `fresh_iquitos_20261129_factura_v15`, alias de almacenamiento `iquitos_factura_v15`, sobre el dataset
+`data/campaigns/iquitos_v6_trial13` (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
 Estado vigente: `specs/STATUS.md`.
@@ -63,7 +63,7 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_v6_trial13/campaign_manifest.json` y
+Crea `outputs/campaigns/iquitos_factura_v15/campaign_manifest.json` y
 `stages/{pilot,hpo,confirm,sensitivity}.json`. Presupuesto: piloto 4
 tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiempo
 reales, pero no alcanza el lote de 32 episodios de MASAC; no cuenta como
@@ -82,13 +82,20 @@ el orden de entrada, no una barrera: la fase 1 entra primero, MASAC antes que HA
 cada vez que termina un intento su lugar lo toma un intento de la fase 1 que quepa o, si
 no, el más liviano de la fase 2. Así HAPPO entrena junto a MASAC y la fase 2 empieza en
 cuanto se libera sitio. Cada intento recibe al entrar su techo de VRAM y RAM (lo libre
-menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos. Tras
+menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos, y el
+pool le retiene ese techo entero, no solo su reserva: la suma de techos nunca supera la
+capacidad medida (MASAC 74,83 GiB y HAPPO a su lado 4,0 GiB sobre 78,83). La fracción
+de CUDA es el techo dividido por la VRAM total del dispositivo, que es sobre la que
+torch la aplica, y en el pool el hijo comprueba sus requisitos contra el techo concedido,
+no contra la memoria libre de ese instante; esta última queda registrada como
+`machine_vram_gib` (auditoría del 2026-11-29: con la v14 un MAAC que entraba junto a un
+MASAC ya crecido podía ser rechazado y detener la etapa). Tras
 el primer intento fallido no entra ninguno nuevo. `prepare` no entrena, pero mide la RAM
 y la VRAM libres y las CPU para imprimir `phase_plan` y `pool_plan`.
 Confirmación y sensibilidad exigen `configuration_freezes.json` (congelado por
 algoritmo seleccionado en validación); sensibilidad genera catálogos de pesos
 derivados con hash en `stages/sensitivity_catalogs/`. Cada intento escribe
-`supervision.json` y se rechaza si los términos EV/BESS dominan los ejes
+`supervision.json` y se rechaza si los términos de VE, BESS y confort dominan los ejes
 ponderados (`supervision.max_constraint_dominance_ratio`).
 
 ## 4. Ejecutar una etapa (solo con decisión escrita del propietario)
@@ -101,8 +108,12 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
 2. Regenerar el paquete local para Colab una sola vez por campaña, después del
    último commit:
    `.\.venv39-citylearn-v3\Scripts\python.exe -B tools/colab/build_colab_bundle.py`
-   crea `outputs/colab_delivery/colab_modular_overlay.zip`. Conservar ese ZIP
-   mientras dure la campaña.
+   crea `outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modular_overlay.zip`, y
+   `tools/colab/publish_bundle_to_drive.py` lo copia a `Mi unidad/MADRL_campaigns/`, de donde
+   lo toma la celda 1.1b. Conservar ese ZIP mientras dure la campaña.
+   El piloto y la HPO de `factura_v15` tienen autorización vigente (`STANDING_AUTHORIZATION`): en
+   Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado y sincronizado, sigue
+   con la HPO (`CONTINUE_AFTER_PILOT = 'hpo'`). `confirm` y `sensitivity` siguen los pasos 3 y 4.
 3. En el tutorial, fijar `RUN_STAGE` en la celda 7.2 (`pilot`, y luego `hpo`, `confirm`,
    `sensitivity`) y revisar el plan que imprime.
 4. En la misma celda 7.2, poner `EXECUTE_STAGE = True`, escribir en `OWNER_DECISION` dónde y cuándo
@@ -119,8 +130,9 @@ selección sobre esa partición (C10) → sensibilidad y su evaluación en valid
 → evaluación congelada de confirmación en prueba 2025 (C9, 144 intentos) → análisis
 en prueba 2025 (C10, sin selección). `confirm` y `sensitivity` se niegan sin
 congelado de configuración. `pipeline select` solo acepta validación 2024, y nada
-vuelve de la prueba a la selección. El código no impide abrir la prueba antes de
-seleccionar: ese orden lo mantiene quien ejecuta las celdas.
+vuelve de la prueba a la selección. La evaluación de `confirm` en prueba 2025 se niega
+mientras no exista `model_selection.json` de validación 2024
+(`uc3m/application/pipeline.py`, `require_selection_before_test`).
 
 ## 5. Revisar fallos
 

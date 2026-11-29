@@ -90,6 +90,27 @@ def test_execution_limits_reach_the_trainer_and_the_resource_check():
     assert ne.thread_arguments([], {}) == []
     measured = ne.measure_worker_resources(environ, measure=lambda: {'ram_gib': 83.0, 'vram_gib': 20.0})
     assert measured['ram_gib'] == 41.5 and measured['machine_ram_gib'] == 83.0 and measured['vram_gib'] == 20.0
+    assert 'share_source' not in measured
+
+
+def test_a_pooled_attempt_is_checked_against_its_grant_not_the_instant_free_memory():
+    # Audit 2026-11-29 (F1): MAAC enters beside a MASAC whose allocator grew to its ceiling; the free
+    # memory at that instant (3.2 GiB) is below MAAC's 4 GiB, but the pool granted it 4.0 GiB net of
+    # MASAC's own grant. The pooled check uses the grant and keeps the instant value recorded.
+    environ = {'UC3M_WORKER_RAM_GIB': '40.0', 'UC3M_WORKER_VRAM_GIB': str(78.83 - 74.83),
+               'UC3M_CUDA_MEMORY_FRACTION': '0.05'}
+    measure = lambda: {'ram_gib': 30.0, 'vram_gib': 3.2, 'vram_total_gib': 79.15}  # noqa: E731
+    measured = ne.measure_worker_resources(environ, measure=measure)
+    assert measured['share_source'] == 'stage_pool'
+    assert measured['vram_gib'] == pytest.approx(4.0) and measured['machine_vram_gib'] == 3.2
+    assert measured['ram_gib'] == 40.0 and measured['machine_ram_gib'] == 30.0
+    requirements = {'min_ram_gib': 8, 'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000}
+    checked = ne.check_runtime_resources('MAAC', requirements, episode_time_steps=8760,
+                                         measure=lambda: ne.measure_worker_resources(environ, measure=measure))
+    assert checked['accepted'], checked['reasons']   # 3.999999999999986 GiB is the 4 GiB grant
+    # A sole worker still keeps the smaller of the instant memory and its share.
+    sole = ne.measure_worker_resources({'UC3M_WORKER_VRAM_GIB': '4.0'}, measure=measure)
+    assert sole['vram_gib'] == 3.2 and 'share_source' not in sole
     for algorithm in NATIVE['algorithms']:
         assert '--torch-threads' in ne.trainer_script(REPO, algorithm).read_text(encoding='utf-8'), algorithm
 

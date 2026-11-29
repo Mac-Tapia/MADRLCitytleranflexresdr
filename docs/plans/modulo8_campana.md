@@ -5,7 +5,7 @@
 **Origen:** [plan completo, módulo 8](implementacion_completa.md).
 **Estado:** plan. Este documento no autoriza ninguna etapa y nada de lo que describe se ha ejecutado en Colab.
 
-Los números de línea corresponden a ese árbol de trabajo y pueden moverse con el commit. Las rutas usan `<alias>`, que es `storage_alias` de `configs/experiments/iquitos.yaml`; el cuaderno lo lee del mismo sitio (celda C3).
+Los números de línea corresponden a ese árbol de trabajo y pueden moverse con el commit. Las rutas usan `<alias>`, que es `storage_alias` de `configs/experiments/iquitos.yaml`; el cuaderno lo lee del mismo sitio (celda 2.1).
 
 **Dataset y acciones de esta campaña.** El dataset definitivo es `iquitos_v6_trial13`, 13/13 puertas (decisión 4, abajo). Al leer, su carpeta no tiene `dataset_acceptance.json` y `iquitos.yaml` todavía nombra el dataset anterior. Los 4 algoritmos actúan sobre la rejilla común de D-M3-10: 5 niveles por equipo, 44 equipos y 220 acciones.
 
@@ -26,7 +26,7 @@ Están decididas. Ninguna autoriza una etapa.
 |---|---|---|---|---|
 | B1 | El tratamiento `pilot/masac/e1/seed_901` no llevaba `--rnn-hidden-dim`. La comprobación de recursos lo rechazaba, y por eso MATD3 y MAAC nunca empezaban. | **Resuelto** en el árbol de trabajo | Dar al piloto de MASAC el único ancho que busca, 128 (D-M3-8), con `--rnn-hidden-dim 128`. Los otros tres algoritmos no cambian. | `single_candidate_arguments` en `uc3m/application/training/fresh_campaign.py`. Prueba: `tests/fresh_training/test_pilot_launchable.py`. El DAG en memoria da `--rnn-hidden-dim 128`. |
 | B2 | Autorizar una etapa exigía editar `iquitos.yaml`, que forma parte de la identidad de la campaña. Tras preparar la campaña, la CLI respondía `campaign_inputs_changed`. | **Resuelto** en el árbol de trabajo | La opción `--owner-authorized <texto>` de la CLI autoriza un lanzamiento y añade una línea con ese texto a `outputs/campaigns/<alias>/stages/owner_authorizations.jsonl`, fuera de la identidad. `authorized_stages` sigue en `[]` y no se edita. | `uc3m/application/training/cli.py`. Prueba: `tests/fresh_training/test_pilot_launchable.py`, que comprueba además que el YAML no cambia. |
-| B3 | El piloto de 3 episodios no alcanza el lote de 32 episodios del crítico de MASAC. | **Reducido, sigue abierto** | C6 guarda el pico de VRAM en `stages/<stage>_gpu_memory.json` y lo imprime. Ya hay una lectura, pero de lotes de hasta 3 episodios, así que la comparación con los 74,5 GiB sigue siendo una extrapolación (sección 6). | `tools/colab/colab_session.py`. Lote del crítico: `external/MARL/src/runner_msac.py:68`. |
+| B3 | El piloto de 3 episodios no alcanza el lote de 32 episodios del crítico de MASAC. | **Reducido, sigue abierto** | 7.2 guarda el pico de VRAM en `stages/<stage>_gpu_memory.json` y lo imprime. Ya hay una lectura, pero de lotes de hasta 3 episodios, así que la comparación con los 74,5 GiB sigue siendo una extrapolación (sección 6). | `tools/colab/colab_session.py`. Lote del crítico: `external/MARL/src/runner_msac.py:68`. |
 
 B1 y B2 son cambios aplicados por la sesión que integra esta tanda. El propietario los acepta o los rechaza al revisarla: el repositorio no guarda todavía una decisión suya sobre ellos.
 
@@ -40,8 +40,8 @@ Cada punto tiene responsable y estado comprobable. Una casilla marcada significa
 - [ ] **B1 y B2 en un commit.** Responsable: integrador. Código y pruebas están en el árbol de trabajo. Faltan el commit y la puerta `-Scope Repository`.
 - [ ] **Dataset definitivo en un commit.** Responsable: integrador. Si `iquitos_v6_trial13` pasa sus puertas, hay que apuntar a él `storage_alias`, `campaign_id` y `dataset_root`, y hacer commit de su carpeta. Si no las pasa, decide el propietario.
 - [x] **Facturas (D-V6-20).** Cerrada por D-V6-58: el propietario decidió no esperar confirmaciones externas. Lo que queda declarado está en la sección 8.
-- [ ] **Publicación.** Responsable: integrador, con permiso del propietario para publicar. La celda C1 clona GitHub y hace `git checkout` del commit del paquete, así que ese commit y los de los submódulos deben estar publicados. Publicar `CityLearn` antes que el repositorio principal. Al leer, el principal iba 12 commits por delante de `origin` y `CityLearn` 4.
-- [ ] **Paquete regenerado (D3).** Responsable: integrador. Se genera al final, después del último commit, porque el ZIP guarda el commit y el hash de cada archivo. El ZIP que hay en disco es de otra campaña y C3 lo rechazaría.
+- [ ] **Publicación.** Responsable: integrador, con permiso del propietario para publicar. La celda 1.2 clona GitHub y hace `git checkout` del commit del paquete, así que ese commit y los de los submódulos deben estar publicados. Publicar `CityLearn` antes que el repositorio principal. Al leer, el principal iba 12 commits por delante de `origin` y `CityLearn` 4.
+- [ ] **Paquete regenerado (D3).** Responsable: integrador. Se genera al final, después del último commit, porque el ZIP guarda el commit y el hash de cada archivo. El ZIP que hay en disco es de otra campaña y 1.2 lo rechazaría.
 - [x] **Requisitos de memoria para `<alias>`.** `configs/algorithms/native.yaml` mantiene 50 GiB de RAM y 74 GiB de VRAM para MASAC. Lo comprueba `tests/fresh_training/test_runtime_requirements.py` con el alias que hoy nombra `iquitos.yaml`, y hay que repetirlo al cambiarlo. Son estimaciones, no mediciones.
 - [ ] **Espacio en Google Drive** y una cuenta de Colab con acceso a la GPU elegida. Responsable: propietario.
 - [ ] **Decisión escrita sobre `pilot`.** Responsable: propietario. Ver la sección 4.
@@ -84,11 +84,11 @@ Requisitos por trabajador (`configs/algorithms/native.yaml`):
 | MATD3 | 40 | 4 |
 | MAAC | 8 | 4 |
 
-Cada intento reserva el requisito de su propio algoritmo y entra cuando su reserva cabe en lo que dejan los que corren. Con lo que midió Colab el 2026-11-29 (164 GiB de RAM, 78,8 GiB de VRAM, 12 CPU), MASAC (74 GiB) y HAPPO (4 GiB) entrenan juntos con 0,8 GiB de margen; en el piloto, al terminar HAPPO entra MAAC junto a MASAC. Al entrar, cada intento recibe su techo: lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado (HAPPO junto a MASAC: 4,8 GiB). Esto es aritmética sobre las reservas de `native.yaml`, no una medición: el dato real es `pool_plan` en la salida de C5 y `stages/<etapa>_gpu_memory.json`.
+Cada intento reserva el requisito de su propio algoritmo y entra cuando su reserva cabe en lo que dejan los que corren. Con lo que midió Colab el 2026-11-29 (164 GiB de RAM, 78,8 GiB de VRAM, 12 CPU), MASAC y HAPPO entrenan juntos; en el piloto, al terminar HAPPO entra MAAC junto a MASAC. Al entrar, cada intento recibe su techo (lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y el pool lo retiene entero: MASAC entra primero y retiene 74,83 GiB, y HAPPO a su lado recibe los 4,0 GiB restantes, así que la suma de techos no supera 78,83 GiB (v15, auditoría del 2026-11-29). La fracción de CUDA se calcula sobre la VRAM total y cada intento comprueba sus requisitos contra su techo, no contra la memoria libre del instante. Esto es aritmética sobre las reservas de `native.yaml`, no una medición: el dato real es `pool_plan` en la salida de 7.1 y `stages/<etapa>_gpu_memory.json`.
 
 ### Etapas que no entrenan
 
-El orden es: `hpo` en C6, C9 con `EVAL_STAGE='hpo'` y C8. Después, `confirm` en C6, C9 en `validation_2024`, C10 con análisis y selección, y `sensitivity` en C6, C9 y C10 sobre `validation_2024`. Al final, C9 y C10 de `confirm` en `test_2025`. En el cuaderno, C9 va antes que C8, su valor por defecto es `hpo`, y C10 usa la etapa y la partición fijadas en C9.
+El orden es: `hpo` en 7.2, C9 con `EVAL_STAGE='hpo'` y C8. Después, `confirm` en 7.2, C9 en `validation_2024`, C10 con análisis y selección, y `sensitivity` en 7.2, C9 y C10 sobre `validation_2024`. Al final, C9 y C10 de `confirm` en `test_2025`. En el cuaderno, C9 va antes que C8, su valor por defecto es `hpo`, y C10 usa la etapa y la partición fijadas en C9.
 
 | Paso | Qué hace | Comando o celda | Requisito |
 |---|---|---|---|
@@ -107,12 +107,12 @@ La sección 4 de `docs/architecture/runbook.md` fija el mismo orden. El código 
 
 ## 4. Autorizar una etapa
 
-Cada etapa necesita una decisión explícita del propietario. Ni este plan, ni un agente, ni una sesión anterior pueden darla. **Hoy ninguna etapa está autorizada.**
+Cada etapa necesita una decisión explícita del propietario. Ni este plan, ni un agente, ni una sesión anterior pueden darla. **El piloto y la HPO de `factura_v15` están autorizados por el propietario (chat del 29 de noviembre de 2026); `confirm` y `sensitivity` no.** La celda 7.2 los trae en `STANDING_AUTHORIZATION`: lanza el piloto sin editar nada y, si sus 4 intentos terminan verificados y sincronizados, sigue con la HPO sin cortar (`CONTINUE_AFTER_PILOT = 'hpo'`). Para `confirm` y `sensitivity` se siguen estos pasos:
 
 1. **El propietario decide y lo deja escrito,** con fecha y etapa. El lugar propuesto es `docs/plans/traspaso_sesiones.md`.
-2. En Colab, deja `STAGE` en esa etapa en C5 y revisa el plan que imprime C5.
-3. En C6 pone `EXECUTE_STAGE = True`, escribe en `OWNER_DECISION` dónde y cuándo quedó esa decisión, y ejecuta la celda. C6 lanza la CLI con `--owner-authorized <texto>`, y la CLI añade a `stages/owner_authorizations.jsonl` la etapa, la fecha UTC, el texto y la vía.
-4. Al terminar, vuelve a dejar `EXECUTE_STAGE = False`. Si queda en `True` y se cambia `STAGE`, C6 lanza la etapa nueva.
+2. En Colab, deja `RUN_STAGE` en esa etapa en la celda 7.2 y revisa el plan que imprime (7.1 muestra el de todas).
+3. En 7.2 pone `EXECUTE_STAGE = True`, escribe en `OWNER_DECISION` dónde y cuándo quedó esa decisión, y ejecuta la celda. 7.2 lanza la CLI con `--owner-authorized <texto>`, y la CLI añade a `stages/owner_authorizations.jsonl` la etapa, la fecha UTC, el texto y la vía.
+4. Al terminar, vuelve a dejar `EXECUTE_STAGE = False`. Si queda en `True` y se cambia `RUN_STAGE`, 7.2 lanza la etapa nueva.
 
 **No se edita `configs/experiments/iquitos.yaml` y no hace falta ningún commit para autorizar.** Ese archivo entra en la identidad de la campaña: editarlo después de preparar la campaña la invalida. `authorized_stages` sigue en `[]`.
 
@@ -120,16 +120,17 @@ Cada lanzamiento añade una línea al registro. Relanzar la misma etapa tras una
 
 **Lo que este mecanismo no hace.** La CLI no comprueba que exista la decisión escrita ni que el texto sea cierto: `--owner-authorized` es una declaración de quien ejecuta la celda. El archivo prueba que hubo un lanzamiento, no que el propietario lo aprobara. Por eso la decisión escrita es el control real.
 
-Hay tres seguros más: `EXECUTE_STAGE` es `False` por defecto, C6 se detiene si `OWNER_DECISION` está vacío, y sin la opción o con el texto vacío la CLI responde `not_authorized` con código 2.
+Hay tres seguros más: `EXECUTE_STAGE` es `False` por defecto (solo las autorizaciones vigentes lo activan en Colab), 7.2 se detiene si `OWNER_DECISION` está vacío, y sin la opción o con el texto vacío la CLI responde `not_authorized` con código 2.
 
 ### Generar el paquete
 
 Se hace una vez por campaña, después del último commit, y no es parte de la autorización:
 
 1. `powershell -ExecutionPolicy Bypass -File scripts\verify_project_context.ps1`
-2. `.\.venv39-citylearn-v3\Scripts\python.exe -B tools/colab/build_modular_colab_notebook.py`
+2. `.\.venv39-citylearn-v3\Scripts\python.exe -B tools/colab/build_colab_bundle.py`
+3. `.\.venv39-citylearn-v3\Scripts\python.exe -B tools/colab/publish_bundle_to_drive.py`
 
-Esto reescribe el cuaderno y `outputs/colab_delivery/colab_modular_overlay.zip`.
+El paso 2 escribe `outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modular_overlay.zip` (no toca el cuaderno) y el 3 lo copia a `Mi unidad/MADRL_campaigns/`, verifica su SHA-256 y espera `status: in_drive_cloud`.
 
 **Conservar el ZIP mientras dure la campaña.** Otro ZIP con otras fuentes hace que la campaña restaurada de Drive se rechace por entradas cambiadas. Tras una desconexión hay que subir el mismo archivo.
 
@@ -137,7 +138,7 @@ Esto reescribe el cuaderno y `outputs/colab_delivery/colab_modular_overlay.zip`.
 
 ### 5.1 Antes de lanzar
 
-1. Abrir Colab en el navegador, **Archivo → Subir notebook**, y elegir `examples_madrl_v3/madrl_citylearn_v3_modular_colab.ipynb` recién generado (`docs/architecture/colab.md`).
+1. Abrir `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb` con el botón **Open in Colab** (carga la rama publicada en GitHub); el ZIP de la campaña lo trae la celda 1.1b desde Drive.
 2. **Entorno de ejecución → Cambiar tipo:** GPU A100, con RAM alta. El plan del módulo 8 asume una A100 de 80 GB. Que Colab ofrezca ese modelo a esta cuenta está **sin verificar**, y Colab no garantiza GPU ni duración de sesión.
 3. Usar un solo entorno de ejecución por campaña. El bloqueo protege la copia a Drive, pero no impide que dos sesiones entrenen lo mismo.
 
@@ -145,19 +146,19 @@ Esto reescribe el cuaderno y `outputs/colab_delivery/colab_modular_overlay.zip`.
 
 | Celda | Acción | Comprobar | Si falla |
 |---|---|---|---|
-| C1 | Subir `colab_modular_overlay.zip`. Clona, hace checkout y aplica el paquete. | Imprime «Checkout verificado». | Detenerse: el paquete no coincide. |
-| C2 | Instala Python 3.9 y dependencias fijadas. | Imprime la GPU detectada y «C2 OK». | Si pide reiniciar, repetir desde C1. |
-| C3 | Monta Drive y comprueba campaña, dataset y fuentes. Anotar la ruta `DRIVE_ROOT`. | Imprime campaña, hash y Drive. | Si las fuentes difieren, detenerse. |
-| C4 | Restaura de Drive los intentos verificados. | En la primera sesión, 0 restaurados. | Conflictos o rechazos detienen la celda: no borrar nada, revisar. |
-| C5 | Prepara la campaña, sin entrenar. Dejar `STAGE = 'pilot'`. | Ver abajo. | Código 2 muestra el motivo. |
+| 0.verify, 1.1–1.2 | Verifica el servidor, trae el ZIP de Drive (1.1b), clona el commit del ZIP con sus submódulos y aplica el paquete (1.2). | Imprime «Paquete, revisión y submódulos verificados». | Detenerse: el paquete no coincide. |
+| 1.2b–1.4 | Verifica los archivos e instala Python 3.9 y las dependencias fijadas. | Imprime las versiones y los imports. | Si pide reiniciar, repetir desde 0.verify. |
+| 1.5–1.5b | Monta Drive, limpia entrenamientos anteriores y mide su espacio. | Imprime lo borrado y el espacio libre. | Si no puede borrar, detenerse. |
+| 2.1 | Comprueba campaña, dataset y fuentes y restaura de Drive los intentos verificados. Anotar `DRIVE_ROOT`. | En la primera sesión, 0 restaurados. | Conflictos o rechazos detienen la celda: no borrar nada, revisar. |
+| 7.1 | Prepara la campaña, sin entrenar, e imprime presupuesto, recursos, `phase_plan` y `pool_plan`. | Ver abajo. | Código 2 muestra el motivo. |
 | M1 | Celda temporal de monitor (5.3). | Crece `gpu.csv` en Drive. | Sin monitor no hay curva de VRAM para G9: no lanzar. |
 | P1 | Celda temporal de prueba del bloqueo (5.4). | Resultado esperado. | Anotar; es una puerta del piloto. |
-| C6 | Con la decisión escrita de la sección 4, poner `EXECUTE_STAGE = True`, escribir la referencia en `OWNER_DECISION` y ejecutar. | Código 0 y `training_complete`. Imprime el pico de VRAM y avisa si falló alguna copia a Drive. | Código 1, 2 o `insufficient_resources` lanzan error. |
-| Después | C7 (estado) y C9 con `RUN_EVALUATION = True`, `EVAL_STAGE, EVAL_SPLIT = 'pilot', 'validation_2024'`. | Cada intento aceptado y evaluado. | Es la primera evaluación real en Colab. |
+| 7.2 | Lanza el piloto con su autorización vigente y, si termina verificado, la HPO sin cortar. | Código 0 y `training_complete`. Imprime el pico de VRAM y avisa si falló alguna copia a Drive. | Código 1 o 2 lanzan error; un plan con `workers` 0 imprime «sin iniciar» y no lanza nada. |
+| Después | 7.3 (estado) y 8.3 [C9] con `RUN_EVALUATION = True`, `EVAL_STAGE, EVAL_SPLIT = 'pilot', 'validation_2024'`. | Cada intento aceptado y evaluado. | Es la primera evaluación real en Colab. |
 
-El cuaderno trae las celdas finales en este orden: C7, C9, C8, C10 y C11. En el piloto hay que cambiar `EVAL_STAGE` de C9, cuyo valor por defecto es `hpo`, y no ejecutar C8, C10 ni C11. Las celdas temporales y los valores editados no cambian la identidad, porque `examples_madrl_v3/` queda fuera de las fuentes vigiladas.
+El cuaderno trae las celdas finales en este orden: 7.3, 8.3 [C9], 8.4 [C8], 9.2 [C10] y 10.1 [C11]. En el piloto hay que cambiar `EVAL_STAGE` de C9, cuyo valor por defecto es `hpo`, y no ejecutar C8, C10 ni C11. Las celdas temporales y los valores editados no cambian la identidad, porque `examples_madrl_v3/` queda fuera de las fuentes vigiladas.
 
-**Qué leer en C5 antes de lanzar:**
+**Qué leer en 7.1 antes de lanzar:**
 
 - `Presupuesto`: debe coincidir con la sección 3.
 - `Recursos medidos`: anotar `ram_gib`, `vram_gib` y `cpu_count`. Es la primera medición real.
@@ -167,7 +168,7 @@ El cuaderno trae las celdas finales en este orden: C7, C9, C8, C10 y C11. En el 
 
 ### 5.3 Monitorizar
 
-C6 ocupa el cuaderno y la CLI solo imprime su JSON final, porque la salida de cada intento va a `child.log`. Una celda en silencio no significa un fallo. C6 guarda solo el pico de la etapa; la curva que pide la sección 6 sale de esta celda temporal, que no se guarda en el repositorio y hay que lanzar antes de C6:
+7.2 ocupa el cuaderno: imprime el avance cada `MONITOR_SECONDS` (120 s) y la salida de cada intento va a su `child.log`. 7.2 guarda solo el pico de la etapa; la curva que pide la sección 6 sale de esta celda temporal, que no se guarda en el repositorio y hay que lanzar antes de 7.2:
 
 ```python
 # [M1] Monitor temporal del piloto
@@ -184,12 +185,12 @@ subprocess.Popen(f"while true; do date -u +%FT%TZ; free -g | sed -n 2p; sleep 30
 - Si la cuenta tiene terminal de Colab (**sin verificar**), se puede ver el avance con `tail -f` sobre el `child.log` más reciente de `outputs/campaigns/<alias>/`.
 - `memory.used` muestra lo que PyTorch tiene reservado, no lo que usa en cada instante. Es una cota, no el dato exacto.
 - Cada intento guarda `runtime_resources.json`, con la memoria libre **antes** de empezar.
-- C6 guarda el pico en `stages/pilot_gpu_memory.json`, que la sincronización copia a Drive. Es la memoria más alta de `nvidia-smi` en toda la etapa, leída cada 30 s, y no separa algoritmos. Una subida más corta que ese intervalo puede no verse.
+- 7.2 guarda el pico en `stages/pilot_gpu_memory.json`, que la sincronización copia a Drive. Es la memoria más alta de `nvidia-smi` en toda la etapa, leída cada 30 s, y no separa algoritmos. Una subida más corta que ese intervalo puede no verse.
 - Si el entorno muere, las últimas líneas de los registros en Drive pueden perderse: **sin verificar**.
 
 ### 5.4 Probar el bloqueo de Drive
 
-El bloqueo es `.sync.lock` en `DRIVE_ROOT` (`uc3m/application/training/drive_sync.py:143` y `:272`). Solo está probado en disco local (`docs/architecture/colab.md`, sección «Fronteras y estado real»). Ejecutar después de C5:
+El bloqueo es `.sync.lock` en `DRIVE_ROOT` (`uc3m/application/training/drive_sync.py:143` y `:272`). Solo está probado en disco local (`docs/architecture/colab.md`, sección «Fronteras y estado real»). Ejecutar después de 7.1:
 
 ```python
 # [P1] Con el bloqueo tomado, una copia debe rechazarse
@@ -198,10 +199,10 @@ RETENER = ("import sys, time; from pathlib import Path; from uc3m.application.tr
            "with run_lock(Path(sys.argv[1])): time.sleep(45)")
 retenedor = subprocess.Popen([str(PYTHON), '-c', RETENER, str(DRIVE_ROOT/'.sync.lock')], cwd=PROJECT_ROOT)
 time.sleep(10)
-ocupado = subprocess.run(SYNC + ['--sync'], cwd=PROJECT_ROOT, capture_output=True, text=True)
+ocupado = subprocess.run(SYNC_COMMAND + ['--sync'], cwd=PROJECT_ROOT, capture_output=True, text=True)
 print('Con bloqueo:', ocupado.returncode, ocupado.stdout[-300:])   # esperado: 2 y refused
 retenedor.wait()
-libre = subprocess.run(SYNC + ['--sync'], cwd=PROJECT_ROOT, capture_output=True, text=True)
+libre = subprocess.run(SYNC_COMMAND + ['--sync'], cwd=PROJECT_ROOT, capture_output=True, text=True)
 print('Sin bloqueo:', libre.returncode, libre.stdout[-300:])        # esperado: 0
 ```
 
@@ -213,28 +214,28 @@ En este proyecto, «reanudar» significa repetir desde cero lo interrumpido y re
 
 1. Esperar a que aparezca en Drive el `completion.json` del primer tratamiento. Con el pool, HAPPO y MASAC entrenan juntos y HAPPO suele terminar primero.
 2. Con el segundo tratamiento ya en marcha, **Entorno de ejecución → Desconectar y eliminar**. Hacerlo pronto reduce el trabajo que se repite.
-3. Abrir un entorno nuevo y ejecutar C1 con el **mismo ZIP**, luego C2, C3 y C4. C4 debe mostrar 1 o más restaurados completos.
-4. **Anotar `stages/pilot_gpu_memory.json` antes de relanzar.** C6 empieza de nuevo la lectura en cada lanzamiento y sobrescribe el pico de la sesión anterior.
-5. Ejecutar C5, M1 y C6.
+3. Abrir un entorno nuevo y ejecutar de 0.verify a 2.1 con el **mismo ZIP**. 2.1 debe mostrar 1 o más restaurados completos.
+4. Un relanzamiento conserva el pico de las sesiones anteriores en `stages/pilot_gpu_memory.json`.
+5. Ejecutar 7.1, M1 y 7.2.
 6. Comprobar en `outputs/campaigns/<alias>/stages/pilot_result.json`:
    - el primer tratamiento tiene `reused_verified_attempt: true`;
    - el interrumpido tiene un intento nuevo desde el episodio 0;
    - `launch_history` registra el lanzamiento.
 
-Anotar cuánto tarda rehacer C1 a C5: entra en el cálculo de horas.
+Anotar cuánto tarda rehacer 0.verify a 7.1: entra en el cálculo de horas.
 
 ### 5.6 Copia y restauración con SHA-256
 
-La copia se hace sola durante C6. Si una copia falla, el entrenamiento sigue, y C6 imprime el fallo y lo cuenta en `sync_problems` (D9). Ese aviso no sustituye a estas pruebas: son la evidencia de G7.
+La copia se hace sola durante 7.2. Si una copia falla, el entrenamiento sigue, y 7.2 imprime el fallo y lo cuenta en `sync_problems` (D9). Ese aviso no sustituye a estas pruebas: son la evidencia de G7.
 
 **Cerrar la copia y revisarla** (`conflicts` debe quedar vacío):
 
 ```python
 # [P2] Copia final con informe
-print(cs.run_cli(SYNC + ['--sync'], cwd=PROJECT_ROOT, on_line=lambda line: None).report)
+print(cs.run_cli(SYNC_COMMAND + ['--sync'], cwd=PROJECT_ROOT, on_line=lambda line: None).report)
 ```
 
-**Restaurar en un entorno limpio:** C1 a C4 deben terminar sin conflictos ni rechazos. Después se recalcula cada SHA-256 y se compara con el manifiesto de Drive:
+**Restaurar en un entorno limpio:** 0.verify a 2.1 deben terminar sin conflictos ni rechazos. Después se recalcula cada SHA-256 y se compara con el manifiesto de Drive:
 
 ```python
 # [P3] Cada intento restaurado contra drive_sync_manifest.json
@@ -249,7 +250,7 @@ fallos = [r for r, h in registro['attempts'].items()
           if directory_digest(artifacts/r, training_only=True) != h or directory_digest(drive/r, training_only=True) != h]
 print('intentos', len(registro['attempts']), 'fallos', fallos)
 """
-subprocess.run([str(PYTHON), '-c', VERIFICAR, str(ARTIFACTS), str(DRIVE_ROOT)], cwd=PROJECT_ROOT)
+subprocess.run([str(PYTHON), '-c', VERIFICAR, str(ARTIFACT_ROOT), str(DRIVE_ROOT)], cwd=PROJECT_ROOT)
 ```
 
 **Probar una alteración sobre una copia,** sin tocar la original:
@@ -279,9 +280,9 @@ El piloto no es un resultado de tesis. Sus cifras son de infraestructura y `scie
 
 | # | Puerta | Se cumple cuando | Evidencia |
 |---|---|---|---|
-| G1 | Instalación | C1 a C3 sin errores | Salida del cuaderno |
-| G2 | Plan | `budget` igual a la sección 3 y todas las fases con trabajadores | Salida de C5 |
-| G3 | Aprendizaje | 4 de 4 tratamientos `training_complete`, con `failed_attempts` en 0, salvo el interrumpido a propósito | `pilot_result.json` y C7 |
+| G1 | Instalación | 0.verify a 2.1 sin errores | Salida del cuaderno |
+| G2 | Plan | `budget` igual a la sección 3 y todas las fases con trabajadores | Salida de 7.1 |
+| G3 | Aprendizaje | 4 de 4 tratamientos `training_complete`, con `failed_attempts` en 0, salvo el interrumpido a propósito | `pilot_result.json` y 7.3 |
 | G4 | Supervisión | Ningún intento rechazado por `constraint_terms_dominate_weighted_axes` (límite 1,0, solo en E1) | `completion.json` |
 | G5 | Bloqueo | P1 da 2 y luego 0 | Salida de P1 |
 | G6 | Desconexión | Se cumple la sección 5.5 | `pilot_result.json` |
@@ -317,7 +318,7 @@ Con `memory.used` puede fallar esa lectura, porque PyTorch no siempre reserva po
 
 **Lectura:**
 
-- `VRAM_32` mayor que la VRAM libre medida en C5: **detenerse**.
+- `VRAM_32` mayor que la VRAM libre medida en 7.1: **detenerse**.
 - `VRAM_32` menor, pero por menos de lo que varía entre lecturas: **no concluyente**. Es una extrapolación de 3 a 32 episodios; la fragmentación no se ve con lotes pequeños.
 - Claramente menor: la puerta se cumple **como estimación**. Queda el riesgo de fallo en el episodio 32 o más. Un fallo así deja el tratamiento incompleto y la fase 2 no empieza.
 
@@ -325,7 +326,7 @@ Con `memory.used` puede fallar esa lectura, porque PyTorch no siempre reserva po
 
 | Opción | Choca con |
 |---|---|
-| GPU con más memoria. El cuaderno prevé una RTX PRO 6000 (celda C2); su disponibilidad y capacidad en Colab están **sin verificar**. | D-M3-4 si cambia el plan de Colab; coste |
+| GPU con más memoria. El cuaderno prevé una RTX PRO 6000 (celda 1.1); su disponibilidad y capacidad en Colab están **sin verificar**. | D-M3-4 si cambia el plan de Colab; coste |
 | Prueba específica de MASAC con 32 o más episodios antes de HPO (280 320 pasos o más) | No hay etapa para ello: exige cambio de configuración y de código |
 | Lanzar primero un tratamiento MASAC de `confirm` para medir | El orden de etapas: necesita el congelado, que necesita HPO |
 | Reducir el lote del crítico, 32 episodios, de MASAC | D-M3-1 y D-M3-5, capacidad nativa; hay que declarar la limitación |
@@ -339,7 +340,7 @@ Con `memory.used` puede fallar esa lectura, porque PyTorch no siempre reserva po
 
 - El piloto de MASAC guarda 3 de 50 episodios, así que no mide su RAM final. Estimado a 50 episodios: 45,14 GiB; requisito: 50 GiB.
 - MATD3 y MAAC también crecen con la corrida. Sus reservas son 40 y 8 GiB, y las cubre un estimado, no una medición.
-- La puerta se cumple si `ram_gib` en C5 supera 50 GiB y `ram.txt` no muestra presión durante el piloto. El búfer de MASAC solo se llena en el episodio 50 de `confirm`, así que su RAM real no se conocerá antes.
+- La puerta se cumple si `ram_gib` en 7.1 supera 50 GiB y `ram.txt` no muestra presión durante el piloto. El búfer de MASAC solo se llena en el episodio 50 de `confirm`, así que su RAM real no se conocerá antes.
 
 ## 7. Horas y coste
 
@@ -356,7 +357,7 @@ Tampoco vale como estimación de Colab el único tiempo que hay en el repositori
 | Segundos por paso, `s_a` | (fin − inicio) / 26 280, por algoritmo |
 | Tamaño | Tamaño del intento en Drive |
 | Evaluación, `e` | Segundos de C9 por intento, y `workers` usados |
-| Rearranque, `r` | Tiempo de C1 a C5 en un entorno nuevo |
+| Rearranque, `r` | Tiempo de 0.verify a 7.1 en un entorno nuevo |
 | Unidades de Colab por hora, `u` | Panel de recursos de Colab durante la sesión |
 
 ### Cómo calcular
@@ -443,7 +444,7 @@ Los comentarios que nombraban `iquitos_v6_trial10` en `native.yaml` e `iquitos.y
 
 - Todo lo que depende de Colab: instalación, GPU, CUDA, montaje de Drive y duración de sesión. `docs/architecture/colab.md` y el punto 4 de la conciliación de `specs/STATUS.md` lo mantienen pendiente.
 - Que Colab ofrezca una A100 de 80 GB a esta cuenta, y su VRAM libre real. Los 74,5 GiB no son una medición.
-- Que `source_snapshot` calculado en Windows coincida con el de Linux. C3 lo comprueba y se detiene si no.
+- Que `source_snapshot` calculado en Windows coincida con el de Linux. 2.1 lo comprueba y se detiene si no.
 - Bloqueo de Drive entre dos entornos.
 - Evaluación congelada de los 4 algoritmos en Colab.
 - Si `child.log` trae marcas de tiempo por episodio.
@@ -455,6 +456,6 @@ Los comentarios que nombraban `iquitos_v6_trial10` en `native.yaml` e `iquitos.y
 
 ## 11. Después del piloto
 
-Con las puertas cumplidas y las horas calculadas, el propietario decide si autoriza `hpo`. Las secciones 3 y 7 traen sus cifras. Cada etapa siguiente sigue la sección 4 y repite C1 a C6 cambiando `STAGE`. Las tareas 8.2 a 8.6 de [implementacion_completa.md](implementacion_completa.md) siguen vigentes, y necesitan su propio detalle cuando el piloto dé datos.
+Con las puertas cumplidas y las horas calculadas, el propietario decide si autoriza `hpo`. Las secciones 3 y 7 traen sus cifras. Cada etapa siguiente sigue la sección 4 y repite 0.verify a 7.2 cambiando `RUN_STAGE`. Las tareas 8.2 a 8.6 de [implementacion_completa.md](implementacion_completa.md) siguen vigentes, y necesitan su propio detalle cuando el piloto dé datos.
 
 Cada sesión de trabajo deja registrados en [traspaso_sesiones.md](traspaso_sesiones.md): etapa, revisión, nombre y SHA-256 del ZIP, GPU, recursos medidos, tiempos, puertas cumplidas y fallos.

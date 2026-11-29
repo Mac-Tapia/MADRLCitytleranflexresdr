@@ -405,7 +405,7 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'confirm: sin medida de todos sus algoritmos' in out
 
 
-def test_tutorial_standing_authorization_covers_only_the_pilot_of_this_campaign():
+def test_tutorial_standing_authorization_covers_the_pilot_and_hpo_of_this_campaign():
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     head = stage[:stage.index('stage_command =')]
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
@@ -417,7 +417,10 @@ def test_tutorial_standing_authorization_covers_only_the_pilot_of_this_campaign(
 
     execute, decision = state('pilot', campaign, True)
     assert execute is True and 'Piloto' in decision and 'autorizado por el propietario' in decision
-    for later in ('hpo', 'confirm', 'sensitivity'):
+    # Owner 2026-11-29: the HPO of this campaign is authorized too (it follows the pilot without a cut).
+    execute, decision = state('hpo', campaign, True)
+    assert execute is True and 'HPO' in decision and 'autorizada por el propietario' in decision
+    for later in ('confirm', 'sensitivity'):   # C9 and C8 choose the configuration first
         assert state(later, campaign, True) == (False, '')
     assert state('pilot', 'fresh_other_campaign', True) == (False, '')
     assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
@@ -739,3 +742,52 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     assert '21 valores propios' in section and '5 valores por clase' in section
     assert '3 del estado de factura' in section
+
+
+def _chained_stage_cell(campaign, outcomes, tmp_path):
+    """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked')."""
+    from types import SimpleNamespace
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    launched = []
+
+    def run_cli(argv, **kwargs):
+        name = argv[argv.index('--stage') + 1]
+        workers = 0 if outcomes.get(name) == 'blocked' else 2
+        return SimpleNamespace(report={'phase_plan': {name: [{'algorithms': ['HAPPO', 'MASAC'], 'workers': workers,
+                                                               'reasons': ['insufficient_resources:MASAC:vram']}]}})
+
+    def run_stage_with_sync(argv, sync, **kwargs):
+        name = argv[argv.index('--stage') + 1]
+        launched.append((name, argv[argv.index('--owner-authorized') + 1]))
+        return SimpleNamespace(returncode=outcomes[name], report={'stage': name}, final_sync_failed=False)
+
+    namespace = {'CAMPAIGN_ID': campaign, 'IN_COLAB': True, 'PROJECT_ROOT': tmp_path, 'PYTHON': 'python',
+                 'SYNC_COMMAND': ['sync'], 'ARTIFACT_ROOT': tmp_path,
+                 'cs': SimpleNamespace(run_cli=run_cli, phase_plan_lines=lambda *a: [],
+                                       stage_result_lines=lambda *a: ['resumen de la etapa'],
+                                       run_stage_with_sync=run_stage_with_sync)}
+    try:
+        exec(compile(stage, 'tutorial-7.2', 'exec'), namespace)
+    except RuntimeError as stopped:
+        namespace['stopped'] = str(stopped)
+    return namespace, launched
+
+
+def test_tutorial_pilot_continues_with_hpo_without_a_cut(tmp_path):
+    # Owner 2026-11-29: a verified pilot is followed by the HPO in the same run of cell 7.2.
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo': 0}, tmp_path)
+    assert [name for name, _ in launched] == ['pilot', 'hpo']
+    assert 'Piloto' in launched[0][1] and 'HPO' in launched[1][1]
+    assert namespace['RUN_STAGE'] == 'hpo' and namespace['STAGE_TRAINING_COMPLETE'] is True
+
+
+def test_tutorial_hpo_never_starts_after_an_incomplete_or_blocked_pilot(tmp_path):
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    namespace, launched = _chained_stage_cell(campaign, {'pilot': 1, 'hpo': 0}, tmp_path)
+    assert [name for name, _ in launched] == ['pilot'] and 'Etapa sin completar' in namespace['stopped']
+    namespace, launched = _chained_stage_cell(campaign, {'pilot': 'blocked', 'hpo': 0}, tmp_path)
+    assert launched == [] and namespace['RUN_STAGE'] == 'pilot' and namespace['STAGE_TRAINING_COMPLETE'] is False
+    # Another campaign has no standing authorization: nothing is launched or chained.
+    namespace, launched = _chained_stage_cell('fresh_other_campaign', {'pilot': 0, 'hpo': 0}, tmp_path)
+    assert launched == []

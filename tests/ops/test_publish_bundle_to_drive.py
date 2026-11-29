@@ -81,8 +81,8 @@ def test_the_builder_default_is_the_zip_that_publish_finds(tmp_path):
     # Review 2026-11-29: the builder wrote outputs/colab_delivery/colab_modular_overlay.zip by default,
     # a path campaign_bundle never looks at; the default is now the campaign folder and name.
     from tools.colab import build_colab_bundle as builder
-    path = builder.default_bundle_path('iquitos_test', 'a9a21de7' + '0' * 32, delivery=tmp_path/'outputs/colab_delivery')
-    assert path == tmp_path/'outputs/colab_delivery/iquitos_test/iquitos_test_a9a21de7_colab_modular_overlay.zip'
+    path = builder.default_bundle_path('iquitos_test', '1234abcd' + '0' * 32, delivery=tmp_path/'outputs/colab_delivery')
+    assert path == tmp_path/'outputs/colab_delivery/iquitos_test/iquitos_test_1234abcd_colab_modular_overlay.zip'
     path.parent.mkdir(parents=True)
     with zipfile.ZipFile(path, 'w') as bundle:
         bundle.writestr('colab_bundle_manifest.json', json.dumps({'alias': 'iquitos_test', 'campaign_id': 'fresh_test'}))

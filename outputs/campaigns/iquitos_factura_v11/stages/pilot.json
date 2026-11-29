@@ -52,6 +52,10 @@
         "26280",
         "--action-grid-levels",
         "5",
+        "--action-aggregation",
+        "prod",
+        "--max-grad-norm",
+        "10.0",
         "--cuda"
       ],
       "schema_path": "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",
@@ -113,6 +117,8 @@
         "1",
         "--discrete-action-mode",
         "grid",
+        "--grad-norm-clip",
+        "10.0",
         "--cuda",
         "--rnn-hidden-dim",
         "128"
@@ -178,6 +184,12 @@
         "744600",
         "--action-grid-levels",
         "5",
+        "--train-interval",
+        "100",
+        "--max-grad-norm",
+        "10.0",
+        "--num-random-episodes",
+        "5",
         "--cuda"
       ],
       "schema_path": "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",
@@ -241,6 +253,10 @@
         "4",
         "--discrete-action-mode",
         "grid",
+        "--reward-scale",
+        "100.0",
+        "--norm-rews",
+        "true",
         "--cuda"
       ],
       "schema_path": "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",

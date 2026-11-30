@@ -114,7 +114,7 @@
         "--critic-batch-size",
         "32",
         "--critic-train-steps",
-        "1",
+        "52",
         "--discrete-action-mode",
         "grid",
         "--grad-norm-clip",

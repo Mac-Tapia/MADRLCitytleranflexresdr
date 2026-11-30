@@ -30,13 +30,18 @@ def _artifact_root(project_root: Path, config) -> Path:
     return project_root/'outputs/campaigns'/config['storage_alias']
 
 
-def native_learner(project_root: Path, campaign_id: str, dataset_root: Path):
+def native_learner(project_root: Path, campaign_id: str, dataset_root: Path, *, artifacts: Path = None,
+                   retaining_stages=()):
     """Adapter wiring: one child process of the native entrypoint per attempt.
 
     The reward reads its axis weights from UC3M_SCENARIO_CATALOG, which points to
     the catalog run_stage resolved for this treatment (the single catalog, or the
     generated, hashed catalog of a sensitivity extreme). A treatment without a
     resolved catalog is refused instead of falling back to a default table.
+
+    SPEC-015 D-M3-19 (factura_v18): an attempt of a stage in ``retaining_stages`` keeps its last episode
+    checkpoint under ``<artifacts>/retained/<attempt path>`` (synced once to Drive), so a later, larger R can
+    continue it exactly instead of training it again.
     """
     def learn(treatment, attempt_root):
         scenario_catalog = treatment.get('scenario_catalog_path')
@@ -47,7 +52,13 @@ def native_learner(project_root: Path, campaign_id: str, dataset_root: Path):
         command = [sys.executable, '-B', '-m', 'uc3m.adapters.algorithms.native_entrypoint',
                    '--algorithm', treatment['algorithm'], '--campaign-id', campaign_id,
                    '--attempt-id', attempt_id, '--attempt-root', str(attempt_root),
-                   '--normalizer', str(dataset_root/'normalizer.json'), '--'] + list(treatment['native_arguments'])
+                   '--normalizer', str(dataset_root/'normalizer.json')]
+        if treatment.get('stage') in set(retaining_stages):
+            if artifacts is None:
+                raise ValueError('a retaining stage needs the artifact root')
+            relative = Path(attempt_root).resolve().relative_to(Path(artifacts).resolve())
+            command += ['--retain-final-checkpoint', str(Path(artifacts)/'retained'/relative)]
+        command += ['--'] + list(treatment['native_arguments'])
         env = dict(os.environ, UC3M_SCENARIO_CATALOG=str(scenario_catalog),
                    PYTHONPATH=os.pathsep.join([str(project_root), str(project_root/'CityLearn'),
                                                os.environ.get('PYTHONPATH', '')]))
@@ -123,7 +134,9 @@ def main(argv=None):
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     # Buffers are frozen only for a launch the campaign authorizes on these resources.
     budget = _stage_budget(manifest, artifacts, config, measured, args.stage, freeze=authorized)
-    learner = native_learner(root, config['campaign_id'], root/config['dataset_root'])
+    learner = native_learner(root, config['campaign_id'], root/config['dataset_root'], artifacts=artifacts,
+                             retaining_stages=[name for name, stage in config['stages'].items()
+                                               if stage.get('retain_final_checkpoint')])
     from uc3m.adapters.process_tree import cancellation_scope
     try:
         # An interrupt or termination ends every training child first, so the stage stops at once

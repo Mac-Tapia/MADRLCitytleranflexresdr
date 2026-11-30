@@ -112,7 +112,9 @@ def test_the_resumed_attempt_ends_in_the_state_of_the_uninterrupted_one(runs):
     _equal(a['rng_states'], b['rng_states'], 'rng')
     # train_steps, epsilon, alpha, adapter reward accumulators and the sha256 of the live replay buffer.
     _equal(a['counters'], b['counters'], 'counters')
-    assert a['counters']['train_steps'] == EPISODES and a['counters']['replay_current_size'] == EPISODES
+    updates = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))[
+        'algorithms']['MASAC']['fixed']['critic_train_steps']                 # D-M3-18: 52 per episode
+    assert a['counters']['train_steps'] == EPISODES*updates and a['counters']['replay_current_size'] == EPISODES
     assert set(a['counters']['replay_digest']) == {'o', 'u', 's', 'r', 'o_next', 's_next', 'avail_u',
                                                    'avail_u_next', 'u_onehot', 'padded', 'terminated'}
     assert [c['episode'] for c in a['replay_chunks']] == [c['episode'] for c in b['replay_chunks']] == [1, 2, 3]

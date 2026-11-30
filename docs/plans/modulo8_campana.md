@@ -42,7 +42,7 @@ Cada punto tiene responsable y estado comprobable. Una casilla marcada significa
 - [x] **Facturas (D-V6-20).** Cerrada por D-V6-58: el propietario decidió no esperar confirmaciones externas. Lo que queda declarado está en la sección 8.
 - [ ] **Publicación.** Responsable: integrador, con permiso del propietario para publicar. La celda 1.2 clona GitHub y hace `git checkout` del commit del paquete, así que ese commit y los de los submódulos deben estar publicados. Publicar `CityLearn` antes que el repositorio principal. Al leer, el principal iba 12 commits por delante de `origin` y `CityLearn` 4.
 - [ ] **Paquete regenerado (D3).** Responsable: integrador. Se genera al final, después del último commit, porque el ZIP guarda el commit y el hash de cada archivo. El ZIP que hay en disco es de otra campaña y 1.2 lo rechazaría.
-- [x] **Requisitos de memoria para `<alias>`.** `configs/algorithms/native.yaml` mantiene 50 GiB de RAM y 74 GiB de VRAM para MASAC. Lo comprueba `tests/fresh_training/test_runtime_requirements.py` con el alias que hoy nombra `iquitos.yaml`, y hay que repetirlo al cambiarlo. Son estimaciones, no mediciones.
+- [x] **Requisitos de memoria para `<alias>`.** Desde `factura_v18` (SPEC-015 D-M3-16) cada reserva de `configs/algorithms/native.yaml` es el pico medido en la `factura_v17` × 1,10 (`measured_peaks`): MASAC 19 GiB de RAM y 8/12 GiB de VRAM (`rnn` 128/256), MATD3 18 y 1, HAPPO 10 y 1, MAAC 11 y 4. Lo comprueba `tests/fresh_training/test_runtime_requirements.py`.
 - [ ] **Espacio en Google Drive** y una cuenta de Colab con acceso a la GPU elegida. Responsable: propietario.
 - [ ] **Decisión escrita sobre `pilot`.** Responsable: propietario. Ver la sección 4.
 
@@ -55,15 +55,17 @@ Las cifras se obtuvieron ejecutando en memoria `load_campaign_config` y `build_d
 | Etapa | Composición | Tratamientos | Episodios por tratamiento | Pasos por tratamiento | Episodios en total | Pasos de entorno en total |
 |---|---|---:|---:|---:|---:|---:|
 | `pilot` | 4 algoritmos × E1 × semilla 901 | 4 | 3 | 26 280 | 12 | 105 120 |
-| `hpo_screen` | 8 candidatos × 4 algoritmos × 3 escenarios × 3 semillas (901, 902, 903) | 288 | 3 | 26 280 | 864 | 7 568 640 |
-| `hpo` | los 3 mejores de 8 por algoritmo (de 288 planificados) × 3 escenarios × 3 semillas | 108 | 10 | 87 600 | 1 080 | 9 460 800 |
-| `confirm` | 4 × 3 escenarios × 12 semillas (1001 a 1012) | 144 | 50 | 438 000 | 7 200 | 63 072 000 |
-| `sensitivity` | 4 × 3 escenarios × 2 dominancias (0,55 y 0,65) × 3 semillas (1001 a 1003) | 72 | 50 | 438 000 | 3 600 | 31 536 000 |
-| **Total** | | **616** | | | **12 756** | **111 742 560** |
+| `hpo_screen` | 8 candidatos × 4 algoritmos × 3 escenarios × 3 semillas (901, 902, 903) | 288 | 7 | 61 320 | 2 016 | 17 660 160 |
+| `hpo` | los 3 mejores de 8 por algoritmo (de 288 planificados) × 3 escenarios × 3 semillas | 108 | 20 | 175 200 | 2 160 | 18 921 600 |
+| `confirm` | 4 × 3 escenarios × 12 semillas (1001 a 1012) | 144 | 20 | 175 200 | 2 880 | 25 228 800 |
+| `sensitivity` | 4 × 3 escenarios × 2 dominancias (0,55 y 0,65) × 3 semillas (1001 a 1003) | 72 | 20 | 175 200 | 1 440 | 12 614 400 |
+| **Total** | | **616** | | | **8 508** | **74 530 080** |
 
-- Un episodio dura 8 760 pasos (`configs/experiments/iquitos.yaml:27-41`).
-- La HPO va por *successive halving* (SPEC-015 D-M3-12): `hpo_screen` entrena las 8 configuraciones de cada algoritmo 3 episodios; al empezar `hpo` la CLI evalúa el cribado en `validation_2024`, publica en `hpo_promotion.json` los ⌈8/3⌉ = 3 mejores factibles de cada algoritmo y solo esos entrenan `hpo`. Con las ventanas de D-M3-11 MASAC busca de nuevo en la rejilla completa (D-M3-8 queda sustituida).
+- Un episodio dura 8 760 pasos (`configs/experiments/iquitos.yaml`).
+- Desde `factura_v18` (SPEC-015 D-M3-17) el cribado entrena ⌈R/η⌉ = 7 episodios y HPO, confirmación y sensibilidad R = 20, el presupuesto con el que la HPO elige cada configuración (Hyperband, Li et al. 2018); hasta la v17 eran 3, 10 y 50.
+- La HPO va por *successive halving* (SPEC-015 D-M3-12): `hpo_screen` entrena las 8 configuraciones de cada algoritmo 7 episodios; al empezar `hpo` la CLI evalúa el cribado en `validation_2024`, publica en `hpo_promotion.json` los ⌈8/3⌉ = 3 mejores factibles de cada algoritmo y solo esos entrenan `hpo`. Con las ventanas de D-M3-11 MASAC busca de nuevo en la rejilla completa (D-M3-8 queda sustituida).
 - Un paso de entorno es una hora del distrito completo de 17 edificios.
+- Cada intento verificado de la HPO conserva su último punto de control en `retained/` (Drive, verificado por sha256; SPEC-015 D-M3-19), unos 150–200 GB en total (estimación). Si las curvas no se estabilizan en R = 20, una versión con R mayor continúa esos intentos en vez de repetir la HPO.
 
 ### Reparto por fases
 
@@ -308,16 +310,18 @@ MASAC entrena ahora con 32 ventanas de 168 pasos tras 24 de *burn-in* de la GRU 
 | Medida | `rnn` 128 | `rnn` 256 |
 |---|---:|---:|
 | Estimación calibrada (GiB) | 6,43 | 9,19 |
-| Requisito, `max(4, techo(1,10 × estimación))` (GiB) | 8 | 11 |
+| Requisito hasta la v17, `max(4, techo(1,10 × estimación))` (GiB) | 8 | 11 |
+| Pico asignado medido en la v17 (Colab H100, piloto y cribado, GiB) | 6,42 | 10,60 |
+| Requisito desde la v18, `techo(1,10 × pico medido)` (GiB, D-M3-16) | 8 | 12 |
 | Pico medido en local (GiB reservados) | 5,96 (corrida de 2 × 2 190 pasos) y 5,80 (intento verificado por el punto de entrada) | no cabe en 8 GB; se mide en el piloto de Colab |
 
-El piloto de MASAC corre `rnn` 256, el candidato más pesado, y cada intento registra su pico en `learning_evidence.json` (`cuda_peak`). **Lectura en el piloto:** si el `cuda_peak.reserved_gib` de MASAC supera 11 GiB, detenerse antes de la HPO.
+El piloto de MASAC corre `rnn` 256, el candidato más pesado, y cada intento registra su pico en `learning_evidence.json` (`cuda_peak`). **Lectura en el piloto:** si el `cuda_peak.allocated_gib` de MASAC supera 12 GiB, detenerse antes de la HPO.
 
 ### La RAM (G10)
 
-- El piloto de MASAC guarda 3 de 50 episodios, así que no mide su RAM final. Estimado a 50 episodios: 45,14 GiB; requisito: 50 GiB.
-- MATD3 y MAAC también crecen con la corrida. Sus reservas son 40 y 8 GiB, y las cubre un estimado, no una medición.
-- La puerta se cumple si `ram_gib` en 7.1 supera 50 GiB y `ram.txt` no muestra presión durante el piloto. El búfer de MASAC solo se llena en el episodio 50 de `confirm`, así que su RAM real no se conocerá antes.
+- El piloto de la v17 midió la RAM residente máxima de cada proceso (`ram_peak_gib`): MASAC 16,0, MATD3 15,49, MAAC 8,59 y HAPPO 8,54 GiB, por encima de sus reservas de entonces (8 GiB).
+- Desde la v18 MASAC guarda su memoria en float32 y uint8 (D-M3-15, idéntica bit a bit para el aprendiz): 0,18 GiB por episodio en vez de 0,95, y 3,65 GiB a 20 episodios. Su reserva es la base medida (13,15 GiB) más esa memoria, × 1,10: 19 GiB en todas las etapas. MAAC suma el crecimiento de su memoria hasta 20 episodios (11 GiB).
+- **Lectura en el piloto:** si el `ram_peak_gib` de un algoritmo supera su `min_ram_gib`, detenerse antes del cribado.
 
 ## 7. Horas y coste
 

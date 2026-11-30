@@ -29,18 +29,19 @@ def test_144_unique_confirmatory_treatments(dag):
     budget = dag.budget()
     # MATD3's author warm-up (6 random episodes per attempt, native.yaml uncounted_warmup_episodes) is simulated on top
     # of the training budget, which stays equal for the 4 backends (owner 2026-11-29).
-    assert budget['confirm'] == {'treatments': 144, 'episodes': 7200, 'env_steps': 63_072_000,
-                                 'warmup_episodes': 36*6, 'simulated_env_steps': 63_072_000 + 36*6*8760}
+    # factura_v18 (D-M3-17): confirm trains R = 20 episodes, the hpo budget.
+    assert budget['confirm'] == {'treatments': 144, 'episodes': 2880, 'env_steps': 25_228_800,
+                                 'warmup_episodes': 36*6, 'simulated_env_steps': 25_228_800 + 36*6*8760}
     # No native clamp (owner 2026-11-01): 8 distinct configurations for the 4 MADRL (D-M3-8 retired by D-M3-11).
     # factura_v16 (D-M3-12): hpo_screen trains all 288 for 3 episodes; hpo trains the 3 promoted of 8 per algorithm.
-    assert budget['hpo_screen'] == {'treatments': 288, 'episodes': 864, 'env_steps': 7_568_640,
-                                    'warmup_episodes': 72*6, 'simulated_env_steps': 7_568_640 + 72*6*8760}
-    assert budget['hpo'] == {'treatments': 108, 'episodes': 1080, 'env_steps': 9_460_800,
-                             'warmup_episodes': 27*6, 'simulated_env_steps': 9_460_800 + 27*6*8760,
+    assert budget['hpo_screen'] == {'treatments': 288, 'episodes': 2016, 'env_steps': 17_660_160,
+                                    'warmup_episodes': 72*6, 'simulated_env_steps': 17_660_160 + 72*6*8760}
+    assert budget['hpo'] == {'treatments': 108, 'episodes': 2160, 'env_steps': 18_921_600,
+                             'warmup_episodes': 27*6, 'simulated_env_steps': 18_921_600 + 27*6*8760,
                              'grid_treatments': 288, 'promotion': {'from': 'hpo_screen', 'eta': 3}}
-    assert budget['sensitivity'] == {'treatments': 72, 'episodes': 3600, 'env_steps': 31_536_000,
-                                     'warmup_episodes': 18*6, 'simulated_env_steps': 31_536_000 + 18*6*8760}
-    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 111_637_440
+    assert budget['sensitivity'] == {'treatments': 72, 'episodes': 1440, 'env_steps': 12_614_400,
+                                     'warmup_episodes': 18*6, 'simulated_env_steps': 12_614_400 + 18*6*8760}
+    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 74_424_960
     # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per algorithm so it
     # measures real RAM/VRAM and wall time; 4 treatments x 3 x 8760 = 105 120 steps.
     assert budget['pilot'] == {'treatments': 4, 'episodes': 12, 'env_steps': 105_120,
@@ -436,7 +437,7 @@ def test_masac_grid_has_eight_distinct_native_configurations(dag):
 def test_masac_native_update_budget_is_declared():
     native = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
     masac = native['algorithms']['MASAC']
-    assert masac['fixed']['critic_train_steps'] == 1 and masac['fixed']['critic_batch_size'] == 32
+    assert masac['fixed']['critic_train_steps'] == 52 and masac['fixed']['critic_batch_size'] == 32   # D-M3-18
     assert masac['fixed_flags']['critic_train_steps'] == '--critic-train-steps'
     assert masac['fixed_flags']['critic_batch_size'] == '--critic-batch-size'
     assert not any('clamp' in item or 'forced' in item for item in masac.get('declared_limitations', []))

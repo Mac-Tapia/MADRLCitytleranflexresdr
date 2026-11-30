@@ -43,7 +43,9 @@ def masac_dims():
     mode = NATIVE['algorithms']['MASAC']['fixed'].get('discrete_action_mode', 'axis')
     info = CityLearnSMACDiscreteEnv(schema_path=str(SCHEMA), scenario='E1', seed=0, episode_time_steps=EPISODE,
                                     action_bins=3, discrete_action_mode=mode, algorithm='MASAC').get_env_info()
-    return {k: int(info[k]) for k in ('n_agents', 'obs_shape', 'state_shape', 'n_actions')}
+    dims = {k: int(info[k]) for k in ('n_agents', 'obs_shape', 'state_shape', 'n_actions')}
+    dims['action_branches'] = int(info['action_branches'][0]) if info.get('action_branches') else 1
+    return dims
 
 
 @pytest.fixture(scope='module')
@@ -66,42 +68,74 @@ def test_the_rule_reproduces_the_margin_of_the_previous_numbers():
     assert ne.requirement_from_estimate(0.5, ne.VRAM_FLOOR_GIB) == ne.VRAM_FLOOR_GIB
 
 
-def test_masac_requirements_follow_the_active_dataset_and_every_candidate(masac_dims):
+LONGEST = max(int(stage['episodes']) for stage in CAMPAIGN['stages'].values())
+
+
+def _author_float64_replay_gib(episodes, dims):
+    """The author's ReplayBuffer, every field float64 (external/MARL/src/common/replay_buffer.py)."""
+    real = 2*dims['n_agents']*dims['obs_shape'] + 2*dims['state_shape'] + 1
+    flags = dims['n_agents']*dims['action_branches'] + 3*dims['n_agents']*dims['n_actions'] + 2
+    return episodes*EPISODE*(real + flags)*8/2**30
+
+
+def test_masac_requirements_follow_the_measured_peak_and_the_compact_replay(masac_dims):
+    # SPEC-015 D-M3-15/D-M3-16 (factura_v18): the v17 peak minus its float64 replay of 3 episodes is the process
+    # base; the requirement adds the compact replay of the longest stage, x 1.10.
     _scripts()
     import train_citylearn_v3_masac as masac
-    fixed = NATIVE['algorithms']['MASAC']['fixed']
-    declared = NATIVE['algorithms']['MASAC']['runtime_requirements']
-    replay = masac.estimate_replay_buffer_gib(buffer_size=fixed['buffer_size'], episode_limit=EPISODE, **masac_dims)
-    assert declared['min_ram_gib'] == ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB)
-    assert declared['declared_for_episodes'] == {'ram': fixed['buffer_size']}   # the replay holds min(50, run) episodes
+    row = NATIVE['algorithms']['MASAC']
+    fixed, declared, peaks = row['fixed'], row['runtime_requirements'], row['measured_peaks']
+    author = _author_float64_replay_gib(peaks['episodes'], masac_dims)
+    assert round(author, 2) == peaks['author_replay_gib']
+    kept = min(fixed['buffer_size'], LONGEST)
+    compact = masac.estimate_compact_replay_buffer_gib(buffer_size=kept, episode_limit=EPISODE, **masac_dims)
+    assert compact < 0.2*_author_float64_replay_gib(kept, masac_dims)
+    assert declared['min_ram_gib'] == ne.requirement_from_estimate(peaks['ram_gib'] - author + compact,
+                                                                  ne.RAM_FLOOR_GIB) == 19
+    assert 'declared_for_episodes' not in declared
     by_candidate = {int(k): v for k, v in declared['min_vram_gib_by_rnn_hidden_dim'].items()}
-    searched = NATIVE['algorithms']['MASAC'].get('hyperparameter_grid_override', {}).get('hidden_dimension', GRID)
-    assert set(by_candidate) == set(searched) == set(GRID)    # factura_v16: the whole shared grid (D-M3-8 retired)
-    # factura_v16: the update runs on critic_batch_size windows of burn-in + length steps (sequence replay), with
-    # the measured calibration of the estimator (MASAC_CRITIC_GPU_CALIBRATION).
+    measured = {int(k): v for k, v in peaks['vram_allocated_gib_by_rnn_hidden_dim'].items()}
+    searched = row.get('hyperparameter_grid_override', {}).get('hidden_dimension', GRID)
+    assert set(by_candidate) == set(measured) == set(searched) == set(GRID)
     window = fixed['sequence_burn_in'] + fixed['sequence_length']
     assert masac.MASAC_CRITIC_GPU_CALIBRATION >= 4.41
     for rnn in searched:
+        assert by_candidate[rnn] == ne.requirement_from_estimate(measured[rnn], ne.VRAM_FLOOR_GIB), rnn
         critic = masac.estimate_masac_critic_gpu_gib(
             batch_episodes=fixed['critic_batch_size'], episode_limit=window, rnn_hidden_dim=rnn,
             qmix_hidden_dim=rnn//2, hyper_hidden_dim=rnn, n_agents=masac_dims['n_agents'],
             obs_shape=masac_dims['obs_shape'], n_actions=masac_dims['n_actions'],
             state_shape=masac_dims['state_shape'])
-        assert by_candidate[rnn] == ne.requirement_from_estimate(critic, ne.VRAM_FLOOR_GIB), rnn
+        assert by_candidate[rnn] >= ne.requirement_from_estimate(critic, ne.VRAM_FLOOR_GIB), rnn
 
 
-def test_the_matd3_reservation_follows_its_replay_on_the_active_dataset(matd3_dims):
-    # SPEC-015 D-M3-13 (owner 2026-11-29): MATD3 reserves max(floor, ceil(1.10 x replay)) like the others,
-    # not the 40 GiB sized on iquitos_v1.
+def test_the_matd3_reservation_is_its_measured_peak_and_holds_its_replay(matd3_dims):
+    # SPEC-015 D-M3-16: the 8 GiB of factura_v16/v17 were the replay estimate, below the 15.49 GiB measured.
     _scripts()
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size, estimate_matd3_replay_ram_gib
     row = NATIVE['algorithms']['MATD3']
     per_policy = effective_matd3_per_policy_buffer_size(int(row['fixed']['buffer_size']),
                                                         num_agents=matd3_dims['num_agents'])
     replay = estimate_matd3_replay_ram_gib(per_policy_buffer=per_policy, **matd3_dims)
-    assert row['runtime_requirements'] == {'min_ram_gib': ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB),
-                                           'min_vram_gib': 4, 'applies_from_episode_time_steps': 1000}
-    assert row['runtime_requirements']['min_ram_gib'] == 8
+    peaks = row['measured_peaks']
+    assert row['runtime_requirements'] == {
+        'min_ram_gib': ne.requirement_from_estimate(peaks['ram_gib'], ne.RAM_FLOOR_GIB),
+        'min_vram_gib': ne.requirement_from_estimate(peaks['vram_reserved_gib'], ne.VRAM_FLOOR_GIB),
+        'applies_from_episode_time_steps': 1000}
+    assert row['runtime_requirements']['min_ram_gib'] >= ne.requirement_from_estimate(replay, ne.RAM_FLOOR_GIB)
+
+
+def test_happo_and_maac_reserve_their_measured_peaks():
+    happo, maac = NATIVE['algorithms']['HAPPO'], NATIVE['algorithms']['MAAC']
+    assert happo['runtime_requirements']['min_ram_gib'] == ne.requirement_from_estimate(
+        happo['measured_peaks']['ram_gib'], ne.RAM_FLOOR_GIB)
+    for row in (happo, maac):
+        assert row['runtime_requirements']['min_vram_gib'] == ne.requirement_from_estimate(
+            row['measured_peaks']['vram_reserved_gib'], ne.VRAM_FLOOR_GIB)
+    # MAAC's replay grows with the stage (min(1e6, run steps + one episode)); test_author_capacity.py sizes the
+    # replay of the longest stage inside this reservation.
+    assert maac['runtime_requirements']['min_ram_gib'] >= ne.requirement_from_estimate(
+        maac['measured_peaks']['ram_gib'], ne.RAM_FLOOR_GIB)
 
 
 INTERFACE_KEYS = {'discrete_action_mode', 'action_grid_levels'}   # D-M3-9/D-M3-10: the action grid, not capacity
@@ -118,7 +152,7 @@ def test_native_capacity_is_unchanged():
     capacity = {name: {k: v for k, v in row['fixed'].items()
                        if k not in INTERFACE_KEYS | UPDATE_RULE_KEYS | SEQUENCE_KEYS}
                 for name, row in algorithms.items()}
-    assert capacity['MASAC'] == {'buffer_size': 50, 'critic_batch_size': 32, 'critic_train_steps': 1}
+    assert capacity['MASAC'] == {'buffer_size': 50, 'critic_batch_size': 32, 'critic_train_steps': 52}   # D-M3-18
     assert capacity['MATD3']['buffer_size'] == 744600
     assert capacity['MAAC'] == {'batch_size': 1024, 'buffer_length': 1000000, 'steps_per_update': 100,
                                 'num_updates': 4}

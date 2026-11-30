@@ -18,10 +18,12 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 Phases = Tuple[Tuple[str, ...], ...]
 
-# SPEC-015 D-M3-3: the floors already declared for HAPPO and MAAC, which have no estimator
-# (re-exported by the native entrypoint, which applies the same requirement in the child).
+# SPEC-015 D-M3-3: the floors of a requirement (re-exported by the native entrypoint, which applies the same
+# requirement in the child). SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): every requirement is now the
+# measured peak x 1.10 (configs/algorithms/native.yaml measured_peaks); the VRAM floor is 1 GiB because HAPPO and
+# MATD3 peak at 0.26 and 0.19 GiB, and the 4 GiB floor kept them out of the device beside MASAC.
 RAM_FLOOR_GIB = 8
-VRAM_FLOOR_GIB = 4
+VRAM_FLOOR_GIB = 1
 _FLOORS = {'ram': RAM_FLOOR_GIB, 'vram': VRAM_FLOOR_GIB}
 # factura_v16: every CUDA process holds a context on the device that torch's allocator does not count, so
 # set_per_process_memory_fraction does not bound it. Measured on the Colab H100 on 2026-11-29: 1.1 GiB of

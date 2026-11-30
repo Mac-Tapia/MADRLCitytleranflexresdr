@@ -51,6 +51,19 @@ decisions:
     code: [CityLearn/scripts/episode_resume.py, uc3m/adapters/algorithms/native_entrypoint.py,
            uc3m/application/training/fresh_campaign.py, uc3m/application/training/drive_sync.py,
            uc3m/application/training/attempt_trust.py]
+  D-M3-15:
+    code: [CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/train_citylearn_v3_masac.py]
+  D-M3-16:
+    code: [configs/algorithms/native.yaml, uc3m/application/training/phases.py,
+           uc3m/application/training/fresh_campaign.py]
+  D-M3-17:
+    code: [configs/experiments/iquitos.yaml]
+  D-M3-18:
+    code: [configs/algorithms/native.yaml]
+  D-M3-19:
+    code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
+           uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py,
+           configs/experiments/iquitos.yaml]
   P-M3-1:
     no_code:
       kind: superseded

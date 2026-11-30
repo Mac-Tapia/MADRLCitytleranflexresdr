@@ -34,10 +34,15 @@ algorithms:
                   max_grad_norm: --max-grad-norm}
     fixed: {action_grid_levels: 5, action_aggregation: prod, max_grad_norm: 10.0}
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
-    # On-policy rollout of one 8760-step episode: ~1.2 GiB float32 (obs + state).
+    # On-policy rollout of one 8760-step episode: ~1.2 GiB float32 (obs + state), inside the measured peak.
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5, one
     # minibatch); bound by tests/fresh_training/test_author_capacity.py.
-    runtime_requirements: {min_ram_gib: 8, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
+    # SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): the reservation is the measured peak of the factura_v17 pilot
+    # (process RSS, torch allocator reserved) x 1.10, rounded up; the on-policy rollout does not grow with the
+    # episodes of a stage. Bound by tests/fresh_training/test_runtime_requirements.py.
+    measured_peaks: {source: 'factura_v17 Colab H100 2026-11-30, docs/audits/mediciones_factura_v17.json', path: pilot/happo/e1/seed_901/try_01, episodes: 3,
+                     ram_gib: 8.54, vram_reserved_gib: 0.264}
+    runtime_requirements: {min_ram_gib: 10, min_vram_gib: 1, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning."
@@ -49,7 +54,7 @@ algorithms:
     # Native capacity, no clamp (owner 2026-11-01). Author defaults of
     # external/MARL/src/common/arguments.py: critic_batch_size 32 EPISODES,
     # critic_train_steps 1, episode buffer 5000. buffer_size counts EPISODES; 50
-    # holds every episode of the longest stage (confirm, 50) and the launcher
+    # holds every episode of every stage (the longest has 20, D-M3-17) and the launcher
     # keeps min(50, run episodes), a lossless bound. qmix/hyper widths follow the
     # author ratio to the grid rnn_hidden_dim (qmix = rnn/2, hyper = rnn).
     # D-M3-9/D-M3-10: one categorical of 5 levels per equipment (multi-discrete head, padded branches masked).
@@ -65,32 +70,43 @@ algorithms:
                   critic_train_steps: --critic-train-steps, discrete_action_mode: --discrete-action-mode,
                   grad_norm_clip: --grad-norm-clip, sequence_length: --sequence-length,
                   sequence_burn_in: --sequence-burn-in}
-    fixed: {buffer_size: 50, critic_batch_size: 32, critic_train_steps: 1, discrete_action_mode: grid,
+    # SPEC-015 D-M3-18 (factura_v18, owner 2026-11-30): the author's replay ratio. The author updates once per
+    # SMAC episode over 32 stored episodes, so every new transition is trained about 32 times whatever the
+    # episode length (Fedus et al. 2020, replay ratio). One update of 32 windows x 168 steps per 8760-step
+    # episode trains 0.61 times; 32 x 8760 / (32 x 168) = 52 updates per episode restore the author's 32.
+    # factura_v17 measured 1 update per episode (3 in its 3-episode pilot), 10 in a 10-episode attempt.
+    fixed: {buffer_size: 50, critic_batch_size: 32, critic_train_steps: 52, discrete_action_mode: grid,
             grad_norm_clip: 10.0, sequence_length: 168, sequence_burn_in: 24}
     optimizer_owners: {per_agent: [], shared: [masac_policy, masac_critic_q1, masac_critic_q2, masac_alpha]}
-    # SPEC-015: requirement = max(floor, ceil(1.10 x estimate)) on the ACTIVE dataset, bound by
-    # tests/fresh_training/test_runtime_requirements.py; SPEC-015 D-M3-13. iquitos_v6_trial13 (17 agents, obs 39 with the
-    # class-aggregated charger observations of D-V6-49, state 633, 220 actions of the common grid, T 8760): replay of 50 episodes = 45.14 GiB of RAM; the update over 32 windows
-    # of 24 + 168 steps, with the measured calibration, 6.43 GiB (rnn 128) / 9.19 GiB (rnn 256) of VRAM. The
-    # replay keeps min(50, run episodes) episodes, so the RAM is declared for 50 episodes and each attempt
-    # reserves its own episodes' share (uc3m/application/training/phases.py requirement_for_run): pilot and
-    # hpo_screen (3 ep) 8 GiB, hpo (10 ep) 10 GiB, confirm and sensitivity (50 ep) 50 GiB. The windows fix the
-    # VRAM whatever the stage. With windows the 256 candidate fits, so MASAC searches the whole shared grid
-    # again; until factura_v15 it reserved 74 GiB (and searched only rnn 128, SPEC-015 D-M3-8, retired).
-    runtime_requirements: {min_ram_gib: 50, min_vram_gib_by_rnn_hidden_dim: {128: 8, 256: 11},
-                           declared_for_episodes: {ram: 50},
+    # iquitos_v6_trial13 (17 agents, obs 39 with the class-aggregated charger observations of D-V6-49, state 633,
+    # 220 actions of the common grid, T 8760). Until factura_v17 the requirement was the estimate x 1.10 (SPEC-015
+    # D-M3-13): the author's float64 replay of 50 episodes (45.14 GiB) scaled to each stage's episodes, and
+    # the critic estimate over 32 windows of 24 + 168 steps (6.43 / 9.19 GiB). The v17 pilot measured a process
+    # base the estimate did not count, and the confirmation of 50 episodes left only 3 MASAC attempts per GPU.
+    # With windows the 256 candidate fits, so MASAC searches the whole shared grid; until factura_v15 it
+    # reserved 74 GiB (and searched only rnn 128, SPEC-015 D-M3-8, retired).
+    # SPEC-015 D-M3-15/D-M3-16 (factura_v18, owner 2026-11-30): measured peaks of factura_v17 (pilot and hpo_screen,
+    # 3 episodes, identical in every attempt of a width). RAM: 16.0 GiB with the author's float64 replay of 3
+    # episodes (2.85 GiB), i.e. 13.15 GiB of process base; the compact replay (float32/uint8,
+    # masac_runtime_optimizations.install_compact_replay) of the longest stage (20 episodes) is 3.65 GiB, so
+    # ceil(1.10 x 16.80) = 19 GiB in every stage. VRAM: the allocator peak of each width x 1.10 (rnn 128: 6.42 ->
+    # 8; rnn 256: 10.60 -> 12); the windows fix it whatever the stage. Bound by test_runtime_requirements.py.
+    measured_peaks: {source: 'factura_v17 Colab H100 2026-11-30, docs/audits/mediciones_factura_v17.json', path: 'pilot/masac/e1/seed_901/try_01; hpo_screen/masac/e1/config_01..09',
+                     episodes: 3, ram_gib: 16.0, author_replay_gib: 2.85,
+                     vram_allocated_gib_by_rnn_hidden_dim: {128: 6.42, 256: 10.60}}
+    runtime_requirements: {min_ram_gib: 19, min_vram_gib_by_rnn_hidden_dim: {128: 8, 256: 12},
                            applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
-      - "one QMIX critic update per episode (author critic_train_steps=1) over a 32-window batch; the update budget per environment step differs from the other backends (declared confound)."
+      - "52 QMIX critic and actor updates per 8760-step episode (SPEC-015 D-M3-18) instead of the author's 1 per SMAC episode: the author's replay ratio of 32 (32 stored episodes per new one) on 32-window batches; the update budget per environment step differs from the other backends (declared confound)."
       - "sequence replay (factura_v16, owner 2026-11-29): the critic and the actor train on 32 windows of 168 steps after a 24-step GRU burn-in from zero state (R2D2, Kapturowski et al. 2019; DRQN, Hausknecht and Stone 2015) instead of the author's 32 whole episodes, which on 8760-step episodes need ~258 GiB of GPU memory; the recurrent state carries at most 192 steps of history inside an update and the first 24 steps of every window are out of the loss."
   MATD3:
     mapping: {learning_rate: [--lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
     # buffer_size > 16384 is the TOTAL across the 17 per-agent policies (native rule
     # effective_matd3_per_policy_buffer_size): 744600 // 17 = 43800 transitions per
     # policy = five 8760-step episodes, the MAAC horizon. SPEC-015 D-M3-13 (owner 2026-11-29, factura_v16):
-    # MATD3 reserves max(8, ceil(1.10 x its replay)) like the other backends: 4.03 GiB on iquitos_v6_trial13
-    # (obs 39, joint 663, action 44), so 8 GiB, bound by tests/fresh_training/test_runtime_requirements.py.
+    # MATD3's replay is 4.03 GiB on iquitos_v6_trial13 (obs 39, joint 663, action 44); factura_v16/v17 reserved
+    # ceil(1.10 x replay) = 8 GiB, below the 15.49 GiB the v17 pilot measured (D-M3-16 below).
     # Until factura_v15 it reserved the 40 GiB sized on iquitos_v1 (35.8 GiB; owner 2026-11-06), ten times its
     # need, and only 3 or 4 MATD3 attempts fitted at once. Each attempt records its RAM peak (ram_peak_gib). The entrypoint sets
     # MATD3_MAX_REPLAY_RAM_GIB to the measured available RAM, so the launcher refuses
@@ -111,17 +127,21 @@ algorithms:
     # the budget adds them as simulated steps; bound by tests/fresh_training/test_author_capacity.py.
     uncounted_warmup_episodes: 6
     optimizer_owners: {per_agent: ['policy_{i}/actor', 'policy_{i}/critic'], shared: []}
-    runtime_requirements: {min_ram_gib: 8, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
+    # SPEC-015 D-M3-16 (factura_v18): measured peak of the factura_v17 pilot x 1.10. The per-policy replay (5
+    # episodes) is already full after the 6 warm-up episodes, so the peak does not grow with the stage.
+    measured_peaks: {source: 'factura_v17 Colab H100 2026-11-30, docs/audits/mediciones_factura_v17.json', path: pilot/matd3/e1/seed_901/try_01, episodes: 3,
+                     ram_gib: 15.49, vram_reserved_gib: 0.189}
+    runtime_requirements: {min_ram_gib: 18, min_vram_gib: 1, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
-      - "author warm-up of 5 random-action episodes kept (external/off-policy/offpolicy/config.py num_random_episodes 5, owner 2026-11-29): the author's runner simulates 6 of them before training (mpe_runner.py:16, base_runner.py:307), outside the training budget. With MPE's 25-step episodes they are about 150 steps; with 8760-step episodes they are 52560 random steps per attempt, so the pilot simulates 9 episodes instead of 3, HPO 16 instead of 10 and confirm 56 instead of 50. The budget counts them as warmup_episodes and simulated_env_steps; the training budget is the same as the other backends'."
+      - "author warm-up of 5 random-action episodes kept (external/off-policy/offpolicy/config.py num_random_episodes 5, owner 2026-11-29): the author's runner simulates 6 of them before training (mpe_runner.py:16, base_runner.py:307), outside the training budget. With MPE's 25-step episodes they are about 150 steps; with 8760-step episodes they are 52560 random steps per attempt, so the pilot simulates 9 episodes instead of 3, the screen 13 instead of 7 and HPO, confirm and sensitivity 26 instead of 20. The budget counts them as warmup_episodes and simulated_env_steps; the training budget is the same as the other backends'."
       - "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the 17 Iquitos buildings differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
   MAAC:
     mapping: {learning_rate: [--pi-lr, --q-lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
     # Author schema of external/MAAC/main.py (owner 2026-11-06, SPEC-015 D-M3-5): buffer_length
     # 1e6 transitions, batch_size 1024, 4 updates every 100 steps. The launcher keeps
-    # min(1e6, run_steps + one episode), a lossless bound: 50 x 8760 + 8760 = 446760 holds the
+    # min(1e6, run_steps + one episode), a lossless bound: 20 x 8760 + 8760 = 183960 holds the
     # whole run. Before 2026-11-06 it was 43800 transitions, batch 256 and 1 update per step.
     # D-M3-9/D-M3-10: one categorical of 5 levels per real equipment (MultiDiscrete action space).
     # Author reward handling of external/MAAC (owner 2026-11-29): reward_scale 100 (main.py; entropy
@@ -134,9 +154,13 @@ algorithms:
             discrete_action_mode: grid, reward_scale: 100.0, norm_rews: 'true'}
     optimizer_owners: {per_agent: ['maac_agent{i}_policy'], shared: [maac_critic]}
     # Replay float32 upper bound on the active dataset, bound by
-    # tests/fresh_training/test_author_capacity.py: 17 x 446760 x (2 x obs + actions + 1) x 4 B
-    # + done bytes, about 2.3 GiB on iquitos_v5, inside the 8 GiB reservation.
-    runtime_requirements: {min_ram_gib: 8, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
+    # tests/fresh_training/test_author_capacity.py: 17 x 183960 x (2 x obs + actions + 1) x 4 B + done bytes.
+    # SPEC-015 D-M3-16 (factura_v18): measured peak of the factura_v17 pilot (3 episodes, replay of 35040
+    # transitions, 0.33 GiB) grown to the replay of the longest stage (20 episodes, 183960 transitions, 1.74 GiB):
+    # ceil(1.10 x 9.998) = 11 GiB; VRAM the allocator's reserved peak x 1.10.
+    measured_peaks: {source: 'factura_v17 Colab H100 2026-11-30, docs/audits/mediciones_factura_v17.json', path: pilot/maac/e1/seed_901/try_01, episodes: 3,
+                     ram_gib: 8.59, vram_reserved_gib: 3.076}
+    runtime_requirements: {min_ram_gib: 11, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's."

@@ -50,12 +50,12 @@ def test_equal_hpo_budget_across_algorithms(dag, protocol):
     grid = {f'c{i}' for i in range(1, 9)}
     for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
         rows = [t for t in hpo if t.algorithm == algorithm]
-        # Every distinct configuration gets the same 3 scenarios x 3 development seeds x 10 x 8760 steps.
+        # Every distinct configuration gets the same 3 scenarios x 3 development seeds x 20 x 8760 steps (D-M3-17).
         per_candidate = {}
         for t in rows:
             per_candidate.setdefault(t.candidate, []).append(t.episodes*t.episode_time_steps)
         assert {len(v) for v in per_candidate.values()} == {9}
-        assert {sum(v) for v in per_candidate.values()} == {9*10*8760}
+        assert {sum(v) for v in per_candidate.values()} == {9*20*8760}
         # Every grid point the algorithm searches is covered; a collapsed point is a native clamp, not a skip.
         # factura_v16: with sequence replay MASAC searches the whole shared grid again (D-M3-8 retired).
         from uc3m.application.training.fresh_campaign import algorithm_candidates
@@ -117,7 +117,7 @@ def test_all_infeasible_blocks_selection(protocol):
 def test_weight_extremes_preserve_cyclic_order(dag):
     rows = build_weight_sensitivity(dag)
     assert len(rows) == 72 and {r['seed'] for r in rows} == {1001, 1002, 1003}
-    assert {r['episodes'] for r in rows} == {50} and {r['requires'][0] for r in rows} == {'configuration_freeze'}
+    assert {r['episodes'] for r in rows} == {20} and {r['requires'][0] for r in rows} == {'configuration_freeze'}   # D-M3-17
     base = {'E1': (0.60, 0.15, 0.25), 'E2': (0.25, 0.60, 0.15), 'E3': (0.15, 0.25, 0.60)}
     expected = {0.55: (0.55, 0.28125, 0.16875), 0.65: (0.65, 0.21875, 0.13125)}
     for row in rows:

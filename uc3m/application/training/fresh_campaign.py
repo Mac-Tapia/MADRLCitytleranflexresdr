@@ -35,12 +35,15 @@ from uc3m.domain.objectives import CANONICAL_AXES
 CAMPAIGN_KEYS = {'schema_version', 'campaign_id', 'storage_alias', 'dataset_root', 'scenario_catalog', 'training_phases',
                  'algorithm_config', 'kpi_catalog', 'algorithms', 'scenarios', 'seeds', 'splits', 'stages',
                  'supervision', 'resource_authorization', 'bill_tariffs'}
+# retain_final_checkpoint (SPEC-015 D-M3-19, factura_v18): a verified attempt of the stage keeps its last episode
+# checkpoint under <artifacts>/retained/ so a later R can continue it instead of training it again.
 STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual',
-              'promotion'}
+              'promotion', 'retain_final_checkpoint'}
 PROMOTION_KEYS = {'from', 'eta'}
 SUPERVISION_KEYS = {'max_constraint_dominance_ratio'}
 ALGORITHM_KEYS = {'mapping', 'fixed_flags', 'fixed', 'native_clamps', 'declared_limitations', 'optimizer_owners',
-                  'hyperparameter_grid_override', 'uncounted_warmup_episodes',
+                  # measured_peaks: the factura_v17 measurements each reservation is bound to (SPEC-015 D-M3-16)
+                  'hyperparameter_grid_override', 'uncounted_warmup_episodes', 'measured_peaks',
                   'runtime_requirements', 'phase_buffer'}
 OWNER_KEYS = {'per_agent', 'shared'}
 CLAMP_KEYS = {'max', 'when_episode_time_steps_at_least'}
@@ -131,6 +134,8 @@ def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]
         raise ValueError(f'stages must be members of {STAGES}')
     for name, stage in payload['stages'].items():
         _strict(stage, STAGE_KEYS, f'stages.{name}')
+        if not isinstance(stage.get('retain_final_checkpoint', False), bool):
+            raise ValueError(f'stages.{name}.retain_final_checkpoint must be true or false')
     _check_promotion(payload['stages'])
     if set(payload['algorithms']) - set(ALGORITHMS) or set(payload['scenarios']) - set(SCENARIOS):
         raise ValueError('unknown algorithm or scenario')

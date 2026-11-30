@@ -111,11 +111,11 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     pilot = plan['pilot']
     assert [p['algorithms'] for p in pilot] == PHASES
     assert [p['treatments'] for p in pilot] == [2, 2]
-    # Owner 2026-11-29: each attempt reserves its own requirement. factura_v16: MASAC reserves the RAM of its 3
-    # pilot episodes (8 GiB) and the VRAM of its heaviest candidate's windows (11 GiB); with HAPPO (8 / 4 GiB) it
+    # Owner 2026-11-29: each attempt reserves its own requirement. factura_v18 (D-M3-16): MASAC reserves its
+    # measured peak x 1.10 (19 GiB of RAM, 12 of VRAM with its heaviest candidate); with HAPPO (10 / 1 GiB) it
     # fits on 100 / 100 GiB, and so do MATD3 and MAAC: two per phase.
     assert [p['workers'] for p in pilot] == [2, 2]
-    assert pilot[0]['reservations']['MASAC'] == {'ram_gib': 8, 'vram_gib': 11, 'cpu_count': 4}
+    assert pilot[0]['reservations']['MASAC'] == {'ram_gib': 19, 'vram_gib': 12, 'cpu_count': 4}
     assert pilot[0]['capacity']['vram_gib'] == 100.0
     assert pilot[0]['episode_time_steps'] == 8760
     confirm = plan['confirm']
@@ -288,10 +288,14 @@ def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings
                           workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
                           pool=budget['pool'])
     assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
-    # MASAC enters first and holds what the 3 other pilot attempts (4 GiB + 0.6 GiB of CUDA context each) leave,
-    # minus its own context; HAPPO gets what MATD3 and MAAC leave beside it (audit F1; factura_v16).
+    # MASAC enters first and holds what the 3 other pilot attempts (their VRAM + 0.6 GiB of CUDA context each)
+    # leave, minus its own context; HAPPO gets what MATD3 and MAAC leave beside it (audit F1; factura_v16).
     from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
-    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - 3*(4 + ctx) - ctx)
-    assert seen['HAPPO']['worker_vram_gib'] >= 4.0 - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
+    vram = {name: row['runtime_requirements']['min_vram_gib'] for name, row in
+            yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms'].items()
+            if 'min_vram_gib' in row['runtime_requirements']}
+    others = sum(vram[name] + ctx for name in ('HAPPO', 'MATD3', 'MAAC'))
+    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - others - ctx)
+    assert seen['HAPPO']['worker_vram_gib'] >= vram['HAPPO'] - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
     assert seen['HAPPO']['worker_vram_gib'] + seen['MASAC']['worker_vram_gib'] + 2*ctx <= 78.83 + 1e-9
     assert seen['HAPPO']['torch_threads'] + seen['MASAC']['torch_threads'] <= 12

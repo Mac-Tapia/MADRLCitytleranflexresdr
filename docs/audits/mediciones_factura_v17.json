@@ -1,0 +1,202 @@
+{
+  "source": "factura_v17 (fresh_iquitos_20261129_factura_v17), Colab H100 (94.97 GiB device, 173.5 GiB RAM, 48 CPU), 2026-11-30",
+  "drive_root": "MyDrive/MADRL_campaigns/iquitos_factura_v17/fresh_iquitos_20261129_factura_v17/outputs",
+  "note": "Measurements behind configs/algorithms/native.yaml measured_peaks (SPEC-015 D-M3-16). The hpo_screen rows are the first seed folder of each MASAC config_01..09 of scenario E1. ram_peak_gib is the process ru_maxrss (Linux); cuda_peak is torch.cuda max_memory_allocated/reserved.",
+  "attempts": [
+    {
+      "drive_path": "hpo_screen/masac/config_01",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.998649597167969,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 11.0234375
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "71e966c4e4d74c0c33010ba10eb926828b976145cd77301514ad2be1de977ae6"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_02",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.986198425292969,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 12.583984375
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "0ceca277d74c8c84ab7bb7aed0c02033eb877d137feddf9fc27d82b185c98e60"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_03",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.990154266357422,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 10.994140625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "e06add643074be938428c93bd0b3e429b97ab116c21b4f188ab5366e6c20de9e"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_04",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.985042572021484,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 10.994140625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "b279fe935336544104773d333e257c6132c8b5d8fcbd40e20b0dcd5381333244"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_05",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "256",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.981475830078125,
+      "cuda_peak": {
+        "allocated_gib": 10.598364353179932,
+        "reserved_gib": 10.99609375
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "07865766438d94b1117f7c5440d7c442aecf579a6f11e408d1b9fb2c29f96d82"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_06",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.983131408691406,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 10.994140625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "b4cf9a081f5bbe7378344e6c0589578bf70af8b97ffb785a8bd26a10719c8d1e"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_07",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "256",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.98543930053711,
+      "cuda_peak": {
+        "allocated_gib": 10.598364353179932,
+        "reserved_gib": 10.99609375
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "7cd128f92c4067497b8f3f5258c052f32bda8f66e983929416328bce6e41979a"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_08",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "128",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.987762451171875,
+      "cuda_peak": {
+        "allocated_gib": 6.421901702880859,
+        "reserved_gib": 10.994140625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "1f9ff9f4c88c9be70636540ec48ec53c7527a443b062c5eac999b6c3fca8fedf"
+    },
+    {
+      "drive_path": "hpo_screen/masac/config_09",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "256",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 15.981159210205078,
+      "cuda_peak": {
+        "allocated_gib": 10.598364353179932,
+        "reserved_gib": 11.025390625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "2f56d53806b724990fa11890c1ab7229aa22ee5fc19df10c751c4fccbb294c06"
+    },
+    {
+      "drive_path": "pilot/happo/e1/seed_901/try_01",
+      "algorithm": "HAPPO",
+      "rnn_hidden_dim": null,
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 8.543453216552734,
+      "cuda_peak": {
+        "allocated_gib": 0.2265334129333496,
+        "reserved_gib": 0.263671875
+      },
+      "successful_optimizer_updates_by_owner_min": 15,
+      "learning_evidence_sha256": "590d70d4ed1c6dbd5d8aa9ca91e30324ad67bd7c597e533a870510fb05aa329f"
+    },
+    {
+      "drive_path": "pilot/maac/e1/seed_901/try_01",
+      "algorithm": "MAAC",
+      "rnn_hidden_dim": null,
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 8.587532043457031,
+      "cuda_peak": {
+        "allocated_gib": 1.6774425506591797,
+        "reserved_gib": 3.076171875
+      },
+      "successful_optimizer_updates_by_owner_min": 1008,
+      "learning_evidence_sha256": "e61d5f58485b1de9dcc1890061523a329891ee35894af9d7849d60a388c2f8e4"
+    },
+    {
+      "drive_path": "pilot/masac/e1/seed_901/try_01",
+      "algorithm": "MASAC",
+      "rnn_hidden_dim": "256",
+      "completed_episodes": 3,
+      "env_steps": 26280,
+      "verified": true,
+      "ram_peak_gib": 16.001628875732422,
+      "cuda_peak": {
+        "allocated_gib": 10.598364353179932,
+        "reserved_gib": 30.50390625
+      },
+      "successful_optimizer_updates_by_owner_min": 3,
+      "learning_evidence_sha256": "1005012d389e9770753721410e49e7be6cf0b597f92b5a49d35f0b79a6d7efa0"
+    },
+    {
+      "drive_path": "pilot/matd3/e1/seed_901/try_01",
+      "algorithm": "MATD3",
+      "rnn_hidden_dim": null,
+      "completed_episodes": 3,
+      "env_steps": 78840,
+      "verified": true,
+      "ram_peak_gib": 15.488834381103516,
+      "cuda_peak": {
+        "allocated_gib": 0.18157434463500977,
+        "reserved_gib": 0.189453125
+      },
+      "successful_optimizer_updates_by_owner_min": 263,
+      "learning_evidence_sha256": "ec4eae8bf011195eb9f058ead131153d6b27e0403071a454a61d245ddcbcbfca"
+    }
+  ]
+}

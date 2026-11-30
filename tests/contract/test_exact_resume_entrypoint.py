@@ -29,7 +29,7 @@ def _native_args():
     return args
 
 
-def _run(attempt_root: Path, stop_after=None):
+def _run(attempt_root: Path, stop_after=None, own=()):
     env = dict(os.environ, PYTHONPATH=str(REPO))
     env.pop('MADRL_EXACT_RESUME_STOP_AFTER_EPISODE', None)
     if stop_after is not None:
@@ -37,7 +37,7 @@ def _run(attempt_root: Path, stop_after=None):
     attempt_root.mkdir(parents=True, exist_ok=True)
     return subprocess.run([PYTHON, '-m', 'uc3m.adapters.algorithms.native_entrypoint', '--algorithm', 'MASAC',
                            '--campaign-id', 'fresh_iquitos_20261129_resume_v17', '--attempt-id', 'a001',
-                           '--attempt-root', str(attempt_root), '--', *_native_args()],
+                           '--attempt-root', str(attempt_root), *own, '--', *_native_args()],
                           cwd=REPO, env=env, capture_output=True, text=True, timeout=1800)
 
 
@@ -69,3 +69,18 @@ def test_a_cut_attempt_resumes_through_the_entrypoint_with_its_evidence_intact(t
     assert [json.loads(line)['resumed_from_episode'] for line in segments] == [None, 2]
     # A verified attempt frees its checkpoints.
     assert not list((cut/'native').glob('**/resume/manifest.json'))
+
+
+def test_a_retaining_stage_keeps_the_last_checkpoint_outside_the_attempt(tmp_path):
+    # SPEC-015 D-M3-19: the verified attempt is the training snapshot; its episode-3 checkpoint is kept under
+    # retained/ with the same relative path, so a later R continues it exactly.
+    attempt, kept = tmp_path/'hpo/attempt', tmp_path/'retained/hpo/attempt'
+    assert _run(attempt, own=('--retain-final-checkpoint', str(kept))).returncode == 0
+    evidence = _evidence(attempt)
+    assert evidence['verified'] is True
+    assert [c['episode'] for c in evidence['retained_checkpoints']] == [3]
+    assert not list((attempt/'native').glob('**/resume/manifest.json'))
+    manifests = list(kept.glob('native/**/resume/manifest.json'))
+    assert len(manifests) == 1 and json.loads(manifests[0].read_text(encoding='utf-8'))['episode'] == 3
+    from uc3m.application.training.drive_sync import verified_retained
+    assert verified_retained(kept)

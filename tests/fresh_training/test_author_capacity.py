@@ -17,8 +17,10 @@ REPO = Path(__file__).resolve().parents[2]
 EXTERNAL = REPO/'external'
 SCRIPTS = REPO/'CityLearn/scripts'
 EPISODE = 8760
-LONGEST_STAGE_EPISODES = 50
 NATIVE = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
+# SPEC-015 D-M3-17 (factura_v18): the longest stage of the campaign (10 episodes), read from the config.
+LONGEST_STAGE_EPISODES = max(int(stage['episodes']) for stage in yaml.safe_load(
+    (REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['stages'].values())
 ALGORITHMS = NATIVE['algorithms']
 GRID_WIDTHS = NATIVE['hyperparameter_grid']['hidden_dimension']
 
@@ -97,8 +99,12 @@ def test_happo_keeps_the_author_update(author):
 def test_masac_keeps_the_author_critic_and_a_lossless_buffer(author):
     fixed = ALGORITHMS['MASAC']['fixed']
     assert fixed['critic_batch_size'] == author['MASAC']['critic_batch_size']
-    assert fixed['critic_train_steps'] == author['MASAC']['critic_train_steps']
-    # buffer_size counts episodes: 50 holds every episode of the longest stage.
+    # SPEC-015 D-M3-18: the author's replay ratio (critic_train_steps x critic_batch_size whole episodes per new
+    # episode) on windows of sequence_length trained steps of an EPISODE-step episode.
+    author_ratio = author['MASAC']['critic_train_steps']*author['MASAC']['critic_batch_size']
+    assert fixed['critic_train_steps'] == round(author_ratio*EPISODE/(fixed['critic_batch_size']*fixed['sequence_length']))
+    assert abs(fixed['critic_train_steps']*fixed['critic_batch_size']*fixed['sequence_length']/EPISODE - author_ratio) < 1
+    # buffer_size counts episodes: it holds every episode of the longest stage.
     assert fixed['buffer_size'] >= min(author['MASAC']['buffer_size'], LONGEST_STAGE_EPISODES)
 
 

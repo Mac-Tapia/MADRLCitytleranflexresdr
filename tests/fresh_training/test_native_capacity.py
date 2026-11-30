@@ -105,8 +105,8 @@ def test_native_config_has_no_clamps_and_declares_runtime_requirements():
         assert requirements['min_ram_gib'] > 0
         assert row['optimizer_owners'], name          # owned by another session, kept
     masac = native['algorithms']['MASAC']
-    assert masac['fixed']['critic_batch_size'] == 32 and masac['fixed']['critic_train_steps'] == 1
-    assert masac['fixed']['buffer_size'] >= 50
+    assert masac['fixed']['critic_batch_size'] == 32 and masac['fixed']['critic_train_steps'] == 52   # D-M3-18
+    assert masac['fixed']['buffer_size'] >= 10
 
 
 def test_off_policy_replay_holds_five_episodes_or_the_whole_run():

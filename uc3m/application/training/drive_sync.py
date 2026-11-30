@@ -117,6 +117,65 @@ def verified_checkpoint(attempt: Path) -> bool:
     return bool(manifests)
 
 
+# SPEC-015 D-M3-19 (factura_v18): the last episode checkpoint of a verified attempt of a retaining stage
+# (configs/experiments/iquitos.yaml retain_final_checkpoint), kept outside the attempt folder so the
+# attempt's Drive digest stays its training snapshot. Copied to Drive once, verified, then freed locally.
+RETAINED = 'retained'
+
+
+def retained_checkpoints(artifacts: Path) -> List[Path]:
+    root = Path(artifacts)/RETAINED
+    return sorted(p.parent for p in root.glob('**/retained.json')) if root.is_dir() else []
+
+
+def verified_retained(folder: Path) -> bool:
+    """Every checkpoint retained.json lists exists and every file its manifest names has its sha256."""
+    try:
+        listed = _read(Path(folder)/'retained.json')['checkpoints']
+        for entry in listed:
+            manifest_path = contained_path(Path(folder), entry['path'] + '/manifest.json')
+            manifest, root = _read(manifest_path), manifest_path.parent
+            if int(manifest['episode']) != int(entry['episode']):
+                return False
+            for item in [manifest['state']] + list(manifest.get('replay_chunks') or []):
+                named = contained_path(root, item['path'])
+                if not named.is_file() or _file_digest(named) != item['sha256']:
+                    return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return bool(listed)
+
+
+def _sync_retained(artifacts, drive, manifest, report):
+    """Copy each retained checkpoint to Drive once, verified in a staging folder, and free the local copy."""
+    recorded = manifest['retained']
+    report.update(retained_copied=[], retained_freed=[], retained_retry=[])
+    for folder in retained_checkpoints(artifacts):
+        relative = folder.relative_to(artifacts).as_posix()
+        marker = _file_digest(folder/'retained.json')
+        target = contained_path(drive, relative)
+        if recorded.get(relative) != marker or not verified_retained(target):
+            if not verified_retained(folder):
+                report['retained_retry'].append(relative)
+                continue
+            staging = _unique_staging(target, 'partial')
+            staging.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(folder, staging, ignore=_ignore_staging)
+            if not verified_retained(staging) or _file_digest(staging/'retained.json') != marker:
+                shutil.rmtree(staging, ignore_errors=True)
+                report['retained_retry'].append(relative)
+                continue
+            if target.exists():
+                shutil.rmtree(target)
+            staging.rename(target)
+            recorded[relative] = marker
+            _write_manifest(drive, manifest)
+            report['retained_copied'].append(relative)
+        # Drive holds a verified copy: the local one only fills the Colab disk.
+        shutil.rmtree(folder)
+        report['retained_freed'].append(relative)
+
+
 def inprogress_attempts(artifacts: Path) -> List[Path]:
     return sorted(p.parent for p in _walk_files(Path(artifacts))
                   if p.name == 'attempt.json' and not (p.parent/'completion.json').is_file()
@@ -131,7 +190,7 @@ def _read_manifest(drive: Path) -> Dict[str, object]:
     path = contained_path(drive, MANIFEST)
     state = _read(path) if path.is_file() else {}
     for key in ('attempts', 'files', 'pending_files', 'pending_attempts', 'attempt_scopes', 'post_files',
-                'inprogress'):
+                'inprogress', 'retained'):
         state.setdefault(key, {})
         if not isinstance(state[key], dict):
             raise ValueError(f'invalid Drive manifest {key}')
@@ -256,6 +315,7 @@ def _sync(artifacts, drive):
         manifest['pending_attempts'].pop(relative, None)
         _write_manifest(drive, manifest)
     _sync_inprogress(artifacts, drive, manifest, report)
+    _sync_retained(artifacts, drive, manifest, report)
     for file in _postprocessing_files(artifacts, local):
         relative = file.relative_to(artifacts).as_posix()
         target, digest = contained_path(drive, relative), _file_digest(file)

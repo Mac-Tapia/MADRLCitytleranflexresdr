@@ -28,10 +28,11 @@ import json
 import math
 import os
 import runpy
+import shutil
 import sys
 import traceback
 from pathlib import Path
-from typing import List
+from typing import Any, Dict, List
 
 from uc3m.adapters.algorithms.learning_observer import LearningObserver
 from uc3m.adapters.citylearn.tariff import recorded_tariff
@@ -62,6 +63,30 @@ def native_arguments(arguments: List[str], *, resume: bool = False) -> List[str]
 def resume_directories(output: Path) -> List[Path]:
     """Launcher output folders of this attempt that hold an episode checkpoint (SPEC-015 D-M3-14)."""
     return sorted(manifest.parent.parent for manifest in Path(output).glob('**/resume/manifest.json'))
+
+
+def retain_final_checkpoints(output: Path, attempt_root: Path, target: Path) -> List[Dict[str, Any]]:
+    """Move each episode checkpoint of a verified attempt under ``target`` (SPEC-015 D-M3-19, factura_v18).
+
+    The checkpoint keeps its path relative to the attempt, so a later run with a larger R can continue the same
+    attempt exactly (D-M3-14); it leaves the attempt folder, whose Drive digest stays the training snapshot.
+    """
+    episode_resume = importlib.import_module('episode_resume')
+    kept = []
+    for directory in resume_directories(output):
+        source = episode_resume.resume_root(directory)
+        relative = source.relative_to(attempt_root)
+        destination = Path(target)/relative
+        if destination.exists():
+            raise FileExistsError(f'retained checkpoint already present: {destination}')
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        episode = episode_resume.checkpoint_episode(directory)
+        shutil.move(str(source), str(destination))
+        kept.append({'path': relative.as_posix(), 'episode': episode})
+    if kept:
+        write = Path(target)/'retained.json'
+        write.write_bytes(json.dumps({'checkpoints': kept}, indent=2).encode('utf-8'))
+    return kept
 
 
 def load_native_common(project_root: Path):
@@ -415,6 +440,8 @@ def main(argv=None) -> int:
     parser.add_argument('--attempt-id', required=True)
     parser.add_argument('--attempt-root', type=Path, required=True)
     parser.add_argument('--normalizer', type=Path, default=None)
+    # SPEC-015 D-M3-19: where a verified attempt of a retaining stage keeps its last episode checkpoint.
+    parser.add_argument('--retain-final-checkpoint', type=Path, default=None)
     args = parser.parse_args(own)
     root = Path(__file__).resolve().parents[3]
     attempt_root = args.attempt_root.resolve()
@@ -552,7 +579,11 @@ def main(argv=None) -> int:
         result = {**record, 'verified': False, 'reasons': [f'{stage}_failed'],
                   'evidence_error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))}
     (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
-    if result['verified']:
+    if result['verified'] and args.retain_final_checkpoint is not None:
+        # SPEC-015 D-M3-19: kept for a later, larger R; recorded in the evidence of the attempt.
+        result['retained_checkpoints'] = retain_final_checkpoints(output, attempt_root, args.retain_final_checkpoint)
+        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
+    elif result['verified']:
         # SPEC-015 D-M3-14: a verified attempt no longer needs its episode checkpoints (they free Drive).
         for directory in resume_directories(output):
             episode_resume.clear_episode_checkpoints(directory)

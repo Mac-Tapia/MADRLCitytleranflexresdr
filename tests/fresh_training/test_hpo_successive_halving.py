@@ -53,11 +53,12 @@ def test_the_screen_trains_every_candidate_and_the_hpo_only_the_promoted_third(d
     screen = [t for t in dag.treatments if t.stage == 'hpo_screen']
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
     assert len(screen) == len(hpo) == 4*8*9          # the whole shared grid for the 4 MADRL (D-M3-8 retired)
-    assert {t.episodes for t in screen} == {3} and {t.episodes for t in hpo} == {10}
+    # factura_v18 (D-M3-17): R = 20 and the screen ceil(R/eta) = 7.
+    assert {t.episodes for t in screen} == {7} and {t.episodes for t in hpo} == {20}
     assert all(t.requires == () for t in screen) and all(t.requires == ('hpo_promotion',) for t in hpo)
     budget = dag.budget()
     assert budget['hpo']['grid_treatments'] == 288 and budget['hpo']['treatments'] == 4*3*9   # ceil(8/3) = 3
-    assert budget['hpo']['episodes'] == 4*3*9*10 and budget['hpo_screen']['episodes'] == 288*3
+    assert budget['hpo']['episodes'] == 4*3*9*20 and budget['hpo_screen']['episodes'] == 288*7
     assert budget['hpo']['promotion'] == {'from': 'hpo_screen', 'eta': 3}
 
 
@@ -78,7 +79,7 @@ def test_an_incoherent_promotion_is_refused(tmp_path, promotion, message):
 
 def test_a_screen_must_be_shorter_and_on_the_same_seeds(tmp_path):
     payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
-    payload['stages']['hpo_screen']['episodes'] = 10
+    payload['stages']['hpo_screen']['episodes'] = payload['stages']['hpo']['episodes']
     path = tmp_path/'iquitos.yaml'
     path.write_text(yaml.safe_dump(payload), encoding='utf-8')
     with pytest.raises(ValueError, match='fewer episodes'):
@@ -162,14 +163,15 @@ def test_an_invalid_promotion_is_refused(tmp_path, entries):
 
 # --- reservations ---------------------------------------------------------------------------------
 
-def test_masac_reserves_the_ram_of_its_own_episodes_and_the_vram_of_its_windows():
+def test_masac_reserves_its_measured_peak_in_every_stage():
+    # SPEC-015 D-M3-16 (factura_v18): the compact replay of the longest stage is inside the measured peak, so the
+    # requirement no longer scales with the stage's episodes (D-M3-13's declared_for_episodes is not used).
     declared = NATIVE['algorithms']['MASAC']['runtime_requirements']
-    by_stage = {episodes: requirement_for_run(declared, episodes) for episodes in (3, 10, 50)}
-    assert {e: r['min_ram_gib'] for e, r in by_stage.items()} == {3: 8, 10: 10, 50: 50}
+    assert 'declared_for_episodes' not in declared
+    by_stage = {episodes: requirement_for_run(declared, episodes) for episodes in (3, 7, 20)}
+    assert {e: r['min_ram_gib'] for e, r in by_stage.items()} == {3: 19, 7: 19, 20: 19}
     assert {e: r['min_vram_gib_by_rnn_hidden_dim'] for e, r in by_stage.items()} == {
-        e: {128: 8, 256: 11} for e in (3, 10, 50)}
-    assert 'declared_for_episodes' not in by_stage[3]
-    assert requirement_for_run(declared, None)['min_ram_gib'] == 50     # unknown episodes: the whole requirement
+        e: {128: 8, 256: 12} for e in (3, 7, 20)}
 
 
 def test_a_requirement_without_declared_episodes_is_unchanged():

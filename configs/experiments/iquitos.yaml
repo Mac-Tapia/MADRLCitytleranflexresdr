@@ -3,6 +3,10 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v17 (propietario, 2026-11-29): un intento cortado por el fin de una sesión de Colab continúa exactamente
+# desde su último episodio completo (SPEC-015 D-M3-14): cada episodio guarda pesos, optimizadores, generadores
+# aleatorios, contadores, el estado del observador y del supervisor, y la memoria de experiencias nueva, con sha256.
+# Un intento de confirm (~19 h) ya no depende de que la sesión dure más que él. factura_v16 no se lanzó.
 # factura_v16 (propietario, 2026-11-29): MASAC entrena con ventanas de sus episodios (replay de secuencias de R2D2,
 # SPEC-015 D-M3-11), porque sobre episodios completos de 8760 pasos su actualización necesitaba ~80 GiB de VRAM en la
 # HPO y ~258 GiB en la confirmación (medido); con ventanas necesita 8-11 GiB y vuelve a buscar en la rejilla completa.
@@ -29,8 +33,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261129_factura_v16
-storage_alias: iquitos_factura_v16
+campaign_id: fresh_iquitos_20261129_factura_v17
+storage_alias: iquitos_factura_v17
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml

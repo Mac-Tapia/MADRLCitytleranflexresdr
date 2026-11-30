@@ -563,7 +563,8 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
                                          for name, row in algorithms.items()},
                 'stages': stages,
                 'launch_authorized': {s: True for s in config['resource_authorization'].get('authorized_stages', [])},
-                'resume': 'disabled; every attempt starts at episode zero',
+                'resume': 'exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion '
+                          'continues from its last verified episode checkpoint; a finished attempt never resumes',
                 'prepared_at': datetime.now(timezone.utc).isoformat()}
     (artifact_root/'campaign_manifest.json').write_bytes((json.dumps(manifest, indent=2)).encode('utf-8'))
     # Ownership claim checked by fresh_policy before any attempt directory is created.
@@ -895,6 +896,22 @@ def _prior_attempts(roots, key, artifacts: Path) -> List[Dict[str, object]]:
     return records
 
 
+def resumable_attempt(attempts: Sequence[Mapping[str, object]], artifacts: Path) -> Optional[Mapping[str, object]]:
+    """The latest attempt cut before its completion that holds an episode checkpoint (SPEC-015 D-M3-14).
+
+    Only an attempt without completion.json qualifies (a session that ended, an interrupt): an attempt that
+    finished with a decision, even a failed one, is never continued.
+    """
+    for attempt in reversed(list(attempts)):
+        if attempt.get('training_complete') or attempt.get('reasons') != ['interrupted_without_completion']:
+            continue
+        native = Path(artifacts)/str(attempt['path'])/'native'
+        if any(native.glob('**/resume/manifest.json')):
+            return attempt
+        return None
+    return None
+
+
 # The registry (treatments.json) and attempt numbering are guarded by a non-blocking file
 # lock meant for separate processes; threads of one stage serialize on this lock instead.
 _ATTEMPT_LOCK = threading.Lock()
@@ -999,12 +1016,20 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                                                   {'treatment_id': row['treatment_id'], 'attempts': attempts}))
         if reused:
             decision = {'training_complete': True, 'reasons': []}
-        for _ in range(0 if reused else max_attempts):
-            with _ATTEMPT_LOCK:
-                identity, attempt_root = create_attempt(roots, key)
-            if row.get('phase_buffer') is not None:
-                from uc3m.application.training.budget_evidence import persist_buffer_proof
-                persist_buffer_proof(attempt_root, row, manifest, budget_path)
+        # SPEC-015 D-M3-14: an attempt cut before its completion (a Colab session that ended) with an episode
+        # checkpoint continues in its own folder, from its last completed episode; any other gets a new attempt.
+        resumable = None if reused else resumable_attempt(attempts, artifacts)
+        for index in range(0 if reused else max_attempts):
+            if index == 0 and resumable is not None:
+                attempt_root, attempt_id = artifacts/resumable['path'], resumable['attempt_id']
+                attempts = [a for a in attempts if a['path'] != resumable['path']]
+            else:
+                with _ATTEMPT_LOCK:
+                    identity, attempt_root = create_attempt(roots, key)
+                attempt_id = identity.attempt_id
+                if row.get('phase_buffer') is not None:
+                    from uc3m.application.training.budget_evidence import persist_buffer_proof
+                    persist_buffer_proof(attempt_root, row, manifest, budget_path)
             returned = learner(row, attempt_root)
             # Only the evidence the child process persisted inside the attempt counts; a value
             # returned in memory proves nothing and is never written here.
@@ -1016,14 +1041,14 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                     persisted, target_episodes=row['episodes'], episode_time_steps=row['episode_time_steps'],
                     expected_weights=row['weights'],
                     max_constraint_dominance_ratio=float(supervision['max_constraint_dominance_ratio']),
-                    attempt_root=attempt_root, campaign_id=manifest['campaign_id'], attempt_id=identity.attempt_id,
+                    attempt_root=attempt_root, campaign_id=manifest['campaign_id'], attempt_id=attempt_id,
                     treatment_id=key.treatment_id, seed=key.seed,
                     expected_owners=expected_optimizer_owners(row['algorithm'], algorithm_config, n_agents=n_agents))
             (attempt_root/'resolved_treatment.json').write_bytes((json.dumps(row, indent=2)).encode('utf-8'))
             # completion.json is published last and atomically: its presence marks a finished
             # attempt for the Drive sync, which must never copy a half-written decision.
             fresh_policy.write_json_atomic(attempt_root/'completion.json', decision)
-            attempts.append({'attempt_id': identity.attempt_id, 'path': attempt_root.relative_to(artifacts).as_posix(),
+            attempts.append({'attempt_id': attempt_id, 'path': attempt_root.relative_to(artifacts).as_posix(),
                              **decision})
             if decision['training_complete']:
                 break

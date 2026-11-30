@@ -81,13 +81,57 @@ def _read(path):
 
 def finished_attempts(artifacts: Path) -> List[Path]:
     return sorted(p.parent for p in _walk_files(Path(artifacts))
-                  if p.name == 'attempt.json' and (p.parent/'completion.json').is_file())
+                  if p.name == 'attempt.json' and (p.parent/'completion.json').is_file()
+                  and INPROGRESS not in p.relative_to(Path(artifacts)).parts)
+
+
+# SPEC-015 D-M3-14: attempts cut by a session end continue from their last episode checkpoint, so their
+# folder (resume/ checkpoint, logs, series) is kept in Drive under this root while they run.
+INPROGRESS = 'inprogress'
+
+
+def _resume_manifests(attempt: Path) -> List[Path]:
+    return sorted(Path(attempt).glob('native/**/resume/manifest.json'))
+
+
+def checkpoint_marker(attempt: Path) -> Dict[str, int]:
+    """Episode of every episode checkpoint of an attempt, by the manifest's path inside the attempt."""
+    marker = {}
+    for manifest in _resume_manifests(attempt):
+        marker[manifest.relative_to(attempt).as_posix()] = int(_read(manifest)['episode'])
+    return marker
+
+
+def verified_checkpoint(attempt: Path) -> bool:
+    """Every file a checkpoint manifest names exists with its recorded sha256."""
+    manifests = _resume_manifests(attempt)
+    try:
+        for path in manifests:
+            manifest, root = _read(path), path.parent
+            for entry in [manifest['state']] + list(manifest.get('replay_chunks') or []):
+                named = contained_path(root, entry['path'])
+                if not named.is_file() or _file_digest(named) != entry['sha256']:
+                    return False
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return bool(manifests)
+
+
+def inprogress_attempts(artifacts: Path) -> List[Path]:
+    return sorted(p.parent for p in _walk_files(Path(artifacts))
+                  if p.name == 'attempt.json' and not (p.parent/'completion.json').is_file()
+                  and _resume_manifests(p.parent))
+
+
+def _ignore_staging(path, names):
+    return [name for name in names if name.endswith('.tmp') or '.partial_' in name or '.restoring_' in name]
 
 
 def _read_manifest(drive: Path) -> Dict[str, object]:
     path = contained_path(drive, MANIFEST)
     state = _read(path) if path.is_file() else {}
-    for key in ('attempts', 'files', 'pending_files', 'pending_attempts', 'attempt_scopes', 'post_files'):
+    for key in ('attempts', 'files', 'pending_files', 'pending_attempts', 'attempt_scopes', 'post_files',
+                'inprogress'):
         state.setdefault(key, {})
         if not isinstance(state[key], dict):
             raise ValueError(f'invalid Drive manifest {key}')
@@ -211,6 +255,7 @@ def _sync(artifacts, drive):
         manifest['attempt_scopes'][relative] = 'training_v1'
         manifest['pending_attempts'].pop(relative, None)
         _write_manifest(drive, manifest)
+    _sync_inprogress(artifacts, drive, manifest, report)
     for file in _postprocessing_files(artifacts, local):
         relative = file.relative_to(artifacts).as_posix()
         target, digest = contained_path(drive, relative), _file_digest(file)
@@ -232,6 +277,83 @@ def _sync(artifacts, drive):
         _write_manifest(drive, manifest)
     _write_manifest(drive, manifest)
     return report
+
+
+def _sync_inprogress(artifacts, drive, manifest, report):
+    """Copy each running attempt to Drive once per new episode checkpoint; release it once it finished.
+
+    The copy is taken after the checkpoint manifest is written, verified against it in a staging folder and
+    only then swapped in, so Drive always holds a complete, verified checkpoint of the attempt. A copy that
+    races the next checkpoint fails verification and is retried at the next sync.
+    """
+    recorded = manifest['inprogress']
+    report.update(inprogress_copied=[], inprogress_current=[], inprogress_retry=[], inprogress_released=[])
+    running = set()
+    for attempt in inprogress_attempts(artifacts):
+        relative = attempt.relative_to(artifacts).as_posix()
+        running.add(relative)
+        marker = checkpoint_marker(attempt)
+        if recorded.get(relative) == marker:
+            report['inprogress_current'].append(relative)
+            continue
+        target = contained_path(drive, f'{INPROGRESS}/{relative}')
+        staging = _unique_staging(target, 'partial')
+        staging.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(attempt, staging, ignore=_ignore_staging)
+        if not verified_checkpoint(staging) or checkpoint_marker(staging) != marker:
+            shutil.rmtree(staging, ignore_errors=True)
+            report['inprogress_retry'].append(relative)
+            continue
+        previous = None
+        if target.exists():
+            previous = _unique_staging(target, 'old')
+            target.rename(previous)
+        staging.rename(target)
+        recorded[relative] = marker
+        _write_manifest(drive, manifest)
+        if previous is not None:
+            shutil.rmtree(previous, ignore_errors=True)
+        report['inprogress_copied'].append(relative)
+    for relative in sorted(set(recorded) - running):
+        if contained_path(artifacts, relative).joinpath('completion.json').is_file():
+            target = contained_path(drive, f'{INPROGRESS}/{relative}')
+            if target.exists():
+                shutil.rmtree(target)
+            del recorded[relative]
+            _write_manifest(drive, manifest)
+            report['inprogress_released'].append(relative)
+
+
+def _restore_inprogress(drive, artifacts, manifest, report):
+    """Bring back the attempts that were running when the session ended, at their last verified checkpoint."""
+    report.update(restored_inprogress=[], inprogress_kept_local=[])
+    for relative, marker in sorted(manifest['inprogress'].items()):
+        try:
+            if relative in manifest['attempts']:
+                continue                       # its finished copy is the one that counts
+            source, target = contained_path(drive, f'{INPROGRESS}/{relative}'), contained_path(artifacts, relative)
+            if not source.is_dir() or not verified_checkpoint(source) or checkpoint_marker(source) != marker:
+                report['rejected'][relative] = ['inprogress_checkpoint_unverified']
+                continue
+            if target.exists():
+                if (target/'completion.json').is_file() or (
+                        verified_checkpoint(target)
+                        and max(checkpoint_marker(target).values()) >= max(marker.values())):
+                    report['inprogress_kept_local'].append(relative)
+                    continue
+            staging = _unique_staging(target, 'restoring')
+            staging.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source, staging, ignore=_ignore_staging)
+            if not verified_checkpoint(staging) or checkpoint_marker(staging) != marker:
+                shutil.rmtree(staging, ignore_errors=True)
+                report['rejected'][relative] = ['inprogress_local_copy_unverified']
+                continue
+            if target.exists():
+                shutil.rmtree(target)
+            staging.rename(target)
+            report['restored_inprogress'].append(relative)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
 
 
 def _trust_reasons(artifacts: Path, campaign_id: str, attempt: Path) -> List[str]:
@@ -342,6 +464,7 @@ def _restore(drive, artifacts, campaign_id, trust):
             report['restored_complete' if complete else 'restored_failed'].append(relative)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             report['rejected'][relative] = [f'untrusted_copy:{type(exc).__name__}']
+    _restore_inprogress(drive, artifacts, manifest, report)
     if report['conflicts'] or report['rejected']:
         return report
     for relative, digest in sorted(manifest['post_files'].items()):

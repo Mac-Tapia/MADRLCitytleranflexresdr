@@ -181,3 +181,11 @@ def test_a_phase_reserves_the_largest_candidate_not_zero():
     short = worker_limit(['HAPPO', 'MASAC'], requirements, {'ram_gib': 500.0, 'vram_gib': largest - 1, 'cpu_count': 32},
                          episode_time_steps=EPISODE)
     assert short['workers'] == 0 and 'insufficient_resources:MASAC:vram' in short['reasons']
+
+
+def test_a_fresh_attempt_never_resumes_and_an_interrupted_one_resumes_exactly():
+    # SPEC-015 D-M3-14: the entrypoint owns the resume flag; a treatment can never pass it.
+    assert ne.native_arguments(['--seed', '1'])[-1] == '--no-resume'
+    assert ne.native_arguments(['--seed', '1', '--no-resume'], resume=True) == ['--seed', '1', '--resume-exact']
+    with pytest.raises(ValueError):
+        ne.native_arguments(['--resume-exact'])

@@ -69,7 +69,8 @@ class LearningObserver:
                     continue
                 owner = str(spec.get('owner') or f'optimizer_{index}')
                 self._owners[owner] = parameters
-                self._initial[owner] = parameter_hash(parameters)[0]
+                # SPEC-015 D-M3-14: a resumed attempt keeps the hash of its first segment's initial parameters.
+                self._initial.setdefault(owner, parameter_hash(parameters)[0])
                 self._passed.setdefault(owner, 0)
                 self._attempted.setdefault(owner, 0)
                 inner = optimizer.step
@@ -94,6 +95,15 @@ class LearningObserver:
                 optimizer._uc3m_outer = True
             return result
         return observed_install
+
+    def export_state(self) -> Dict[str, Any]:
+        """Counters and initial hashes saved with each episode checkpoint (SPEC-015 D-M3-14)."""
+        return {'initial': dict(self._initial), 'passed': dict(self._passed), 'attempted': dict(self._attempted)}
+
+    def import_state(self, state: Mapping[str, Any]) -> None:
+        self._initial.update(state.get('initial') or {})
+        self._passed.update(state.get('passed') or {})
+        self._attempted.update(state.get('attempted') or {})
 
     def finalize(self, *, env_steps: int, checkpoint_bundle_hash: Optional[str]) -> LearningEvidence:
         if not self._owners:

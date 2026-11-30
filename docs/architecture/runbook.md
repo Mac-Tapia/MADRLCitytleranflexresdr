@@ -20,8 +20,13 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 - El entrenamiento se ejecuta en Colab con el único cuaderno de entrenamiento
   `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`, cliente de la CLI. Piloto y etapas oficiales
   usan el mismo cuaderno; no se guardan copias por etapa.
-- Ningún intento reanuda: cada intento empieza en el episodio 0. Un intento
-  interrumpido o con *salvage* queda como evidencia fallida y se lanza otro.
+- Un intento nuevo empieza en el episodio 0. Uno cortado por el fin de la sesión (sin
+  `completion.json`) continúa desde su último episodio completo: al final de cada episodio el
+  lanzador guarda en `native/**/resume/` pesos, optimizadores, generadores aleatorios, contadores,
+  estado del observador y del supervisor, y las transiciones nuevas de la memoria de experiencias,
+  todo con sha256; Drive conserva el intento en curso en `inprogress/` y 2.1 lo restaura (SPEC-015
+  D-M3-14). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
+  lanza otro desde cero.
 - Ninguna entrada puede venir de `outputs/` históricos, del dataset horario
   anterior de CityLearn, de `.cache/` ni de punteros `latest_*`.
 - Importes en USD. Facturas en PEN convertidas con la tasa oficial anual del

@@ -166,3 +166,71 @@ def test_interrupted_attempt_is_never_restored_as_complete(tmp_path):
     assert result['completed_treatments'] == 4
     masac = [t for t in result['treatments'] if '/masac/' in t['treatment_id']][0]
     assert masac['reused_verified_attempt'] is False
+
+
+def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_folder(tmp_path):
+    # SPEC-015 D-M3-14: a session that ends during MASAC leaves an episode checkpoint; Drive keeps the running
+    # attempt, the new session restores it and the relaunch continues it (no new attempt, no episode zero).
+    import sys
+    sys.path.insert(0, str(REPO/'CityLearn/scripts'))
+    import torch
+    import episode_resume as er
+    from tests.fresh_training.test_campaign_contract import _learned
+    campaign, drive = tmp_path/'campaign', tmp_path/'drive'
+    fc.prepare_campaign(CONFIG, REPO, artifact_root=campaign)
+    manifest_path = campaign/'campaign_manifest.json'
+    cut = []
+
+    def learner(treatment, attempt_root):
+        if treatment['algorithm'] == 'MASAC' and not cut:
+            cut.append(attempt_root)
+            output = attempt_root/'native/E1_s901'
+            (output/'data').mkdir(parents=True)
+            (output/'data/timeseries.csv').write_text('ep1\nep2\n', encoding='utf-8')
+            er.save_episode_checkpoint(output, algorithm='MASAC', episode=2, modules={'net': torch.nn.Linear(2, 2)})
+            raise KeyboardInterrupt                                # the Colab session ends here
+        return _learned(treatment, attempt_root)
+    with pytest.raises(KeyboardInterrupt):
+        fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
+    synced = ds.sync_finished_attempts(campaign, drive)
+    relative = cut[0].relative_to(campaign).as_posix()
+    assert synced['inprogress_copied'] == [relative]
+    assert ds.sync_finished_attempts(campaign, drive)['inprogress_current'] == [relative]   # no new copy
+    shutil.rmtree(campaign)
+    manifest = json.loads((drive/'campaign_manifest.json').read_text(encoding='utf-8'))
+    restored = ds.restore_finished_attempts(drive, campaign, manifest['campaign_id'])
+    assert restored['restored_inprogress'] == [relative] and not restored['rejected']
+    assert er.checkpoint_episode(campaign/relative/'native/E1_s901') == 2
+    calls = []
+
+    def relaunch(treatment, attempt_root):
+        calls.append((treatment['algorithm'], attempt_root.relative_to(campaign).as_posix()))
+        return _learned(treatment, attempt_root)
+    result = fc.run_stage(manifest_path, 'pilot', relaunch, REPO, authorized=True)
+    assert result['completed_treatments'] == 4
+    assert ('MASAC', relative) in calls                            # the same folder, try_01
+    masac = [t for t in result['treatments'] if '/masac/' in t['treatment_id']][0]
+    assert [a['path'] for a in masac['attempts']] == [relative]
+    # Once finished, its in-progress copy is released from Drive.
+    released = ds.sync_finished_attempts(campaign, drive)
+    assert released['inprogress_released'] == [relative] and not (drive/ds.INPROGRESS/relative).exists()
+
+
+def test_an_unverified_checkpoint_in_drive_is_never_restored(tmp_path):
+    import sys
+    sys.path.insert(0, str(REPO/'CityLearn/scripts'))
+    import torch
+    import episode_resume as er
+    artifacts, drive = tmp_path/'campaign', tmp_path/'drive'
+    attempt = artifacts/'pilot/masac/e1/seed_901/try_01'
+    (attempt/'native/E1_s901').mkdir(parents=True)
+    (attempt/'attempt.json').write_text('{}', encoding='utf-8')
+    er.save_episode_checkpoint(attempt/'native/E1_s901', algorithm='MASAC', episode=1,
+                               modules={'net': torch.nn.Linear(2, 2)})
+    (artifacts/'campaign_manifest.json').write_text(json.dumps({'campaign_id': 'c', 'spec_hash': 'h'}), encoding='utf-8')
+    assert ds.sync_finished_attempts(artifacts, drive)['inprogress_copied']
+    state = next((drive/ds.INPROGRESS).rglob('state_ep_*.pt'))
+    state.write_bytes(b'tampered')
+    restored = ds.restore_finished_attempts(drive, tmp_path/'fresh', 'c')
+    assert restored['rejected'] == {'pilot/masac/e1/seed_901/try_01': ['inprogress_checkpoint_unverified']}
+    assert not (tmp_path/'fresh/pilot').exists()

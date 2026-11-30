@@ -11,7 +11,9 @@ Runs the original CityLearn launcher of the algorithm unchanged, with:
   - optimizer updates observed at the native finite-gradient guard;
   - the dependency's CSV pickle cache redirected into this attempt (empty at start);
   - observation bounds frozen to the training-split normalizer;
-  - --no-resume forced and the output directory owned by the attempt;
+  - --no-resume for a new attempt and --resume-exact for one cut before its completion that holds a
+    verified episode checkpoint (SPEC-015 D-M3-14: its logs are rewound to that episode and the project's
+    observer and supervisor states are restored with it); the output directory owned by the attempt;
   - every Dec-POMDP step supervised (reward terms, runtime axis weights,
     aggregation, action spread) into supervision.json.
 It writes learning_evidence.json and exits non-zero unless learning is verified.
@@ -39,7 +41,7 @@ TRAINERS = {'HAPPO': 'train_citylearn_v3_happo.py', 'MASAC': 'train_citylearn_v3
             'MATD3': 'train_citylearn_v3_matd3.py', 'MAAC': 'train_citylearn_v3_maac.py'}
 # Dependency caches that would otherwise persist between runs, by attribute.
 REDIRECTED_DEPENDENCY_CACHES = {'_CSV_CACHE_DIR': 'outputs/dataset_cache'}
-OWNED_ARGUMENTS = ('--output-dir', '--resume', '--resume-from', '--checkpoint', '--load-checkpoint')
+OWNED_ARGUMENTS = ('--output-dir', '--resume', '--resume-from', '--checkpoint', '--load-checkpoint', '--resume-exact')
 
 
 def trainer_script(project_root: Path, algorithm: str) -> Path:
@@ -48,11 +50,18 @@ def trainer_script(project_root: Path, algorithm: str) -> Path:
     return Path(project_root)/'CityLearn/scripts'/TRAINERS[algorithm]
 
 
-def native_arguments(arguments: List[str]) -> List[str]:
+def native_arguments(arguments: List[str], *, resume: bool = False) -> List[str]:
+    """The trainer's arguments: a fresh attempt never resumes; an interrupted one resumes exactly (D-M3-14)."""
     owned = [a for a in arguments if a.split('=', 1)[0] in OWNED_ARGUMENTS]
     if owned:
         raise ValueError(f'arguments owned by the fresh attempt cannot be passed: {owned}')
-    return list(arguments) + ([] if '--no-resume' in arguments else ['--no-resume'])
+    plain = [a for a in arguments if a != '--no-resume']
+    return plain + (['--resume-exact'] if resume else ['--no-resume'])
+
+
+def resume_directories(output: Path) -> List[Path]:
+    """Launcher output folders of this attempt that hold an episode checkpoint (SPEC-015 D-M3-14)."""
+    return sorted(manifest.parent.parent for manifest in Path(output).glob('**/resume/manifest.json'))
 
 
 def load_native_common(project_root: Path):
@@ -177,6 +186,24 @@ class RewardSupervisor:
         if not self.recorder._steps:
             return None
         return self.recorder.close_episode(citylearn_v3=self._citylearn_v3_record(env or self._last_env))
+
+    def export_state(self) -> dict:
+        """State saved with each episode checkpoint (SPEC-015 D-M3-14).
+
+        The episode just trained is closed here, with the environment that ran it: its next reset would close
+        it with that same environment, so the record is identical with or without a cut.
+        """
+        import copy
+        self.close_episode()
+        return copy.deepcopy({'recorder': self.recorder.__dict__, 'weights_seen': self._weights_seen,
+                              'source': self._source, 'aggregations': self._aggregations})
+
+    def import_state(self, state: dict) -> None:
+        import copy
+        state = copy.deepcopy(state)
+        self.recorder.__dict__.update(state['recorder'])
+        self._weights_seen, self._source = list(state['weights_seen']), state['source']
+        self._aggregations = list(state['aggregations'])
 
     def report(self) -> dict:
         self.close_episode()
@@ -392,8 +419,17 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[3]
     attempt_root = args.attempt_root.resolve()
     output = attempt_root/'native'
-    native = native_arguments(native) + ['--output-dir', str(output)]
     common = load_native_common(root)
+    # SPEC-015 D-M3-14: an interrupted attempt with a verified episode checkpoint continues from it.
+    # Loaded like citylearn_v3_training_common, from CityLearn/scripts (no installed distribution).
+    episode_resume = importlib.import_module('episode_resume')
+    resumable = resume_directories(output)
+    resume_info = None
+    if resumable:
+        resume_info = {'resumed_from_episode': episode_resume.checkpoint_episode(resumable[0]),
+                       'rewind': episode_resume.rewind_artifacts_to_checkpoint(resumable[0]),
+                       'launcher_output': str(resumable[0])}
+    native = native_arguments(native, resume=bool(resumable)) + ['--output-dir', str(output)]
     observer = LearningObserver(args.campaign_id, args.attempt_id)
     common.install_finite_optimizer_step_guard = observer.wrap_guard_installer(common.install_finite_optimizer_step_guard)
     record = {'campaign_id': args.campaign_id, 'attempt_id': args.attempt_id,
@@ -422,6 +458,14 @@ def main(argv=None) -> int:
     if str(root/'CityLearn') not in sys.path:
         sys.path.insert(0, str(root/'CityLearn'))
     supervisor = RewardSupervisor()
+    episode_resume.clear_state_providers()
+    episode_resume.register_state_provider('uc3m_learning_observer', observer.export_state, observer.import_state)
+    episode_resume.register_state_provider('uc3m_reward_supervisor', supervisor.export_state, supervisor.import_state)
+    record['resume'] = resume_info
+    from datetime import datetime, timezone
+    with open(attempt_root/'segments.jsonl', 'a', encoding='utf-8') as segments:
+        segments.write(json.dumps({'started_at': datetime.now(timezone.utc).isoformat(),
+                                   'resumed_from_episode': (resume_info or {}).get('resumed_from_episode')}) + '\n')
     saved_argv = sys.argv
     try:
         tariff = recorded_tariff(os.environ.get('UC3M_SCENARIO_CATALOG'), _option(native, '--scenario', 'E1'))
@@ -508,6 +552,10 @@ def main(argv=None) -> int:
         result = {**record, 'verified': False, 'reasons': [f'{stage}_failed'],
                   'evidence_error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))}
     (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
+    if result['verified']:
+        # SPEC-015 D-M3-14: a verified attempt no longer needs its episode checkpoints (they free Drive).
+        for directory in resume_directories(output):
+            episode_resume.clear_episode_checkpoints(directory)
     return 0 if result['verified'] else 1
 
 

@@ -5,8 +5,10 @@
 
 Without --execute nothing is trained: the DAG and manifests are prepared or
 reported. --execute runs a stage through the native entrypoint only when the
-campaign config authorizes that stage on the available resources. Every attempt
-starts from zero; there is no resume flag.
+campaign config authorizes that stage on the available resources. A new attempt
+starts from zero; an attempt cut before its completion (a Colab session that ended)
+continues from its last verified episode checkpoint (SPEC-015 D-M3-14). There is no
+resume flag to pass: the native entrypoint decides from the attempt's own checkpoint.
 """
 import argparse
 import json

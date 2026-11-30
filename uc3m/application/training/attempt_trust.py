@@ -181,7 +181,12 @@ def _attempt_reasons(artifacts, campaign_id, name, attempt, contract):
             return [f'planned_native_arguments_mismatch:{name}']
         if 'native_arguments' in evidence or 'requires' in planned:
             recorded_args = evidence.get('native_arguments')
-            launch_args = expected_arguments + ([] if '--no-resume' in expected_arguments else ['--no-resume'])
+            plain = [a for a in expected_arguments if a != '--no-resume']
+            # SPEC-015 D-M3-14: the last segment of an interrupted attempt resumes exactly from its checkpoint,
+            # and its evidence must say from which episode.
+            resumed = ((evidence.get('resume') or {}).get('resumed_from_episode')
+                       if isinstance(evidence.get('resume'), dict) else None)
+            launch_args = plain + (['--resume-exact'] if isinstance(resumed, int) and resumed >= 0 else ['--no-resume'])
             if (not isinstance(recorded_args, list) or recorded_args[:-2] != launch_args
                     or recorded_args[-2:-1] != ['--output-dir']
                     or not isinstance(recorded_args[-1], str) or not recorded_args[-1]):

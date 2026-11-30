@@ -215,7 +215,7 @@ Esto prueba dos procesos en un mismo entorno. Si el bloqueo funciona entre dos e
 
 ### 5.5 Probar la desconexión y la reanudación
 
-En este proyecto, «reanudar» significa repetir desde cero lo interrumpido y reutilizar lo verificado. **Ningún intento continúa desde un checkpoint** (`docs/architecture/runbook.md`, «Reglas que no cambian»).
+Desde `factura_v17` (SPEC-015 D-M3-14), un intento cortado continúa desde su último episodio completo con su estado verificado, y uno terminado se reutiliza. Solo se rehace el episodio que estaba en curso.
 
 1. Esperar a que aparezca en Drive el `completion.json` del primer tratamiento. Con el pool, HAPPO y MASAC entrenan juntos y HAPPO suele terminar primero.
 2. Con el segundo tratamiento ya en marcha, **Entorno de ejecución → Desconectar y eliminar**. Hacerlo pronto reduce el trabajo que se repite.
@@ -224,7 +224,7 @@ En este proyecto, «reanudar» significa repetir desde cero lo interrumpido y re
 5. Ejecutar 7.1, M1 y 7.2.
 6. Comprobar en `outputs/campaigns/<alias>/stages/pilot_result.json`:
    - el primer tratamiento tiene `reused_verified_attempt: true`;
-   - el interrumpido tiene un intento nuevo desde el episodio 0;
+   - el interrumpido sigue en su misma carpeta (`try_01`) y su `learning_evidence.json` registra `resume.resumed_from_episode`;
    - `launch_history` registra el lanzamiento.
 
 Anotar cuánto tarda rehacer 0.verify a 7.1: entra en el cálculo de horas.

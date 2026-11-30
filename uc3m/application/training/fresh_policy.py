@@ -260,7 +260,8 @@ def attempt_base(roots: CampaignRoots, key: TreatmentKey) -> Path:
 
 
 def create_attempt(campaign: CampaignRoots, key: TreatmentKey) -> Tuple[AttemptIdentity, Path]:
-    """A new, empty attempt; earlier attempts stay untouched and are never resumed."""
+    """A new, empty attempt; earlier attempts stay untouched (an interrupted one is continued in its own
+    folder by fresh_campaign.run_stage, SPEC-015 D-M3-14, never by a new attempt)."""
     base = attempt_base(campaign, key)
     base.mkdir(parents=True, exist_ok=True)
     if _is_link(base):

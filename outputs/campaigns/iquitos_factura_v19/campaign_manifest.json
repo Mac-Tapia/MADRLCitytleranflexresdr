@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261130_factura_v18",
-  "storage_alias": "iquitos_factura_v18",
+  "campaign_id": "fresh_iquitos_20261201_factura_v19",
+  "storage_alias": "iquitos_factura_v19",
   "status": "planned",
-  "spec_hash": "2c62ad8ccbbdf01ad7fa390c507386e9861721de569740327a8d87b8450e3966",
+  "spec_hash": "c75ff49c4b5ed5cb1aedb01f8a02f4a6f0aa18da5a8551ad185689e5b04a867b",
   "identity": {
-    "config_sha256": "66b5ba155bbbded6cf5c12466c0e1a50e50573f9b2345fcc9025fea991a985d1",
-    "algorithm_config_sha256": "b1a3a47ed5e4bbcb9ffd5f2f598189241b5cfb6458724edefeed8578993e9b6f",
+    "config_sha256": "d1d0938680051e569b9ee5948b5ca94324d5c0f9d3427439758bb4abf5d19f7e",
+    "algorithm_config_sha256": "73259dffb0376eed43de61f0b21c11bcd1b522e307267011e8086d0ddf44515a",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "1ae75b5d821a29a640a0641d260a132f99e18dc14dc8be0f9f210716feeb38b8",
-    "input_manifest_sha256": "23ee35a45946d2b188d7b329c7e5954c97d7e9077eeba3f142cf09b84c745cab",
-    "algorithm_contract_sha256": "6007f2d0e1c595c7ce7127a3761b45c84dcc2a6c46c35d5216ce6a8a6b78ac37",
+    "source_sha256": "97b3c2775d17150007a06384c906199e832b160a76274715a83882b8be8e0b50",
+    "input_manifest_sha256": "173e7553c036185f1cc55d876b8a49ebf35855b34f0871702242cb2fd5ec0efc",
+    "algorithm_contract_sha256": "18b7c1b50682fdd851efc92169956fbf72e3155d83b8aed615c06569bb0dd5be",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "3be3b6084bad51ab5ea034a038bf585d91c893b2",
-    "test_source_sha256": "7fc6883ff7b3f385a70a8c96acc364814e475cc27a51f36872254695bc1bd3e9",
+    "source_git_head": "7f819400c43aafa8fef844273660253b820951fc",
+    "test_source_sha256": "2aa001406c841cdd8a5aed350105bc97a41e6aa9d29d9a27ba4e9e1557baaf3c",
     "stage_plan_sha256": "fc83cb4019620eef826441fabc495183d18462a7283aa28cf3050604e19b1c55",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -25,12 +25,12 @@
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "66b5ba155bbbded6cf5c12466c0e1a50e50573f9b2345fcc9025fea991a985d1"
+      "sha256": "d1d0938680051e569b9ee5948b5ca94324d5c0f9d3427439758bb4abf5d19f7e"
     },
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "b1a3a47ed5e4bbcb9ffd5f2f598189241b5cfb6458724edefeed8578993e9b6f"
+      "sha256": "73259dffb0376eed43de61f0b21c11bcd1b522e307267011e8086d0ddf44515a"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "1ae75b5d821a29a640a0641d260a132f99e18dc14dc8be0f9f210716feeb38b8"
+      "sha256": "97b3c2775d17150007a06384c906199e832b160a76274715a83882b8be8e0b50"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -577,6 +577,7 @@
           },
           "applies_from_episode_time_steps": 1000
         },
+        "ram_growth_gib_per_episode": 0.183,
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
           "52 QMIX critic and actor updates per 8760-step episode (SPEC-015 D-M3-18) instead of the author's 1 per SMAC episode: the author's replay ratio of 32 (32 stored episodes per new one) on 32-window batches; the update budget per environment step differs from the other backends (declared confound).",
@@ -689,6 +690,7 @@
           "min_vram_gib": 4,
           "applies_from_episode_time_steps": 1000
         },
+        "ram_growth_gib_per_episode": 0.083,
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
           "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's.",
@@ -1715,5 +1717,5 @@
   },
   "launch_authorized": {},
   "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
-  "prepared_at": "2026-11-30T10:45:30.049615+00:00"
+  "prepared_at": "2026-12-01T12:07:26.131507+00:00"
 }

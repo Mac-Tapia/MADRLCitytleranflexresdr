@@ -26,7 +26,10 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
   estado del observador y del supervisor, y las transiciones nuevas de la memoria de experiencias,
   todo con sha256; Drive conserva el intento en curso en `inprogress/` y 2.1 lo restaura (SPEC-015
   D-M3-14). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
-  lanza otro desde cero.
+  lanza otro desde cero. Un intento matado desde fuera (SIGKILL o falta de memoria en el registro del
+  kernel) no es un fallo: no recibe `completion.json`, queda en `interruptions.jsonl` y continúa desde
+  su último episodio, y Drive solo libera su punto de control en `inprogress/` con una completion
+  verificada (D-M3-21). El trace por paso queda en `data/trace.csv`, nunca acumulado en memoria (D-M3-20).
 - Ninguna entrada puede venir de `outputs/` históricos, del dataset horario
   anterior de CityLearn, de `.cache/` ni de punteros `latest_*`.
 - Importes en USD. Facturas en PEN convertidas con la tasa oficial anual del

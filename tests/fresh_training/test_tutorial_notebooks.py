@@ -514,6 +514,25 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert ' sin actividad ' in frozen
     live.unlink()
     namespace['_STEP_SEEN'].clear()
+    # hpo_screen of factura_v18: folders are config_NN in order of arrival, the plan names candidates cN and
+    # attempt.json keeps another id. Rows of one seed are told apart by config_NN, and the bar uses the episodes
+    # every candidate of the algorithm shares (the row showed 'ep 4 hechos' without a bar or remaining time).
+    (tmp_path / 'stages' / 'hpo_screen.json').write_text(json.dumps({'stage': 'hpo_screen', 'treatments': [
+        {'treatment_id': f'hpo_screen/masac/e1/c{i}/seed_902', 'algorithm': 'MASAC', 'episodes': 7,
+         'episode_time_steps': 8760} for i in (1, 2)]}), encoding='utf-8')
+    for config in ('config_01', 'config_02'):
+        screen = tmp_path / 'hpo_screen' / 'masac' / 'e1' / config / 'seed_902' / 'try_01'
+        (screen / 'outputs').mkdir(parents=True)
+        (screen / 'attempt.json').write_text(json.dumps({'treatment_id': 'masac-e1-s902-5d0e0bb5bad0'}),
+                                             encoding='utf-8')
+        (screen / 'outputs' / 'live_progress.json').write_text(json.dumps(
+            {'global_step': 39540, 'episode_step': 4500, 'episode_time_steps': 8760, 'completed_episode_count': 4,
+             'fps': 5.0}), encoding='utf-8')
+    screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
+    assert [r.split()[1] for r in screen_rows] == ['config_01/seed_902/try_01', 'config_02/seed_902/try_01']
+    assert '64.5 % · episodio 5/7, paso 4500/8760, gs 39540, 5 pasos/s' in screen_rows[0]
+    assert 'fin del episodio en ~14 min, fin del intento en ~73 min' in screen_rows[0]
+    namespace['_STEP_SEEN'].clear()
     # The first report is printed at once, not after the interval.
     import time
     stop = namespace['start_progress_monitor'](tmp_path, 'pilot', 3600)

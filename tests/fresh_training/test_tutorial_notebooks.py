@@ -543,6 +543,9 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         out += capsys.readouterr().out
     stop.set()
     assert '[avance' in out and '1 terminados, 1 entrenando, 1 sin actividad' in out
+    # The 2026-12-01 runtime stopped with no Python error and only the GPU on record: host RAM and local disk are
+    # printed too (unreadable off Colab, never an exception).
+    assert re.search(r'· GPU [^·]+· RAM (sin lectura|[\d.]+/[\d.]+ GiB), disco (sin lectura|libre \d+ GiB)', out)
 
 
 def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):

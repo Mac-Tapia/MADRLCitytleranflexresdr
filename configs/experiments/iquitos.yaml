@@ -3,6 +3,15 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v19 (propietario, 2026-12-01): el cribado de factura_v18 se cortó por falta de RAM, no por la sesión. El
+# kernel mató tres intentos (MASAC 23 y 26 GiB, HAPPO 33 GiB) en los episodios 4-6 de 7: el adaptador de CityLearn v3
+# guardaba en memoria cada fila del trace (una por agente y paso, hasta 579 columnas; ~6 GiB más por episodio) y la
+# reanudación lo recargaba entero; además el piloto medía solo el proceso, no el hijo del entorno de HAPPO. Ahora el
+# trace queda en disco y se libera cada 10000 filas (SPEC-015 D-M3-20), el pico se mide en todo el árbol de procesos,
+# un intento matado desde fuera es un corte que continúa desde su checkpoint y nunca un resultado, la copia a Drive
+# solo libera un checkpoint con una completion verificada, el pool deja una reserva para el sistema y, tras el
+# piloto, cada algoritmo reserva su pico medido en esta campaña x 1,10 (D-M3-21). Los algoritmos, la rejilla, las
+# semillas y las etapas no cambian respecto de factura_v18.
 # factura_v18 (propietario, 2026-11-30): el cribado entrena 7 episodios y HPO, confirmación y sensibilidad 20, el
 # presupuesto máximo R de la HPO por successive halving con eta 3 (techo(20/3) = 7; SPEC-015 D-M3-17; Li et al. 2018,
 # Hyperband): la configuración se confirma con el presupuesto con el que fue elegida, y R deja margen para que las
@@ -41,8 +50,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261130_factura_v18
-storage_alias: iquitos_factura_v18
+campaign_id: fresh_iquitos_20261201_factura_v19
+storage_alias: iquitos_factura_v19
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
@@ -107,5 +116,10 @@ stages:
 supervision:
   max_constraint_dominance_ratio: 1.0
 # Long stages run only on Colab resources the owner authorizes (no AWS).
+# SPEC-015 D-M3-21 (factura_v19): the stage pool packs attempts into the measured available RAM minus this
+# reserve, kept for the Colab VM itself: the kernel and Jupyter (2.0-3.5 GiB used on the H100 VM with no
+# training, 2026-12-01), the stage CLI, the monitor and the Drive copy of ~1 GiB checkpoints. factura_v18
+# reserved nothing and the VM was at 174.7 of 176.9 GiB when the kernel started killing attempts.
 resource_authorization:
   authorized_stages: []
+  system_ram_reserve_gib: 12

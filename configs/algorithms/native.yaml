@@ -96,6 +96,10 @@ algorithms:
                      vram_allocated_gib_by_rnn_hidden_dim: {128: 6.42, 256: 10.60}}
     runtime_requirements: {min_ram_gib: 19, min_vram_gib_by_rnn_hidden_dim: {128: 8, 256: 12},
                            applies_from_episode_time_steps: 1000}
+    # SPEC-015 D-M3-21 (factura_v19): RAM the compact replay adds per 8760-step episode, 3.65 GiB / 20 episodes
+    # (above), rounded up. After the pilot a stage reserves ceil(1.10 x (pilot peak + this x the episodes the
+    # stage adds)) when it exceeds min_ram_gib (uc3m/application/training/cli.py pilot_ram_floors).
+    ram_growth_gib_per_episode: 0.183
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "52 QMIX critic and actor updates per 8760-step episode (SPEC-015 D-M3-18) instead of the author's 1 per SMAC episode: the author's replay ratio of 32 (32 stored episodes per new one) on 32-window batches; the update budget per environment step differs from the other backends (declared confound)."
@@ -161,6 +165,9 @@ algorithms:
     measured_peaks: {source: 'factura_v17 Colab H100 2026-11-30, docs/audits/mediciones_factura_v17.json', path: pilot/maac/e1/seed_901/try_01, episodes: 3,
                      ram_gib: 8.59, vram_reserved_gib: 3.076}
     runtime_requirements: {min_ram_gib: 11, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
+    # SPEC-015 D-M3-21 (factura_v19): RAM the replay adds per 8760-step episode, 1.74 GiB / 21 episodes of
+    # transitions (183960, above), rounded up; used with the pilot's measured peak as for MASAC.
+    ram_growth_gib_per_episode: 0.083
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): the 4 MADRL act on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MASAC and MAAC choose one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole 17-building district and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's."

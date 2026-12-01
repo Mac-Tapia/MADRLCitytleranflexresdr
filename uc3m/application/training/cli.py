@@ -30,6 +30,33 @@ def _artifact_root(project_root: Path, config) -> Path:
     return project_root/'outputs/campaigns'/config['storage_alias']
 
 
+PROCESS_TREE_PIDS = 'process_tree_pids.json'   # written by native_entrypoint.TreeMemoryPeak
+SIGKILL_EXIT = -9
+
+
+def killed_from_outside(code: int, attempt_root: Path, *, dmesg=None) -> None:
+    """Raise ChildKilled when the attempt was killed from outside instead of ending on its own (D-M3-21).
+
+    Two signs, either suffices: the child itself ended by SIGKILL (the OOM killer's and an operator's
+    ``kill -9``), or the kernel log reports an OOM kill of a PID of the attempt's process tree (HAPPO's
+    environment child dies and its trainer then exits with an error). Any other end, including another
+    signal, is the attempt's own result and is recorded as usual.
+    """
+    from uc3m.adapters.process_tree import kernel_oom_kills
+    from uc3m.application.training.interruption import ChildKilled
+    if code == 0:
+        return
+    evidence = ['child ended by SIGKILL'] if code == SIGKILL_EXIT else []
+    pids_path = Path(attempt_root)/PROCESS_TREE_PIDS
+    try:
+        pids = json.loads(pids_path.read_text(encoding='utf-8')) if pids_path.is_file() else []
+    except (OSError, ValueError):
+        pids = []
+    evidence += kernel_oom_kills(pids, dmesg=dmesg)
+    if evidence:
+        raise ChildKilled(code, evidence)
+
+
 def native_learner(project_root: Path, campaign_id: str, dataset_root: Path, *, artifacts: Path = None,
                    retaining_stages=()):
     """Adapter wiring: one child process of the native entrypoint per attempt.
@@ -69,8 +96,10 @@ def native_learner(project_root: Path, campaign_id: str, dataset_root: Path, *, 
         # The attempt is a cancellable process tree (SPEC-003 FR-003.5): it ends with this CLI,
         # and a cancelled attempt raises instead of being recorded as an ordinary exit.
         from uc3m.adapters.process_tree import run_child
-        with (Path(attempt_root)/'child.log').open('w', encoding='utf-8') as log:
-            run_child(command, cwd=project_root, env=env, stdout=log, stderr=subprocess.STDOUT)
+        # A resumed attempt appends to its log: the lines of the session that was cut stay readable.
+        with (Path(attempt_root)/'child.log').open('a', encoding='utf-8') as log:
+            code = run_child(command, cwd=project_root, env=env, stdout=log, stderr=subprocess.STDOUT)
+        killed_from_outside(code, attempt_root)
         evidence = Path(attempt_root)/'learning_evidence.json'
         return json.loads(evidence.read_text(encoding='utf-8')) if evidence.is_file() else None
     return learn
@@ -102,7 +131,7 @@ def main(argv=None):
                               'action': 'prepare a new campaign identity; the prepared one is not reused'}))
             return 2
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-    measured = _measured_resources()
+    measured = with_system_reserve(_measured_resources(), config)
     if args.stage == 'prepare' or not args.execute:
         # Nothing is frozen here: the plan shows what a launch on this hardware would use.
         plan = {stage: _stage_budget(manifest, artifacts, config, measured, stage, freeze=False)
@@ -157,6 +186,20 @@ def main(argv=None):
                                                        'budget_sha256')},
                       'phase_plan': budget['phases'], 'adjustments': budget['adjustments']}))
     return 0 if result['status'] == 'training_complete' else 1
+
+
+def with_system_reserve(measured, config):
+    """RAM the stage may reserve: the measured available RAM minus the campaign's system reserve (D-M3-21).
+
+    factura_v18 packed attempts up to the RAM measured as available, leaving the Colab VM (kernel, Jupyter,
+    the Drive copy) nothing beyond it; the reserve is declared in configs/experiments/iquitos.yaml.
+    """
+    reserve = float((config.get('resource_authorization') or {}).get('system_ram_reserve_gib') or 0)
+    ram = measured.get('ram_gib')
+    if ram is None or reserve <= 0:
+        return measured
+    return dict(measured, ram_gib=max(0.0, float(ram) - reserve), ram_available_gib=float(ram),
+                system_ram_reserve_gib=reserve)
 
 
 def _measured_resources():
@@ -239,6 +282,12 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
         episodes[row['algorithm']] = max(episodes.get(row['algorithm'], 0), int(row['episodes']))
     requirements = {name: requirement_for_run(row.get('runtime_requirements'), episodes.get(name))
                     for name, row in algorithms.items()}
+    # SPEC-015 D-M3-21: after the pilot, each algorithm reserves at least its pilot's measured peak (whole
+    # process tree) grown to this stage's episodes, x 1.10; the declared figure stays as the floor.
+    ram_floors = pilot_ram_floors(artifacts, algorithms, episodes) if stage != 'pilot' else {}
+    for name, floor in ram_floors.items():
+        if name in requirements and float(requirements[name].get('min_ram_gib') or 0) < floor['ram_gib']:
+            requirements[name] = dict(requirements[name], min_ram_gib=floor['ram_gib'])
     frozen_path = artifacts/'stages'/f'{stage}_budget.json'
     frozen = json.loads(frozen_path.read_text(encoding='utf-8')).get('buffers', {}) if frozen_path.is_file() else {}
     effective_rules = {name: (dict(rule, native=frozen[name]['effective'], min_value=frozen[name]['effective'])
@@ -290,7 +339,46 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
     adjustments = [{'algorithm': name, 'key': b['key'], 'native': b['native'], 'effective': b['effective']}
                    for name, b in sorted(buffers.items()) if b.get('reduced')]
     return {'phases': phases, 'buffers': buffers, 'adjustments': adjustments, 'execution': execution,
-            'pool': pool}
+            'pool': pool, 'ram_floors': ram_floors}
+
+
+PILOT_RAM_MARGIN = 1.10   # SPEC-015 D-M3-16: a reservation is the measured peak x 1.10, rounded up
+
+
+def pilot_ram_floors(artifacts: Path, algorithms, stage_episodes) -> dict:
+    """RAM (GiB) each algorithm must reserve after the pilot, from the campaign's own verified pilot (D-M3-21).
+
+    ceil(1.10 x (peak + growth x (stage episodes - pilot episodes))): ``peak`` is the attempt's ram_peak_gib
+    (its whole process tree since D-M3-20) and ``growth`` the declared ``ram_growth_gib_per_episode`` of an
+    algorithm whose replay grows with the episodes (MASAC, MAAC). factura_v18 reserved figures measured on the
+    process alone; HAPPO's environment child was not in them.
+    """
+    import math
+    pilot = Path(artifacts)/'pilot'
+    floors = {}
+    if not pilot.is_dir():
+        return floors
+    for completion in sorted(pilot.glob('*/*/seed_*/try_*/completion.json')):
+        attempt = completion.parent
+        try:
+            decision = json.loads(completion.read_text(encoding='utf-8'))
+            evidence = json.loads((attempt/'learning_evidence.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        algorithm = attempt.relative_to(pilot).parts[0].upper()
+        peak = evidence.get('ram_peak_gib')
+        if decision.get('training_complete') is not True or peak is None or algorithm not in algorithms:
+            continue
+        growth = float(algorithms[algorithm].get('ram_growth_gib_per_episode') or 0)
+        target = stage_episodes.get(algorithm)
+        done = int(evidence.get('completed_episodes') or 0)
+        extra = growth*max(0, int(target) - done) if target else 0.0
+        need = math.ceil(PILOT_RAM_MARGIN*(float(peak) + extra))
+        if need > floors.get(algorithm, {}).get('ram_gib', 0):
+            floors[algorithm] = {'ram_gib': need, 'pilot_peak_gib': float(peak), 'pilot_episodes': done,
+                                 'growth_gib_per_episode': growth, 'stage_episodes': target,
+                                 'source': attempt.relative_to(Path(artifacts)).as_posix()}
+    return floors
 
 
 if __name__ == '__main__':

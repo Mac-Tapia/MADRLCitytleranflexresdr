@@ -12,6 +12,7 @@ import json
 import stat
 import subprocess
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -184,6 +185,47 @@ def _stop(child: subprocess.Popen) -> None:
             child.wait()
 
 
+TRAINING_CHILD_MARKER = 'uc3m.adapters.algorithms.native_entrypoint'
+
+
+def training_children(proc_root: Path = Path('/proc')) -> List[int]:
+    """PIDs of the attempt processes (native_entrypoint) alive on this machine; [] where /proc is absent."""
+    proc_root = Path(proc_root)
+    if not proc_root.is_dir():
+        return []
+    pids = []
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            command = (entry/'cmdline').read_bytes().replace(b'\0', b' ').decode('utf-8', 'replace')
+        except OSError:
+            continue
+        if TRAINING_CHILD_MARKER in command:
+            pids.append(int(entry.name))
+    return sorted(pids)
+
+
+def stop_stage_child(child: subprocess.Popen, *, timeout_seconds: float = 120, poll_seconds: float = 2,
+                     alive=training_children, sleep=time.sleep) -> List[int]:
+    """End a running stage CLI without letting it write a decision for the attempts it leaves (D-M3-21).
+
+    The CLI is killed at once (SIGKILL): it can no longer write a completion.json, so every running attempt
+    stays interrupted at its last episode checkpoint, as when a Colab session ends (D-M3-14). Each attempt
+    process watches its parent and ends its own tree when the parent is gone (process_tree.exit_with_parent);
+    this waits for them so the last Drive copy sees their final checkpoint. Returns the PIDs still alive.
+    """
+    if child.poll() is None:
+        child.kill()
+        child.wait()
+    deadline = time.monotonic() + max(0.0, timeout_seconds)
+    remaining = alive()
+    while remaining and time.monotonic() < deadline:
+        sleep(poll_seconds)
+        remaining = alive()
+    return remaining
+
+
 def run_cli(argv: Sequence[str], *, cwd: Path, on_line=print, allowed=(0,)) -> CliResult:
     """Run a CLI streaming every line; the last JSON line is the report. Refusals raise CliRefused."""
     child = subprocess.Popen(list(argv), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
@@ -276,7 +318,11 @@ def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, 
     try:
         returncode = _stream(child, on_line, lines)
     finally:
-        _stop(child)
+        # SPEC-015 D-M3-21: a stopped cell kills the stage CLI and waits for its attempts to end, so they stay
+        # resumable and the last copy below takes their final checkpoint (on 2026-12-01 a SIGTERM left it alive).
+        left = stop_stage_child(child)
+        if left:
+            on_line(f'[parada] siguen vivos {len(left)} procesos de entrenamiento: {left}')
         stop.set()
         syncer.join()
         if watcher is not None:

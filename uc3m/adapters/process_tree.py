@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import signal
 import subprocess
 import threading
@@ -48,6 +49,35 @@ _cancelled = threading.Event()
 
 class ChildCancelled(RuntimeError):
     """The launcher was cancelled: the child was ended or never started."""
+
+
+# SPEC-015 D-M3-21: the launcher matches the PIDs of an attempt's tree against the kernel log.
+# Both the global and the cgroup OOM killer write 'out of memory: Killed process <pid> (<name>)'.
+_OOM_KILL = re.compile(r'[Oo]ut of memory: Killed process (\d+)')
+
+
+def kernel_oom_kills(pids, *, dmesg=None) -> list:
+    """Kernel log lines that report an OOM kill of one of ``pids``; [] when the log cannot be read.
+
+    ``dmesg`` returns the kernel log text (tests pass a stub); by default ``dmesg`` is run, which Colab allows.
+    """
+    wanted = {int(p) for p in pids or ()}
+    if not wanted:
+        return []
+    if dmesg is None:
+        def dmesg():
+            done = subprocess.run(['dmesg'], capture_output=True, text=True, timeout=15, check=False)
+            return done.stdout if done.returncode == 0 else ''
+    try:
+        text = dmesg() or ''
+    except (OSError, subprocess.SubprocessError):
+        return []
+    lines = []
+    for line in text.splitlines():
+        match = _OOM_KILL.search(line)
+        if match and int(match.group(1)) in wanted:
+            lines.append(line.strip())
+    return lines
 
 
 def _group_options() -> Dict[str, Any]:

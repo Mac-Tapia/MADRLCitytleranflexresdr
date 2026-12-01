@@ -44,7 +44,9 @@ SUPERVISION_KEYS = {'max_constraint_dominance_ratio'}
 ALGORITHM_KEYS = {'mapping', 'fixed_flags', 'fixed', 'native_clamps', 'declared_limitations', 'optimizer_owners',
                   # measured_peaks: the factura_v17 measurements each reservation is bound to (SPEC-015 D-M3-16)
                   'hyperparameter_grid_override', 'uncounted_warmup_episodes', 'measured_peaks',
-                  'runtime_requirements', 'phase_buffer'}
+                  'runtime_requirements', 'phase_buffer',
+                  # SPEC-015 D-M3-21: RAM a replay adds per episode, to grow the pilot's measured peak
+                  'ram_growth_gib_per_episode'}
 OWNER_KEYS = {'per_agent', 'shared'}
 CLAMP_KEYS = {'max', 'when_episode_time_steps_at_least'}
 HYPERPARAMETERS = ('learning_rate', 'hidden_dimension', 'gamma')
@@ -917,6 +919,40 @@ def resumable_attempt(attempts: Sequence[Mapping[str, object]], artifacts: Path)
     return None
 
 
+# SPEC-015 D-M3-21: an attempt killed from outside (the kernel's OOM killer, a kill -9) is an interruption,
+# not a result. It continues from its last episode checkpoint in its own folder, after a pause, up to
+# KILL_RESUMES times in one launch; it never receives a completion.json for that end, so the Drive sync
+# keeps its checkpoint and a relaunch continues it again (D-M3-14).
+KILL_RESUMES = 3
+KILL_BACKOFF_SECONDS = 60.0
+INTERRUPTIONS = 'interruptions.jsonl'
+
+
+def learn_through_kills(learner, row, attempt_root: Path, *, resumes: int = None,
+                        backoff_seconds: float = None, sleep=None):
+    """Run ``learner`` on the attempt; continue it from its checkpoint when it is killed from outside."""
+    import time
+    from uc3m.application.training.interruption import ChildKilled
+    resumes = KILL_RESUMES if resumes is None else int(resumes)
+    backoff_seconds = KILL_BACKOFF_SECONDS if backoff_seconds is None else float(backoff_seconds)
+    sleep = time.sleep if sleep is None else sleep
+    kills = 0
+    while True:
+        try:
+            return learner(row, attempt_root)
+        except ChildKilled as killed:
+            kills += 1
+            checkpoint = any(Path(attempt_root).glob('native/**/resume/manifest.json'))
+            entry = {'at': datetime.now(timezone.utc).isoformat(), 'exit_code': killed.code,
+                     'evidence': killed.evidence, 'kill': kills, 'checkpoint': checkpoint,
+                     'action': 'resume_from_checkpoint' if checkpoint and kills <= resumes else 'left_interrupted'}
+            with (Path(attempt_root)/INTERRUPTIONS).open('a', encoding='utf-8') as stream:
+                stream.write(json.dumps(entry) + '\n')
+            if entry['action'] != 'resume_from_checkpoint':
+                raise
+            sleep(backoff_seconds)
+
+
 # The registry (treatments.json) and attempt numbering are guarded by a non-blocking file
 # lock meant for separate processes; threads of one stage serialize on this lock instead.
 _ATTEMPT_LOCK = threading.Lock()
@@ -1035,7 +1071,7 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                 if row.get('phase_buffer') is not None:
                     from uc3m.application.training.budget_evidence import persist_buffer_proof
                     persist_buffer_proof(attempt_root, row, manifest, budget_path)
-            returned = learner(row, attempt_root)
+            returned = learn_through_kills(learner, row, attempt_root)
             # Only the evidence the child process persisted inside the attempt counts; a value
             # returned in memory proves nothing and is never written here.
             persisted = _persisted_evidence(attempt_root, returned)

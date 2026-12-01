@@ -444,7 +444,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
                                                          encoding='utf-8')
         (attempt / 'child.log').write_text(log, encoding='utf-8')
         if done:
-            (attempt / 'completion.json').write_text('{}', encoding='utf-8')
+            (attempt / 'completion.json').write_text('{"training_complete": true, "reasons": []}', encoding='utf-8')
     other = tmp_path / 'hpo' / 'maac' / 'try_01'
     other.mkdir(parents=True)
     (other / 'attempt.json').write_text('{}', encoding='utf-8')
@@ -542,10 +542,20 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         time.sleep(0.05)
         out += capsys.readouterr().out
     stop.set()
-    assert '[avance' in out and '1 terminados, 1 entrenando, 1 sin actividad' in out
+    assert '[avance' in out and '1 terminados, 0 fallidos, 1 entrenando, 1 sin actividad' in out
     # The 2026-12-01 runtime stopped with no Python error and only the GPU on record: host RAM and local disk are
     # printed too (unreadable off Colab, never an exception).
     assert re.search(r'· GPU [^·]+· RAM (sin lectura|[\d.]+/[\d.]+ GiB), disco (sin lectura|libre \d+ GiB)', out)
+    assert '0 fallidos' in out
+    # D-M3-21: completion.json also closes a failed attempt (on 2026-12-01 three OOM-killed attempts showed as
+    # 'terminado'); only a training_complete decision is 'terminado', any other is 'falló' with its reasons.
+    failed = tmp_path / 'hpo_screen' / 'masac' / 'e1' / 'config_02' / 'seed_902' / 'try_01'
+    (failed / 'completion.json').write_text('{"training_complete": false, "reasons": ["evidence_not_persisted"]}',
+                                            encoding='utf-8')
+    namespace['_STEP_SEEN'].clear()
+    screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
+    assert ' falló ' in screen_rows[1] and "motivo ['evidence_not_persisted']" in screen_rows[1]
+    assert ' terminado ' not in screen_rows[1]
 
 
 def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):

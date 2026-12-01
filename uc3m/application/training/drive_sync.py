@@ -182,6 +182,15 @@ def inprogress_attempts(artifacts: Path) -> List[Path]:
                   and _resume_manifests(p.parent))
 
 
+def _completed_successfully(attempt: Path) -> bool:
+    """The attempt holds a completion.json whose decision is training_complete (D-M3-21)."""
+    path = Path(attempt)/'completion.json'
+    try:
+        return path.is_file() and _read(path).get('training_complete') is True
+    except (OSError, ValueError):
+        return False
+
+
 def _ignore_staging(path, names):
     return [name for name in names if name.endswith('.tmp') or '.partial_' in name or '.restoring_' in name]
 
@@ -375,7 +384,10 @@ def _sync_inprogress(artifacts, drive, manifest, report):
             shutil.rmtree(previous, ignore_errors=True)
         report['inprogress_copied'].append(relative)
     for relative in sorted(set(recorded) - running):
-        if contained_path(artifacts, relative).joinpath('completion.json').is_file():
+        # SPEC-015 D-M3-21: only a verified completion releases the Drive checkpoint. A failed decision keeps
+        # it, so an attempt that ended badly can still be inspected and, if its end was an interruption,
+        # continued; on 2026-12-01 a release erased the episode-4 checkpoints of three OOM-killed attempts.
+        if _completed_successfully(contained_path(artifacts, relative)):
             target = contained_path(drive, f'{INPROGRESS}/{relative}')
             if target.exists():
                 shutil.rmtree(target)

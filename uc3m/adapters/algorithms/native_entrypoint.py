@@ -30,6 +30,7 @@ import os
 import runpy
 import shutil
 import sys
+import threading
 import traceback
 from pathlib import Path
 from typing import Any, Dict, List
@@ -381,6 +382,113 @@ def ram_peak_gib():
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/float(1024**2)
 
 
+def tree_rss_gib(root_pid: int, proc_root: Path = Path('/proc')):
+    """Resident memory (GiB) of ``root_pid`` and its descendants; see ``process_tree_rss``."""
+    return process_tree_rss(root_pid, proc_root)[0]
+
+
+def process_tree_rss(root_pid: int, proc_root: Path = Path('/proc')):
+    """Resident memory of a process and every descendant (GiB), from /proc; None where /proc is absent.
+
+    SPEC-015 D-M3-20: HAPPO steps its environment in child processes (SubprocVecEnv); RUSAGE_SELF never saw
+    them, so the factura_v17 pilot measured HAPPO at 8.5 GiB while its environment child reached 33 GiB on
+    2026-12-01. Pages a forked child shares with its parent count in both, so the sum errs on the safe side.
+    """
+    proc_root = Path(proc_root)
+    if not proc_root.is_dir():
+        return None, set()
+    children = {}
+    for entry in proc_root.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            stat = (entry/'stat').read_text(encoding='utf-8', errors='replace')
+            parent = int(stat.rsplit(')', 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            continue
+        children.setdefault(parent, []).append(int(entry.name))
+    total_kib, pending, seen = 0, [int(root_pid)], set()
+    while pending:
+        pid = pending.pop()
+        if pid in seen:
+            continue
+        seen.add(pid)
+        try:
+            for line in (proc_root/str(pid)/'status').read_text(encoding='utf-8', errors='replace').splitlines():
+                if line.startswith('VmRSS:'):
+                    total_kib += int(line.split()[1])
+                    break
+        except (OSError, ValueError, IndexError):
+            pass
+        pending.extend(children.get(pid, ()))
+    return total_kib/float(1024**2), seen
+
+
+PROCESS_TREE_PIDS = 'process_tree_pids.json'
+
+
+class TreeMemoryPeak:
+    """Samples the resident memory of this attempt's whole process tree on a daemon thread (D-M3-20).
+
+    ``peak_gib`` is the largest sum seen (None off Linux); the pilot's reservations are sized from it.
+    ``pids_path`` keeps every PID of the tree seen so far, so the launcher can match a kernel OOM kill of
+    any of them (D-M3-21) after the attempt ended.
+    """
+
+    def __init__(self, interval_seconds: float = 5.0, proc_root: Path = Path('/proc'), pids_path: Path = None):
+        self.interval_seconds = float(interval_seconds)
+        self.proc_root = Path(proc_root)
+        self.pids_path = None if pids_path is None else Path(pids_path)
+        self.peak_gib = None
+        self.pids = set()
+        self._stop = threading.Event()
+        self._thread = None
+
+    def sample(self) -> None:
+        value, pids = process_tree_rss(os.getpid(), self.proc_root)
+        if value is not None and (self.peak_gib is None or value > self.peak_gib):
+            self.peak_gib = value
+        if pids - self.pids:
+            self.pids |= pids
+            if self.pids_path is not None:
+                temporary = self.pids_path.with_name(self.pids_path.name + '.tmp')
+                try:
+                    temporary.write_bytes(json.dumps(sorted(self.pids)).encode('utf-8'))
+                    temporary.replace(self.pids_path)
+                except OSError:
+                    pass
+
+    def _run(self) -> None:
+        while not self._stop.wait(self.interval_seconds):
+            self.sample()
+
+    def __enter__(self):
+        if self.proc_root.is_dir():
+            self.sample()
+            self._thread = threading.Thread(target=self._run, name='tree-memory-peak', daemon=True)
+            self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2*self.interval_seconds)
+        if self.proc_root.is_dir():
+            self.sample()
+        return False
+
+
+def children_ram_peak_gib():
+    """Largest peak of a finished, waited-for child (GiB, Linux ru_maxrss of RUSAGE_CHILDREN); else None."""
+    try:
+        import resource
+    except ImportError:
+        return None
+    if not sys.platform.startswith('linux'):
+        return None
+    return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss/float(1024**2)
+
+
 def pooled(environ) -> bool:
     """True when the stage pool runs several attempts on this machine (CUDA fraction below 1)."""
     value = environ.get('UC3M_CUDA_MEMORY_FRACTION')
@@ -494,9 +602,10 @@ def main(argv=None) -> int:
         segments.write(json.dumps({'started_at': datetime.now(timezone.utc).isoformat(),
                                    'resumed_from_episode': (resume_info or {}).get('resumed_from_episode')}) + '\n')
     saved_argv = sys.argv
+    memory = TreeMemoryPeak(pids_path=attempt_root/PROCESS_TREE_PIDS)
     try:
         tariff = recorded_tariff(os.environ.get('UC3M_SCENARIO_CATALOG'), _option(native, '--scenario', 'E1'))
-        with attempt_isolation(common, attempt_root), limits, supervisor.installed(), tariff:
+        with attempt_isolation(common, attempt_root), limits, supervisor.installed(), tariff, memory:
             sys.argv = [str(script)] + native + thread_arguments(native, os.environ)
             try:
                 limit_gpu_memory(os.environ)
@@ -510,7 +619,14 @@ def main(argv=None) -> int:
     finally:
         sys.argv = saved_argv
     record['cuda_peak'] = cuda_peak()
-    record['ram_peak_gib'] = ram_peak_gib()
+    # SPEC-015 D-M3-20: the attempt's peak is that of its whole process tree (HAPPO's environment
+    # children included); the process's own and its finished children's peaks are kept beside it.
+    record['ram_peak_self_gib'] = ram_peak_gib()
+    record['ram_peak_children_gib'] = children_ram_peak_gib()
+    record['ram_tree_peak_gib'] = memory.peak_gib
+    measured_peaks = [v for v in (record['ram_peak_self_gib'], record['ram_peak_children_gib'],
+                                  record['ram_tree_peak_gib']) if v is not None]
+    record['ram_peak_gib'] = max(measured_peaks) if measured_peaks else None
 
     if record['exit_code'] != 0:
         # A failed Torch DLL initialization cannot safely be imported again to

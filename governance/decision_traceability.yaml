@@ -64,6 +64,14 @@ decisions:
     code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
            uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py,
            configs/experiments/iquitos.yaml]
+  D-M3-20:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, CityLearn/scripts/matd3_exact_resume.py,
+           uc3m/adapters/algorithms/native_entrypoint.py]
+  D-M3-21:
+    code: [uc3m/adapters/process_tree.py, uc3m/application/training/interruption.py,
+           uc3m/application/training/cli.py,
+           uc3m/application/training/fresh_campaign.py, uc3m/application/training/drive_sync.py,
+           configs/experiments/iquitos.yaml, configs/algorithms/native.yaml]
   P-M3-1:
     no_code:
       kind: superseded

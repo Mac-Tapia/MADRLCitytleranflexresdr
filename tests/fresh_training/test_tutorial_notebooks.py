@@ -488,6 +488,23 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     bar = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
     assert '[##########..........]  50.0 % · episodio 2/3, paso 4380/8760, gs 13140, 73 pasos/s' in bar
     assert 'fin del episodio en ~1 min, fin del intento en ~3 min' in bar
+
+    # Pilot log of 2026-11-30: when an episode closes, completed_episode_count already counts it while
+    # episode_step stays at episode_time_steps. The bar must not count that episode twice (it jumped to
+    # 66.7 % and back to 35 %), and steps logged after the last training episode are a closing phase.
+    def boundary(step, episode_step, completed):
+        live.write_text(json.dumps({'global_step': step, 'episode_step': episode_step, 'episode_time_steps': 8760,
+                                    'completed_episode_count': completed, 'fps': 73.0}), encoding='utf-8')
+        namespace['_STEP_SEEN'].clear()
+        return namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    closed = boundary(8759, 8760, 1)
+    assert '[#######.............]  33.3 % · episodio 1/3 cerrado, gs 8759' in closed
+    assert 'fin del episodio' not in closed and 'fin del intento en ~4 min' in closed
+    second = boundary(17519, 8760, 2)
+    assert ' 66.7 % · episodio 2/3 cerrado' in second and '100.0 %' not in second
+    after = boundary(26780, 500, 3)
+    assert '[####################] 100.0 % · 3/3 episodios completos, cierre en curso (paso 500/8760, gs 26780)' in after
+    assert 'fin del episodio' not in after and 'fin del intento' not in after
     beat(13200)
     moving = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
     assert ' entrenando ' in moving and 'gs 13200' in moving and moving.endswith('action_space:')

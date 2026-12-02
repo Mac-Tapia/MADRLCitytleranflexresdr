@@ -542,7 +542,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         time.sleep(0.05)
         out += capsys.readouterr().out
     stop.set()
-    assert '[avance' in out and '1 terminados, 0 fallidos, 1 entrenando, 1 sin actividad' in out
+    assert '[avance' in out and '1 terminados, 0 fallidos, 1 entrenando, 0 en cola, 1 sin actividad' in out
     # The 2026-12-01 runtime stopped with no Python error and only the GPU on record: host RAM and local disk are
     # printed too (unreadable off Colab, never an exception).
     assert re.search(r'· GPU [^·]+· RAM (sin lectura|[\d.]+/[\d.]+ GiB), disco (sin lectura|libre \d+ GiB)', out)
@@ -556,6 +556,32 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
     assert ' falló ' in screen_rows[1] and "motivo ['evidence_not_persisted']" in screen_rows[1]
     assert ' terminado ' not in screen_rows[1]
+    # factura_v19 relaunch of 2026-12-02: attempts restored from Drive showed as 'sin actividad' (74 min) before
+    # the CLI relaunched them, and drive_sync's staging folder 'try_01.restoring_<id>' was listed as an attempt.
+    # An attempt whose last segment started before this cell ran waits for its relaunch ('en cola'); one
+    # relaunched in this run that stops advancing is 'sin actividad'; staging folders are not attempts.
+    from datetime import datetime, timezone
+    waiting = tmp_path / 'hpo_screen' / 'happo' / 'e1' / 'config_02' / 'seed_901' / 'try_01'
+    waiting.mkdir(parents=True)
+    (waiting / 'attempt.json').write_text('{}', encoding='utf-8')
+    (waiting / 'child.log').write_text('action_space:\n', encoding='utf-8')
+    os.utime(waiting / 'child.log', (old, old))
+    before = datetime.fromtimestamp(namespace['_MONITOR_STARTED_AT'] - 3 * 3600, timezone.utc).isoformat()
+    (waiting / 'segments.jsonl').write_text(json.dumps({'started_at': before, 'resumed_from_episode': None}) + '\n',
+                                            encoding='utf-8')
+    staging = waiting.parent / 'try_01.restoring_5a31fdeebac441329f621a8d053f4903'
+    staging.mkdir()
+    (staging / 'attempt.json').write_text('{}', encoding='utf-8')
+    namespace['_STEP_SEEN'].clear()
+    screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
+    assert not any('.restoring_' in r for r in screen_rows)
+    row = next(r for r in screen_rows if 'HAPPO' in r)
+    assert ' en cola ' in row and ' sin actividad ' not in row
+    after = datetime.fromtimestamp(namespace['_MONITOR_STARTED_AT'] + 1, timezone.utc).isoformat()
+    with open(waiting / 'segments.jsonl', 'a', encoding='utf-8') as segments:
+        segments.write(json.dumps({'started_at': after, 'resumed_from_episode': 7}) + '\n')
+    row = next(r for r in namespace['stage_progress_lines'](tmp_path, 'hpo_screen') if 'HAPPO' in r)
+    assert ' sin actividad ' in row and ' en cola ' not in row
 
 
 def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):

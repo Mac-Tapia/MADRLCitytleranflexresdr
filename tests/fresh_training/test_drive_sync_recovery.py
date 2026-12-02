@@ -1,6 +1,7 @@
 """I09: real local copying with interruption, malicious paths and strict restore."""
 import hashlib
 import json
+import os
 import shutil
 
 import pytest
@@ -132,3 +133,212 @@ def test_evaluation_and_registered_analysis_append_without_copying_native_model_
     assert (target/analysis.relative_to(source)/'seed_table.json').is_file()
     next((drive/attempt.relative_to(source)).rglob('*.pt')).write_bytes(b'corrupt')
     assert ds.sync_finished_attempts(source, drive)['conflicts']
+
+
+# --- D-M3-23: audit of dc548d46 (C1-C5, P4 and the CLI exit of a quarantined restore) -----------------------
+from pathlib import Path
+
+from tests.fresh_training.test_drive_sync import CONFIG, REPO, _attempt, _inprogress_in_drive, _prepared_local
+
+
+def _episode_checkpoint(folder, episode):
+    import sys
+    sys.path.insert(0, str(REPO/'CityLearn/scripts'))
+    import torch
+    import episode_resume as er
+    er.save_episode_checkpoint(folder, algorithm='HAPPO', episode=episode, modules={'net': torch.nn.Linear(2, 2)})
+
+
+def _drive_staging(drive):
+    return sorted(p.name for p in Path(drive).rglob('*') if ds.is_staging_name(p.name))
+
+
+def test_c1_a_rejected_drive_attempt_number_is_never_reused_by_the_relaunch(tmp_path, monkeypatch, capsys):
+    # The restore of a valid Drive checkpoint fails locally (FUSE read errors); before D-M3-23 the relaunch
+    # created try_01 again and its first sync replaced the Drive copy (episode 2) by the new one (episode 1).
+    from uc3m.application.training import fresh_campaign as fc
+    from tests.fresh_training.test_campaign_contract import _learned
+    campaign, drive = tmp_path/'campaign', tmp_path/'drive'
+    fc.prepare_campaign(CONFIG, REPO, artifact_root=campaign)
+    manifest_path = campaign/'campaign_manifest.json'
+    cut = []
+
+    def learner(treatment, attempt_root):
+        if treatment['algorithm'] == 'MASAC':
+            cut.append(attempt_root)
+            (attempt_root/'native/E1_s901').mkdir(parents=True)
+            _episode_checkpoint(attempt_root/'native/E1_s901', 2 if len(cut) == 1 else 1)
+            raise KeyboardInterrupt
+        return _learned(treatment, attempt_root)
+    with pytest.raises(KeyboardInterrupt):
+        fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
+    relative = cut[0].relative_to(campaign).as_posix()
+    assert ds.sync_finished_attempts(campaign, drive)['inprogress_copied'] == [relative]
+    shutil.rmtree(campaign)
+    campaign_id = json.loads((drive/'campaign_manifest.json').read_text(encoding='utf-8'))['campaign_id']
+    monkeypatch.setattr(ds, 'COPY_BACKOFF_SECONDS', 0.0)
+    real = ds.shutil.copytree
+
+    def drive_read_error(source, target, *args, **kwargs):
+        if ds.INPROGRESS in Path(source).parts:
+            raise OSError(5, 'Input/output error (Drive)')
+        return real(source, target, *args, **kwargs)
+    monkeypatch.setattr(ds.shutil, 'copytree', drive_read_error)
+    code = ds.main(['--artifacts', str(campaign), '--drive', str(drive), '--campaign-id', campaign_id, '--restore'])
+    report = json.loads(capsys.readouterr().out)
+    assert list(report['rejected']) == [relative] and report.get('quarantined') == [relative]
+    assert code == 0 and not (campaign/relative).exists()
+    monkeypatch.setattr(ds.shutil, 'copytree', real)
+    with pytest.raises(KeyboardInterrupt):
+        fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
+    ds.sync_finished_attempts(campaign, drive)
+    kept = drive/ds.INPROGRESS/relative
+    assert ds.verified_checkpoint(kept) and set(ds.checkpoint_marker(kept).values()) == {2}
+    assert cut[1].name == 'try_02'                                  # try_01 stays reserved by Drive
+
+
+def test_c1_a_rejected_finished_copy_reserves_its_number_and_exits_zero(tmp_path, capsys):
+    local, drive, fresh = tmp_path/'local', tmp_path/'drive', tmp_path/'fresh'
+    _attempt(local, 'try_01')
+    (local/'campaign_manifest.json').write_text('{"campaign_id": "x"}', encoding='utf-8')
+    ds.sync_finished_attempts(local, drive)
+    (drive/'pilot/try_01/native.bin').write_bytes(b'tampered on drive')
+    code = ds.main(['--artifacts', str(fresh), '--drive', str(drive), '--campaign-id', 'x', '--restore'])
+    report = json.loads(capsys.readouterr().out)
+    assert report['rejected'] == {'pilot/try_01': ['drive_copy_digest_mismatch']}
+    assert report.get('quarantined') == ['pilot/try_01'] and code == 0
+    from uc3m.application.training import fresh_policy as fp
+    assert fp._next_attempt_number(fresh, fresh/'pilot') == 2
+    # A rejected entry beside an existing local folder is not quarantined: the CLI still fails.
+    (fresh/'pilot/try_01').mkdir(parents=True)
+    assert ds.main(['--artifacts', str(fresh), '--drive', str(drive), '--campaign-id', 'x', '--restore']) == 2
+
+
+def _fail_rename(monkeypatch, predicate):
+    real = Path.rename
+
+    def rename(self, target):
+        if predicate(self, Path(target)):
+            raise OSError(5, 'Input/output error (Drive)')
+        return real(self, target)
+    monkeypatch.setattr(Path, 'rename', rename)
+
+
+def test_c2_a_drive_error_in_the_inprogress_swap_keeps_the_previous_copy_and_the_sync(tmp_path, monkeypatch):
+    relative, drive = _inprogress_in_drive(tmp_path)
+    attempt = tmp_path/'campaign'/relative
+    _episode_checkpoint(attempt/'native/E1_s901', 8)
+    _fail_rename(monkeypatch, lambda source, target: source.name.startswith('.partial_try_01_'))
+    report = ds.sync_finished_attempts(tmp_path/'campaign', drive)          # no OSError escapes
+    assert report['inprogress_retry'] == [relative]
+    kept = drive/ds.INPROGRESS/relative
+    assert ds.verified_checkpoint(kept) and set(ds.checkpoint_marker(kept).values()) == {7}
+    assert not any(p.name.startswith('.old_') for p in kept.parent.iterdir())
+
+
+def test_c2_restore_falls_back_to_a_verified_old_copy_and_the_next_sync_recopies(tmp_path):
+    # The state a cut between the two renames leaves: only the hidden '.old_' sibling holds the checkpoint.
+    relative, drive = _inprogress_in_drive(tmp_path)
+    main = drive/ds.INPROGRESS/relative
+    main.rename(ds._unique_staging(main, 'old'))
+    fresh = tmp_path/'fresh'
+    restored = ds.restore_finished_attempts(drive, fresh, 'c')
+    assert restored['restored_inprogress'] == [relative] and not restored['rejected']
+    assert set(ds.checkpoint_marker(fresh/relative).values()) == {7}
+    synced = ds.sync_finished_attempts(fresh, drive)
+    assert synced['inprogress_copied'] == [relative] and ds.verified_checkpoint(main)
+    assert _drive_staging(drive) == []                               # the stale '.old_' copy is gone
+
+
+def test_p4_restore_accepts_a_verified_copy_newer_than_the_manifest(tmp_path):
+    # A cut between the swap and the manifest write: Drive holds episode 7, the manifest still names episode 6.
+    relative, drive = _inprogress_in_drive(tmp_path)
+    manifest = ds._read_manifest(drive)
+    manifest['inprogress'][relative] = {k: v - 1 for k, v in manifest['inprogress'][relative].items()}
+    ds._write_manifest(drive, manifest)
+    restored = ds.restore_finished_attempts(drive, tmp_path/'fresh', 'c')
+    assert restored['restored_inprogress'] == [relative] and not restored['rejected']
+    assert set(ds.checkpoint_marker(tmp_path/'fresh'/relative).values()) == {7}
+
+
+def test_c3_an_unchanged_synced_attempt_is_not_rehashed_and_inprogress_goes_first(tmp_path, monkeypatch):
+    local, drive = tmp_path/'local', tmp_path/'drive'
+    _attempt(local, 'try_01')
+    (local/'campaign_manifest.json').write_text('{"campaign_id": "x"}', encoding='utf-8')
+    assert ds.sync_finished_attempts(local, drive)['copied'] == ['pilot/try_01']
+    events = []
+    real_digest, real_finished, real_inprogress = ds.directory_digest, ds.finished_attempts, ds.inprogress_attempts
+
+    def digest(path, **kwargs):
+        events.append('digest')
+        return real_digest(path, **kwargs)
+    monkeypatch.setattr(ds, 'directory_digest', digest)
+    monkeypatch.setattr(ds, 'finished_attempts', lambda root: events.append('finished') or real_finished(root))
+    monkeypatch.setattr(ds, 'inprogress_attempts', lambda root: events.append('inprogress') or real_inprogress(root))
+    report = ds.sync_finished_attempts(local, drive)
+    assert report['already_synced'] == ['pilot/try_01'] and not report['conflicts']
+    assert 'digest' not in events                                     # neither the local nor the Drive copy re-read
+    assert events.index('inprogress') < events.index('finished')
+    # A restore verifies every byte; the first sync of the new session does not hash the restored attempt again.
+    fresh = tmp_path/'fresh'
+    restored = ds.restore_finished_attempts(drive, fresh, 'x', trust=lambda artifacts, campaign, attempt: [])
+    assert restored['restored_complete'] == ['pilot/try_01']
+    events.clear()
+    assert ds.sync_finished_attempts(fresh, drive)['already_synced'] == ['pilot/try_01']
+    assert 'digest' not in events
+    # A changed local attempt is still hashed and still a conflict.
+    (local/'pilot/try_01/native.bin').write_bytes(b'changed later!')
+    assert ds.sync_finished_attempts(local, drive)['conflicts'] == ['pilot/try_01']
+
+
+def test_c4_files_vanishing_during_the_sync_are_skipped(tmp_path, monkeypatch):
+    local, drive = tmp_path/'local', tmp_path/'drive'
+    _prepared_local(local)
+    (local/'stages/pilot.json.tmpab12.tmp').write_text('{}', encoding='utf-8')     # write_json_atomic in flight
+    (local/'stages/rotated.json').write_text('{}', encoding='utf-8')
+    (local/'pilot/run/ckpt_old').mkdir(parents=True)
+    real_digest, real_walk = ds._file_digest, os.walk
+
+    def vanishing_digest(path):
+        if Path(path).name.endswith('.tmp') or Path(path).name == 'rotated.json':
+            Path(path).unlink(missing_ok=True)                     # renamed or rotated by its writer meanwhile
+        return real_digest(path)
+
+    def rotating_walk(top, *args, **kwargs):
+        for directory, dirs, names in real_walk(top, *args, **kwargs):
+            yield directory, dirs, names
+            if Path(directory).name == 'run' and (Path(directory)/'ckpt_old').exists():
+                shutil.rmtree(Path(directory)/'ckpt_old')           # a rotated checkpoint folder
+    monkeypatch.setattr(ds, '_file_digest', vanishing_digest)
+    monkeypatch.setattr(ds.os, 'walk', rotating_walk)
+    report = ds.sync_finished_attempts(local, drive)
+    assert not report['conflicts']
+    assert 'stages/pilot.json' in report['files'] and not any(f.endswith('.tmp') for f in report['files'])
+    assert 'stages/rotated.json' not in report['files']
+
+
+def test_c5_a_copy_that_fails_its_digest_is_cleaned_and_retried(tmp_path, monkeypatch):
+    local, drive = tmp_path/'local', tmp_path/'drive'
+    _attempt(local, 'try_01')
+    _prepared_local(local)
+    real_training, real_copy2 = ds._copy_training, ds.shutil.copy2
+
+    def corrupt_training(source, target):
+        real_training(source, target)
+        (Path(target)/'native.bin').write_bytes(b'bit rot on the way')
+
+    def corrupt_copy2(source, target, *args, **kwargs):
+        result = real_copy2(source, target, *args, **kwargs)
+        if Path(source).name == 'pilot.json':
+            Path(target).write_text('{"treatments": ["bit rot"]}', encoding='utf-8')
+        return result
+    monkeypatch.setattr(ds, '_copy_training', corrupt_training)
+    monkeypatch.setattr(ds.shutil, 'copy2', corrupt_copy2)
+    report = ds.sync_finished_attempts(local, drive)
+    assert not report['conflicts']
+    assert set(report.get('copy_retry', [])) == {'pilot/try_01', 'stages/pilot.json'}
+    assert ds._read_manifest(drive)['pending_attempts'] == {} and _drive_staging(drive) == []
+    monkeypatch.setattr(ds, '_copy_training', real_training)
+    monkeypatch.setattr(ds.shutil, 'copy2', real_copy2)
+    report = ds.sync_finished_attempts(local, drive)
+    assert report['copied'] == ['pilot/try_01'] and 'stages/pilot.json' in report['files']

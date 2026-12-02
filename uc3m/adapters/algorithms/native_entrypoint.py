@@ -561,9 +561,17 @@ def main(argv=None) -> int:
     resumable = resume_directories(output)
     resume_info = None
     if resumable:
-        resume_info = {'resumed_from_episode': episode_resume.checkpoint_episode(resumable[0]),
-                       'rewind': episode_resume.rewind_artifacts_to_checkpoint(resumable[0]),
-                       'launcher_output': str(resumable[0])}
+        try:
+            resume_info = {'resumed_from_episode': episode_resume.checkpoint_episode(resumable[0]),
+                           'rewind': episode_resume.rewind_artifacts_to_checkpoint(resumable[0]),
+                           'launcher_output': str(resumable[0])}
+        except Exception as exc:  # noqa: BLE001 - SPEC-015 D-M3-23: recorded, never an exit without evidence
+            _write_json_atomic(attempt_root/'learning_evidence.json', {
+                'campaign_id': args.campaign_id, 'attempt_id': args.attempt_id, 'algorithm': args.algorithm,
+                'stage': 'resume', 'exit_code': 1, 'verified': False, 'salvage': None,
+                'reasons': ['resume_checkpoint_unusable'],
+                'error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))})
+            return 1
     native = native_arguments(native, resume=bool(resumable)) + ['--output-dir', str(output)]
     observer = LearningObserver(args.campaign_id, args.attempt_id)
     common.install_finite_optimizer_step_guard = observer.wrap_guard_installer(common.install_finite_optimizer_step_guard)
@@ -582,10 +590,10 @@ def main(argv=None) -> int:
     resources = check_runtime_resources(args.algorithm, requirement,
                                         episode_time_steps=int(_option(native, '--episode-time-steps', '8760')),
                                         native_args=native, measure=lambda: measure_worker_resources(os.environ))
-    (attempt_root/'runtime_resources.json').write_bytes((json.dumps(resources, indent=2)).encode('utf-8'))
+    _write_json_atomic(attempt_root/'runtime_resources.json', resources)
     if not resources['accepted']:
         refused = {**record, 'verified': False, 'reasons': resources['reasons'], 'runtime_resources': resources}
-        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(refused, indent=2)).encode('utf-8'))
+        _write_json_atomic(attempt_root/'learning_evidence.json', refused)
         return 1
     if resources['measured']['ram_gib'] is not None:
         # The MATD3 launcher refuses (never shrinks) replay above this cap: use the measured RAM.
@@ -635,7 +643,7 @@ def main(argv=None) -> int:
         failed = {**record, 'verified': False, 'reasons': [f"native_exit_code:{record['exit_code']}"],
                   'env_steps': None, 'completed_episodes': None,
                   'env_steps_source': 'not_certified_after_native_failure', 'runtime_resources': resources}
-        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(failed, indent=2)).encode('utf-8'))
+        _write_json_atomic(attempt_root/'learning_evidence.json', failed)
         return 1
 
     stage = 'evidence'
@@ -663,7 +671,7 @@ def main(argv=None) -> int:
         if record['exit_code'] != 0:
             reasons.append(f'native_exit_code:{record["exit_code"]}')
         stage = 'supervision'
-        (attempt_root/'supervision.json').write_bytes((json.dumps(runtime, indent=2, default=str)).encode('utf-8'))
+        _write_json_atomic(attempt_root/'supervision.json', runtime)
         if runtime['reward_aggregation'] != ['team_mean']:
             reasons.append(f"reward_aggregation:{runtime['reward_aggregation']}")
         if len(runtime['effective_axis_weights_seen']) > 1:
@@ -694,16 +702,31 @@ def main(argv=None) -> int:
     except BaseException as exc:  # noqa: BLE001
         result = {**record, 'verified': False, 'reasons': [f'{stage}_failed'],
                   'evidence_error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))}
-    (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
-    if result['verified'] and args.retain_final_checkpoint is not None:
-        # SPEC-015 D-M3-19: kept for a later, larger R; recorded in the evidence of the attempt.
-        result['retained_checkpoints'] = retain_final_checkpoints(output, attempt_root, args.retain_final_checkpoint)
-        (attempt_root/'learning_evidence.json').write_bytes((json.dumps(result, indent=2, default=str)).encode('utf-8'))
-    elif result['verified']:
-        # SPEC-015 D-M3-14: a verified attempt no longer needs its episode checkpoints (they free Drive).
-        for directory in resume_directories(output):
-            episode_resume.clear_episode_checkpoints(directory)
+    _write_json_atomic(attempt_root/'learning_evidence.json', result)
+    # SPEC-015 D-M3-23: the evidence above is final; a failure of the clean-up below is recorded beside it and
+    # never turns a verified attempt into an exception (the CLI reads only the evidence).
+    try:
+        if result['verified'] and args.retain_final_checkpoint is not None:
+            # SPEC-015 D-M3-19: kept for a later, larger R; recorded in the evidence of the attempt.
+            result['retained_checkpoints'] = retain_final_checkpoints(output, attempt_root,
+                                                                      args.retain_final_checkpoint)
+        elif result['verified']:
+            # SPEC-015 D-M3-14: a verified attempt no longer needs its episode checkpoints (they free Drive).
+            for directory in resume_directories(output):
+                episode_resume.clear_episode_checkpoints(directory)
+    except Exception as exc:  # noqa: BLE001
+        result['post_verification_error'] = f'{type(exc).__name__}: {exc}'
+    if 'retained_checkpoints' in result or 'post_verification_error' in result:
+        _write_json_atomic(attempt_root/'learning_evidence.json', result)
     return 0 if result['verified'] else 1
+
+
+def _write_json_atomic(path: Path, payload) -> None:
+    """Write JSON beside ``path`` and rename it over: a reader never sees a torn file (SPEC-015 D-M3-23)."""
+    path = Path(path)
+    temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    temporary.write_bytes(json.dumps(payload, indent=2, default=str).encode('utf-8'))
+    os.replace(temporary, path)
 
 
 if __name__ == '__main__':

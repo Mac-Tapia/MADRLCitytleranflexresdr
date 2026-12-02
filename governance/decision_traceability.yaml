@@ -75,6 +75,17 @@ decisions:
   D-M3-22:
     code: [uc3m/application/training/drive_sync.py, uc3m/application/training/fresh_policy.py,
            uc3m/application/training/phases.py, uc3m/application/training/cli.py]
+  D-M3-23:
+    code: [uc3m/application/training/fresh_campaign.py, uc3m/application/training/phases.py,
+           uc3m/application/training/cli.py, uc3m/application/pipeline.py,
+           uc3m/application/training/fresh_acceptance.py, uc3m/adapters/process_tree.py,
+           uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
+           CityLearn/citylearn/v3/charger_aggregate.py, CityLearn/citylearn/v3/thermal.py,
+           CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py,
+           CityLearn/scripts/train_citylearn_v3_masac.py, CityLearn/scripts/train_citylearn_v3_matd3.py,
+           CityLearn/scripts/train_citylearn_v3_maac.py, CityLearn/scripts/happo_exact_resume.py,
+           CityLearn/citylearn/v3/baseline.py, CityLearn/citylearn/v3/objectives.py,
+           uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/training/fresh_tuning.py]
   P-M3-1:
     no_code:
       kind: superseded

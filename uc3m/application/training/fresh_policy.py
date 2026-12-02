@@ -213,6 +213,47 @@ def _existing_attempts(base: Path) -> Tuple[str, ...]:
                         key=lambda name: int(name[4:])))
 
 
+# D-M3-23: attempt numbers that Drive still holds but a restore rejected (an unverified checkpoint, a copy cut by
+# Drive read errors, an untrusted or incomplete finished copy). The restore lists them here, in the local
+# artifact root only (never synced, rebuilt by every restore), so a relaunch numbers its new attempt after them:
+# reusing such a number made the next sync replace or conflict with the Drive copy of the rejected attempt.
+RESERVED_ATTEMPTS = 'drive_reserved_attempts.json'
+
+
+def _attempt_number(name: str) -> Optional[int]:
+    return int(name[4:]) if name.startswith('try_') and name[4:].isdigit() else None
+
+
+def reserve_attempts(artifacts: Path, reasons: Mapping[str, object]) -> None:
+    """Record ``{attempt path relative to artifacts: reasons}`` as occupied attempt numbers (D-M3-23)."""
+    path = Path(artifacts)/RESERVED_ATTEMPTS
+    state = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {'schema_version': 1}
+    reserved = dict(state.get('reserved') or {})
+    for relative, why in reasons.items():
+        if _attempt_number(Path(relative).name) is None:
+            raise ValueError(f'not an attempt path: {relative}')
+        reserved[relative] = list(why) if isinstance(why, (list, tuple)) else [str(why)]
+    write_json_atomic(path, {'schema_version': 1, 'reserved': dict(sorted(reserved.items()))})
+
+
+def _reserved_numbers(artifacts: Path, base: Path) -> Tuple[int, ...]:
+    path = Path(artifacts)/RESERVED_ATTEMPTS
+    if not path.is_file():
+        return ()
+    reserved = json.loads(path.read_text(encoding='utf-8')).get('reserved')
+    if not isinstance(reserved, dict):
+        raise ValueError(f'invalid {RESERVED_ATTEMPTS}')
+    folder = Path(base).relative_to(artifacts).as_posix()
+    return tuple(sorted(number for relative, number in ((r, _attempt_number(r.rpartition('/')[2])) for r in reserved)
+                        if number is not None and relative.rpartition('/')[0] == folder))
+
+
+def _next_attempt_number(artifacts: Path, base: Path) -> int:
+    """After every local try_NN folder and every number a rejected Drive copy reserves (D-M3-23)."""
+    used = [int(name[4:]) for name in _existing_attempts(base)] + list(_reserved_numbers(artifacts, base))
+    return max(used) + 1 if used else 1
+
+
 def attempt_base(roots: CampaignRoots, key: TreatmentKey) -> Path:
     if key.campaign_id != roots.campaign_id:
         raise ForeignCampaignInput('treatment belongs to another campaign')
@@ -277,7 +318,7 @@ def create_attempt(campaign: CampaignRoots, key: TreatmentKey) -> Tuple[AttemptI
         raise ForeignCampaignInput(f'attempt root is a link: {base}')
     while True:
         existing = _existing_attempts(base)
-        number = (int(existing[-1][4:]) + 1) if existing else 1
+        number = _next_attempt_number(campaign.artifacts, base)   # D-M3-23: skips Drive-reserved numbers
         if number >= 1000:
             raise ValueError('attempt identity capacity exhausted')
         attempt_id = f'a{number:03d}'

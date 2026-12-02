@@ -211,7 +211,10 @@ def test_tutorial_first_drive_restore_creates_the_campaign_folder(tmp_path):
     client.project_python.return_value = 'remote-python'
     client.drive_root.side_effect = drive_root
 
-    def restore(command, *, cwd):
+    seen = {}
+
+    def restore(command, *, cwd, allowed=(0,)):
+        seen['allowed'] = allowed
         artifacts = Path(command[command.index('--artifacts') + 1])
         drive = Path(command[command.index('--drive') + 1])
         return SimpleNamespace(report=restore_finished_attempts(drive, artifacts, campaign_id))
@@ -219,9 +222,20 @@ def test_tutorial_first_drive_restore_creates_the_campaign_folder(tmp_path):
     client.run_cli.side_effect = restore
     cell = next(s for s in _code(_load(NOTEBOOKS[2])) if 'restored = cs.run_cli' in s)
     bundle = {'campaign_id': campaign_id, 'alias': alias, 'dataset_root': 'dataset', 'dataset_hash': 'expected'}
-    exec(cell, {'IN_COLAB': True, 'PROJECT_DIR': str(tmp_path), 'PROJECT_PYTHON': 'remote-python',
-                'cs': client, 'bundle_manifest': bundle, 'DRIVE_BASE': tmp_path / 'drive'})
+    state = {'IN_COLAB': True, 'PROJECT_DIR': str(tmp_path), 'PROJECT_PYTHON': 'remote-python',
+             'cs': client, 'bundle_manifest': bundle, 'DRIVE_BASE': tmp_path / 'drive'}
+    exec(cell, dict(state))
     assert (drive_root(tmp_path / 'drive', alias, campaign_id) / '.sync.lock').is_file()
+    # D-M3-23: exit 2 with only rejected Drive entries is shown and the session goes on (before, run_cli raised
+    # on exit 2 and the 'rejected' branch never ran); a refusal or a local conflict still stops the cell.
+    assert 2 in seen['allowed']
+    report = {'restored_complete': [], 'restored_inprogress': [], 'conflicts': [],
+              'rejected': {'hpo_screen/happo/e1/config_02/seed_901/try_01': ['inprogress_checkpoint_unverified']}}
+    client.run_cli.side_effect = lambda command, **kwargs: SimpleNamespace(report=report)
+    exec(cell, dict(state))
+    report['conflicts'] = ['hpo_screen/happo/e1/config_02/seed_901/try_01']
+    with pytest.raises(RuntimeError, match='conflictos'):
+        exec(cell, dict(state))
 
 
 def test_tutorial_reports_free_memory_against_masac_before_colab_setup(capsys):
@@ -429,6 +443,36 @@ def test_tutorial_standing_authorization_covers_the_pilot_screen_and_hpo_of_this
     assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
 
 
+def test_tutorial_monitor_survives_read_errors_and_flags_an_idle_pool(tmp_path, capsys):
+    # D-M3-23: a file vanishing during the walk killed the monitor thread silently, and a pool that admitted
+    # nothing showed every attempt as 'en cola' with no end. The monitor reports the error and keeps going,
+    # and flags the time with attempts pending and none training.
+    import time
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    namespace = {'CAMPAIGN_ID': 'x', 'IN_COLAB': False}
+    exec(stage[:stage.index('stage_command =')], namespace)
+    calls = []
+
+    def lines(root, stage_name):
+        calls.append(1)
+        if len(calls) == 1:
+            raise FileNotFoundError('child.log')
+        return ['  HAPPO  seed_901/try_01 en cola       1.0 min | ']
+
+    namespace['stage_progress_lines'] = lines
+    namespace['IDLE_ALERT_MINUTES'] = 0
+    stop = namespace['start_progress_monitor'](tmp_path, 'hpo_screen', 0.05)
+    deadline, out = time.monotonic() + 10, ''
+    while 'AVISO: ningún intento entrena' not in out and time.monotonic() < deadline:
+        time.sleep(0.05)
+        out += capsys.readouterr().out
+    stop.set()
+    time.sleep(0.5)   # the thread ends its last report before the next test reads the output
+    out += capsys.readouterr().out
+    assert 'lectura fallida (FileNotFoundError' in out
+    assert 'AVISO: ningún intento entrena' in out and '1 pendientes' in out
+
+
 def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     assert 'monitor = start_progress_monitor(ARTIFACT_ROOT, RUN_STAGE, MONITOR_SECONDS)' in stage
@@ -542,7 +586,8 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         time.sleep(0.05)
         out += capsys.readouterr().out
     stop.set()
-    assert '[avance' in out and '1 terminados, 0 fallidos, 1 entrenando, 0 en cola, 1 sin actividad' in out
+    assert '[avance' in out and ('1 terminados, 0 infactibles, 0 fallidos, 1 entrenando, 0 en cola, '
+                                 '1 sin actividad') in out
     # The 2026-12-01 runtime stopped with no Python error and only the GPU on record: host RAM and local disk are
     # printed too (unreadable off Colab, never an exception).
     assert re.search(r'· GPU [^·]+· RAM (sin lectura|[\d.]+/[\d.]+ GiB), disco (sin lectura|libre \d+ GiB)', out)
@@ -556,6 +601,13 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
     assert ' falló ' in screen_rows[1] and "motivo ['evidence_not_persisted']" in screen_rows[1]
     assert ' terminado ' not in screen_rows[1]
+    # D-M3-23: in a tuning stage a refusal only by a scientific criterion is an infeasible candidate, not a failure.
+    (failed / 'completion.json').write_text(
+        '{"training_complete": false, "reasons": ["constraint_terms_dominate_weighted_axes"]}', encoding='utf-8')
+    infeasible = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')[1]
+    assert ' infactible ' in infeasible and ' falló ' not in infeasible
+    (failed / 'completion.json').write_text('{"training_complete": false, "reasons": ["evidence_not_persisted"]}',
+                                            encoding='utf-8')
     # factura_v19 relaunch of 2026-12-02: attempts restored from Drive showed as 'sin actividad' (74 min) before
     # the CLI relaunched them, and drive_sync's staging folder 'try_01.restoring_<id>' was listed as an attempt.
     # An attempt whose last segment started before this cell ran waits for its relaunch ('en cola'); one

@@ -74,6 +74,35 @@ def _kpi_unavailability(schema, trace):
     return reasons
 
 
+SERVICE_TOLERANCE = 1e-9
+
+
+def service_gate(control_report, baseline_report) -> Dict[str, object]:
+    """Comfort and EV service no worse than the uncontrolled reference of the same episode (SPEC-015 D-M3-23).
+
+    Owner decision of 2026-12-02: with the air conditioning an action, a policy could gain CO2 and cost by leaving
+    buildings hot or vehicles uncharged; the selection keeps only candidates whose hot discomfort and EV departure
+    success are not worse than the RBC's (citylearn.v3.objectives.service_measures). A measure that is not
+    applicable in either run (no occupied cooling hour, no departure) does not refuse.
+    """
+    control = (control_report or {}).get('service') or {}
+    baseline = (baseline_report or {}).get('service') or {}
+    checks = {}
+    pairs = (('discomfort_hot_proportion', 'not_above'), ('ev_departure_success_rate', 'not_below'))
+    for name, rule in pairs:
+        value, reference = control.get(name), baseline.get(name)
+        if value is None and reference is None:
+            checks[name] = {'value': None, 'reference': None, 'rule': rule, 'passed': True}
+            continue
+        if value is None or reference is None:
+            checks[name] = {'value': value, 'reference': reference, 'rule': rule, 'passed': False}
+            continue
+        passed = (float(value) <= float(reference) + SERVICE_TOLERANCE if rule == 'not_above'
+                  else float(value) >= float(reference) - SERVICE_TOLERANCE)
+        checks[name] = {'value': float(value), 'reference': float(reference), 'rule': rule, 'passed': passed}
+    return {'reference': 'rbc', 'checks': checks, 'passed': all(c['passed'] for c in checks.values())}
+
+
 def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, adapters,
                     steps: Optional[int] = None, seed: Optional[int] = None,
                     catalog_path: Optional[Path] = None) -> Dict[str, object]:
@@ -148,6 +177,7 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     payload['bill_tariffs_sha256'] = getattr(adapters, 'bill_tariffs_sha256', None)
     payload['citylearn_v3_building_kpis'] = control.citylearn_v3_report.get('building_objective_kpis') or []
     payload['comparison_references'] = {'trace': 'rbc', 'citylearn_v3': 'citylearn_native_baseline'}
+    payload['service_gate'] = service_gate(control.citylearn_v3_report, baseline.citylearn_v3_report)
     raw = json.dumps(payload, indent=2, default=str, allow_nan=False).encode('utf-8')
     digest = hashlib.sha256(raw).hexdigest()
     folder.parent.mkdir(parents=True, exist_ok=True)

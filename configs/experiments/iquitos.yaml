@@ -3,6 +3,13 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# factura_v20 (propietario, 2026-12-02): auditoría de raíz de toda la cadena tras el cribado de factura_v19, que dejó
+# la H100 sin actividad. SPEC-015 D-M3-22/D-M3-23: la cola no se para por un fallo ni por una copia a medias de Drive,
+# un candidato del ajuste rechazado por criterio científico queda infactible y la cadena sigue, Drive no reutiliza
+# números de intento ni pierde puntos de control, un guardado fallido no tira el intento; en la capa v3 los agentes ven
+# el SOC real de los VE conectados y la temperatura que deja su aire acondicionado (con termostato), la recompensa usa
+# referencias por edificio y la misma línea base sin control que los KPI, y la HPO exige confort y servicio VE no
+# peores que la RBC. El dataset, los algoritmos, la rejilla, las semillas y las etapas no cambian respecto de v19.
 # factura_v19 (propietario, 2026-12-01): el cribado de factura_v18 se cortó por falta de RAM, no por la sesión. El
 # kernel mató tres intentos (MASAC 23 y 26 GiB, HAPPO 33 GiB) en los episodios 4-6 de 7: el adaptador de CityLearn v3
 # guardaba en memoria cada fila del trace (una por agente y paso, hasta 579 columnas; ~6 GiB más por episodio) y la
@@ -50,8 +57,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261201_factura_v19
-storage_alias: iquitos_factura_v19
+campaign_id: fresh_iquitos_20261202_factura_v20
+storage_alias: iquitos_factura_v20
 dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml

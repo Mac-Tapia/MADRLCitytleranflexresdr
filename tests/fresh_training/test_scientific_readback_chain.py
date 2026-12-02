@@ -29,7 +29,8 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
     report = synthetic_evaluate(attempt_root, split_id, campaign_root, **kwargs)
     folder = Path(attempt_root)/'evaluation'/split_id
     report.update(trace_hash='a'*64, baseline_trace_hash='b'*64,
-                  balance_checks={'energy': {'passed': True}})
+                  balance_checks={'energy': {'passed': True}},
+                  service_gate={'reference': 'rbc', 'checks': {}, 'passed': True})   # D-M3-23
     scenario = report['context']['scenario']
     report['comparable_kpi_gains'] = [{'name': name, 'gain': None if name == 'price_signal_deviation' else 0.1,
                                       'available': name != 'price_signal_deviation'}

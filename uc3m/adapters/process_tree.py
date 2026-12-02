@@ -128,6 +128,10 @@ def run_child(command: Sequence[str], *, cwd: Any, env: Optional[Mapping[str, st
         if keep is not None:
             with contextlib.suppress(OSError):
                 os.close(keep)
+    if not WINDOWS:
+        # SPEC-015 D-M3-23: the group can outlive its leader (vectorized-environment workers of a trainer
+        # that crashed); they would keep RAM the pool already handed to the next attempt, so they end here.
+        _signal_tree(process, force=True)
     if _cancelled.is_set():
         raise ChildCancelled(f'child {process.pid} was cancelled (exit code {code})')
     return int(code)

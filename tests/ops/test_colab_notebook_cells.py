@@ -39,11 +39,27 @@ def test_no_literal_alias_in_the_bundle_builder():
     assert 'iquitos_v5' not in Path(builder.__file__).read_text(encoding='utf-8')
 
 
+def test_the_builder_refuses_a_revision_colab_cannot_check_out():
+    # SPEC-015 D-M3-23: a '+' submodule (committed but not bumped) or an unpushed commit made cell 1.2 fail with
+    # git exit 128 after the bundle was built; the builder now names each problem before building.
+    def git(args, cwd):
+        if args[:2] == ['git', 'submodule']:
+            return ' 449a5008 CityLearn (v)\n+65ce7908 external/HARL (heads/x)\n'
+        if args[:2] == ['git', 'status']:
+            return ''
+        return '' if args[-1] == '65ce7908' else '  origin/main\n'
+    problems = builder.unpublished(REPO, 'aaaa1111', {'CityLearn': '449a5008', 'external/HARL': '65ce7908'}, run=git)
+    assert problems == ['submodule external/HARL is not at its recorded commit (+)',
+                        'external/HARL 65ce7908 is on no remote branch: push it (submodules before the parent)']
+    assert builder.unpublished(REPO, 'aaaa1111', {'CityLearn': '449a5008'},
+                               run=lambda a, c: '  origin/main\n' if a[:3] == ['git', 'branch', '-r'] else '') == []
+
+
 def test_manifest_lists_every_bundled_file_with_sha256(tmp_path):
     import hashlib
     import zipfile
     bundle_path = tmp_path/'bundle.zip'
-    builder.main(['--output', str(bundle_path)])
+    builder.main(['--output', str(bundle_path), '--allow-unpublished'])
     with zipfile.ZipFile(bundle_path) as bundle:
         manifest = json.loads(bundle.read('colab_bundle_manifest.json'))
         members = {n for n in bundle.namelist() if not n.endswith('/')}

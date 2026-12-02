@@ -31,7 +31,14 @@ _FLOORS = {'ram': RAM_FLOOR_GIB, 'vram': VRAM_FLOOR_GIB}
 # reserves it beside each attempt's VRAM requirement, so the device total, not only the allocators, fits.
 CUDA_CONTEXT_GIB = 0.6
 # SPEC-015 D-M3-22: failures in a row (no completed treatment between them) that stop new admissions.
+# D-M3-23: a treatment settled as infeasible by a scientific criterion is done, not a failure, and any done
+# treatment clears the count and lets admissions resume.
 STOP_AFTER_CONSECUTIVE_FAILURES = 3
+
+
+def treatment_done(result: Mapping[str, Any]) -> bool:
+    """A treatment that needs no further attempt: complete, or settled as infeasible (D-M3-23)."""
+    return result.get('training_complete') is True or result.get('settled_by_criterion') is True
 
 
 def device_vram(vram_gib: float) -> float:
@@ -458,18 +465,22 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
                     results[k] = future.result()
                     for key in _PACKED:
                         free[key] += taken[k][key]
-                    if results[k].get('training_complete') is True:
-                        consecutive_failures = 0
+                    if treatment_done(results[k]):
+                        consecutive_failures, halted = 0, False
                     else:
                         consecutive_failures += 1
                         halted = consecutive_failures >= STOP_AFTER_CONSECUTIVE_FAILURES
+            for k in pending:   # never admitted: the reason is recorded, not left blank (D-M3-23)
+                treatment = items[k][2]
+                results[k] = {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
+                              'error': f'not_admitted:{STOP_AFTER_CONSECUTIVE_FAILURES}_consecutive_failures'}
     shown = cut + 1 if cut < len(phases) else len(phases)
     for index in range(shown):
         phase = phases[index]
         entry = {'algorithms': list(phase['algorithms']), 'workers': limits[index] if index >= cut else limit,
                  'results': [results[k] for k in range(len(items)) if items[k][0] == index and k in results],
                  'failed': []}
-        entry['failed'] = [r.get('treatment_id') for r in entry['results'] if r.get('training_complete') is not True]
+        entry['failed'] = [r.get('treatment_id') for r in entry['results'] if not treatment_done(r)]
         report['phases'].append(entry)
     first_failed = next((index for index, entry in enumerate(report['phases']) if entry['failed']), None)
     if first_failed is not None:
@@ -515,7 +526,7 @@ def run_phases(phases: Sequence[Mapping[str, Any]], run_treatment: Callable[[Map
         if phase['treatments']:
             with executor_factory(max_workers=limit) as executor:
                 entry['results'] = list(executor.map(guarded, phase['treatments']))
-        entry['failed'] = [r.get('treatment_id') for r in entry['results'] if r.get('training_complete') is not True]
+        entry['failed'] = [r.get('treatment_id') for r in entry['results'] if not treatment_done(r)]
         if entry['failed']:
             report.update(stopped_at_phase=index, status='incomplete')
             return report

@@ -37,7 +37,8 @@ def _rows(protocol, algorithm, score_of, *, feasible=lambda c: True):
         rows.append(validation_row(treatment, {'training_complete': feasible(candidate), 'reasons': []},
                                    {'trace_hash': 'a'*64, 'baseline_trace_hash': 'b'*64,
                                     'axis_gains': {'flexibility': gain, 'co2_emissions': gain, 'energy_cost': gain},
-                                    'balance_checks': {'energy': {'passed': True}}},
+                                    'balance_checks': {'energy': {'passed': True}},
+                                    'service_gate': {'passed': True}},
                                    evaluation_manifest_sha256=hashlib.sha256(
                                        f'{candidate}{scenario}{seed}'.encode()).hexdigest(),
                                    split='validation_2024', campaign_id=CAMPAIGN_ID))

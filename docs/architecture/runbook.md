@@ -77,21 +77,21 @@ tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiem
 reales; MASAC corre su candidato más pesado, `rnn_hidden_dim` 256; no cuenta como
 confirmación). La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
 Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena las 8
-configuraciones de la rejilla de los 4 MADRL, 288 tratamientos / 864 episodios / 7 568 640
+configuraciones de la rejilla de los 4 MADRL, 288 tratamientos / 2 016 episodios / 17 660 160
 pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
 algoritmo con la puntuación de la selección y publica en `hpo_promotion.json` (con su hash
 en el manifiesto) los ⌈8/3⌉ = 3 mejores factibles, que entrenan `hpo`: 108 tratamientos de
-288 planificados / 1 080 episodios / 9 460 800 pasos, desde cero. La configuración se
-congela entre los promovidos. Confirmación 144 / 63 072 000; sensibilidad 72 / 31 536 000.
+288 planificados / 2 160 episodios / 18 921 600 pasos, desde cero. La configuración se
+congela entre los promovidos. Confirmación 144 / 25 228 800; sensibilidad 72 / 12 614 400.
 Ese es el presupuesto de entrenamiento, igual para los 4 MADRL. MATD3 simula además 6
 episodios aleatorios de calentamiento por intento antes de entrenar (valor del autor
 `num_random_episodes` 5, decisión del propietario del 2026-11-29); el manifiesto los cuenta
-en `warmup_episodes` y `simulated_env_steps`: piloto 6 / 157 680, cribado 432 / 11 352 960,
-HPO 162 / 10 879 920, confirmación 216 / 64 964 160 y sensibilidad 108 / 32 482 080.
+en `warmup_episodes` y `simulated_env_steps`: piloto 6 / 157 680, cribado 432 / 21 444 480,
+HPO 162 / 20 340 720, confirmación 216 / 27 120 960 y sensibilidad 108 / 13 560 480.
 MASAC entrena su crítico y su actor con 32 ventanas de 168 pasos tras 24 de *burn-in*
 (replay de secuencias de R2D2, SPEC-015 D-M3-11): sobre los 32 episodios completos de su
 autor necesitaba, medido, ~80 GiB de VRAM en la HPO y ~258 GiB en la confirmación; con
-ventanas necesita 8 GiB (`rnn_hidden_dim` 128, medido 5,96) u 11 (256), y busca en la
+ventanas necesita 8 GiB (`rnn_hidden_dim` 128, medido 5,96) o 12 (256), y busca en la
 rejilla completa. Cada etapa entrena en un solo pool
 (decisión del propietario del 2026-11-29): cada intento reserva la RAM y la VRAM de su
 propio algoritmo (`runtime_requirements` de `native.yaml`) y entra cuando su reserva cabe
@@ -99,8 +99,9 @@ en lo que dejan los que ya corren. Las fases ({HAPPO, MASAC} y luego {MATD3, MAA
 el orden de entrada, no una barrera: la fase 1 entra primero, MASAC antes que HAPPO, y
 cada vez que termina un intento su lugar lo toma un intento de la fase 1 que quepa o, si
 no, el más liviano de la fase 2. Así HAPPO entrena junto a MASAC y la fase 2 empieza en
-cuanto se libera sitio. Cada intento reserva lo que su corrida necesita (SPEC-015 D-M3-13): la RAM del replay de
-MASAC sigue a sus episodios (8 GiB en piloto y cribado, 10 en HPO, 50 en confirmación) y el
+cuanto se libera sitio. Cada intento reserva lo que su corrida necesita (SPEC-015 D-M3-13): la RAM base de cada
+algoritmo está en `native.yaml` (MASAC 19 GiB) y, tras el piloto, cada uno reserva su pico medido × 1,10
+crecido con `ram_growth_gib_per_episode` hasta los episodios de la etapa (D-M3-16, D-M3-21); el
 pool cuenta junto a cada intento CUDA su contexto en el dispositivo (0,6 GiB, medido en la
 H100), que el asignador de torch no ve. Cada intento recibe al entrar su techo de VRAM y RAM
 (lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos,
@@ -111,8 +112,9 @@ de CUDA es el techo dividido por la VRAM total del dispositivo, que es sobre la 
 torch la aplica, y en el pool el hijo comprueba sus requisitos contra el techo concedido,
 no contra la memoria libre de ese instante; esta última queda registrada como
 `machine_vram_gib` (auditoría del 2026-11-29: con la v14 un MAAC que entraba junto a un
-MASAC ya crecido podía ser rechazado y detener la etapa). Tras
-el primer intento fallido no entra ninguno nuevo. `prepare` no entrena, pero mide la RAM
+MASAC ya crecido podía ser rechazado y detener la etapa). Un fallo
+no detiene el pool: solo tres fallos seguidos detienen las admisiones, y un tratamiento completo o
+resuelto las reanuda (D-M3-22, D-M3-23). `prepare` no entrena, pero mide la RAM
 y la VRAM libres y las CPU para imprimir `phase_plan` y `pool_plan`.
 Confirmación y sensibilidad exigen `configuration_freezes.json` (congelado por
 algoritmo seleccionado en validación); sensibilidad genera catálogos de pesos
@@ -127,7 +129,10 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
 1. El propietario deja escrita su decisión, con fecha y etapa. No se edita
    `configs/experiments/iquitos.yaml`, porque entra en la identidad de la campaña:
    `authorized_stages` sigue en `[]`. Autorizar no requiere ningún commit.
-2. Regenerar el paquete local para Colab una sola vez por campaña, después del
+2. Publicar primero los submódulos y después el repositorio padre (`git -C CityLearn push`, luego
+   `git push`). `build_colab_bundle.py` se niega si hay cambios sin commit en el código de la campaña,
+   un submódulo desalineado o un commit que no está en su remoto (D-M3-23): Colab no podría
+   descargarlo (error 128). Regenerar el paquete local para Colab una sola vez por campaña, después del
    último commit:
    `.\.venv39-citylearn-v3\Scripts\python.exe -B tools/colab/build_colab_bundle.py`
    crea `outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modular_overlay.zip`, y
@@ -174,9 +179,14 @@ Cada intento deja `attempt.json`, `child.log`, `learning_evidence.json` y
 | `completed_with_salvage` | El backend capturó una excepción y guardó artefactos; no es completitud |
 | `trajectory_shorter_than_target` | Los pasos reales no alcanzan episodios × horas declarados |
 | `no_checkpoint` | No hay un paquete de checkpoint recargable con tensores finitos |
+| `constraint_terms_dominate_weighted_axes` | Los términos de VE, BESS y confort dominan los ejes ponderados |
 
-Recuperación: no editar el intento. Lanzar la etapa de nuevo crea `try_NN+1`
-desde cero con la misma identidad de tratamiento.
+Recuperación: no editar el intento. Relanzar la etapa reutiliza los intentos verificados, continúa
+desde su último episodio los cortados con punto de control (D-M3-14) y crea `try_NN+1` desde cero para
+los fallidos; en un mismo lanzamiento cada tratamiento tiene dos intentos. En `hpo_screen` y `hpo`, un
+rechazo solo por `no_successful_update`, `low_success_ratio`, `parameters_unchanged` o
+`constraint_terms_dominate_weighted_axes` deja el candidato infactible: no se reentrena y la etapa
+sigue (D-M3-23).
 
 ## 6. Retiro de históricos (T0)
 

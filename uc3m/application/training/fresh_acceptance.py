@@ -33,6 +33,17 @@ class AcceptanceReport:
                 'checks': dict(self.checks), 'reasons': list(self.reasons)}
 
 
+def _settlement_verified(artifacts: Path, row, stage: str) -> bool:
+    """The treatment's last attempt holds a completion.json that settles it as infeasible (D-M3-23)."""
+    from uc3m.application.training.fresh_campaign import settled_by_criterion
+    attempts = row.get('attempts') or []
+    if not attempts or not isinstance(attempts[-1], dict):
+        return False
+    path = artifacts/str(attempts[-1].get('path', ''))/'completion.json'
+    decision = _read(path) if _inside(path, artifacts) else None
+    return isinstance(decision, dict) and settled_by_criterion(decision, stage)
+
+
 def verify_fresh_acceptance(manifest_path: Path, *, gate_report: Optional[Path] = None,
                             analysis_manifest: Optional[Path] = None) -> AcceptanceReport:
     manifest_path = Path(manifest_path)
@@ -84,12 +95,23 @@ def verify_fresh_acceptance(manifest_path: Path, *, gate_report: Optional[Path] 
             continue
         names = [row.get('treatment_id') for row in treatments]
         completed = sum(row.get('training_complete') is True for row in treatments)
+        settled_rows = [row for row in treatments
+                        if row.get('training_complete') is not True and row.get('settled_by_criterion') is True]
         exact = (all(isinstance(name, str) for name in names) and len(names) == len(set(names))
                  and set(names) == set(planned) and _count(result.get('planned_treatments'))
                  and result['planned_treatments'] == len(planned)
                  and _count(result.get('completed_treatments')) and result['completed_treatments'] == completed)
-        complete = exact and completed == len(planned) and result.get('status') == 'training_complete'
-        if not exact or (result.get('status') == 'training_complete' and not complete):
+        # SPEC-015 D-M3-23: a tuning stage is also done when its other treatments were settled as infeasible;
+        # each settlement is re-read from the attempt's own completion.json, never taken from the result.
+        unverified = [row.get('treatment_id') for row in settled_rows if not _settlement_verified(artifacts, row, stage)]
+        if unverified:
+            model_reasons.append(f'unverified_settlement:{stage}')
+        complete = exact and (
+            (completed == len(planned) and result.get('status') == 'training_complete')
+            or (settled_rows and not unverified and completed + len(settled_rows) == len(planned)
+                and result.get('status') == 'training_settled'
+                and result.get('settled_treatments') == len(settled_rows)))
+        if not exact or (result.get('status') in ('training_complete', 'training_settled') and not complete):
             model_reasons.append(f'treatment_coverage_mismatch:{stage}')
         stages_complete = stages_complete and complete
         for treatment in treatments:

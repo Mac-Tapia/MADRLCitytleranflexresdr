@@ -7,7 +7,20 @@ A published Drive copy whose digest disagrees is retained for diagnosis, never
 silently deleted or promoted. Staging folders are hidden siblings
 ('.<role>_<name>_<hex>', D-M3-22) that no walk or attempt numbering reads; a
 local restore copy that a Drive error cut or that fails verification is removed
-and retried, since its source stays in Drive. Conflicts make the CLI return 2.
+and retried, since its source stays in Drive.
+
+D-M3-23 (audit of dc548d46): a Drive entry the restore rejects keeps its attempt number reserved locally
+(fresh_policy.RESERVED_ATTEMPTS), so no new attempt reuses it and overwrites or conflicts with its Drive copy;
+such an entry is reported in ``quarantined``. The in-progress swap is retried and rolled back on a Drive error,
+and the restore falls back to a verified hidden sibling copy whose checkpoint is not older than the recorded
+one. A finished attempt already recorded with unchanged local file sizes/mtimes and unchanged Drive file sizes
+is not hashed again (the restore still verifies every byte); in-progress checkpoints are copied first. Files
+that vanish while walked (``*.tmp`` of atomic writes, rotated checkpoints) are skipped, and a copy that fails
+its digest is cleaned up and reported in ``copy_retry`` instead of leaving a staging folder or write-ahead entry.
+
+CLI exit: 2 for status 'refused', for any 'conflicts', and for any 'rejected' entry that is not in
+'quarantined'; 0 otherwise, including a restore whose only problems are quarantined rejections (the JSON
+report still lists them).
 """
 from __future__ import annotations
 
@@ -15,6 +28,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import uuid
@@ -43,10 +57,13 @@ def is_staging_name(name: str) -> bool:
     return any(marker in name for marker in STAGING_MARKERS)
 
 
-def _walk_files(root: Path, *, exclude_root=()):
+def _walk_files(root: Path, *, exclude_root=(), skip_tmp=False):
     if _is_link(root):
         raise ValueError('linked artifact root')
     def fail(error):
+        # D-M3-23: a folder removed while walked (a rotated checkpoint) is skipped; any other error stops.
+        if isinstance(error, FileNotFoundError) and Path(getattr(error, 'filename', '') or '') != Path(root):
+            return
         raise error
     for directory, dirs, names in os.walk(root, followlinks=False, onerror=fail):
         base = Path(directory)
@@ -61,7 +78,7 @@ def _walk_files(root: Path, *, exclude_root=()):
             kept.append(name)
         dirs[:] = kept
         for name in sorted(names):
-            if is_staging_name(name):
+            if is_staging_name(name) or (skip_tmp and name.endswith('.tmp')):
                 continue
             path = base/name
             if _is_link(path):
@@ -216,7 +233,7 @@ def _read_manifest(drive: Path) -> Dict[str, object]:
     path = contained_path(drive, MANIFEST)
     state = _read(path) if path.is_file() else {}
     for key in ('attempts', 'files', 'pending_files', 'pending_attempts', 'attempt_scopes', 'post_files',
-                'inprogress', 'retained'):
+                'inprogress', 'retained', 'attempt_stats'):
         state.setdefault(key, {})
         if not isinstance(state[key], dict):
             raise ValueError(f'invalid Drive manifest {key}')
@@ -236,7 +253,8 @@ def _is_stage_log(relative: str) -> bool:
 def _campaign_files(root: Path) -> List[Path]:
     files = [contained_path(root, name) for name in CAMPAIGN_FILES if (root/name).is_file()]
     if (root/'stages').is_dir():
-        files += sorted(_walk_files(root/'stages'))
+        # D-M3-23: '*.tmp' are write_json_atomic files in flight, renamed away at any moment.
+        files += sorted(_walk_files(root/'stages', skip_tmp=True))
     return files
 
 
@@ -302,6 +320,88 @@ def _snapshot_digest(path, manifest, relative):
     return directory_digest(path, training_only=manifest['attempt_scopes'].get(relative) == 'training_v1')
 
 
+def _stat_fingerprint(path: Path, *, with_mtime: bool) -> str:
+    """Names and sizes (and local mtimes) of the training snapshot, read without opening a file (D-M3-23)."""
+    digest = hashlib.sha256()
+    for file in sorted(_walk_files(Path(path), exclude_root=('evaluation',))):
+        info = file.stat()
+        fields = [file.relative_to(path).as_posix(), str(info.st_size)] + ([str(info.st_mtime_ns)] if with_mtime else [])
+        digest.update('\0'.join(fields).encode('utf-8') + b'\n')
+    return digest.hexdigest()
+
+
+def _unchanged_since_sync(attempt, target, manifest, relative) -> bool:
+    """D-M3-23 (C3): the recorded Drive copy and the local attempt have not changed since a verified sync.
+
+    A finished attempt is immutable: once its training snapshot verified on both sides, a later sync compares
+    local names/sizes/mtimes and Drive names/sizes instead of re-reading every byte over the FUSE mount. Any
+    difference falls back to the full digest comparison; the restore always verifies every byte.
+    """
+    stats = manifest['attempt_stats'].get(relative)
+    if (not isinstance(stats, dict) or manifest['attempts'].get(relative) is None
+            or manifest['attempt_scopes'].get(relative) != 'training_v1'
+            or relative in manifest['pending_attempts'] or not target.is_dir()):
+        return False
+    return (stats.get('local') == _stat_fingerprint(attempt, with_mtime=True)
+            and stats.get('drive') == _stat_fingerprint(target, with_mtime=False))
+
+
+def _sync_finished_attempt(artifacts, drive, manifest, report, attempt):
+    relative = attempt.relative_to(artifacts).as_posix()
+    target = contained_path(drive, relative)
+    staging = None
+    try:
+        if _unchanged_since_sync(attempt, target, manifest, relative):
+            report['already_synced'].append(relative)
+            return
+        digest = directory_digest(attempt, training_only=True)
+        if target.exists():
+            recorded = manifest['attempts'].get(relative)
+            scope = manifest['attempt_scopes'].get(relative)
+            # Migrate a legacy full-directory digest only after re-reading its
+            # original remote snapshot, never by trusting the new local copy.
+            legacy_ok = scope is None and (recorded is None or directory_digest(target) == recorded)
+            if (directory_digest(target, training_only=True) != digest
+                    or (scope == 'training_v1' and recorded != digest)
+                    or (scope not in (None, 'training_v1')) or (scope is None and not legacy_ok)):
+                report['conflicts'].append(relative)
+                return
+            if relative not in manifest['attempts']:
+                report['recovered'].append(relative)
+            report['already_synced'].append(relative)
+        else:
+            staging = _unique_staging(target, 'partial')
+            manifest['pending_attempts'][relative] = {
+                'sha256': digest, 'scope': 'training_v1', 'staging': staging.relative_to(drive).as_posix()}
+            _write_manifest(drive, manifest)  # write-ahead: survives a cut after the following rename
+            _copy_training(attempt, staging)
+            if directory_digest(staging, training_only=True) != digest:
+                raise _CopyMismatch(relative)
+            staging.rename(target)
+            staging = None
+            report['copied'].append(relative)
+        stats = {'local': _stat_fingerprint(attempt, with_mtime=True),
+                 'drive': _stat_fingerprint(target, with_mtime=False)}
+    except (OSError, _CopyMismatch):
+        # A Drive error before the rename, or a copy that failed its digest (D-M3-22, D-M3-23 C5): nothing was
+        # published, so the half copy and its write-ahead entry go and the next sync copies the attempt again.
+        if staging is not None:
+            _remove_staging(staging)
+            manifest['pending_attempts'].pop(relative, None)
+            _write_manifest(drive, manifest)
+        report.setdefault('copy_retry', []).append(relative)
+        return
+    manifest['attempts'][relative] = digest
+    manifest['attempt_scopes'][relative] = 'training_v1'
+    manifest['attempt_stats'][relative] = stats
+    manifest['pending_attempts'].pop(relative, None)
+    _write_manifest(drive, manifest)
+
+
+class _CopyMismatch(Exception):
+    """A staging copy whose digest differs from its source."""
+
+
 def sync_finished_attempts(artifacts: Path, drive: Path) -> Dict[str, object]:
     artifacts, drive = Path(artifacts), Path(drive)
     drive.mkdir(parents=True, exist_ok=True)
@@ -327,65 +427,38 @@ def _sync(artifacts, drive):
     for file in _campaign_files(artifacts):
         relative = file.relative_to(artifacts).as_posix()
         target = contained_path(drive, relative)
-        digest = _file_digest(file)
-        if not target.is_file() or _file_digest(target) != digest:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            staging = _unique_staging(target, 'partial')
-            shutil.copy2(file, staging)
-            if _file_digest(staging) != digest:
-                report['conflicts'].append(relative)
-                continue
-            # Write-ahead: a cut after the replace leaves bytes the manifest can still recognize.
-            manifest['pending_files'][relative] = digest
-            _write_manifest(drive, manifest)
-            staging.replace(target)
+        staging = None
+        try:
+            digest = _file_digest(file)
+            if not target.is_file() or _file_digest(target) != digest:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                staging = _unique_staging(target, 'partial')
+                shutil.copy2(file, staging)
+                if _file_digest(staging) != digest:
+                    # D-M3-23 (C5): a copy that fails its digest is a failed copy, retried next sync.
+                    _remove_staging(staging)
+                    report.setdefault('copy_retry', []).append(relative)
+                    continue
+                # Write-ahead: a cut after the replace leaves bytes the manifest can still recognize.
+                manifest['pending_files'][relative] = digest
+                _write_manifest(drive, manifest)
+                staging.replace(target)
+        except FileNotFoundError:
+            # D-M3-23 (C4): the stage file was rotated away while it was read; the next sync sees its successor.
+            if staging is not None:
+                _remove_staging(staging)
+            if manifest['pending_files'].pop(relative, None) is not None:
+                _write_manifest(drive, manifest)
+            continue
         manifest['files'][relative] = digest
         manifest['pending_files'].pop(relative, None)
         _write_manifest(drive, manifest)
         report['files'].append(relative)
+    # D-M3-23 (C3): in-progress checkpoints first, so a long finished-attempt pass never leaves them stale.
+    running = _sync_inprogress(artifacts, drive, manifest, report)
     for attempt in finished_attempts(artifacts):
-        relative = attempt.relative_to(artifacts).as_posix()
-        digest = directory_digest(attempt, training_only=True)
-        target = contained_path(drive, relative)
-        if target.exists():
-            recorded = manifest['attempts'].get(relative)
-            scope = manifest['attempt_scopes'].get(relative)
-            # Migrate a legacy full-directory digest only after re-reading its
-            # original remote snapshot, never by trusting the new local copy.
-            legacy_ok = scope is None and (recorded is None or directory_digest(target) == recorded)
-            if (directory_digest(target, training_only=True) != digest
-                    or (scope == 'training_v1' and recorded != digest)
-                    or (scope not in (None, 'training_v1')) or (scope is None and not legacy_ok)):
-                report['conflicts'].append(relative)
-                continue
-            if relative not in manifest['attempts']:
-                report['recovered'].append(relative)
-            report['already_synced'].append(relative)
-        else:
-            staging = _unique_staging(target, 'partial')
-            manifest['pending_attempts'][relative] = {
-                'sha256': digest, 'scope': 'training_v1', 'staging': staging.relative_to(drive).as_posix()}
-            _write_manifest(drive, manifest)  # write-ahead: survives a cut after the following rename
-            try:
-                _copy_training(attempt, staging)
-            except OSError:
-                # A Drive write error before the rename: nothing was published, so the write-ahead entry and
-                # the half copy go and the next sync copies the attempt again (D-M3-22).
-                _remove_staging(staging)
-                manifest['pending_attempts'].pop(relative, None)
-                _write_manifest(drive, manifest)
-                report.setdefault('copy_retry', []).append(relative)
-                continue
-            if directory_digest(staging, training_only=True) != digest:
-                report['conflicts'].append(relative)
-                continue
-            staging.rename(target)
-            report['copied'].append(relative)
-        manifest['attempts'][relative] = digest
-        manifest['attempt_scopes'][relative] = 'training_v1'
-        manifest['pending_attempts'].pop(relative, None)
-        _write_manifest(drive, manifest)
-    _sync_inprogress(artifacts, drive, manifest, report)
+        _sync_finished_attempt(artifacts, drive, manifest, report, attempt)
+    _release_inprogress(artifacts, drive, manifest, report, running)
     _sync_retained(artifacts, drive, manifest, report)
     for file in _postprocessing_files(artifacts, local):
         relative = file.relative_to(artifacts).as_posix()
@@ -401,7 +474,8 @@ def _sync(artifacts, drive):
             staging = _unique_staging(target, 'partial')
             shutil.copy2(file, staging)
             if _file_digest(staging) != digest:
-                report['conflicts'].append(relative)
+                _remove_staging(staging)      # D-M3-23 (C5): a failed copy, retried at the next sync
+                report.setdefault('copy_retry', []).append(relative)
                 continue
             staging.rename(target)
         manifest['post_files'][relative] = digest
@@ -423,11 +497,16 @@ def _sync_inprogress(artifacts, drive, manifest, report):
     for attempt in inprogress_attempts(artifacts):
         relative = attempt.relative_to(artifacts).as_posix()
         running.add(relative)
-        marker = checkpoint_marker(attempt)
-        if recorded.get(relative) == marker:
-            report['inprogress_current'].append(relative)
-            continue
         target = contained_path(drive, f'{INPROGRESS}/{relative}')
+        try:
+            marker = checkpoint_marker(attempt)
+            # D-M3-23: 'current' also needs the Drive copy itself; a restore from a sibling copy recopies it.
+            if recorded.get(relative) == marker and target.is_dir():
+                report['inprogress_current'].append(relative)
+                continue
+        except (OSError, ValueError, KeyError, TypeError):
+            report['inprogress_retry'].append(relative)       # a checkpoint rotated while it was read
+            continue
         # One try per sync: a copy that races the next checkpoint, or a Drive error, is retried at the next
         # sync; it never stops the sync of the other attempts and never leaves a staging folder (D-M3-22).
         try:
@@ -437,27 +516,88 @@ def _sync_inprogress(artifacts, drive, manifest, report):
         except (OSError, ValueError):
             report['inprogress_retry'].append(relative)
             continue
-        previous = None
-        if target.exists():
-            previous = _unique_staging(target, 'old')
-            target.rename(previous)
-        staging.rename(target)
+        # D-M3-23 (C2): the swap is two renames on a flaky mount. On an error the previous copy is put back
+        # (or, if that fails too, stays as a verified hidden sibling the restore falls back to), the sync of
+        # the other attempts goes on and the copy is retried at the next sync.
+        moved = None
+        try:
+            if target.exists():
+                previous = _unique_staging(target, 'old')
+                target.rename(previous)
+                moved = previous
+            staging.rename(target)
+        except OSError:
+            if moved is not None and not target.exists():
+                try:
+                    moved.rename(target)
+                except OSError:
+                    pass
+            if target.exists():
+                _remove_staging(staging)   # otherwise it is the newest verified copy the restore can use
+            report['inprogress_retry'].append(relative)
+            continue
         recorded[relative] = marker
         _write_manifest(drive, manifest)
-        if previous is not None:
-            shutil.rmtree(previous, ignore_errors=True)
+        for sibling in _checkpoint_siblings(target):    # the previous copy and any copy a cut left behind
+            _remove_staging(sibling)
         report['inprogress_copied'].append(relative)
+    return running
+
+
+def _release_inprogress(artifacts, drive, manifest, report, running):
+    recorded = manifest['inprogress']
     for relative in sorted(set(recorded) - running):
         # SPEC-015 D-M3-21: only a verified completion releases the Drive checkpoint. A failed decision keeps
         # it, so an attempt that ended badly can still be inspected and, if its end was an interruption,
         # continued; on 2026-12-01 a release erased the episode-4 checkpoints of three OOM-killed attempts.
-        if _completed_successfully(contained_path(artifacts, relative)):
+        # D-M3-23: the in-progress copies now go first, so the release also waits until the finished copy of
+        # the attempt is recorded in Drive.
+        if _completed_successfully(contained_path(artifacts, relative)) and relative in manifest['attempts']:
             target = contained_path(drive, f'{INPROGRESS}/{relative}')
-            if target.exists():
-                shutil.rmtree(target)
+            try:
+                if target.exists():
+                    shutil.rmtree(target)
+            except OSError:
+                report['inprogress_retry'].append(relative)
+                continue
+            for sibling in _checkpoint_siblings(target):
+                _remove_staging(sibling)
             del recorded[relative]
             _write_manifest(drive, manifest)
             report['inprogress_released'].append(relative)
+
+
+def _checkpoint_siblings(target: Path) -> List[Path]:
+    """Hidden '.old_'/'.partial_' copies of one in-progress attempt that a cut may have left in Drive."""
+    pattern = re.compile(r'\.(old|partial)_' + re.escape(target.name) + r'_[0-9a-f]{32}')
+    try:
+        return sorted(entry for entry in target.parent.iterdir()
+                      if pattern.fullmatch(entry.name) and entry.is_dir() and not _is_link(entry))
+    except FileNotFoundError:
+        return []
+
+
+def _marker_at_least(marker: Dict[str, int], recorded: Dict[str, int]) -> bool:
+    return all(key in marker and int(marker[key]) >= int(episode) for key, episode in recorded.items())
+
+
+def _best_inprogress_source(source: Path, recorded: Dict[str, int]):
+    """The verified copy with the newest checkpoint that is not older than the recorded one (D-M3-23 C2/P4).
+
+    The main copy first; else a hidden sibling a cut between the two renames of the swap left behind.
+    Returns ``(path, marker)`` or ``(None, None)``.
+    """
+    best = None
+    for rank, candidate in enumerate([source] + _checkpoint_siblings(source)):
+        if not candidate.is_dir() or not verified_checkpoint(candidate):
+            continue
+        marker = checkpoint_marker(candidate)
+        if not _marker_at_least(marker, recorded):
+            continue
+        key = (sum(marker.values()), -rank)
+        if best is None or key > best[0]:
+            best = (key, candidate, marker)
+    return (best[1], best[2]) if best else (None, None)
 
 
 def _restore_inprogress(drive, artifacts, manifest, report):
@@ -468,7 +608,10 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             if relative in manifest['attempts']:
                 continue                       # its finished copy is the one that counts
             source, target = contained_path(drive, f'{INPROGRESS}/{relative}'), contained_path(artifacts, relative)
-            if not source.is_dir() or not verified_checkpoint(source) or checkpoint_marker(source) != marker:
+            # D-M3-23 (C2, P4): a verified copy newer than the manifest (a cut before its write) is accepted,
+            # and a cut between the two renames of the swap leaves a verified hidden sibling to fall back to.
+            source, marker = _best_inprogress_source(source, marker)
+            if source is None:
                 report['rejected'][relative] = ['inprogress_checkpoint_unverified']
                 continue
             if target.exists():
@@ -492,6 +635,28 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             report['restored_inprogress'].append(relative)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
+
+
+def _quarantine_rejected(artifacts, report) -> None:
+    """D-M3-23 (C1): reserve the attempt number of every rejected Drive entry with no local folder.
+
+    Such an entry stays in Drive for diagnosis; with its number reserved no new attempt reuses it, so the next
+    sync neither replaces its in-progress copy nor conflicts with its finished copy. A rejected entry that is
+    not an attempt path, or beside a local folder of the same name, is not quarantined.
+    """
+    from uc3m.application.training.fresh_policy import reserve_attempts
+    report['quarantined'] = []
+    reserved = {}
+    for relative, reasons in sorted(report['rejected'].items()):
+        try:
+            target = contained_path(artifacts, relative)
+        except ValueError:
+            continue
+        if re.fullmatch(r'try_\d+', target.name) and not os.path.lexists(target):
+            reserved[relative] = reasons
+    if reserved:
+        reserve_attempts(artifacts, reserved)
+        report['quarantined'] = sorted(reserved)
 
 
 def _trust_reasons(artifacts: Path, campaign_id: str, attempt: Path) -> List[str]:
@@ -568,6 +733,7 @@ def _restore(drive, artifacts, campaign_id, trust):
             report['conflicts'].append(relative)
     if report['conflicts']:
         return report
+    stats_changed = False
     for relative, digest in sorted(manifest['attempts'].items()):
         try:
             source, target = contained_path(drive, relative), contained_path(artifacts, relative)
@@ -600,12 +766,23 @@ def _restore(drive, artifacts, campaign_id, trust):
                 continue
             staging.rename(target)
             report['restored_complete' if complete else 'restored_failed'].append(relative)
+            if manifest['attempt_scopes'].get(relative) == 'training_v1':
+                # D-M3-23 (C3): both sides were just verified byte by byte; the next sync compares stats only.
+                manifest['attempt_stats'][relative] = {'local': _stat_fingerprint(target, with_mtime=True),
+                                                       'drive': _stat_fingerprint(source, with_mtime=False)}
+                stats_changed = True
         except (OSError, ValueError, KeyError, TypeError) as exc:
             report['rejected'][relative] = [f'untrusted_copy:{type(exc).__name__}']
+    if stats_changed:
+        _write_manifest(drive, manifest)
     _restore_inprogress(drive, artifacts, manifest, report)
-    if report['conflicts'] or report['rejected']:
+    _quarantine_rejected(artifacts, report)
+    if report['conflicts'] or set(report['rejected']) - set(report['quarantined']):
         return report
     for relative, digest in sorted(manifest['post_files'].items()):
+        if any(relative.startswith(rejected + '/') for rejected in report['rejected']):
+            report.setdefault('post_files_skipped', []).append(relative)   # evaluation of a quarantined attempt
+            continue
         try:
             parts = relative.split('/')
             if not ((parts[0] == 'analysis') or any(
@@ -645,7 +822,9 @@ def main(argv=None) -> int:
     except (OSError, ValueError, TypeError, KeyError) as exc:
         result = {'status': 'refused', 'reason': f'{type(exc).__name__}: {exc}'}
     print(json.dumps(result))
-    return 2 if result.get('status') == 'refused' or result.get('conflicts') or result.get('rejected') else 0
+    # D-M3-23: a rejected entry whose attempt number is reserved (quarantined) does not fail the CLI.
+    unquarantined = set(result.get('rejected') or {}) - set(result.get('quarantined') or [])
+    return 2 if result.get('status') == 'refused' or result.get('conflicts') or unquarantined else 0
 
 
 if __name__ == '__main__':

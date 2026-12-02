@@ -28,9 +28,26 @@ def protocol(dag):
     return protocol_from_dag(dag, CAMPAIGN_ID)
 
 
-def _report(gains, balanced=True):
+def _report(gains, balanced=True, service=True):
     return {'trace_hash': 'a'*64, 'baseline_trace_hash': 'b'*64, 'axis_gains': dict(gains),
-            'balance_checks': {'energy': {'passed': balanced}}}
+            'balance_checks': {'energy': {'passed': balanced}}, 'service_gate': {'passed': service}}
+
+
+def test_a_candidate_worse_than_the_rbc_on_comfort_or_ev_service_is_infeasible():
+    # SPEC-015 D-M3-23 (owner 2026-12-02): with the air conditioning an action, a policy that leaves buildings hot or
+    # vehicles uncharged gains CO2 and cost; it is never selected.
+    from uc3m.application.evaluation.frozen_evaluation import service_gate
+    from uc3m.application.training.fresh_tuning import _feasible
+    rbc = {'service': {'discomfort_hot_proportion': 0.01, 'ev_departure_success_rate': 0.95}}
+    assert service_gate({'service': {'discomfort_hot_proportion': 0.01, 'ev_departure_success_rate': 0.97}},
+                        rbc)['passed']
+    hot = service_gate({'service': {'discomfort_hot_proportion': 0.30, 'ev_departure_success_rate': 0.97}}, rbc)
+    unserved = service_gate({'service': {'discomfort_hot_proportion': 0.0, 'ev_departure_success_rate': 0.50}}, rbc)
+    assert not hot['passed'] and not unserved['passed']
+    assert service_gate({'service': {}}, {'service': {}})['passed']      # not applicable in either run
+    row = {'training_complete': True, 'energy_balance_passed': True, 'service_feasible': False,
+           'axis_gains': {'flexibility': 0.5, 'co2_emissions': 0.5, 'energy_cost': 0.5}}
+    assert not _feasible(row) and _feasible(dict(row, service_feasible=True))
 
 
 def _rows(protocol, algorithm, score_of, *, feasible=lambda c: True, split='validation_2024'):

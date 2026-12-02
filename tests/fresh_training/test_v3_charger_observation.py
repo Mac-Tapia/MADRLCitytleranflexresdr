@@ -52,8 +52,33 @@ def test_aggregates_match_the_chargers_of_the_building(env):
     normalized = env.observation_space('Building_6').high.max() <= 1.0 + 1e-6
     assert values['ev_moto_occupied_fraction'] == pytest.approx(expected, abs=1e-5)
     if connected and not normalized:
-        socs = [float(c.connected_electric_vehicle.battery.soc[t]) for c in connected]
+        socs = [float(c.connected_electric_vehicle.battery.soc[t - 1]) for c in connected]
         assert values['ev_moto_soc_mean'] == pytest.approx(np.mean(socs), abs=1e-4)
+
+
+def test_connected_vehicles_are_observed_with_their_simulated_soc(env):
+    # SPEC-015 D-M3-23: soc[t] of a connected vehicle is written only when the next step charges it, so the
+    # aggregate read 0.000 for every connected vehicle (probe of 2026-12-02: true SOC 0.48-1.0, observed 0). The
+    # observation now reads the last simulated SOC, as CityLearn's own charger observation does.
+    env.reset()
+    half = {a: np.full(env.action_space(a).shape, 0.5, dtype=np.float32) for a in env.possible_agents}
+    seen = 0
+    for _ in range(20):
+        observations, *_ = env.step(half)
+        b6 = next(b for b in env.env.buildings if b.name == 'Building_6')
+        t = b6.time_step
+        values = dict(zip(env.observation_names('Building_6'), observations['Building_6']))
+        for kind in ('moto', 'mototaxi', 'pickup'):
+            sockets = [c for c in b6.electric_vehicle_chargers if f'_{kind}_' in c.charger_id]
+            connected = [c for c in sockets if c.charger_simulation.electric_vehicle_charger_state[t] == 1
+                         and c.connected_electric_vehicle is not None]
+            if not connected:
+                continue
+            true_mean = float(np.mean([c.connected_electric_vehicle.battery.soc[t - 1] for c in connected]))
+            assert true_mean > 0
+            assert values[f'ev_{kind}_soc_mean'] == pytest.approx(true_mean, abs=1e-4)   # normalized bound is 1
+            seen += 1
+    assert seen, 'no connected vehicle in the probe window'
 
 
 def test_the_operational_gate_runs_the_4_backends_on_the_aggregated_observation():

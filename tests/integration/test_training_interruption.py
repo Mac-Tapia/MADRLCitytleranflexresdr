@@ -220,3 +220,21 @@ def test_the_cli_reports_a_cancelled_stage(tmp_path, monkeypatch, capsys):
     assert cli.main(['--config', str(CONFIG), '--stage', 'pilot', '--execute']) == 130
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert report['status'] == 'cancelled' and report['stage'] == 'pilot'
+
+
+@pytest.mark.skipif(pt.WINDOWS, reason='process groups are POSIX (the Colab runtime)')
+def test_a_normal_exit_ends_the_grandchildren_left_in_its_group(tmp_path):
+    # SPEC-015 D-M3-23: vectorized-environment workers that outlive their trainer kept RAM the pool had
+    # already handed to the next attempt (the v18 OOM pattern). The group is ended after every exit.
+    pidfile = tmp_path/'grandchild.pid'
+    code = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
+            f"open({str(pidfile)!r}, 'w').write(str(p.pid))")
+    assert pt.run_child([sys.executable, '-c', code], cwd=tmp_path, env=None, stdout=subprocess.DEVNULL) == 0
+    stat = Path(f'/proc/{int(pidfile.read_text())}/stat')
+
+    def alive():
+        return stat.exists() and stat.read_text().split(')')[-1].split()[0] != 'Z'
+    deadline = time.monotonic() + 10
+    while alive() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert not alive()

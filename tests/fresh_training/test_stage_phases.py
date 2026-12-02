@@ -73,6 +73,57 @@ def test_second_phase_never_starts_after_a_failure(tmp_path):
     assert [p['algorithms'] for p in result['phases']] == [['HAPPO', 'MASAC']]
 
 
+def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_the_stage_moves_on(tmp_path):
+    # SPEC-015 D-M3-23: a screening treatment whose supervision showed the constraint terms dominating was a
+    # failed attempt, so the stage stayed 'incomplete', the CLI exited 1, cell 7.2 stopped the chain and every
+    # relaunch trained it again from zero. It is an infeasible candidate: settled once, never trained again,
+    # and the stage is done; the evaluation lists it as infeasible and the acceptance re-reads its decision.
+    from tests.fresh_training.test_pipeline import synthetic_evaluate
+    from uc3m.application import pipeline
+    from uc3m.application.training.fresh_acceptance import verify_fresh_acceptance
+    manifest_path = _prepared(tmp_path)
+    algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
+    rows = json.loads((manifest_path.parent/'stages/hpo_screen.json').read_text(encoding='utf-8'))['treatments']
+    dominated = next(r['treatment_id'] for r in rows if r['algorithm'] == 'MATD3')
+    calls = []
+
+    def learner(treatment, attempt_root):
+        calls.append(treatment['treatment_id'])
+        mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
+                  if treatment['treatment_id'] == dominated else None)
+        return _stage_learner(algorithm_config, 17, mutate)(treatment, attempt_root)
+
+    result = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2,
+                          workers=[4, 4])
+    assert calls.count(dominated) == 1
+    assert result['status'] == 'training_settled' and result['settled_treatments'] == 1
+    assert result['completed_treatments'] == len(rows) - 1
+    calls.clear()
+    again = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2, workers=[4, 4])
+    assert calls == [] and again['status'] == 'training_settled'
+    evaluated = pipeline.evaluate_stage(manifest_path, project_root=REPO, stage='hpo_screen',
+                                        split='validation_2024', evaluate=synthetic_evaluate, workers=1)
+    assert evaluated['failed'] == [] and evaluated['infeasible'] == [dominated]
+    reasons = verify_fresh_acceptance(manifest_path).reasons
+    assert not [r for r in reasons if r.endswith(':hpo_screen')]
+
+
+def test_outside_the_tuning_stages_a_scientific_refusal_is_retried_not_settled(tmp_path):
+    manifest_path = _prepared(tmp_path)
+    algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
+    calls = []
+
+    def learner(treatment, attempt_root):
+        calls.append(treatment['algorithm'])
+        mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
+                  if treatment['algorithm'] == 'MATD3' else None)
+        return _stage_learner(algorithm_config, 17, mutate)(treatment, attempt_root)
+
+    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, max_attempts=2, workers=[2, 2])
+    assert calls.count('MATD3') == 2
+    assert result['status'] == 'incomplete' and result['settled_treatments'] == 0
+
+
 def test_treatments_of_a_phase_run_in_parallel_with_unique_attempts(tmp_path):
     manifest_path = _prepared(tmp_path)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')

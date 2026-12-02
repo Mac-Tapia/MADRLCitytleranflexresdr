@@ -36,7 +36,8 @@ def synthetic_evaluate(attempt_root, split_id, campaign_root, **_):
                           'algorithm': treatment['algorithm'], 'scenario': treatment['scenario'],
                           'seed': int(record['seed']), 'split': split_id},
               'axis_gains': {'flexibility': 0.1, 'co2_emissions': 0.2, 'energy_cost': 0.3},
-              'trace_hash': '1'*64, 'baseline_trace_hash': '2'*64}
+              'trace_hash': '1'*64, 'baseline_trace_hash': '2'*64,
+              'service_gate': {'reference': 'rbc', 'checks': {}, 'passed': True}}   # SPEC-015 D-M3-23
     folder.mkdir(parents=True)
     path = folder/'kpi_report.json'
     path.write_text(json.dumps(report), encoding='utf-8')

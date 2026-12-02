@@ -32,6 +32,7 @@ def _artifact_root(project_root: Path, config) -> Path:
 
 PROCESS_TREE_PIDS = 'process_tree_pids.json'   # written by native_entrypoint.TreeMemoryPeak
 SIGKILL_EXIT = -9
+LAUNCH_ATTEMPTS = 2   # SPEC-015 D-M3-23: attempts per treatment in one launch (a failure gets one fresh retry)
 
 
 def killed_from_outside(code: int, attempt_root: Path, *, dmesg=None) -> None:
@@ -101,7 +102,12 @@ def native_learner(project_root: Path, campaign_id: str, dataset_root: Path, *, 
             code = run_child(command, cwd=project_root, env=env, stdout=log, stderr=subprocess.STDOUT)
         killed_from_outside(code, attempt_root)
         evidence = Path(attempt_root)/'learning_evidence.json'
-        return json.loads(evidence.read_text(encoding='utf-8')) if evidence.is_file() else None
+        try:
+            return json.loads(evidence.read_text(encoding='utf-8')) if evidence.is_file() else None
+        except (OSError, ValueError):
+            # A truncated file (full disk, a cut write) is missing evidence, never an exception that
+            # escapes the treatment (D-M3-23): the attempt is recorded as evidence_not_persisted.
+            return None
     return learn
 
 
@@ -171,7 +177,10 @@ def main(argv=None):
         # An interrupt or termination ends every training child first, so the stage stops at once
         # instead of waiting on workers blocked on children; no replacement attempt starts.
         with cancellation_scope():
+            # D-M3-23: a failed attempt gets one fresh retry in the same launch, so a transient failure
+            # does not stop the chained stages until someone relaunches by hand.
             result = fc.run_stage(manifest_path, args.stage, learner, root, authorized=authorized,
+                                  max_attempts=LAUNCH_ATTEMPTS,
                                   workers=[phase['workers'] for phase in budget['phases']],
                                   execution=budget['execution'], pool=budget['pool'])
     except PermissionError as refused:
@@ -182,10 +191,11 @@ def main(argv=None):
                           'action': 'relaunch the stage: verified attempts are reused, the rest start from zero'}))
         return 130
     print(json.dumps({**{key: result[key] for key in ('stage', 'planned_treatments', 'completed_treatments',
-                                                       'failed_attempts', 'phases', 'stopped_at_phase', 'status',
-                                                       'budget_sha256')},
+                                                       'settled_treatments', 'failed_attempts', 'phases',
+                                                       'stopped_at_phase', 'status', 'budget_sha256')},
                       'phase_plan': budget['phases'], 'adjustments': budget['adjustments']}))
-    return 0 if result['status'] == 'training_complete' else 1
+    # D-M3-23: a tuning stage whose remaining treatments were settled as infeasible is done; the chain goes on.
+    return 0 if result['status'] in ('training_complete', 'training_settled') else 1
 
 
 def with_system_reserve(measured, config):

@@ -122,9 +122,14 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
         planned = [treatment_id for treatment_id in planned if treatment_id in promoted]
     attempts = {a.planned_treatment_id: a for a in discover_attempts(manifest_path, accepted_only=False)
                 if a.stage == stage}
-    pending, existing, failed = [], [], []
+    pending, existing, failed, infeasible = [], [], [], []
     for treatment_id in planned:
         attempt = attempts.get(treatment_id)
+        if attempt is not None and not attempt.accepted and _settled(attempt, stage):
+            # SPEC-015 D-M3-23: settled as infeasible by a scientific criterion; nothing to evaluate, and the
+            # selection reads it as an infeasible row (fresh_tuning._feasible), never as a missing one.
+            infeasible.append(treatment_id)
+            continue
         if attempt is None or not attempt.accepted:
             reason = 'training_result_not_available' if attempt is None else ', '.join(attempt.reasons)
             failed.append({'treatment_id': treatment_id, 'reason': reason,
@@ -159,7 +164,17 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
         else:
             failed.append({'attempt': str(attempt.attempt_root), 'treatment_id': attempt.treatment_id, 'reason': error})
     return {'stage': stage, 'split': split, 'planned': len(planned),
-            'evaluated': evaluated, 'existing': existing, 'failed': failed}
+            'evaluated': evaluated, 'existing': existing, 'infeasible': infeasible, 'failed': failed}
+
+
+def _settled(attempt, stage: str) -> bool:
+    """Whether the attempt's own completion.json settles its treatment as infeasible (SPEC-015 D-M3-23)."""
+    from uc3m.application.training.fresh_campaign import settled_by_criterion
+    try:
+        decision = _read(Path(attempt.attempt_root)/'completion.json')
+    except (OSError, ValueError):
+        return False
+    return isinstance(decision, dict) and settled_by_criterion(decision, stage)
 
 
 def promoted_treatment_ids(manifest_path: Path, stage: str):

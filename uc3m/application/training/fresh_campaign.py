@@ -903,6 +903,24 @@ def _prior_attempts(roots, key, artifacts: Path) -> List[Dict[str, object]]:
     return records
 
 
+# SPEC-015 D-M3-23: in the tuning stages a candidate is expected to be infeasible. An attempt that ran its whole
+# target and was refused only by a scientific criterion of the attempt (supervision dominance, no or too few
+# successful updates, unchanged parameters) is a result, not a failure: the candidate is infeasible
+# (fresh_tuning._feasible), the treatment is settled and never trained again, and the stage moves on. Any other
+# reason (an interruption, a crash, a short trajectory, missing evidence) is a failure that a new attempt retries.
+SETTLING_STAGES = ('hpo_screen', 'hpo')
+SETTLING_REASONS = frozenset({'constraint_terms_dominate_weighted_axes'})
+SETTLING_REASON_PREFIXES = ('no_successful_update:', 'low_success_ratio:', 'parameters_unchanged:')
+
+
+def settled_by_criterion(decision: Mapping[str, object], stage: str) -> bool:
+    """Whether an attempt decision settles its treatment as infeasible in ``stage`` (SPEC-015 D-M3-23)."""
+    reasons = list(decision.get('reasons') or [])
+    return (stage in SETTLING_STAGES and decision.get('training_complete') is not True and bool(reasons)
+            and all(isinstance(r, str) and (r in SETTLING_REASONS or r.startswith(SETTLING_REASON_PREFIXES))
+                    for r in reasons))
+
+
 def resumable_attempt(attempts: Sequence[Mapping[str, object]], artifacts: Path) -> Optional[Mapping[str, object]]:
     """The latest attempt cut before its completion that holds an episode checkpoint (SPEC-015 D-M3-14).
 
@@ -976,10 +994,11 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     """Run every treatment of a stage through the injected learner, each attempt from zero.
 
     learner(treatment, attempt_root) -> evidence mapping (see attempt_completion).
-    A failed attempt is kept as evidence; a retry is a new, empty attempt. Treatments run
-    by the phases recorded in the manifest (phases.run_phases): in parallel inside a phase
-    up to ``workers`` (one int, or one limit per phase from phases.worker_limit), and a
-    phase starts only when every treatment of the previous one is training_complete.
+    A failed attempt is kept as evidence; a retry is a new, empty attempt, at most ``max_attempts``
+    in one launch. In a tuning stage an attempt refused only by a scientific criterion settles its
+    treatment as infeasible (D-M3-23). Treatments run by the phases recorded in the manifest
+    (phases.run_phases): in parallel inside a phase up to ``workers`` (one int, or one limit per
+    phase from phases.worker_limit); without ``pool`` a phase starts only when the previous one is done.
 
     Buffers sized to the parallel share are frozen per stage in stages/<stage>_budget.json
     (written by the CLI on the first launch): they replace the native buffer value and are
@@ -1057,10 +1076,13 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                                                   {'treatment_id': row['treatment_id'], 'attempts': attempts}))
         if reused:
             decision = {'training_complete': True, 'reasons': []}
+        settled = not reused and any(settled_by_criterion(a, stage) for a in attempts)
+        if settled:
+            decision = next(a for a in reversed(attempts) if settled_by_criterion(a, stage))
         # SPEC-015 D-M3-14: an attempt cut before its completion (a Colab session that ended) with an episode
         # checkpoint continues in its own folder, from its last completed episode; any other gets a new attempt.
-        resumable = None if reused else resumable_attempt(attempts, artifacts)
-        for index in range(0 if reused else max_attempts):
+        resumable = None if reused or settled else resumable_attempt(attempts, artifacts)
+        for index in range(0 if reused or settled else max_attempts):
             if index == 0 and resumable is not None:
                 attempt_root, attempt_id = artifacts/resumable['path'], resumable['attempt_id']
                 attempts = [a for a in attempts if a['path'] != resumable['path']]
@@ -1091,13 +1113,14 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             fresh_policy.write_json_atomic(attempt_root/'completion.json', decision)
             attempts.append({'attempt_id': attempt_id, 'path': attempt_root.relative_to(artifacts).as_posix(),
                              **decision})
-            if decision['training_complete']:
+            if decision['training_complete'] or settled_by_criterion(decision, stage):
                 break
         return {'treatment_id': row['treatment_id'], 'attempts': attempts,
                 'configuration_freeze_hash': row.get('configuration_freeze_hash'),
                 'scenario_catalog_sha256': row['scenario_catalog_sha256'],
                 'reused_verified_attempt': reused,
-                'training_complete': decision['training_complete']}
+                'training_complete': decision['training_complete'],
+                'settled_by_criterion': settled_by_criterion(decision, stage)}
 
     groups = group_by_phase(rows, phases)
     limits = [int(workers)]*len(groups) if isinstance(workers, int) else [int(w) for w in workers]
@@ -1117,15 +1140,19 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             entry = {'treatment_id': row['treatment_id'], 'attempts': prior,
                      'configuration_freeze_hash': row.get('configuration_freeze_hash'),
                      'scenario_catalog_sha256': row['scenario_catalog_sha256'], 'reused_verified_attempt': False,
-                     'training_complete': False,
+                     'training_complete': False, 'settled_by_criterion': False,
                      **({'error': ran[row['treatment_id']]['error']} if row['treatment_id'] in ran else {})}
         outcome.append(entry)
     completed = sum(1 for t in outcome if t['training_complete'])
+    settled_count = sum(1 for t in outcome if t.get('settled_by_criterion'))
     failed = sum(1 for t in outcome for a in t['attempts'] if not a['training_complete'])
+    # SPEC-015 D-M3-23: a tuning stage whose treatments are all complete or settled as infeasible is done.
     status = ('insufficient_resources' if report['status'] == 'insufficient_resources'
-              else 'training_complete' if completed == len(rows) else 'incomplete')
+              else 'training_complete' if completed == len(rows)
+              else 'training_settled' if completed + settled_count == len(rows) else 'incomplete')
     result = {'campaign_id': manifest['campaign_id'], 'stage': stage, 'planned_treatments': len(rows),
-              'completed_treatments': completed, 'failed_attempts': failed, 'treatments': outcome,
+              'completed_treatments': completed, 'settled_treatments': settled_count,
+              'failed_attempts': failed, 'treatments': outcome,
               'phases': [{'algorithms': phase['algorithms'], 'workers': phase['workers'], 'failed': phase['failed']}
                          for phase in report['phases']],
               'stopped_at_phase': report['stopped_at_phase'], 'status': status, 'budget_sha256': budget_sha256,

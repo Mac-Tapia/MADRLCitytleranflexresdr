@@ -29,11 +29,13 @@ from uc3m.domain.campaigns import ConfigurationFreeze
 
 VALIDATION_SPLIT = 'validation_2024'
 AXES = ('flexibility', 'co2_emissions', 'energy_cost')
-SELECTION_RULE = ('feasible on validation_2024; max mean axis gain vs fresh RBC with weights 1/3; '
-                  'tie: min variance across development seeds, then candidate id')
+# SPEC-015 D-M3-23 (owner 2026-12-02): feasible also means hot discomfort and EV departure success not worse than
+# the RBC of the same validation episode (frozen_evaluation.service_gate).
+SELECTION_RULE = ('feasible on validation_2024 (comfort and EV service not worse than the RBC); max mean axis gain '
+                  'vs fresh RBC with weights 1/3; tie: min variance across development seeds, then candidate id')
 ROW_KEYS = {'campaign_id', 'stage', 'split', 'algorithm', 'candidate', 'scenario', 'seed', 'effective_hyperparameters',
-            'training_complete', 'energy_balance_passed', 'axis_gains', 'trace_hash', 'baseline_trace_hash',
-            'evaluation_manifest_sha256'}
+            'training_complete', 'energy_balance_passed', 'service_feasible', 'axis_gains', 'trace_hash',
+            'baseline_trace_hash', 'evaluation_manifest_sha256'}
 SCORE_DECIMALS = 12
 SCREEN_STAGE = 'hpo_screen'
 SELECTION_STAGE = 'hpo'
@@ -87,6 +89,7 @@ def validation_row(treatment: Mapping[str, object], completion: Mapping[str, obj
             'training_complete': bool(completion.get('training_complete')),
             'energy_balance_passed': bool(kpi_report.get('balance_checks')) and all(
                 c.get('passed') is True for c in kpi_report['balance_checks'].values()),
+            'service_feasible': (kpi_report.get('service_gate') or {}).get('passed') is True,
             'axis_gains': {axis: gains.get(axis) for axis in AXES},
             'trace_hash': kpi_report.get('trace_hash'), 'baseline_trace_hash': kpi_report.get('baseline_trace_hash'),
             'evaluation_manifest_sha256': evaluation_manifest_sha256}
@@ -94,7 +97,7 @@ def validation_row(treatment: Mapping[str, object], completion: Mapping[str, obj
 
 def _feasible(row) -> bool:
     gains = [row['axis_gains'].get(axis) for axis in AXES]
-    return (row['training_complete'] and row['energy_balance_passed']
+    return (row['training_complete'] and row['energy_balance_passed'] and row['service_feasible']
             and all(g is not None and math.isfinite(float(g)) for g in gains))
 
 

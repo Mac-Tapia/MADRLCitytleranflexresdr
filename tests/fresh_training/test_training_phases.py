@@ -413,6 +413,58 @@ def test_consecutive_failures_stop_new_admissions():
     assert len(started) == STOP_AFTER_CONSECUTIVE_FAILURES
 
 
+def test_settled_treatments_never_count_as_failures_and_the_stage_is_done():
+    # SPEC-015 D-M3-23: the three seeds of one infeasible screening candidate finish together; they are results
+    # of the tuning, not failures, so they never stop admissions and the phase reports nothing failed.
+    counts = {'HAPPO': 12}
+    pool = dict(_pool(counts), workers=1)
+    started = []
+
+    def run(treatment):
+        started.append(treatment['treatment_id'])
+        settled = len(started) <= 6
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': not settled,
+                'settled_by_criterion': settled}
+
+    report = run_phases(_stage(counts), run, workers=[1, 1], pool=pool)
+    assert len(started) == 12
+    assert report['status'] == 'training_complete' and report['phases'][0]['failed'] == []
+
+
+def test_a_success_after_a_halt_resumes_admissions_and_unadmitted_have_a_reason():
+    # D-M3-23: the halt waits for the running attempts; a success among them shows the fault was not systematic.
+    from uc3m.application.training.phases import STOP_AFTER_CONSECUTIVE_FAILURES
+    counts = {'HAPPO': 8}
+    pool = dict(_pool(counts), workers=1)
+    started = []
+
+    def failing(treatment):
+        started.append(treatment['treatment_id'])
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': False}
+
+    report = run_phases(_stage(counts), failing, workers=[1, 1], pool=pool)
+    errors = [r.get('error') for r in report['phases'][0]['results'] if r['treatment_id'] not in started]
+    assert len(errors) == 8 - STOP_AFTER_CONSECUTIVE_FAILURES
+    assert all(e == f'not_admitted:{STOP_AFTER_CONSECUTIVE_FAILURES}_consecutive_failures' for e in errors)
+
+    counts = {'HAPPO': 6}
+    pool = dict(_pool(counts), workers=2)
+    started.clear()
+    gate = threading.Event()
+
+    def mixed(treatment):
+        started.append(treatment['treatment_id'])
+        if len(started) == 1:   # a long attempt that succeeds after the others failed
+            gate.wait(5)
+            return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+        if len(started) == 1 + STOP_AFTER_CONSECUTIVE_FAILURES:
+            threading.Timer(0.5, gate.set).start()   # the halt is recorded before the long attempt succeeds
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': len(started) > 1 + STOP_AFTER_CONSECUTIVE_FAILURES}
+
+    report = run_phases(_stage(counts), mixed, workers=[2, 2], pool=pool)
+    assert len(started) == 6
+
+
 def test_a_phase_that_does_not_fit_is_not_admitted_and_earlier_phases_run():
     counts = {'HAPPO': 2, 'MASAC': 1, 'MATD3': 1, 'MAAC': 1}
     pool = _pool({'HAPPO': 2, 'MASAC': 1})

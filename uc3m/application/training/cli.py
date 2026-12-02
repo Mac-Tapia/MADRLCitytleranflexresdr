@@ -360,6 +360,8 @@ def pilot_ram_floors(artifacts: Path, algorithms, stage_episodes) -> dict:
         return floors
     for completion in sorted(pilot.glob('*/*/seed_*/try_*/completion.json')):
         attempt = completion.parent
+        if not attempt.name[4:].isdigit():   # a Drive-sync staging copy is not an attempt (D-M3-22)
+            continue
         try:
             decision = json.loads(completion.read_text(encoding='utf-8'))
             evidence = json.loads((attempt/'learning_evidence.json').read_text(encoding='utf-8'))

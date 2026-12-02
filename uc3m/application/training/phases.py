@@ -30,6 +30,8 @@ _FLOORS = {'ram': RAM_FLOOR_GIB, 'vram': VRAM_FLOOR_GIB}
 # device memory with two attempts that had just started (factura_v15 pilot monitor, 19:22). The pool
 # reserves it beside each attempt's VRAM requirement, so the device total, not only the allocators, fits.
 CUDA_CONTEXT_GIB = 0.6
+# SPEC-015 D-M3-22: failures in a row (no completed treatment between them) that stop new admissions.
+STOP_AFTER_CONSECUTIVE_FAILURES = 3
 
 
 def device_vram(vram_gib: float) -> float:
@@ -359,7 +361,11 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
     whenever an attempt ends, its reservation is released and the queue is walked again in order, so a
     phase-1 attempt that fits takes the place and otherwise the lightest phase-2 attempt that fits enters
     at once. A phase whose heaviest algorithm does not fit alone (limit < 1) and every later phase are not
-    admitted. After the first failed attempt nothing new starts; the running ones finish.
+    admitted. A failed treatment is recorded and the pool keeps admitting the others (SPEC-015 D-M3-22): on
+    2026-12-02 one failed HAPPO treatment stopped every new admission of the factura_v19 screening and left
+    the H100 idle with 279 treatments pending. Only ``STOP_AFTER_CONSECUTIVE_FAILURES`` failures in a row,
+    with no completed treatment between them, stop new admissions (a systematic fault); the running ones
+    finish.
 
     Each attempt gets its ceiling when it enters (``_admission``): the VRAM and RAM free at that moment
     minus what the pending attempts that could still enter beside it reserve, and the free CPUs split
@@ -422,12 +428,12 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
                       else needs[k][key]) for key in ('ram_gib', 'vram_gib')}
         return grant, held, dict(items[k][2], execution=execution)
 
-    failed_phase = None
+    consecutive_failures, halted = 0, False
     if limit >= 1 and items:
         with executor_factory(max_workers=limit) as executor:
             running: Dict[Any, int] = {}
-            while (pending and failed_phase is None) or running:
-                for k in (list(pending) if failed_phase is None else []):
+            while (pending and not halted) or running:
+                for k in (list(pending) if not halted else []):
                     if len(running) >= limit:
                         break
                     if all(needs[k][key] <= free[key] + 1e-9 for key in _PACKED):
@@ -452,8 +458,11 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
                     results[k] = future.result()
                     for key in _PACKED:
                         free[key] += taken[k][key]
-                    if results[k].get('training_complete') is not True:
-                        failed_phase = items[k][0] if failed_phase is None else min(failed_phase, items[k][0])
+                    if results[k].get('training_complete') is True:
+                        consecutive_failures = 0
+                    else:
+                        consecutive_failures += 1
+                        halted = consecutive_failures >= STOP_AFTER_CONSECUTIVE_FAILURES
     shown = cut + 1 if cut < len(phases) else len(phases)
     for index in range(shown):
         phase = phases[index]

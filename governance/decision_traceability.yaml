@@ -72,6 +72,9 @@ decisions:
            uc3m/application/training/cli.py,
            uc3m/application/training/fresh_campaign.py, uc3m/application/training/drive_sync.py,
            configs/experiments/iquitos.yaml, configs/algorithms/native.yaml]
+  D-M3-22:
+    code: [uc3m/application/training/drive_sync.py, uc3m/application/training/fresh_policy.py,
+           uc3m/application/training/phases.py, uc3m/application/training/cli.py]
   P-M3-1:
     no_code:
       kind: superseded

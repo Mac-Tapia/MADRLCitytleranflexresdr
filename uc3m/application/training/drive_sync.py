@@ -3,8 +3,11 @@
 Only local filesystem behavior is established by unit tests. A real Colab/Drive
 mount and disconnect requires separate runtime acceptance. Copies in progress
 are journaled; a complete copy is published only after its digest verifies.
-Untrusted or interrupted staging folders are retained for diagnosis, never
-silently deleted or promoted. Conflicts make the CLI return 2.
+A published Drive copy whose digest disagrees is retained for diagnosis, never
+silently deleted or promoted. Staging folders are hidden siblings
+('.<role>_<name>_<hex>', D-M3-22) that no walk or attempt numbering reads; a
+local restore copy that a Drive error cut or that fails verification is removed
+and retried, since its source stays in Drive. Conflicts make the CLI return 2.
 """
 from __future__ import annotations
 
@@ -26,6 +29,18 @@ from uc3m.application.training.persistence import write_json_atomic
 MANIFEST = 'drive_sync_manifest.json'
 CAMPAIGN_FILES = ('campaign_manifest.json', 'campaign.json', 'treatments.json', 'configuration_freezes.json',
                   'test_unlock.json')
+# Staging copies (SPEC-015 D-M3-22): hidden names '.<role>_<target>_<hex>' beside their target. factura_v19
+# (2026-12-02) named them '<target>.<role>_<hex>': a restore cut by a Drive read error left
+# 'try_01.restoring_<hex>' in the seed folder, the attempt numbering refused it as an occupied try_ path, the
+# treatment failed and the pool admitted nothing more (GPU idle). Every marker is skipped by every walk here.
+STAGING_MARKERS = ('.partial_', '.restoring_', '.old_')
+# Transient Drive (FUSE) read/write errors: a copy is retried from an empty staging folder before it is given up.
+COPY_TRIES = 3
+COPY_BACKOFF_SECONDS = 5.0
+
+
+def is_staging_name(name: str) -> bool:
+    return any(marker in name for marker in STAGING_MARKERS)
 
 
 def _walk_files(root: Path, *, exclude_root=()):
@@ -39,13 +54,15 @@ def _walk_files(root: Path, *, exclude_root=()):
         for name in sorted(dirs):
             if base == root and name in exclude_root:
                 continue
-            if any(marker in name for marker in ('.partial_', '.restoring_')):
+            if is_staging_name(name):
                 continue
             if _is_link(base/name):
                 raise ValueError(f'linked artifact directory: {base/name}')
             kept.append(name)
         dirs[:] = kept
         for name in sorted(names):
+            if is_staging_name(name):
+                continue
             path = base/name
             if _is_link(path):
                 raise ValueError(f'linked artifact file: {path}')
@@ -192,7 +209,7 @@ def _completed_successfully(attempt: Path) -> bool:
 
 
 def _ignore_staging(path, names):
-    return [name for name in names if name.endswith('.tmp') or '.partial_' in name or '.restoring_' in name]
+    return [name for name in names if name.endswith('.tmp') or is_staging_name(name)]
 
 
 def _read_manifest(drive: Path) -> Dict[str, object]:
@@ -224,7 +241,43 @@ def _campaign_files(root: Path) -> List[Path]:
 
 
 def _unique_staging(target: Path, role: str) -> Path:
-    return target.with_name(target.name + '.' + role + '_' + uuid.uuid4().hex)
+    """A hidden sibling of ``target``: never inside the try_NN namespace of the attempt numbering (D-M3-22)."""
+    return target.with_name('.' + role + '_' + target.name + '_' + uuid.uuid4().hex)
+
+
+def _remove_staging(staging: Path) -> None:
+    if staging.is_dir() and not _is_link(staging):
+        shutil.rmtree(staging, ignore_errors=True)
+    elif staging.exists() or _is_link(staging):
+        staging.unlink(missing_ok=True)
+
+
+def _copy_verified(copy, source: Path, target: Path, role: str, verify, *, tries: int = None,
+                   sleep=None) -> Path:
+    """Copy ``source`` into a fresh staging sibling of ``target`` and return it once ``verify`` accepts it.
+
+    A transient Drive error (OSError) or a copy that fails ``verify`` is removed and retried from an empty
+    staging folder up to ``tries`` times; nothing half-copied is ever left behind (D-M3-22). Raises the last
+    OSError, or ValueError when every copy failed verification.
+    """
+    import time
+    tries = COPY_TRIES if tries is None else max(1, int(tries))
+    sleep = time.sleep if sleep is None else sleep
+    last: Exception = ValueError(f'copy of {source} never verified')
+    for attempt in range(tries):
+        staging = _unique_staging(target, role)
+        try:
+            staging.parent.mkdir(parents=True, exist_ok=True)
+            copy(source, staging)
+            if verify(staging):
+                return staging
+            last = ValueError(f'copy of {source} failed verification')
+        except OSError as exc:
+            last = exc
+        _remove_staging(staging)
+        if attempt + 1 < tries:
+            sleep(COPY_BACKOFF_SECONDS * (attempt + 1))
+    raise last
 
 
 def _postprocessing_files(root, manifest):
@@ -313,7 +366,16 @@ def _sync(artifacts, drive):
             manifest['pending_attempts'][relative] = {
                 'sha256': digest, 'scope': 'training_v1', 'staging': staging.relative_to(drive).as_posix()}
             _write_manifest(drive, manifest)  # write-ahead: survives a cut after the following rename
-            _copy_training(attempt, staging)
+            try:
+                _copy_training(attempt, staging)
+            except OSError:
+                # A Drive write error before the rename: nothing was published, so the write-ahead entry and
+                # the half copy go and the next sync copies the attempt again (D-M3-22).
+                _remove_staging(staging)
+                manifest['pending_attempts'].pop(relative, None)
+                _write_manifest(drive, manifest)
+                report.setdefault('copy_retry', []).append(relative)
+                continue
             if directory_digest(staging, training_only=True) != digest:
                 report['conflicts'].append(relative)
                 continue
@@ -366,11 +428,13 @@ def _sync_inprogress(artifacts, drive, manifest, report):
             report['inprogress_current'].append(relative)
             continue
         target = contained_path(drive, f'{INPROGRESS}/{relative}')
-        staging = _unique_staging(target, 'partial')
-        staging.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(attempt, staging, ignore=_ignore_staging)
-        if not verified_checkpoint(staging) or checkpoint_marker(staging) != marker:
-            shutil.rmtree(staging, ignore_errors=True)
+        # One try per sync: a copy that races the next checkpoint, or a Drive error, is retried at the next
+        # sync; it never stops the sync of the other attempts and never leaves a staging folder (D-M3-22).
+        try:
+            staging = _copy_verified(
+                lambda src, dst: shutil.copytree(src, dst, ignore=_ignore_staging), attempt, target, 'partial',
+                lambda copied: verified_checkpoint(copied) and checkpoint_marker(copied) == marker, tries=1)
+        except (OSError, ValueError):
             report['inprogress_retry'].append(relative)
             continue
         previous = None
@@ -413,11 +477,13 @@ def _restore_inprogress(drive, artifacts, manifest, report):
                         and max(checkpoint_marker(target).values()) >= max(marker.values())):
                     report['inprogress_kept_local'].append(relative)
                     continue
-            staging = _unique_staging(target, 'restoring')
-            staging.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source, staging, ignore=_ignore_staging)
-            if not verified_checkpoint(staging) or checkpoint_marker(staging) != marker:
-                shutil.rmtree(staging, ignore_errors=True)
+            # factura_v19 (2026-12-02): a Drive read error in the middle of this copy left a half-copied
+            # 'try_01.restoring_<hex>' that later failed the treatment. The copy is retried and never left behind.
+            try:
+                staging = _copy_verified(
+                    lambda src, dst: shutil.copytree(src, dst, ignore=_ignore_staging), source, target, 'restoring',
+                    lambda copied: verified_checkpoint(copied) and checkpoint_marker(copied) == marker)
+            except ValueError:
                 report['rejected'][relative] = ['inprogress_local_copy_unverified']
                 continue
             if target.exists():
@@ -488,9 +554,10 @@ def _restore(drive, artifacts, campaign_id, trust):
                 report['conflicts'].append(relative)
             elif not target.exists():
                 target.parent.mkdir(parents=True, exist_ok=True)
-                staging = _unique_staging(target, 'restoring')
-                shutil.copy2(source, staging)
-                if _file_digest(staging) != digest:
+                try:
+                    staging = _copy_verified(shutil.copy2, source, target, 'restoring',
+                                             lambda copied: _file_digest(copied) == digest)
+                except ValueError:
                     report['conflicts'].append(relative)
                     continue
                 staging.rename(target)
@@ -518,18 +585,17 @@ def _restore(drive, artifacts, campaign_id, trust):
                     else:
                         report['present'].append(relative)
                 continue
-            staging = _unique_staging(target, 'restoring')
-            staging.parent.mkdir(parents=True, exist_ok=True)
-            if manifest['attempt_scopes'].get(relative) == 'training_v1':
-                _copy_training(source, staging)
-            else:
-                shutil.copytree(source, staging)
-            if _snapshot_digest(staging, manifest, relative) != digest:
+            copy = _copy_training if manifest['attempt_scopes'].get(relative) == 'training_v1' else shutil.copytree
+            try:
+                staging = _copy_verified(copy, source, target, 'restoring',
+                                         lambda copied: _snapshot_digest(copied, manifest, relative) == digest)
+            except ValueError:
                 report['rejected'][relative] = ['local_copy_digest_mismatch']
                 continue
             complete = _read(staging/'completion.json').get('training_complete') is True
             reasons = trust(artifacts, campaign_id, staging) if complete else []
             if reasons:
+                _remove_staging(staging)   # a local copy of the Drive evidence, which stays in Drive
                 report['rejected'][relative] = list(reasons)
                 continue
             staging.rename(target)
@@ -553,10 +619,8 @@ def _restore(drive, artifacts, campaign_id, trust):
                     raise ValueError('conflicting local postprocessing')
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
-                staging = _unique_staging(target, 'restoring')
-                shutil.copy2(source, staging)
-                if _file_digest(staging) != digest:
-                    raise ValueError('copied postprocessing digest mismatch')
+                staging = _copy_verified(shutil.copy2, source, target, 'restoring',
+                                         lambda copied: _file_digest(copied) == digest)
                 staging.rename(target)
                 report['files'].append(relative)
         except (OSError, ValueError, TypeError):

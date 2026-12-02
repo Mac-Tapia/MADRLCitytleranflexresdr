@@ -216,6 +216,80 @@ def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_f
     assert released['inprogress_released'] == [relative] and not (drive/ds.INPROGRESS/relative).exists()
 
 
+def _inprogress_in_drive(tmp_path):
+    import sys
+    sys.path.insert(0, str(REPO/'CityLearn/scripts'))
+    import torch
+    import episode_resume as er
+    artifacts, drive = tmp_path/'campaign', tmp_path/'drive'
+    attempt = artifacts/'hpo_screen/happo/e1/config_02/seed_901/try_01'
+    (attempt/'native/E1_s901').mkdir(parents=True)
+    (attempt/'attempt.json').write_text('{}', encoding='utf-8')
+    er.save_episode_checkpoint(attempt/'native/E1_s901', algorithm='HAPPO', episode=7,
+                               modules={'net': torch.nn.Linear(2, 2)})
+    (artifacts/'campaign_manifest.json').write_text(json.dumps({'campaign_id': 'c', 'spec_hash': 'h'}), encoding='utf-8')
+    assert ds.sync_finished_attempts(artifacts, drive)['inprogress_copied']
+    return attempt.relative_to(artifacts).as_posix(), drive
+
+
+def test_a_restore_cut_by_a_drive_error_is_retried_and_leaves_no_staging(tmp_path, monkeypatch):
+    # SPEC-015 D-M3-22, factura_v19 2026-12-02: a Drive read error in the middle of the in-progress restore left
+    # 'try_01.restoring_<hex>' in the seed folder; the attempt numbering refused it, the treatment failed and the
+    # pool admitted nothing more. The copy is retried from an empty staging folder and nothing is left behind.
+    relative, drive = _inprogress_in_drive(tmp_path)
+    monkeypatch.setattr(ds, 'COPY_BACKOFF_SECONDS', 0.0)
+    real, calls = shutil.copytree, []
+
+    def flaky(source, target, *args, **kwargs):
+        calls.append(target)
+        if len(calls) == 1:
+            Path(target).mkdir(parents=True)
+            (Path(target)/'attempt.json').write_text('{}', encoding='utf-8')
+            raise OSError(5, 'Input/output error (Drive)')
+        return real(source, target, *args, **kwargs)
+    monkeypatch.setattr(ds.shutil, 'copytree', flaky)
+    fresh = tmp_path/'fresh'
+    restored = ds.restore_finished_attempts(drive, fresh, 'c')
+    assert restored['restored_inprogress'] == [relative] and not restored['rejected']
+    seed = (fresh/relative).parent
+    assert [p.name for p in seed.iterdir()] == ['try_01']                  # no staging copy, old or new
+    staged = [Path(t) for t in calls if Path(t).parent == seed]       # copytree recurses into subfolders
+    assert len(staged) == 2 and all(t.name.startswith('.restoring_try_01_') for t in staged)  # hidden, not try_NN
+
+
+def test_a_restore_that_keeps_failing_is_rejected_without_staging(tmp_path, monkeypatch):
+    relative, drive = _inprogress_in_drive(tmp_path)
+    monkeypatch.setattr(ds, 'COPY_BACKOFF_SECONDS', 0.0)
+    tries = []
+
+    def broken(source, target, *args, **kwargs):
+        tries.append(target)
+        Path(target).mkdir(parents=True)
+        raise OSError(5, 'Input/output error (Drive)')
+    monkeypatch.setattr(ds.shutil, 'copytree', broken)
+    fresh = tmp_path/'fresh'
+    restored = ds.restore_finished_attempts(drive, fresh, 'c')
+    assert restored['rejected'] == {relative: ['untrusted_inprogress_copy:OSError']}
+    assert len(tries) == ds.COPY_TRIES
+    seed = (fresh/relative).parent
+    assert not seed.exists() or not any(seed.iterdir())
+
+
+def test_staging_copies_never_occupy_an_attempt_number(tmp_path):
+    # The 'try_01.restoring_<hex>' left in Colab by factura_v19 and the new hidden names are not attempts:
+    # the next attempt of the treatment is still numbered after the real try_NN folders.
+    from uc3m.application.training.fresh_policy import _existing_attempts
+    base = tmp_path/'seed_901'
+    (base/'try_01').mkdir(parents=True)
+    (base/'try_01.restoring_5a31fdeebac441329f621a8d053f4903').mkdir()
+    (base/'.restoring_try_02_0123456789abcdef').mkdir()
+    (base/'.partial_try_02_fedcba9876543210').mkdir()
+    assert _existing_attempts(base) == ('try_01',)
+    (base/'try_x').mkdir()
+    with pytest.raises(ValueError, match='occupied by another role'):
+        _existing_attempts(base)
+
+
 def test_an_unverified_checkpoint_in_drive_is_never_restored(tmp_path):
     import sys
     sys.path.insert(0, str(REPO/'CityLearn/scripts'))

@@ -377,7 +377,9 @@ def test_the_pool_fraction_uses_the_measured_device_total():
         assert execution['cuda_memory_fraction']*79.15 == pytest.approx(execution['worker_vram_gib']), algorithm
 
 
-def test_after_a_failure_the_pool_admits_nothing_new():
+def test_one_failed_treatment_never_stops_the_pool():
+    # SPEC-015 D-M3-22, factura_v19 screening of 2026-12-02: one failed HAPPO treatment stopped every new
+    # admission and left the H100 idle with 279 treatments pending. A failure is recorded; the rest still run.
     counts = {'HAPPO': 4, 'MASAC': 1, 'MATD3': 2, 'MAAC': 2}
     pool = _pool(counts)
     started = []
@@ -391,7 +393,24 @@ def test_after_a_failure_the_pool_admits_nothing_new():
     report = run_phases(_stage(counts), run, workers=[pool['workers'], pool['workers']], pool=pool)
     assert report['status'] == 'incomplete' and report['stopped_at_phase'] == 0
     assert report['phases'][0]['failed'] == ['hpo/masac/0']
-    assert len(started) < sum(counts.values())
+    assert len(started) == sum(counts.values())
+
+
+def test_consecutive_failures_stop_new_admissions():
+    # A systematic fault (every treatment fails) stops after STOP_AFTER_CONSECUTIVE_FAILURES in a row instead
+    # of burning the whole stage; the running ones finish.
+    from uc3m.application.training.phases import STOP_AFTER_CONSECUTIVE_FAILURES
+    counts = {'HAPPO': 12}
+    pool = dict(_pool(counts), workers=1)
+    started = []
+
+    def run(treatment):
+        started.append(treatment['treatment_id'])
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': False}
+
+    report = run_phases(_stage(counts), run, workers=[1, 1], pool=pool)
+    assert report['status'] == 'incomplete'
+    assert len(started) == STOP_AFTER_CONSECUTIVE_FAILURES
 
 
 def test_a_phase_that_does_not_fit_is_not_admitted_and_earlier_phases_run():

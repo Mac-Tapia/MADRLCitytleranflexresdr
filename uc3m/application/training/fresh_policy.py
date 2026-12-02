@@ -193,9 +193,18 @@ def assert_campaign_input(path: Path, role: str, manifest: CampaignSpec, *, proj
 
 
 def _existing_attempts(base: Path) -> Tuple[str, ...]:
+    """The try_NN attempt folders of a treatment, in order.
+
+    Drive-sync staging copies are not attempts and never occupy an attempt number (SPEC-015 D-M3-22): the
+    hidden '.<role>_try_NN_<hex>' names and the 'try_NN.<role>_<hex>' names of factura_v19 and earlier, which
+    failed the HAPPO config_02 treatment of the 2026-12-02 screening and stopped the pool.
+    """
+    from uc3m.application.training.drive_sync import is_staging_name
     if not base.is_dir():
         return ()
     for entry in base.iterdir():
+        if is_staging_name(entry.name):
+            continue
         if entry.name.startswith('try_') and (_is_link(entry) or not entry.is_dir()
                                               or not entry.name[4:].isdigit()):
             raise ValueError(f'attempt path occupied by another role: {entry}')

@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "campaign_id": "fresh_iquitos_20261201_factura_v19",
-  "storage_alias": "iquitos_factura_v19",
+  "campaign_id": "fresh_iquitos_20261202_factura_v20",
+  "storage_alias": "iquitos_factura_v20",
   "status": "planned",
-  "spec_hash": "c75ff49c4b5ed5cb1aedb01f8a02f4a6f0aa18da5a8551ad185689e5b04a867b",
+  "spec_hash": "fae08abc361c5a36774677dcfe8fdd7861027a636ab4b727ec7c6f9a28bd0eef",
   "identity": {
-    "config_sha256": "d1d0938680051e569b9ee5948b5ca94324d5c0f9d3427439758bb4abf5d19f7e",
+    "config_sha256": "92b858caafa3c17d0a11138bed3119bac423ba70b3048837791f784e9ed2b7d7",
     "algorithm_config_sha256": "73259dffb0376eed43de61f0b21c11bcd1b522e307267011e8086d0ddf44515a",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "a09e83dd3cda538602d52d4ab4d94bb8c199c2dcb8fd98b4d51b4d37d47206d5",
     "normalizer_sha256": "b91c61b1daaa4485c5f7605ddc3225319c59992308624dd4fc4297eb90b9959f",
-    "source_sha256": "97b3c2775d17150007a06384c906199e832b160a76274715a83882b8be8e0b50",
-    "input_manifest_sha256": "173e7553c036185f1cc55d876b8a49ebf35855b34f0871702242cb2fd5ec0efc",
+    "source_sha256": "6243be671bd9f15a1abb9bf3479811e83475e65b668e309238a1edd55fbd4eaf",
+    "input_manifest_sha256": "f9c876bdc255a04ab6a88cd9f4b4b4dd864956b775676feb7bca76f5a70bfc4e",
     "algorithm_contract_sha256": "18b7c1b50682fdd851efc92169956fbf72e3155d83b8aed615c06569bb0dd5be",
     "endpoint_applicability_sha256": "bac42bf21baf34a1b69a094239d87b1d07b7e74c5e658d1da65a3b17b9758f8e",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "13168568a10d5e9bfde86d7a171cd1efd59b5124f01dc9e55b63df6421c18591",
-    "source_git_head": "7f819400c43aafa8fef844273660253b820951fc",
-    "test_source_sha256": "2aa001406c841cdd8a5aed350105bc97a41e6aa9d29d9a27ba4e9e1557baaf3c",
+    "source_git_head": "595b62bb361d27548525cf2e13c4171d07e876b4",
+    "test_source_sha256": "2748e851a12d8761a6da1a3469c31c0586ad4894e7ed3ce281dfd9cc150971fc",
     "stage_plan_sha256": "fc83cb4019620eef826441fabc495183d18462a7283aa28cf3050604e19b1c55",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -25,7 +25,7 @@
     "config": {
       "kind": "file",
       "path": "configs/experiments/iquitos.yaml",
-      "sha256": "d1d0938680051e569b9ee5948b5ca94324d5c0f9d3427439758bb4abf5d19f7e"
+      "sha256": "92b858caafa3c17d0a11138bed3119bac423ba70b3048837791f784e9ed2b7d7"
     },
     "algorithm_config": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "97b3c2775d17150007a06384c906199e832b160a76274715a83882b8be8e0b50"
+      "sha256": "6243be671bd9f15a1abb9bf3479811e83475e65b668e309238a1edd55fbd4eaf"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -1717,5 +1717,5 @@
   },
   "launch_authorized": {},
   "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
-  "prepared_at": "2026-12-01T12:07:26.131507+00:00"
+  "prepared_at": "2026-12-02T22:58:07.917016+00:00"
 }

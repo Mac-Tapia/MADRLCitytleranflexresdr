@@ -1,6 +1,6 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261201_factura_v19`, alias de almacenamiento `iquitos_factura_v19`, sobre el dataset
+Campaña `fresh_iquitos_20261202_factura_v20`, alias de almacenamiento `iquitos_factura_v20`, sobre el dataset
 `data/campaigns/iquitos_v6_trial13` (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
@@ -71,7 +71,7 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v19/campaign_manifest.json` y
+Crea `outputs/campaigns/iquitos_factura_v20/campaign_manifest.json` y
 `stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Presupuesto: piloto 4
 tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiempo
 reales; MASAC corre su candidato más pesado, `rnn_hidden_dim` 256; no cuenta como
@@ -142,7 +142,7 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   El piloto, el cribado y la HPO de `factura_v19` tienen autorización vigente
+   El piloto, el cribado y la HPO de `factura_v20` tienen autorización vigente
    (`STANDING_AUTHORIZATION`): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina
    verificado y sincronizado, sigue con el cribado y, completo este, con la HPO
    (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`), que empieza con la promoción.

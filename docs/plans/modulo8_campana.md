@@ -160,7 +160,7 @@ El paso 2 escribe `outputs/colab_delivery/<alias>/<alias>_<commit8>_colab_modula
 | 7.1 | Prepara la campaña, sin entrenar, e imprime presupuesto, recursos, `phase_plan` y `pool_plan`. | Ver abajo. | Código 2 muestra el motivo. |
 | M1 | Celda temporal de monitor (5.3). | Crece `gpu.csv` en Drive. | Sin monitor no hay curva de VRAM para G9: no lanzar. |
 | P1 | Celda temporal de prueba del bloqueo (5.4). | Resultado esperado. | Anotar; es una puerta del piloto. |
-| 7.2 | Lanza el piloto con su autorización vigente y, si termina verificado, la HPO sin cortar. | Código 0 y `training_complete`. Imprime el pico de VRAM y avisa si falló alguna copia a Drive. | Código 1 o 2 lanzan error; un plan con `workers` 0 imprime «sin iniciar» y no lanza nada. |
+| 7.2 | Lanza el piloto con su autorización vigente y, si termina verificado, la HPO sin cortar. | Código 0 y `training_complete` o `training_settled` (candidatos de la HPO infactibles por criterio, D-M3-23). Imprime el pico de VRAM y avisa si falló alguna copia a Drive. | Código 1 o 2 lanzan error; un plan con `workers` 0 imprime «sin iniciar» y no lanza nada. |
 | Después | 7.3 (estado) y 8.3 [C9] con `RUN_EVALUATION = True`, `EVAL_STAGE, EVAL_SPLIT = 'pilot', 'validation_2024'`. | Cada intento aceptado y evaluado. | Es la primera evaluación real en Colab. |
 
 El cuaderno trae las celdas finales en este orden: 7.3, 8.3 [C9], 8.4 [C8], 9.2 [C10] y 10.1 [C11]. En el piloto hay que cambiar `EVAL_STAGE` de C9, cuyo valor por defecto es `hpo`, y no ejecutar C8, C10 ni C11. Las celdas temporales y los valores editados no cambian la identidad, porque `examples_madrl_v3/` queda fuera de las fuentes vigiladas.

@@ -2,6 +2,8 @@
 
 Campaña `fresh_iquitos_20261203_factura_v21`, alias de almacenamiento `iquitos_factura_v21`, sobre el dataset
 `data/campaigns/iquitos_v6_trial14` (14 edificios; B01, B06 y B11 retirados por tener datos modelados, SPEC-016 D-V6-62) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Preparada el 2026-12-04 sobre el commit `04204f61`; ZIP `iquitos_factura_v21_04204f61_colab_modular_overlay.zip`
+(sha256 `6e7a95bb…`, 2529 archivos, publicado en Drive).
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
 Estado vigente: `specs/STATUS.md`.

@@ -1,0 +1,1454 @@
+{
+  "schema_version": 1,
+  "campaign_id": "fresh_iquitos_20261203_factura_v21",
+  "storage_alias": "iquitos_factura_v21",
+  "status": "planned",
+  "spec_hash": "50fafb7998b924087dee0522bc31a4d053da088059407f86fbb359b87b347f9d",
+  "identity": {
+    "config_sha256": "95d750c768bb4de3f8864fd832d8b3f1211bcef4bc7b1ccd265192f8759021c6",
+    "algorithm_config_sha256": "83dd746a3ad551e226ed68015eddbaabb4483f4334b5aee4f7d2c105061fa9b0",
+    "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
+    "dataset_hash": "6b0625aa23e4e692e8d15993504d888b8f855913f7cfe65bf31cf9a47cd54d46",
+    "normalizer_sha256": "6c0fc714ad88cdbd85c059ef7af6c824d25a044d0bb926bf6b7030e9a7e0e7af",
+    "source_sha256": "e1cf87c2da8bafa490a482e23af7f8b7b7fe1e3794595911f0dc7f2712b2edbc",
+    "input_manifest_sha256": "332c2f3272b6328557cc485136cd59f607729c160cb7ee762d90b852d6ff0f20",
+    "algorithm_contract_sha256": "99f04e4b7f046bbfc877e9bac7630e667e57cf97676f48ea48237a615d1fde9e",
+    "endpoint_applicability_sha256": "b013ce8aff3538b1214b13074bd4066c6397504e105cb81263c06f4cd36947db",
+    "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
+    "optimizer_owners_sha256": "a48326090dd949084ccf38ca9c338285b2e22c0b8b860223652d15b4813ab1ce",
+    "source_git_head": "04204f619407dafb85d1dc3a372d243bc5a8e134",
+    "test_source_sha256": "cc981266314cb1eb42140e05d29b8bdac602e7fbef283a2629248ba78d938ec7",
+    "stage_plan_sha256": "f844954d0c7100bafdf58c619b9ae5c139108728041861eb4001451bf09fdb7b",
+    "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
+  },
+  "inputs": {
+    "config": {
+      "kind": "file",
+      "path": "configs/experiments/iquitos.yaml",
+      "sha256": "95d750c768bb4de3f8864fd832d8b3f1211bcef4bc7b1ccd265192f8759021c6"
+    },
+    "algorithm_config": {
+      "kind": "file",
+      "path": "configs/algorithms/native.yaml",
+      "sha256": "83dd746a3ad551e226ed68015eddbaabb4483f4334b5aee4f7d2c105061fa9b0"
+    },
+    "scenario_catalog": {
+      "kind": "file",
+      "path": "configs/scenarios_recorded.yaml",
+      "sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717"
+    },
+    "objective_policies": {
+      "kind": "file",
+      "path": "configs/objective_policies.yaml",
+      "sha256": "c20e4fc3472e6f552ec091794158ce2da6beafdc5d1735c9f460b8301e8a5821"
+    },
+    "kpi_catalog": {
+      "kind": "file",
+      "path": "configs/evaluation/kpis.yaml",
+      "sha256": "87f3a4c170232ce1dc95f688db62305adb8524791e48c6cdf734866118d5c834"
+    },
+    "dataset": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial14/dataset",
+      "sha256": "6b0625aa23e4e692e8d15993504d888b8f855913f7cfe65bf31cf9a47cd54d46"
+    },
+    "dataset_acceptance": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/dataset_acceptance.json",
+      "sha256": "d7c86b4c70178c61ed2a4500f6e1e246cfbf9dd35d781b560a995dcf24e7a3ea"
+    },
+    "split_manifest": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/split_manifest.json",
+      "sha256": "40ed03496f7bcbbf3b2bfe89cff961f88c9d0f60bf6b1be1abeaab2030d00640"
+    },
+    "normalizer": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/normalizer.json",
+      "sha256": "fed8189411bab6a6eb4edfbc9a14d77350acc5f00d4dab962b0d595013737be6"
+    },
+    "source": {
+      "kind": "source",
+      "path": ".",
+      "sha256": "e1cf87c2da8bafa490a482e23af7f8b7b7fe1e3794595911f0dc7f2712b2edbc"
+    },
+    "bill_tariffs": {
+      "kind": "file",
+      "path": "data/tariffs/osinergmin/bill_tariffs.csv",
+      "sha256": "4f87d805ffba77433ad8291a16b6240c6c47e64dcc8bf326bb3c0c12a650199d"
+    },
+    "split:train_2023": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023",
+      "sha256": "91c4f60e1b0c7cd1175204ba573ae2df79aa73b88c3d1815def3038c592d0b78"
+    },
+    "split:validation_2024": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024",
+      "sha256": "f8e75d4d3875513922e6576cc099ece58ee14d2c36a26ce836fd6aeae203464d"
+    },
+    "split:test_2025": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025",
+      "sha256": "ffcd5b06a7b27ba18666ec33b144b1f4895d8dd9565f014e4f11b537e0461aab"
+    },
+    "endpoint_price:0": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_10.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:1": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_12.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:2": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_13.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:3": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_14.csv",
+      "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29"
+    },
+    "endpoint_price:4": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_15.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:5": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_16.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:6": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_17.csv",
+      "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29"
+    },
+    "endpoint_price:7": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_2.csv",
+      "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29"
+    },
+    "endpoint_price:8": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_3.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:9": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_4.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:10": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_5.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:11": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_7.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:12": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_8.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:13": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_9.csv",
+      "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805"
+    },
+    "endpoint_price:14": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_10.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:15": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_12.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:16": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_13.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:17": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_14.csv",
+      "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac"
+    },
+    "endpoint_price:18": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_15.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:19": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_16.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:20": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_17.csv",
+      "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac"
+    },
+    "endpoint_price:21": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_2.csv",
+      "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac"
+    },
+    "endpoint_price:22": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_3.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:23": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_4.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:24": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_5.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:25": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_7.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:26": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_8.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:27": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_9.csv",
+      "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21"
+    },
+    "endpoint_price:28": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_10.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:29": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_12.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:30": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_13.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:31": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_14.csv",
+      "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd"
+    },
+    "endpoint_price:32": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_15.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:33": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_16.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:34": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_17.csv",
+      "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd"
+    },
+    "endpoint_price:35": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_2.csv",
+      "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd"
+    },
+    "endpoint_price:36": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_3.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:37": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_4.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:38": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_5.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:39": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_7.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:40": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_8.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    },
+    "endpoint_price:41": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_9.csv",
+      "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9"
+    }
+  },
+  "optimizer_owners": {
+    "HAPPO": [
+      "actor_agent0",
+      "actor_agent1",
+      "actor_agent2",
+      "actor_agent3",
+      "actor_agent4",
+      "actor_agent5",
+      "actor_agent6",
+      "actor_agent7",
+      "actor_agent8",
+      "actor_agent9",
+      "actor_agent10",
+      "actor_agent11",
+      "actor_agent12",
+      "actor_agent13",
+      "critic"
+    ],
+    "MATD3": [
+      "policy_0/actor",
+      "policy_0/critic",
+      "policy_1/actor",
+      "policy_1/critic",
+      "policy_2/actor",
+      "policy_2/critic",
+      "policy_3/actor",
+      "policy_3/critic",
+      "policy_4/actor",
+      "policy_4/critic",
+      "policy_5/actor",
+      "policy_5/critic",
+      "policy_6/actor",
+      "policy_6/critic",
+      "policy_7/actor",
+      "policy_7/critic",
+      "policy_8/actor",
+      "policy_8/critic",
+      "policy_9/actor",
+      "policy_9/critic",
+      "policy_10/actor",
+      "policy_10/critic",
+      "policy_11/actor",
+      "policy_11/critic",
+      "policy_12/actor",
+      "policy_12/critic",
+      "policy_13/actor",
+      "policy_13/critic"
+    ],
+    "MAAC": [
+      "maac_agent0_policy",
+      "maac_agent1_policy",
+      "maac_agent2_policy",
+      "maac_agent3_policy",
+      "maac_agent4_policy",
+      "maac_agent5_policy",
+      "maac_agent6_policy",
+      "maac_agent7_policy",
+      "maac_agent8_policy",
+      "maac_agent9_policy",
+      "maac_agent10_policy",
+      "maac_agent11_policy",
+      "maac_agent12_policy",
+      "maac_agent13_policy",
+      "maac_critic"
+    ]
+  },
+  "input_policy": {
+    "retired_roots": [
+      "outputs/_drive_madrl",
+      "outputs/citylearn_v3_madrl_full_20260615_074011_v4",
+      "outputs/madrl_v3_20260627_164047",
+      "outputs/modular_smoke",
+      "outputs/thesis_objective_evidence",
+      "outputs/dataset_cache",
+      "outputs/orchestration-tests.xml",
+      "CityLearn/data/datasets/citylearn_iquitos_2023_2025",
+      "outputs/modular_training",
+      "outputs/citylearn_v3_madrl",
+      "outputs/colab_delivery",
+      "data/dataset_audit"
+    ]
+  },
+  "algorithm_contract": {
+    "schema_version": 1,
+    "runtime_flags": [
+      "--cuda"
+    ],
+    "hyperparameter_grid": {
+      "learning_rate": [
+        0.0003,
+        0.0005,
+        0.001
+      ],
+      "hidden_dimension": [
+        128,
+        256
+      ],
+      "gamma": [
+        0.99,
+        0.999
+      ]
+    },
+    "algorithms": {
+      "HAPPO": {
+        "mapping": {
+          "learning_rate": [
+            "--actor-lr",
+            "--critic-lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0005,
+            0.001
+          ]
+        },
+        "fixed_flags": {
+          "action_grid_levels": "--action-grid-levels",
+          "action_aggregation": "--action-aggregation",
+          "max_grad_norm": "--max-grad-norm",
+          "num_mini_batch": "--num-mini-batch"
+        },
+        "fixed": {
+          "action_grid_levels": 5,
+          "action_aggregation": "prod",
+          "max_grad_norm": 10.0,
+          "num_mini_batch": 4
+        },
+        "optimizer_owners": {
+          "per_agent": [
+            "actor_agent{i}"
+          ],
+          "shared": [
+            "critic"
+          ]
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/happo/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 2.67,
+          "vram_reserved_gib": 0.264
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 4,
+          "min_vram_gib": 1,
+          "applies_from_episode_time_steps": 1000
+        },
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
+          "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000.",
+          "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
+        ]
+      },
+      "MATD3": {
+        "mapping": {
+          "learning_rate": [
+            "--lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0003,
+            0.0005
+          ]
+        },
+        "fixed_flags": {
+          "batch_size": "--batch-size",
+          "buffer_size": "--buffer-size",
+          "action_grid_levels": "--action-grid-levels",
+          "train_interval": "--train-interval",
+          "max_grad_norm": "--max-grad-norm",
+          "num_random_episodes": "--num-random-episodes",
+          "act_noise_std": "--act-noise-std"
+        },
+        "fixed": {
+          "batch_size": 256,
+          "buffer_size": 613200,
+          "action_grid_levels": 5,
+          "train_interval": 1,
+          "max_grad_norm": 10.0,
+          "num_random_episodes": 2,
+          "act_noise_std": 0.25
+        },
+        "uncounted_warmup_episodes": 3,
+        "optimizer_owners": {
+          "per_agent": [
+            "policy_{i}/actor",
+            "policy_{i}/critic"
+          ],
+          "shared": []
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/matd3/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 9.02,
+          "vram_reserved_gib": 0.189
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 10,
+          "min_vram_gib": 1,
+          "applies_from_episode_time_steps": 1000
+        },
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+          "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of TD3's 25000 start steps (Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+          "one update per environment step (train_interval 1, SPEC-015 D-M3-24) instead of the author's 100 counted over 128 MPE rollout threads; exploration noise 0.25 (half a grid level) instead of 0.1. The update budget per environment step differs from the other backends (declared confound).",
+          "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
+        ]
+      },
+      "MAAC": {
+        "mapping": {
+          "learning_rate": [
+            "--pi-lr",
+            "--q-lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0005,
+            0.001
+          ]
+        },
+        "fixed_flags": {
+          "batch_size": "--batch-size",
+          "buffer_length": "--buffer-length",
+          "steps_per_update": "--steps-per-update",
+          "num_updates": "--num-updates",
+          "discrete_action_mode": "--discrete-action-mode",
+          "reward_scale": "--reward-scale",
+          "norm_rews": "--norm-rews"
+        },
+        "fixed": {
+          "batch_size": 1024,
+          "buffer_length": 1000000,
+          "steps_per_update": 100,
+          "num_updates": 4,
+          "discrete_action_mode": "grid",
+          "reward_scale": 100.0,
+          "norm_rews": "true"
+        },
+        "optimizer_owners": {
+          "per_agent": [
+            "maac_agent{i}_policy"
+          ],
+          "shared": [
+            "maac_critic"
+          ]
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/maac/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 2.71,
+          "vram_reserved_gib": 3.076
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 5,
+          "min_vram_gib": 4,
+          "applies_from_episode_time_steps": 1000
+        },
+        "ram_growth_gib_per_episode": 0.083,
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's.",
+          "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound)."
+        ]
+      }
+    }
+  },
+  "endpoint_applicability": {
+    "schema_version": 1,
+    "rule": "district price response requires one shared, variable recorded price series per split",
+    "not_applicable_endpoints": [
+      [
+        "E3",
+        "price_signal_deviation"
+      ]
+    ],
+    "price_files": [
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_10.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_12.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_13.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_14.csv",
+        "split": "train_2023",
+        "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_15.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_16.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_17.csv",
+        "split": "train_2023",
+        "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_2.csv",
+        "split": "train_2023",
+        "sha256": "f592c3af6425360334f7eb7de1496dcf7a69817f3649b35746c2ce7628633d29",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_3.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_4.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_5.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_7.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_8.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/train_2023/pricing_9.csv",
+        "split": "train_2023",
+        "sha256": "948b9bf4190e143473b0ce55916f920c8c923061ee6dcada9be0a2f99963f805",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_10.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_12.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_13.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_14.csv",
+        "split": "validation_2024",
+        "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_15.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_16.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_17.csv",
+        "split": "validation_2024",
+        "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_2.csv",
+        "split": "validation_2024",
+        "sha256": "12172a586ea78df942b120d073c6552ff1e5ffec6295facdaad4846d098badac",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_3.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_4.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_5.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_7.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_8.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/validation_2024/pricing_9.csv",
+        "split": "validation_2024",
+        "sha256": "c8291b6aaed90bafd797b4422b2aebd0539b615ba4b715f0e063e28fdb6cfb21",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_10.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_12.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_13.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_14.csv",
+        "split": "test_2025",
+        "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_15.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_16.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_17.csv",
+        "split": "test_2025",
+        "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_2.csv",
+        "split": "test_2025",
+        "sha256": "fad0743ae7d2a8918288cbb601b6e01b0babe5f813baf731fe78f27123cfefdd",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_3.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_4.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_5.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_7.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_8.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial14/splits/test_2025/pricing_9.csv",
+        "split": "test_2025",
+        "sha256": "d251e3cc0888460d8611cbf14803066d815b9085c2683d852195adf842e16da9",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      }
+    ],
+    "effective_tariff": {
+      "policy_id": "billed",
+      "mode": "recorded",
+      "multiplier": 1.0,
+      "fingerprint": "f7a2685e289f0abef677cb8a57e93a2f638c6f73829ca13b2cb4edef783cede4"
+    }
+  },
+  "scenario_catalog": "configs/scenarios_recorded.yaml",
+  "algorithm_config": "configs/algorithms/native.yaml",
+  "supervision": {
+    "max_constraint_dominance_ratio": 1.0
+  },
+  "training_phases": [
+    [
+      "HAPPO",
+      "MATD3",
+      "MAAC"
+    ]
+  ],
+  "budget": {
+    "pilot": {
+      "treatments": 3,
+      "episodes": 9,
+      "env_steps": 78840,
+      "warmup_episodes": 3,
+      "simulated_env_steps": 105120
+    },
+    "hpo_screen": {
+      "treatments": 24,
+      "episodes": 168,
+      "env_steps": 1471680,
+      "warmup_episodes": 24,
+      "simulated_env_steps": 1681920
+    },
+    "hpo": {
+      "treatments": 81,
+      "episodes": 1620,
+      "env_steps": 14191200,
+      "warmup_episodes": 81,
+      "simulated_env_steps": 14900760,
+      "grid_treatments": 216,
+      "promotion": {
+        "from": "hpo_screen",
+        "eta": 3
+      }
+    },
+    "confirm": {
+      "treatments": 108,
+      "episodes": 2160,
+      "env_steps": 18921600,
+      "warmup_episodes": 108,
+      "simulated_env_steps": 19867680
+    },
+    "sensitivity": {
+      "treatments": 54,
+      "episodes": 1080,
+      "env_steps": 9460800,
+      "warmup_episodes": 54,
+      "simulated_env_steps": 9933840
+    }
+  },
+  "hpo_candidates": {
+    "c1": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c2": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c3": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c4": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    },
+    "c5": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c6": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c7": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c8": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    },
+    "c9": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c10": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c11": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c12": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    }
+  },
+  "hpo_candidates_by_algorithm": {
+    "HAPPO": {
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c9": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c10": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c11": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c12": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    },
+    "MATD3": {
+      "c1": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c2": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c3": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c4": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    },
+    "MAAC": {
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c9": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c10": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c11": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c12": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    }
+  },
+  "collapsed_candidates": {
+    "hpo_screen": {
+      "HAPPO": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      },
+      "MATD3": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MAAC": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      }
+    },
+    "hpo": {
+      "HAPPO": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      },
+      "MATD3": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MAAC": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      }
+    }
+  },
+  "promotion": {
+    "stage": "hpo",
+    "from": "hpo_screen",
+    "eta": 3
+  },
+  "declared_limitations": {
+    "HAPPO": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
+      "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000.",
+      "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
+    ],
+    "MATD3": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+      "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of TD3's 25000 start steps (Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+      "one update per environment step (train_interval 1, SPEC-015 D-M3-24) instead of the author's 100 counted over 128 MPE rollout threads; exploration noise 0.25 (half a grid level) instead of 0.1. The update budget per environment step differs from the other backends (declared confound).",
+      "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
+    ],
+    "MAAC": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's.",
+      "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound)."
+    ]
+  },
+  "stages": {
+    "pilot": {
+      "path": "stages/pilot.json",
+      "sha256": "417d8f36f11f6e272c2984b465e84875da4844f7cec090b1ff44c839700154db",
+      "treatments": 3
+    },
+    "hpo_screen": {
+      "path": "stages/hpo_screen.json",
+      "sha256": "0668fb5ddaac633a25cdd9da1335496d1c3544cb6ba63f59120342810968074b",
+      "treatments": 24
+    },
+    "hpo": {
+      "path": "stages/hpo.json",
+      "sha256": "96f286a5f87bd55300b023f9276752f7d8db098739364b0592f299723d87231a",
+      "treatments": 216
+    },
+    "confirm": {
+      "path": "stages/confirm.json",
+      "sha256": "bff6253de45836866199ced8b0ac6265b366a59c3eab108a86885a5cb1424a48",
+      "treatments": 108
+    },
+    "sensitivity": {
+      "path": "stages/sensitivity.json",
+      "sha256": "99cb67b0ab4f68ce92dc572881e5d085c377880b57e554d3b8cea547b25697e5",
+      "treatments": 54
+    }
+  },
+  "launch_authorized": {},
+  "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
+  "prepared_at": "2026-12-04T07:30:57.466271+00:00"
+}

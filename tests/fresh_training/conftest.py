@@ -31,6 +31,20 @@ def pytest_runtest_logreport(report):
         _NOT_ACCEPTED.append((report.nodeid, 'xpass'))
 
 
+def pytest_sessionstart(session):
+    # A session stopped before its teardown leaves its scratch campaign behind; the next session removes it.
+    from tests.fresh_training.factories import sweep_stale_scratch
+    sweep_stale_scratch()
+
+
+@pytest.fixture
+def owned_scratch(request):
+    """A scratch folder inside the repository for one test, always removed at its teardown."""
+    from tests.fresh_training.factories import repo_scratch
+    with repo_scratch(request.node.name[:24] + '_') as owned:
+        yield owned
+
+
 def pytest_terminal_summary(terminalreporter):
     for nodeid, outcome in _NOT_ACCEPTED:
         terminalreporter.write_line(f'FRESH-PROFILE REJECTED {outcome}: {nodeid}', red=True)
@@ -49,10 +63,9 @@ def native_attempts():
     Its independently hashed configuration is never the annual experiment.
     """
     import json
-    import shutil
     import subprocess
-    import uuid
     import yaml
+    from tests.fresh_training.factories import repo_scratch
     from uc3m.application.training import fresh_campaign as fc
     from uc3m.application.training.cli import native_learner
     from uc3m.application.evaluation.results_catalog import discover_attempts
@@ -60,32 +73,31 @@ def native_attempts():
     repo = _HERE.parents[1]
     subprocess.run(['powershell', '-ExecutionPolicy', 'Bypass', '-File',
                     'scripts/verify_project_context.ps1'], cwd=repo, check=True)
-    owned = repo/'.superpowers/sdd/remediacion_integrada'/('native_' + uuid.uuid4().hex)
-    owned.mkdir(parents=True)
-    config = yaml.safe_load((repo/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
-    algorithms = yaml.safe_load((repo/config['algorithm_config']).read_text(encoding='utf-8'))
-    for name, flag in [('MATD3', 'buffer_size'), ('MAAC', 'buffer_length')]:
-        algorithms['algorithms'][name]['fixed'].update(batch_size=64, **{flag: 504})
-    algorithm_path = owned/'native.yaml'
-    algorithm_path.write_text(yaml.safe_dump(algorithms), encoding='utf-8')
-    config['algorithm_config'] = algorithm_path.relative_to(repo).as_posix()
-    # SPEC-015 D-M3-26: the thesis trains exactly the campaign's three native backends (HAPPO, MATD3, MAAC).
-    assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
-    config['training_phases'] = [list(config['algorithms'])]
-    config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 168,
-                                  'seeds': [901], 'scenarios': ['E1']}}
-    config['resource_authorization'] = {'authorized_stages': ['pilot']}
-    config_path = owned/'micro.yaml'
-    config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
-    fc.prepare_campaign(config_path, repo, artifact_root=owned/'campaign')
-    manifest_path = owned/'campaign/campaign_manifest.json'
-    cache = repo/'outputs/dataset_cache'
-    before = _cache_state(cache)
-    result = fc.run_stage(manifest_path, 'pilot', native_learner(repo, config['campaign_id'],
-                          repo/config['dataset_root']), repo, authorized=True, workers=1)
-    assert _cache_state(cache) == before, 'native fixture changed the retired cache'
-    (owned/'micro_result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-    attempts = {a.algorithm: a.attempt_root for a in discover_attempts(manifest_path)}
-    assert result['status'] == 'training_complete' and len(attempts) == len(config['algorithms']), (owned, result)
-    yield attempts
-    shutil.rmtree(owned, ignore_errors=True)    # about 950 MB per session: nothing keeps growing in the repository
+    # About 950 MB per session, removed at teardown or when the fixture fails.
+    with repo_scratch('native_') as owned:
+        config = yaml.safe_load((repo/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
+        algorithms = yaml.safe_load((repo/config['algorithm_config']).read_text(encoding='utf-8'))
+        for name, flag in [('MATD3', 'buffer_size'), ('MAAC', 'buffer_length')]:
+            algorithms['algorithms'][name]['fixed'].update(batch_size=64, **{flag: 504})
+        algorithm_path = owned/'native.yaml'
+        algorithm_path.write_text(yaml.safe_dump(algorithms), encoding='utf-8')
+        config['algorithm_config'] = algorithm_path.relative_to(repo).as_posix()
+        # SPEC-015 D-M3-26: the thesis trains exactly the campaign's three native backends (HAPPO, MATD3, MAAC).
+        assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
+        config['training_phases'] = [list(config['algorithms'])]
+        config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 168,
+                                      'seeds': [901], 'scenarios': ['E1']}}
+        config['resource_authorization'] = {'authorized_stages': ['pilot']}
+        config_path = owned/'micro.yaml'
+        config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
+        fc.prepare_campaign(config_path, repo, artifact_root=owned/'campaign')
+        manifest_path = owned/'campaign/campaign_manifest.json'
+        cache = repo/'outputs/dataset_cache'
+        before = _cache_state(cache)
+        result = fc.run_stage(manifest_path, 'pilot', native_learner(repo, config['campaign_id'],
+                              repo/config['dataset_root']), repo, authorized=True, workers=1)
+        assert _cache_state(cache) == before, 'native fixture changed the retired cache'
+        (owned/'micro_result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
+        attempts = {a.algorithm: a.attempt_root for a in discover_attempts(manifest_path)}
+        assert result['status'] == 'training_complete' and len(attempts) == len(config['algorithms']), (owned, result)
+        yield attempts

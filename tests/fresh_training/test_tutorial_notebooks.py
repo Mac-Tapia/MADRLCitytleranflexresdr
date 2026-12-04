@@ -726,7 +726,7 @@ def test_tutorial_markdown_matches_the_local_campaign_configuration():
     # D-M3-24: each campaign algorithm's learning rates are written in its row.
     for name in config['algorithms']:
         row = native['algorithms'][name]
-        line = next(l for l in grid.splitlines() if l.startswith(f'| **{name}**'))
+        line = next(row_text for row_text in grid.splitlines() if row_text.startswith(f'| **{name}**'))
         assert all(str(v) in line for v in row['hyperparameter_grid_override']['learning_rate']), (name, line)
     # D-M3-26: the thesis compares exactly the 3 MADRL of the campaign.
     assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']

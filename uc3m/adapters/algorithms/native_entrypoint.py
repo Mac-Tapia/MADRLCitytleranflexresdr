@@ -35,7 +35,10 @@ from typing import Any, Dict, List
 
 from uc3m.adapters.algorithms.learning_observer import LearningObserver
 from uc3m.adapters.citylearn.tariff import recorded_tariff
-from uc3m.application.training.phases import RAM_FLOOR_GIB, VRAM_FLOOR_GIB, requirement_for_run
+# The floors are re-exported: the capacity checks read them from this entry point.
+from uc3m.application.training.phases import RAM_FLOOR_GIB as RAM_FLOOR_GIB
+from uc3m.application.training.phases import VRAM_FLOOR_GIB as VRAM_FLOOR_GIB
+from uc3m.application.training.phases import requirement_for_run
 
 # SPEC-015 D-M3-26: the three MADRL of the thesis.
 TRAINERS = {'HAPPO': 'train_citylearn_v3_happo.py',

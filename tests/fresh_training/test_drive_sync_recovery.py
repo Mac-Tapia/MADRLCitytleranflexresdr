@@ -3,9 +3,11 @@ import hashlib
 import json
 import os
 import shutil
+from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.test_drive_sync import CONFIG, REPO, _attempt, _inprogress_in_drive, _prepared_local
 from tests.fresh_training.test_security_and_acceptance import CAMPAIGN_ID, _campaign
 from uc3m.application.training import drive_sync as ds
 
@@ -136,9 +138,6 @@ def test_evaluation_and_registered_analysis_append_without_copying_native_model_
 
 
 # --- D-M3-23: audit of dc548d46 (C1-C5, P4 and the CLI exit of a quarantined restore) -----------------------
-from pathlib import Path
-
-from tests.fresh_training.test_drive_sync import CONFIG, REPO, _attempt, _inprogress_in_drive, _prepared_local
 
 
 def _episode_checkpoint(folder, episode):

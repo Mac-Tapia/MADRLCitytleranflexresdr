@@ -9,7 +9,6 @@ import json
 
 import pytest
 import subprocess
-import uuid
 from pathlib import Path
 import yaml
 
@@ -52,11 +51,10 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
                                                   for name in ('kpi_report.json', 'frozen_runs.json')}}), encoding='utf-8')
 
 
-def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_path):
+def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_path, owned_scratch):
     subprocess.run(['powershell', '-ExecutionPolicy', 'Bypass', '-File',
                     'scripts/verify_project_context.ps1'], cwd=REPO, check=True)
-    owned = REPO/'.superpowers/sdd/remediacion_integrada'/('contract_' + uuid.uuid4().hex)
-    owned.mkdir()
+    owned = owned_scratch
     config = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
     config['campaign_id'] = 'fresh_synthetic_contract_20261101_v1'
     config['seeds']['development'] = [901]

@@ -14,13 +14,12 @@ import contextlib
 import hashlib
 import json
 import os
-import shutil
-import uuid
 from pathlib import Path
 
 import pytest
 import yaml
 
+from tests.fresh_training.factories import repo_scratch
 from uc3m.application.training import fresh_acceptance as fa
 
 CAMPAIGN = 'fresh_iquitos_20261105_v5'
@@ -218,9 +217,7 @@ def two_phase_campaign(artifact_root, phases=TWO_PHASES):
     Campaign inputs must resolve inside the project (integrity._relative) and run_stage re-verifies them, so the
     configuration lives in an ignored folder of the repository until the caller is done, as in native_attempts.
     """
-    owned = REPO/'.superpowers/sdd/remediacion_integrada'/('phases_' + uuid.uuid4().hex)
-    owned.mkdir(parents=True)
-    try:
+    with repo_scratch('phases_') as owned:
         payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
         payload['algorithms'] = [name for phase in phases for name in phase]
         payload['training_phases'] = [list(phase) for phase in phases]
@@ -228,8 +225,6 @@ def two_phase_campaign(artifact_root, phases=TWO_PHASES):
         path.write_bytes(yaml.safe_dump(payload).encode('utf-8'))
         fc.prepare_campaign(path, REPO, artifact_root=artifact_root)
         yield Path(artifact_root)/'campaign_manifest.json'
-    finally:
-        shutil.rmtree(owned, ignore_errors=True)
 
 
 @pytest.fixture

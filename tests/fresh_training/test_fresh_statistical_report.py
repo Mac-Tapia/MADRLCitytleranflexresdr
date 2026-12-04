@@ -9,12 +9,12 @@ import csv
 import hashlib
 import json
 import shutil
-import uuid
 from pathlib import Path
 
 import pytest
 import yaml
 
+from tests.fresh_training.factories import repo_scratch
 from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from tools.eval import build_campaign_statistical_report as tool
 from uc3m.adapters.local_artifacts import LocalArtifactStore
@@ -89,22 +89,20 @@ def evaluated(tmp_path_factory):
     """Trained and evaluated, not analyzed: 3 algorithms x 3 scenarios x 3 seeds (D-M3-26)."""
     root = tmp_path_factory.mktemp('fresh_report')
     # Campaign inputs must resolve inside the project (integrity._relative), as in native_attempts.
-    owned = REPO/'.superpowers/sdd/remediacion_integrada'/('report_' + uuid.uuid4().hex)
-    owned.mkdir(parents=True)
-    config = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
-    config['stages'] = {STAGE: {'episodes': 2, 'episode_time_steps': 24, 'seeds': SEEDS,
-                                'scenarios': ['E1', 'E2', 'E3']}}
-    config['resource_authorization'] = {'authorized_stages': [STAGE]}
-    config_path = owned/'config.yaml'
-    config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
-    fc.prepare_campaign(config_path, REPO, artifact_root=root/'campaign')
-    manifest = root/'campaign/campaign_manifest.json'
-    algorithm_config = fc.load_algorithm_config(REPO/config['algorithm_config'])
-    result = fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
-    assert result['status'] == 'training_complete' and result['completed_treatments'] == TREATMENTS == 27
-    done = pipeline.evaluate_stage(manifest, project_root=REPO, stage=STAGE, split=SPLIT, evaluate=_evaluate)
-    assert len(done['evaluated']) == TREATMENTS and not done['failed']
-    shutil.rmtree(owned)
+    with repo_scratch('report_') as owned:
+        config = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
+        config['stages'] = {STAGE: {'episodes': 2, 'episode_time_steps': 24, 'seeds': SEEDS,
+                                    'scenarios': ['E1', 'E2', 'E3']}}
+        config['resource_authorization'] = {'authorized_stages': [STAGE]}
+        config_path = owned/'config.yaml'
+        config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
+        fc.prepare_campaign(config_path, REPO, artifact_root=root/'campaign')
+        manifest = root/'campaign/campaign_manifest.json'
+        algorithm_config = fc.load_algorithm_config(REPO/config['algorithm_config'])
+        result = fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
+        assert result['status'] == 'training_complete' and result['completed_treatments'] == TREATMENTS == 27
+        done = pipeline.evaluate_stage(manifest, project_root=REPO, stage=STAGE, split=SPLIT, evaluate=_evaluate)
+        assert len(done['evaluated']) == TREATMENTS and not done['failed']
     return manifest
 
 

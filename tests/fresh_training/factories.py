@@ -1,4 +1,10 @@
 """Builders of fresh, synthetic campaign objects for the strict profile tests."""
+import contextlib
+import shutil
+import time
+import uuid
+from pathlib import Path
+
 from uc3m.domain.campaigns import CampaignSpec, TreatmentKey, canonical_hash
 
 
@@ -22,3 +28,34 @@ def treatment_key(spec, *, stage='confirm', algorithm='MATD3', scenario='E1', se
     digest = lambda label: canonical_hash({'synthetic': label})  # noqa: E731
     return TreatmentKey(spec.campaign_id, stage, algorithm, scenario, seed, digest('config'),
                         digest('contract'), digest('normalizer'), digest('dataset'), digest('source'))
+
+
+REPO = Path(__file__).resolve().parents[2]
+# Campaign inputs must resolve inside the project (integrity._relative), so the fixtures keep them in this ignored
+# folder of the repository and never in the system temporary folder.
+SCRATCH = REPO/'.superpowers/sdd/remediacion_integrada'
+STALE_AFTER_SECONDS = 24*3600
+
+
+@contextlib.contextmanager
+def repo_scratch(prefix):
+    """An owned folder under SCRATCH that is removed when the block ends, whether it passes, fails or is stopped."""
+    owned = SCRATCH/(prefix + uuid.uuid4().hex)
+    owned.mkdir(parents=True)
+    try:
+        yield owned
+    finally:
+        shutil.rmtree(owned, ignore_errors=True)
+
+
+def sweep_stale_scratch(now=None, stale_after=STALE_AFTER_SECONDS):
+    """Remove leftovers of sessions killed before their cleanup ran; folders of a live session are younger."""
+    if not SCRATCH.is_dir():
+        return []
+    now = time.time() if now is None else now
+    removed = []
+    for entry in SCRATCH.iterdir():
+        if entry.is_dir() and not entry.is_symlink() and now - entry.stat().st_mtime > stale_after:
+            shutil.rmtree(entry, ignore_errors=True)
+            removed.append(entry.name)
+    return removed

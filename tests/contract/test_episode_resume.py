@@ -34,14 +34,18 @@ def test_a_checkpoint_restores_weights_optimizers_rng_counters_and_providers(tmp
     net, opt = _learner()
     seen = {'steps': 17}
     er.register_state_provider('observer', lambda: dict(seen), lambda state: seen.update(state))
-    np.random.seed(5); random.seed(5); torch.manual_seed(5)
+    np.random.seed(5)
+    random.seed(5)
+    torch.manual_seed(5)
     er.save_episode_checkpoint(tmp_path, algorithm='maac', episode=2, modules={'net': net},
                                optimizer_specs=[{'owner': 'critic', 'optimizer': opt}], counters={'train_steps': 2},
                                replay_chunk={'o': np.arange(6.0).reshape(2, 3)})
     expected = (np.random.rand(), random.random(), torch.rand(1).item())
     weights = {k: v.clone() for k, v in net.state_dict().items()}
     # Change everything, then restore.
-    np.random.seed(99); random.seed(99); torch.manual_seed(99)
+    np.random.seed(99)
+    random.seed(99)
+    torch.manual_seed(99)
     seen['steps'] = 0
     with torch.no_grad():
         for p in net.parameters():

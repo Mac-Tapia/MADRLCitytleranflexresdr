@@ -110,8 +110,9 @@ def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_
 
     def learner(treatment, attempt_root):
         calls.append(treatment['treatment_id'])
-        mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
-                  if treatment['treatment_id'] == dominated else None)
+        def mutate(e):
+            if treatment['treatment_id'] == dominated:
+                e['supervision'].update(constraint_dominance_ratio=50.0)
         return _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate)(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2,
@@ -136,8 +137,9 @@ def test_outside_the_tuning_stages_a_scientific_refusal_is_retried_not_settled(t
 
     def learner(treatment, attempt_root):
         calls.append(treatment['algorithm'])
-        mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
-                  if treatment['algorithm'] == 'MATD3' else None)
+        def mutate(e):
+            if treatment['algorithm'] == 'MATD3':
+                e['supervision'].update(constraint_dominance_ratio=50.0)
         return _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate)(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, max_attempts=2, workers=[2])

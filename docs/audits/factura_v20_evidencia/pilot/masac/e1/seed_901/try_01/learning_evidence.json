@@ -1,0 +1,1125 @@
+{
+  "campaign_id": "fresh_iquitos_20261202_factura_v20",
+  "attempt_id": "a001",
+  "env_steps": 26280,
+  "successful_optimizer_updates_by_owner": {
+    "masac_policy": 156,
+    "masac_critic_q1": 156,
+    "masac_critic_q2": 156,
+    "masac_alpha": 156
+  },
+  "attempted_optimizer_steps_by_owner": {
+    "masac_policy": 156,
+    "masac_critic_q1": 156,
+    "masac_critic_q2": 156,
+    "masac_alpha": 156
+  },
+  "initial_parameter_hashes": {
+    "masac_policy": "9779f3e475355b3805bb7b8522a388dd7a2f275dbaa50d35d571ac281b8440aa",
+    "masac_critic_q1": "6d56fe42d1dff392446d13562f6d6f77d478755608796b07027dd653e2513923",
+    "masac_critic_q2": "60a72a31f596ebd07f030c6a63a4f10e140f81cec8437c869813c323c30bef21",
+    "masac_alpha": "c719585f6117432e86f031b04a3e00336b592fdae14494a851c1cd392c368a5b"
+  },
+  "final_parameter_hashes": {
+    "masac_policy": "dcd7093ee66cd5e98d18f19d92e746954110525b17d3503868bb8628c3800d3a",
+    "masac_critic_q1": "8e1761347a9e129186a602a8f242e5d2d78442226375d375fd58dfbcdd6bb23d",
+    "masac_critic_q2": "cab5bf2504a28a64c542785da3a473093947b5c04c88db794a489a0d859954f5",
+    "masac_alpha": "819ea5e5744362ffc9fa2769b14e832e4a55fce00e8e0308a8eab1898efc32d1"
+  },
+  "nonfinite_events": 0,
+  "checkpoint_bundle_hash": "17a1275293ca83eca8b9162078b26bd52bc40bcb90a7695be215d0778a10bf6f",
+  "verified": true,
+  "reasons": [],
+  "completed_episodes": 3,
+  "env_steps_source": "observed_native_interactions_including_internal_evaluation",
+  "trajectory_episode_steps": [
+    8760,
+    8760,
+    8760
+  ],
+  "native_reported_training_steps": 26280,
+  "checkpoint_files": [
+    "native/E1_s901/checkpoints/models/linear_mix/qmix_sac/clamp2-5_rewardscale10_3_32_32_1_52_2_0.0005_3_1.0/citylearn_v3_E1/0_rnn_net_params.pkl",
+    "native/E1_s901/checkpoints/models/linear_mix/qmix_sac/clamp2-5_rewardscale10_3_32_32_1_52_2_0.0005_3_1.0/citylearn_v3_E1/0_qmix_net_params.pkl",
+    "native/E1_s901/checkpoints/models/linear_mix/qmix_sac/clamp2-5_rewardscale10_3_32_32_1_52_2_0.0005_3_1.0/citylearn_v3_E1/0_policy_net_params.pkl"
+  ],
+  "effective_axis_weights": {
+    "flex": 0.6,
+    "carbon": 0.15,
+    "cost": 0.25
+  },
+  "axis_weights_source": {
+    "kind": "scenario_catalog",
+    "path": "/content/MADRLCitytleranflexresdr/configs/scenarios_recorded.yaml",
+    "sha256": "1262a615d916ee2d8778e1515c581fdc531cd82d9df5b57023c8a1614df3957d",
+    "objective_policy_id": "E1"
+  },
+  "reward_aggregation": [
+    "team_mean"
+  ],
+  "supervision": {
+    "episodes": 3,
+    "steps": 26280,
+    "effective_axis_weights": {
+      "flex": 0.6,
+      "carbon": 0.15,
+      "cost": 0.25
+    },
+    "constraint_dominance_ratio": 0.14171123616951206,
+    "max_episode_constraint_dominance_ratio": 0.1418812083718838,
+    "saturation_fraction": 0.16950136218871112,
+    "kpi_trend": {
+      "peak_average": {
+        "first": 2.59497775927559,
+        "last": 2.5203132669698975,
+        "change": -0.0746644923056925
+      },
+      "ramping_average": {
+        "first": 9.740082237738072,
+        "last": 9.39338845654067,
+        "change": -0.346693781197402
+      },
+      "one_minus_load_factor_average": {
+        "first": 1.071009467387395,
+        "last": 1.0704722929046493,
+        "change": -0.0005371744827458169
+      },
+      "flex_composite": {
+        "first": 4.468689821467019,
+        "last": 4.328058005471739,
+        "change": -0.14063181599528018
+      },
+      "carbon_emissions_total": {
+        "first": 12152435.613484107,
+        "last": 11910832.097371843,
+        "change": -241603.51611226425
+      },
+      "carbon_emissions_delta": {
+        "first": 4075623.1073560566,
+        "last": 3834019.6167265023,
+        "change": -241603.49062955426
+      },
+      "ci_weighted_consumption": {
+        "first": 33352061.659586973,
+        "last": 32385508.37367577,
+        "change": -966553.2859112024
+      },
+      "electricity_cost_total": {
+        "first": 1804503.298172242,
+        "last": 1769109.0667837951,
+        "change": -35394.231388446875
+      },
+      "electricity_cost_delta": {
+        "first": 606262.0828949029,
+        "last": 570867.855551612,
+        "change": -35394.22734329093
+      },
+      "peak_billing": {
+        "first": null,
+        "last": null,
+        "change": null
+      },
+      "price_signal_deviation": {
+        "first": null,
+        "last": null,
+        "change": null
+      },
+      "citylearn_v3:grid_import": {
+        "first": -4.649213823830888,
+        "last": -4.4768522478511485,
+        "change": 0.1723615759797399
+      },
+      "citylearn_v3:grid_import_control": {
+        "first": -0.9489705651527949,
+        "last": -0.8972972392042405,
+        "change": 0.05167332594855434
+      },
+      "citylearn_v3:grid_import_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:zero_net_energy": {
+        "first": -236.53049179708006,
+        "last": -226.7693475005684,
+        "change": 9.761144296511674
+      },
+      "citylearn_v3:net_exchange_control": {
+        "first": -0.5046078744285911,
+        "last": -0.47469464974186193,
+        "change": 0.02991322468672919
+      },
+      "citylearn_v3:net_exchange_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:grid_export_ratio": {
+        "first": -3.7001069461918297,
+        "last": -3.513712609293175,
+        "change": 0.1863943368986547
+      },
+      "citylearn_v3:grid_export_control": {
+        "first": -3.7001069461918297,
+        "last": -3.5137126092931745,
+        "change": 0.18639433689865514
+      },
+      "citylearn_v3:grid_export_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:peak_average": {
+        "first": -1.8404355881463044,
+        "last": -1.5631323909602024,
+        "change": 0.27730319718610197
+      },
+      "citylearn_v3:ramping_average": {
+        "first": -8.738444146612162,
+        "last": -8.39078926446457,
+        "change": 0.34765488214759266
+      },
+      "citylearn_v3:one_minus_load_factor_average": {
+        "first": -0.16898192244318588,
+        "last": -0.1664651159114665,
+        "change": 0.0025168065317193733
+      },
+      "citylearn_v3:carbon_emissions": {
+        "first": -236.5304911609734,
+        "last": -226.769347820621,
+        "change": 9.761143340352419
+      },
+      "citylearn_v3:carbon_emissions_control": {
+        "first": -0.5046078732209661,
+        "last": -0.4746946535958376,
+        "change": 0.029913219625128495
+      },
+      "citylearn_v3:carbon_emissions_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:carbon_emissions_daily_average_control": {
+        "first": -0.5046078732209661,
+        "last": -0.4746946535958376,
+        "change": 0.029913219625128495
+      },
+      "citylearn_v3:carbon_emissions_daily_average_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:electricity_cost": {
+        "first": -0.5059599734406635,
+        "last": -0.4764214913557858,
+        "change": 0.029538482084877637
+      },
+      "citylearn_v3:electricity_cost_control": {
+        "first": -0.5059599734406635,
+        "last": -0.4764214913557858,
+        "change": 0.029538482084877637
+      },
+      "citylearn_v3:electricity_cost_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:electricity_cost_daily_average_control": {
+        "first": -0.5059599734406636,
+        "last": -0.4764214913557858,
+        "change": 0.02953848208487775
+      },
+      "citylearn_v3:electricity_cost_daily_average_delta": {
+        "first": -1.0,
+        "last": -1.0,
+        "change": 0.0
+      },
+      "citylearn_v3:cost_peak_average": {
+        "first": -1.8404355881463044,
+        "last": -1.5631323909602024,
+        "change": 0.27730319718610197
+      },
+      "citylearn_v3:cost_ramping_average": {
+        "first": -8.738444146612162,
+        "last": -8.39078926446457,
+        "change": 0.34765488214759266
+      },
+      "citylearn_v3:cost_one_minus_load_factor_average": {
+        "first": -0.16898192244318588,
+        "last": -0.1664651159114665,
+        "change": 0.0025168065317193733
+      },
+      "citylearn_v3:price_signal_deviation": {
+        "first": null,
+        "last": null,
+        "change": null
+      }
+    },
+    "reward_reconciliation": {
+      "steps": 26280,
+      "returned_checked": 26280,
+      "unreconciled_steps": 0,
+      "max_abs_term_error": 8.881784197001252e-16,
+      "max_abs_returned_error": 4.450095905106366e-07,
+      "aggregation": "team_mean",
+      "term_tolerance": 1e-09,
+      "returned_reward_tolerance": 1e-05
+    },
+    "episode_kpis": [
+      {
+        "episode": 0,
+        "steps": 8760,
+        "thesis_indicators_district": {
+          "peak_average": 2.59497775927559,
+          "ramping_average": 9.740082237738072,
+          "one_minus_load_factor_average": 1.071009467387395,
+          "flex_composite": 4.468689821467019,
+          "carbon_emissions_total": 12152435.613484107,
+          "carbon_emissions_delta": 4075623.1073560566,
+          "ci_weighted_consumption": 33352061.659586973,
+          "electricity_cost_total": 1804503.298172242,
+          "electricity_cost_delta": 606262.0828949029,
+          "peak_billing": null,
+          "price_signal_deviation": null
+        },
+        "comparable_kpi_gains": [
+          {
+            "name": "grid_import",
+            "axis": "flexibility",
+            "value": 5.649213823830888,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -4.649213823830888,
+            "available": true
+          },
+          {
+            "name": "grid_import_control",
+            "axis": "flexibility",
+            "value": 27416445.618028447,
+            "baseline": 14067141.961109638,
+            "lower_is_better": true,
+            "gain": -0.9489705651527949,
+            "available": true
+          },
+          {
+            "name": "grid_import_delta",
+            "axis": "flexibility",
+            "value": 6692938.54579765,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "zero_net_energy",
+            "axis": "flexibility",
+            "value": 237.53049179708006,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -236.53049179708006,
+            "available": true
+          },
+          {
+            "name": "net_exchange_control",
+            "axis": "flexibility",
+            "value": 18222276.19442925,
+            "baseline": 12110980.212269306,
+            "lower_is_better": true,
+            "gain": -0.5046078744285911,
+            "available": true
+          },
+          {
+            "name": "net_exchange_delta",
+            "axis": "flexibility",
+            "value": 3064019.629411697,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "grid_export_ratio",
+            "axis": "flexibility",
+            "value": 4.70010694619183,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -3.7001069461918297,
+            "available": true
+          },
+          {
+            "name": "grid_export_control",
+            "axis": "flexibility",
+            "value": 9194169.423599202,
+            "baseline": 1956161.748840332,
+            "lower_is_better": true,
+            "gain": -3.7001069461918297,
+            "available": true
+          },
+          {
+            "name": "grid_export_delta",
+            "axis": "flexibility",
+            "value": 3628918.9163859542,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "peak_average",
+            "axis": "flexibility",
+            "value": 2.8404355881463044,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.8404355881463044,
+            "available": true
+          },
+          {
+            "name": "ramping_average",
+            "axis": "flexibility",
+            "value": 9.738444146612162,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.738444146612162,
+            "available": true
+          },
+          {
+            "name": "one_minus_load_factor_average",
+            "axis": "flexibility",
+            "value": 1.1689819224431859,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.16898192244318588,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions",
+            "axis": "co2_emissions",
+            "value": 237.5304911609734,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -236.5304911609734,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_control",
+            "axis": "co2_emissions",
+            "value": 12152435.603322357,
+            "baseline": 8076812.450347756,
+            "lower_is_better": true,
+            "gain": -0.5046078732209661,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_delta",
+            "axis": "co2_emissions",
+            "value": 2043394.621902334,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_control",
+            "axis": "co2_emissions",
+            "value": 33294.34411869139,
+            "baseline": 22128.25328862399,
+            "lower_is_better": true,
+            "gain": -0.5046078732209661,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_delta",
+            "axis": "co2_emissions",
+            "value": 11166.0908300674,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost",
+            "axis": "energy_cost",
+            "value": 1.5059599734406635,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.5059599734406635,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_control",
+            "axis": "energy_cost",
+            "value": 1804503.2963259164,
+            "baseline": 1198241.2070376424,
+            "lower_is_better": true,
+            "gain": -0.5059599734406635,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_delta",
+            "axis": "energy_cost",
+            "value": 303961.5406568607,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_control",
+            "axis": "energy_cost",
+            "value": 4943.844647468264,
+            "baseline": 3282.852622020938,
+            "lower_is_better": true,
+            "gain": -0.5059599734406636,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_delta",
+            "axis": "energy_cost",
+            "value": 1660.9920254473261,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "cost_peak_average",
+            "axis": "energy_cost",
+            "value": 2.8404355881463044,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.8404355881463044,
+            "available": true
+          },
+          {
+            "name": "cost_ramping_average",
+            "axis": "energy_cost",
+            "value": 9.738444146612162,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.738444146612162,
+            "available": true
+          },
+          {
+            "name": "cost_one_minus_load_factor_average",
+            "axis": "energy_cost",
+            "value": 1.1689819224431859,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.16898192244318588,
+            "available": true
+          },
+          {
+            "name": "price_signal_deviation",
+            "axis": "energy_cost",
+            "value": null,
+            "baseline": null,
+            "lower_is_better": true,
+            "gain": null,
+            "available": false
+          }
+        ],
+        "reward_terms_mean": {
+          "flex": -0.8732694293763856,
+          "carbon": -0.07156030039915759,
+          "cost": -0.01458936448108343,
+          "ev": -0.06306368106447524,
+          "bess_cycle": -0.06630109794859677,
+          "comfort": -0.04272051963517978,
+          "total": -1.1315043929048658
+        }
+      },
+      {
+        "episode": 1,
+        "steps": 8760,
+        "thesis_indicators_district": {
+          "peak_average": 2.509830058704849,
+          "ramping_average": 9.509366867526591,
+          "one_minus_load_factor_average": 1.0638463232276942,
+          "flex_composite": 4.361014416486378,
+          "carbon_emissions_total": 11995628.893356366,
+          "carbon_emissions_delta": 3918816.3846054804,
+          "ci_weighted_consumption": 32816134.093977623,
+          "electricity_cost_total": 1781982.3530719485,
+          "electricity_cost_delta": 583741.1375350433,
+          "peak_billing": null,
+          "price_signal_deviation": null
+        },
+        "comparable_kpi_gains": [
+          {
+            "name": "grid_import",
+            "axis": "flexibility",
+            "value": 5.502773327725431,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -4.502773327725431,
+            "available": true
+          },
+          {
+            "name": "grid_import_control",
+            "axis": "flexibility",
+            "value": 26889829.89941212,
+            "baseline": 14067141.966937065,
+            "lower_is_better": true,
+            "gain": -0.9115346928759992,
+            "available": true
+          },
+          {
+            "name": "grid_import_delta",
+            "axis": "flexibility",
+            "value": 6428909.292172425,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "zero_net_energy",
+            "axis": "flexibility",
+            "value": 230.72305899618178,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -229.72305899618178,
+            "available": true
+          },
+          {
+            "name": "net_exchange_control",
+            "axis": "flexibility",
+            "value": 17987148.401598994,
+            "baseline": 12110980.230583668,
+            "lower_is_better": true,
+            "gain": -0.48519344092200983,
+            "available": true
+          },
+          {
+            "name": "net_exchange_delta",
+            "axis": "flexibility",
+            "value": 2946133.63094741,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "grid_export_ratio",
+            "axis": "flexibility",
+            "value": 4.551096840493961,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -3.551096840493961,
+            "available": true
+          },
+          {
+            "name": "grid_export_control",
+            "axis": "flexibility",
+            "value": 8902681.497813128,
+            "baseline": 1956161.7363533974,
+            "lower_is_better": true,
+            "gain": -3.5510968404939613,
+            "available": true
+          },
+          {
+            "name": "grid_export_delta",
+            "axis": "flexibility",
+            "value": 3482775.6612250158,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "peak_average",
+            "axis": "flexibility",
+            "value": 2.6498239051113583,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.6498239051113583,
+            "available": true
+          },
+          {
+            "name": "ramping_average",
+            "axis": "flexibility",
+            "value": 9.507771808512206,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.507771808512206,
+            "available": true
+          },
+          {
+            "name": "one_minus_load_factor_average",
+            "axis": "flexibility",
+            "value": 1.1668142227411495,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.16681422274114954,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions",
+            "axis": "co2_emissions",
+            "value": 230.72305732306017,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -229.72305732306017,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_control",
+            "axis": "co2_emissions",
+            "value": 11995628.873890065,
+            "baseline": 8076812.457221776,
+            "lower_is_better": true,
+            "gain": -0.4851934395436321,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_delta",
+            "axis": "co2_emissions",
+            "value": 1964776.450000813,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_control",
+            "axis": "co2_emissions",
+            "value": 32864.7366407947,
+            "baseline": 22128.253307456922,
+            "lower_is_better": true,
+            "gain": -0.48519343954363203,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_delta",
+            "axis": "co2_emissions",
+            "value": 10736.483333337777,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost",
+            "axis": "energy_cost",
+            "value": 1.4871649686990358,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.4871649686990358,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_control",
+            "axis": "energy_cost",
+            "value": 1781982.3485181872,
+            "baseline": 1198241.2079522396,
+            "lower_is_better": true,
+            "gain": -0.4871649686990358,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_delta",
+            "axis": "energy_cost",
+            "value": 292670.21568100934,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_control",
+            "axis": "energy_cost",
+            "value": 4882.143420597773,
+            "baseline": 3282.8526245266835,
+            "lower_is_better": true,
+            "gain": -0.48716496869903586,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_delta",
+            "axis": "energy_cost",
+            "value": 1599.2907960710893,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "cost_peak_average",
+            "axis": "energy_cost",
+            "value": 2.6498239051113583,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.6498239051113583,
+            "available": true
+          },
+          {
+            "name": "cost_ramping_average",
+            "axis": "energy_cost",
+            "value": 9.507771808512206,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.507771808512206,
+            "available": true
+          },
+          {
+            "name": "cost_one_minus_load_factor_average",
+            "axis": "energy_cost",
+            "value": 1.1668142227411495,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.16681422274114954,
+            "available": true
+          },
+          {
+            "name": "price_signal_deviation",
+            "axis": "energy_cost",
+            "value": null,
+            "baseline": null,
+            "lower_is_better": true,
+            "gain": null,
+            "available": false
+          }
+        ],
+        "reward_terms_mean": {
+          "flex": -0.8734208345302614,
+          "carbon": -0.07027164205803571,
+          "cost": -0.014275331054206673,
+          "ev": -0.06247005032761986,
+          "bess_cycle": -0.06349506917805124,
+          "comfort": -0.04470994813776621,
+          "total": -1.1286428752859288
+        }
+      },
+      {
+        "episode": 2,
+        "steps": 8760,
+        "thesis_indicators_district": {
+          "peak_average": 2.5203132669698975,
+          "ramping_average": 9.39338845654067,
+          "one_minus_load_factor_average": 1.0704722929046493,
+          "flex_composite": 4.328058005471739,
+          "carbon_emissions_total": 11910832.097371843,
+          "carbon_emissions_delta": 3834019.6167265023,
+          "ci_weighted_consumption": 32385508.37367577,
+          "electricity_cost_total": 1769109.0667837951,
+          "electricity_cost_delta": 570867.855551612,
+          "peak_billing": null,
+          "price_signal_deviation": null
+        },
+        "comparable_kpi_gains": [
+          {
+            "name": "grid_import",
+            "axis": "flexibility",
+            "value": 5.4768522478511485,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -4.4768522478511485,
+            "available": true
+          },
+          {
+            "name": "grid_import_control",
+            "axis": "flexibility",
+            "value": 26689549.533839922,
+            "baseline": 14067141.922914505,
+            "lower_is_better": true,
+            "gain": -0.8972972392042405,
+            "available": true
+          },
+          {
+            "name": "grid_import_delta",
+            "axis": "flexibility",
+            "value": 6328494.774792744,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "zero_net_energy",
+            "axis": "flexibility",
+            "value": 227.7693475005684,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -226.7693475005684,
+            "available": true
+          },
+          {
+            "name": "net_exchange_control",
+            "axis": "flexibility",
+            "value": 17859997.706382133,
+            "baseline": 12110980.201568127,
+            "lower_is_better": true,
+            "gain": -0.47469464974186193,
+            "available": true
+          },
+          {
+            "name": "net_exchange_delta",
+            "axis": "flexibility",
+            "value": 2882384.118851954,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "grid_export_ratio",
+            "axis": "flexibility",
+            "value": 4.513712609293175,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -3.513712609293175,
+            "available": true
+          },
+          {
+            "name": "grid_export_control",
+            "axis": "flexibility",
+            "value": 8829551.82745779,
+            "baseline": 1956161.7213463783,
+            "lower_is_better": true,
+            "gain": -3.5137126092931745,
+            "available": true
+          },
+          {
+            "name": "grid_export_delta",
+            "axis": "flexibility",
+            "value": 3446110.6559407897,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "peak_average",
+            "axis": "flexibility",
+            "value": 2.5631323909602024,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.5631323909602024,
+            "available": true
+          },
+          {
+            "name": "ramping_average",
+            "axis": "flexibility",
+            "value": 9.39078926446457,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.39078926446457,
+            "available": true
+          },
+          {
+            "name": "one_minus_load_factor_average",
+            "axis": "flexibility",
+            "value": 1.1664651159114665,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.1664651159114665,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions",
+            "axis": "co2_emissions",
+            "value": 227.769347820621,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -226.769347820621,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_control",
+            "axis": "co2_emissions",
+            "value": 11910832.121435955,
+            "baseline": 8076812.438692342,
+            "lower_is_better": true,
+            "gain": -0.4746946535958376,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_delta",
+            "axis": "co2_emissions",
+            "value": 1922261.9231289898,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_control",
+            "axis": "co2_emissions",
+            "value": 32632.41677105741,
+            "baseline": 22128.253256691347,
+            "lower_is_better": true,
+            "gain": -0.4746946535958376,
+            "available": true
+          },
+          {
+            "name": "carbon_emissions_daily_average_delta",
+            "axis": "co2_emissions",
+            "value": 10504.163514366064,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost",
+            "axis": "energy_cost",
+            "value": 1.4764214913557858,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.4764214913557858,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_control",
+            "axis": "energy_cost",
+            "value": 1769109.067164008,
+            "baseline": 1198241.2051855528,
+            "lower_is_better": true,
+            "gain": -0.4764214913557858,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_delta",
+            "axis": "energy_cost",
+            "value": 286215.9417590611,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_control",
+            "axis": "energy_cost",
+            "value": 4846.8741566137205,
+            "baseline": 3282.85261694672,
+            "lower_is_better": true,
+            "gain": -0.4764214913557858,
+            "available": true
+          },
+          {
+            "name": "electricity_cost_daily_average_delta",
+            "axis": "energy_cost",
+            "value": 1564.0215396670005,
+            "baseline": 0.0,
+            "lower_is_better": true,
+            "gain": -1.0,
+            "available": true
+          },
+          {
+            "name": "cost_peak_average",
+            "axis": "energy_cost",
+            "value": 2.5631323909602024,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -1.5631323909602024,
+            "available": true
+          },
+          {
+            "name": "cost_ramping_average",
+            "axis": "energy_cost",
+            "value": 9.39078926446457,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -8.39078926446457,
+            "available": true
+          },
+          {
+            "name": "cost_one_minus_load_factor_average",
+            "axis": "energy_cost",
+            "value": 1.1664651159114665,
+            "baseline": 1.0,
+            "lower_is_better": true,
+            "gain": -0.1664651159114665,
+            "available": true
+          },
+          {
+            "name": "price_signal_deviation",
+            "axis": "energy_cost",
+            "value": null,
+            "baseline": null,
+            "lower_is_better": true,
+            "gain": null,
+            "available": false
+          }
+        ],
+        "reward_terms_mean": {
+          "flex": -0.8727759749955303,
+          "carbon": -0.06966726395932915,
+          "cost": -0.014165802609832814,
+          "ev": -0.06239042633675006,
+          "bess_cycle": -0.0627906403377477,
+          "comfort": -0.045358048511994736,
+          "total": -1.127148156751173
+        }
+      }
+    ],
+    "path": "supervision.json"
+  },
+  "runtime_resources": {
+    "accepted": true,
+    "reasons": [],
+    "enforced": true,
+    "measured": {
+      "ram_gib": 122.53787994384766,
+      "vram_gib": 86.02565917968751,
+      "torch_import_error": null,
+      "vram_total_gib": 94.97076416015625,
+      "machine_ram_gib": 172.49011611938477,
+      "machine_vram_gib": 92.7987060546875,
+      "share_source": "stage_pool"
+    },
+    "requirements": {
+      "min_ram_gib": 19,
+      "applies_from_episode_time_steps": 1000,
+      "min_vram_gib": 12.0
+    }
+  },
+  "algorithm": "MASAC",
+  "native_arguments": [
+    "--schema-path",
+    "data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json",
+    "--scenario",
+    "E1",
+    "--seed",
+    "901",
+    "--episodes",
+    "3",
+    "--episode-time-steps",
+    "8760",
+    "--artifact-profile",
+    "efficient",
+    "--buffer-size",
+    "50",
+    "--critic-batch-size",
+    "32",
+    "--critic-train-steps",
+    "52",
+    "--discrete-action-mode",
+    "grid",
+    "--grad-norm-clip",
+    "10.0",
+    "--sequence-length",
+    "168",
+    "--sequence-burn-in",
+    "24",
+    "--cuda",
+    "--rnn-hidden-dim",
+    "256",
+    "--no-resume",
+    "--output-dir",
+    "/content/MADRLCitytleranflexresdr/outputs/campaigns/iquitos_factura_v20/pilot/masac/e1/seed_901/try_01/native"
+  ],
+  "stage": "train",
+  "exit_code": 0,
+  "error": null,
+  "salvage": null,
+  "resume": null,
+  "cuda_peak": {
+    "allocated_gib": 10.598364353179932,
+    "reserved_gib": 86.0078125
+  },
+  "ram_peak_self_gib": 7.710029602050781,
+  "ram_peak_children_gib": 0.0,
+  "ram_tree_peak_gib": 7.321266174316406,
+  "ram_peak_gib": 7.710029602050781
+}

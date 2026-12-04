@@ -1,0 +1,134 @@
+{
+  "budget_sha256": null,
+  "campaign_id": "fresh_iquitos_20261202_factura_v20",
+  "completed_treatments": 4,
+  "execution_may_vary_between_launches": true,
+  "failed_attempts": 0,
+  "finished_at": "2026-12-03T03:36:08.177595+00:00",
+  "launch_history": [
+    {
+      "budget_sha256": null,
+      "execution": {
+        "HAPPO": {
+          "cuda_memory_fraction": 0.7899868958953112,
+          "torch_threads": 12,
+          "worker_ram_gib": 113.53787994384766,
+          "worker_vram_gib": 75.02565917968751
+        },
+        "MAAC": {
+          "cuda_memory_fraction": 0.8215755645401257,
+          "torch_threads": 12,
+          "worker_ram_gib": 114.53787994384766,
+          "worker_vram_gib": 78.02565917968751
+        },
+        "MASAC": {
+          "cuda_memory_fraction": 0.905812014259631,
+          "torch_threads": 12,
+          "worker_ram_gib": 122.53787994384766,
+          "worker_vram_gib": 86.02565917968751
+        },
+        "MATD3": {
+          "cuda_memory_fraction": 0.7899868958953112,
+          "torch_threads": 12,
+          "worker_ram_gib": 121.53787994384766,
+          "worker_vram_gib": 75.02565917968751
+        }
+      },
+      "finished_at": "2026-12-03T03:36:08.177595+00:00",
+      "status": "training_complete",
+      "workers": [
+        4,
+        4
+      ]
+    }
+  ],
+  "phases": [
+    {
+      "algorithms": [
+        "HAPPO",
+        "MASAC"
+      ],
+      "failed": [],
+      "workers": 4
+    },
+    {
+      "algorithms": [
+        "MATD3",
+        "MAAC"
+      ],
+      "failed": [],
+      "workers": 4
+    }
+  ],
+  "planned_treatments": 4,
+  "settled_treatments": 0,
+  "stage": "pilot",
+  "status": "training_complete",
+  "stopped_at_phase": null,
+  "treatments": [
+    {
+      "attempts": [
+        {
+          "attempt_id": "a001",
+          "path": "pilot/happo/e1/seed_901/try_01",
+          "reasons": [],
+          "training_complete": true
+        }
+      ],
+      "configuration_freeze_hash": null,
+      "reused_verified_attempt": false,
+      "scenario_catalog_sha256": "1262a615d916ee2d8778e1515c581fdc531cd82d9df5b57023c8a1614df3957d",
+      "settled_by_criterion": false,
+      "training_complete": true,
+      "treatment_id": "pilot/happo/e1/seed_901"
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "a001",
+          "path": "pilot/masac/e1/seed_901/try_01",
+          "reasons": [],
+          "training_complete": true
+        }
+      ],
+      "configuration_freeze_hash": null,
+      "reused_verified_attempt": false,
+      "scenario_catalog_sha256": "1262a615d916ee2d8778e1515c581fdc531cd82d9df5b57023c8a1614df3957d",
+      "settled_by_criterion": false,
+      "training_complete": true,
+      "treatment_id": "pilot/masac/e1/seed_901"
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "a001",
+          "path": "pilot/matd3/e1/seed_901/try_01",
+          "reasons": [],
+          "training_complete": true
+        }
+      ],
+      "configuration_freeze_hash": null,
+      "reused_verified_attempt": false,
+      "scenario_catalog_sha256": "1262a615d916ee2d8778e1515c581fdc531cd82d9df5b57023c8a1614df3957d",
+      "settled_by_criterion": false,
+      "training_complete": true,
+      "treatment_id": "pilot/matd3/e1/seed_901"
+    },
+    {
+      "attempts": [
+        {
+          "attempt_id": "a001",
+          "path": "pilot/maac/e1/seed_901/try_01",
+          "reasons": [],
+          "training_complete": true
+        }
+      ],
+      "configuration_freeze_hash": null,
+      "reused_verified_attempt": false,
+      "scenario_catalog_sha256": "1262a615d916ee2d8778e1515c581fdc531cd82d9df5b57023c8a1614df3957d",
+      "settled_by_criterion": false,
+      "training_complete": true,
+      "treatment_id": "pilot/maac/e1/seed_901"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "source": "factura_v20 (fresh_iquitos_20261202_factura_v20), Colab H100 (94.97 GiB device, 172.49 GiB RAM), pilot 2026-12-03, dataset iquitos_v6_trial13 (17 buildings)",
   "drive_root": "MyDrive/MADRL_campaigns/iquitos_factura_v20/fresh_iquitos_20261202_factura_v20/outputs",
+  "local_copy": "docs/audits/factura_v20_evidencia (copied 2026-12-04 before the v20 Drive data was deleted; index.json lists every sha256)",
   "note": "Measurements behind configs/algorithms/native.yaml measured_peaks since SPEC-015 D-M3-27. First pilot with the trace on disk (D-M3-20): ram_peak_gib is the whole process tree. The four attempts started together; wall_minutes is completion.json mtime minus the segment start (MATD3 includes its random warm-up episodes). MASAC reserved 86 GiB of the device; it is retired from factura_v21 (D-M3-26).",
   "attempts": [
     {

@@ -3,21 +3,21 @@
   "campaign_id": "fresh_iquitos_20261203_factura_v21",
   "storage_alias": "iquitos_factura_v21",
   "status": "planned",
-  "spec_hash": "50fafb7998b924087dee0522bc31a4d053da088059407f86fbb359b87b347f9d",
+  "spec_hash": "14dc9dfe1798817ac9796488c35f09a98cc5c8d7e4c9895cb6ae0a77152d87b3",
   "identity": {
     "config_sha256": "95d750c768bb4de3f8864fd832d8b3f1211bcef4bc7b1ccd265192f8759021c6",
-    "algorithm_config_sha256": "83dd746a3ad551e226ed68015eddbaabb4483f4334b5aee4f7d2c105061fa9b0",
+    "algorithm_config_sha256": "7295cc4428d866c8591b576ecaee0849b399a079c10415e755dcc009db44dc34",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "6b0625aa23e4e692e8d15993504d888b8f855913f7cfe65bf31cf9a47cd54d46",
     "normalizer_sha256": "6c0fc714ad88cdbd85c059ef7af6c824d25a044d0bb926bf6b7030e9a7e0e7af",
-    "source_sha256": "e1cf87c2da8bafa490a482e23af7f8b7b7fe1e3794595911f0dc7f2712b2edbc",
-    "input_manifest_sha256": "332c2f3272b6328557cc485136cd59f607729c160cb7ee762d90b852d6ff0f20",
-    "algorithm_contract_sha256": "99f04e4b7f046bbfc877e9bac7630e667e57cf97676f48ea48237a615d1fde9e",
+    "source_sha256": "e25a649c1169a518e2d852d93aa7762a11b4588c21484c4fcf94df8160c85909",
+    "input_manifest_sha256": "b2fefb3fd3b8bfade060b109290ed96f8869ab411c0eba9bd8f34faf30ff46a1",
+    "algorithm_contract_sha256": "753bac27165af3025654943e57a1df7944f8c6012a43aa1f74c023a27552cd1b",
     "endpoint_applicability_sha256": "b013ce8aff3538b1214b13074bd4066c6397504e105cb81263c06f4cd36947db",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "a48326090dd949084ccf38ca9c338285b2e22c0b8b860223652d15b4813ab1ce",
-    "source_git_head": "04204f619407dafb85d1dc3a372d243bc5a8e134",
-    "test_source_sha256": "cc981266314cb1eb42140e05d29b8bdac602e7fbef283a2629248ba78d938ec7",
+    "source_git_head": "50d28535d3b2bcdb391e860b8d674182c9fe2e27",
+    "test_source_sha256": "122665076de71c26ae9e1ff14849ce830eff48224d664cd4e31837928ce9683e",
     "stage_plan_sha256": "f844954d0c7100bafdf58c619b9ae5c139108728041861eb4001451bf09fdb7b",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -30,7 +30,7 @@
     "algorithm_config": {
       "kind": "file",
       "path": "configs/algorithms/native.yaml",
-      "sha256": "83dd746a3ad551e226ed68015eddbaabb4483f4334b5aee4f7d2c105061fa9b0"
+      "sha256": "7295cc4428d866c8591b576ecaee0849b399a079c10415e755dcc009db44dc34"
     },
     "scenario_catalog": {
       "kind": "file",
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "e1cf87c2da8bafa490a482e23af7f8b7b7fe1e3794595911f0dc7f2712b2edbc"
+      "sha256": "e25a649c1169a518e2d852d93aa7762a11b4588c21484c4fcf94df8160c85909"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -523,7 +523,7 @@
         "declared_limitations": [
           "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
           "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
-          "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of TD3's 25000 start steps (Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+          "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of the 25000 start_timesteps of the official TD3 code (github.com/sfujim/TD3 main.py, Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
           "one update per environment step (train_interval 1, SPEC-015 D-M3-24) instead of the author's 100 counted over 128 MPE rollout threads; exploration noise 0.25 (half a grid level) instead of 0.1. The update budget per environment step differs from the other backends (declared confound).",
           "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
         ]
@@ -1411,7 +1411,7 @@
     "MATD3": [
       "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
       "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
-      "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of TD3's 25000 start steps (Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+      "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of the 25000 start_timesteps of the official TD3 code (github.com/sfujim/TD3 main.py, Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
       "one update per environment step (train_interval 1, SPEC-015 D-M3-24) instead of the author's 100 counted over 128 MPE rollout threads; exploration noise 0.25 (half a grid level) instead of 0.1. The update budget per environment step differs from the other backends (declared confound).",
       "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
     ],
@@ -1450,5 +1450,5 @@
   },
   "launch_authorized": {},
   "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
-  "prepared_at": "2026-12-04T07:30:57.466271+00:00"
+  "prepared_at": "2026-12-04T10:13:30.818891+00:00"
 }

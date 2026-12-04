@@ -33,8 +33,10 @@ def pytest_runtest_logreport(report):
 
 def pytest_sessionstart(session):
     # A session stopped before its teardown leaves its scratch campaign behind; the next session removes it.
-    from tests.fresh_training.factories import sweep_stale_scratch
-    sweep_stale_scratch()
+    # Only inside this repository: a copy of this profile elsewhere (test_security_and_acceptance) has no scratch.
+    if (_HERE.parents[1]/'.superpowers/sdd/remediacion_integrada').is_dir():
+        from tests.fresh_training.factories import sweep_stale_scratch
+        sweep_stale_scratch()
 
 
 @pytest.fixture

@@ -16,7 +16,8 @@ from types import MappingProxyType
 from typing import Dict, Mapping, Optional, Tuple
 
 SCHEMA_VERSION = 1
-ALGORITHMS = ("HAPPO", "MASAC", "MATD3", "MAAC")
+# The thesis compares exactly three MADRL backends, in canonical order (SPEC-015 D-M3-26, owner 2026-12-03).
+ALGORITHMS = ("HAPPO", "MATD3", "MAAC")
 SCENARIOS = ("E1", "E2", "E3")
 # factura_v16 (owner 2026-11-29): the HPO runs by successive halving; hpo_screen trains every grid candidate on
 # the short horizon and hpo trains the promoted ones on the full one (uc3m/application/training/fresh_tuning.py).

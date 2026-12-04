@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
 """
+HISTÓRICO (2026-12-03): las plantillas HTML de este script describen el canal v4 (12 jobs,
+17 edificios, actualizado 2026-06-15) y escriben docs/architecture/arquitectura.png y trabajo.png.
+El estado vigente es factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios;
+configs/experiments/iquitos.yaml). No regenerar esas figuras con este script sin actualizar antes
+las plantillas.
+
 Genera los PNG de arquitectura y flujo de trabajo CityLearn v3 MADRL
 usando Chrome headless screenshot. Produce imágenes de alta resolución (1600px).
 """
@@ -59,8 +65,6 @@ HTML_ARQUITECTURA = """<!DOCTYPE html>
   /* backend row */
   .happo { background:#e0f2fe; border-color:#0284c7; }
   .happo .box-title { color:#0369a1; }
-  .masac { background:#dcfce7; border-color:#16a34a; }
-  .masac .box-title { color:#15803d; }
   .matd3 { background:#ede9fe; border-color:#7c3aed; }
   .matd3 .box-title { color:#6d28d9; }
   .maac  { background:#fee2e2; border-color:#ef4444; }
@@ -199,7 +203,6 @@ HTML_ARQUITECTURA = """<!DOCTYPE html>
 <div class="legend">
   <b>Leyenda:</b>
   <div class="legend-item"><div class="legend-dot" style="background:#0284c7"></div>HAPPO · On-policy</div>
-  <div class="legend-item"><div class="legend-dot" style="background:#16a34a"></div>MASAC · Off-policy + QMIX</div>
   <div class="legend-item"><div class="legend-dot" style="background:#7c3aed"></div>MATD3 · Off-policy actor-critic</div>
   <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>MAAC · Attention actor-critic</div>
   <div class="legend-item"><div class="legend-dot" style="background:#f1f5f9;border:1px solid #94a3b8"></div>Simulador / entorno</div>
@@ -213,16 +216,6 @@ HTML_ARQUITECTURA = """<!DOCTYPE html>
       Backend: external/HARL<br>
       Tipo: on-policy · hidden 256<br>
       ~66 min/escenario (E1+E2 paralelo)
-    </div>
-  </div>
-  <div class="box masac">
-    <div class="box-title">MASAC</div>
-    <div class="box-text">
-      <tag>train_citylearn_v3_masac.py</tag><br>
-      Wrapper: CityLearnSMACDiscreteEnv<br>
-      Backend: external/MARL/src<br>
-      Tipo: off-policy · QMIX · discrete<br>
-      ~126-148 min/escenario (secuencial)
     </div>
   </div>
   <div class="box matd3">
@@ -289,7 +282,7 @@ HTML_ARQUITECTURA = """<!DOCTYPE html>
     <div class="box-title" style="color:#15803d;">Corrida v3 — COMPLETADA <span class="badge badge-ok">✓ 12/12</span></div>
     <div class="box-text">
       <tag>outputs/citylearn_v3_madrl_full_20260613_010234</tag><br>
-      HAPPO E1/E2/E3 ✓ · MASAC E1/E2/E3 ✓ · MATD3 E1/E2/E3 ✓ · MAAC E1/E2/E3 ✓<br>
+      HAPPO E1/E2/E3 ✓ · MATD3 E1/E2/E3 ✓ · MAAC E1/E2/E3 ✓<br>
       Perfil: recompensa v3 base · status: completed · duración total: ~5.5 h
     </div>
   </div>
@@ -297,7 +290,7 @@ HTML_ARQUITECTURA = """<!DOCTYPE html>
     <div class="box-title" style="color:#b45309;">Corrida v4 — EN CURSO <span class="badge badge-run">⟳ 6/12</span> (re-run definitivo)</div>
     <div class="box-text">
       <tag>outputs/citylearn_v3_madrl_full_20260615_074011_v4</tag><br>
-      HAPPO ✓ (66/66/58 min) · MASAC ✓ (126/148/136 min) · MATD3 ⟳ E1+E2 corriendo · MAAC ⏳ pendiente<br>
+      HAPPO ✓ (66/66/58 min) · MATD3 ⟳ E1+E2 corriendo · MAAC ⏳ pendiente<br>
       Perfil: BESS penalty C-rate/Arrhenius + EV urgency · KPIs de tesis al completarse
     </div>
   </div>
@@ -460,14 +453,6 @@ HTML_FLUJO = """<!DOCTYPE html>
       <td class="cell-ok">✓ completado<br><small>happo/E3_seed_0</small></td>
       <td>2 paralelo → 1 sec</td>
       <td>66.5 · 66.2 · 57.8 min</td>
-    </tr>
-    <tr>
-      <td class="algo">MASAC <small style="color:#64748b">off-policy · QMIX · discrete</small></td>
-      <td class="cell-ok">✓ completado<br><small>masac/E1_seed_0</small></td>
-      <td class="cell-ok">✓ completado<br><small>masac/E2_seed_0</small></td>
-      <td class="cell-ok">✓ completado<br><small>masac/E3_seed_0</small></td>
-      <td>1 secuencial</td>
-      <td>125.9 · 148.3 · 135.7 min</td>
     </tr>
     <tr>
       <td class="algo">MATD3 <small style="color:#64748b">off-policy · doble critic</small></td>

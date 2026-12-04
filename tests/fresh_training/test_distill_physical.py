@@ -20,7 +20,9 @@ import distill_building_loads as dl  # noqa: E402
 from uc3m.application.dataset import hvac_capacity as hc  # noqa: E402
 
 SPLIT = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023'
-BUILDINGS = (4, 5, 11)  # retail without capping, hotel with DHW, hospital capped in every month
+# Retail without capping, hotel with DHW, healthcare capped in every month. B12 (healthcare_24h) stands for the
+# B11 hospital, which left the site (SPEC-016 D-V6-62).
+BUILDINGS = (4, 5, 12)
 
 
 @pytest.fixture(scope='module')
@@ -69,10 +71,10 @@ def test_base_load_is_positive_every_hour_and_dhw_never_exceeds_it(distilled, bu
     assert (dhw <= 0.5*(frame['non_shiftable_load'] + dhw) + 1e-5).all()  # 6-decimal CSV rounding
 
 
-def test_capped_hospital_is_declared_and_uncapped_retail_keeps_its_physics(distilled):
+def test_capped_healthcare_is_declared_and_uncapped_retail_keeps_its_physics(distilled):
     _, _, results = distilled
-    assert len(results[11].capped_blocks) > 0
-    assert any('capacity overestimated' in note for note in results[11].declarations)
+    assert len(results[12].capped_blocks) > 0
+    assert any('capacity overestimated' in note for note in results[12].declarations)
     assert results[4].capped_blocks == [] and results[4].declarations == []
 
 

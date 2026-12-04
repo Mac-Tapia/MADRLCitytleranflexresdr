@@ -1,14 +1,16 @@
 #!/usr/bin/env python
 """Aggregate multi-seed MADRL KPIs (unit = seed) and bridge to stats batteries.
 
+HISTORICAL (2026-12-03): v4 channel aggregation (the campaign's MADRL). The current evaluation of factura_v21
+(HAPPO, MATD3 and MAAC) is uc3m/application/evaluation/fresh_analysis.py.
+
 Scans a campaign ``output_root`` for completed jobs under
 ``{ALGO}/{E}`` (seed 0) and ``{ALGO}/{E}_sk`` (seed k>0), extracts a primary
 score per (algorithm, scenario, seed), and writes:
 
   - ``seed_level_scores.csv``          (long table; sample_unit=seed)
   - ``seed_coverage_manifest.json``    (coverage vs expected N_SEEDS)
-  - ``seed_level_battery_bridge.csv``  (optional; wide metrics for nonparametric battery)
-  - optional call into ``scripts/run_madrl_nonparametric_battery.py``
+  - ``seed_level_battery_bridge.csv``  (optional; wide metrics per seed)
   - optional seed-unit POH under ``.../problemas_objetivos_hipotesis_seed/``
 
 ``seed_level_scores.csv`` columns:
@@ -24,17 +26,12 @@ Usage (repo root)::
       --output-root outputs/_tmp_multiseed_dryrun --n-seeds 12
   python tools/eval/aggregate_multiseed_seed_kpis.py \\
       --output-root outputs/madrl_v3_multiseed --n-seeds 12 --write-seed-poh
-  python tools/eval/aggregate_multiseed_seed_kpis.py \\
-      --output-root outputs/madrl_v3_multiseed --n-seeds 12 \\
-      --run-nonparametric-battery
 
-Nonparametric battery notes:
-  - Prefer ``--run-root`` after training (reads ``results.json``; supports
-    ``E`` / ``E_sk`` / legacy ``E_seed_k`` layouts via this aggregator bridge).
-  - Battery ``--episodes-csv`` needs ``algorithm,scenario,seed`` plus metric
-    columns ``reward_mean`` (E1), ``district_emission`` (E2), ``district_cost``
-    (E3). This script writes ``seed_level_battery_bridge.csv`` in that shape
-    from real scores only (blank metric cells when missing — never fabricated).
+Statistics: SPEC-015 D-M3-28 (m8) retired ``scripts/run_madrl_nonparametric_battery.py``, a second
+statistical truth; the single engine is ``uc3m/application/evaluation/fresh_analysis.py`` through
+``python -m uc3m.application.pipeline analyze``. ``seed_level_battery_bridge.csv`` keeps the wide
+shape (``algorithm,scenario,seed`` plus ``reward_mean``/``district_emission``/``district_cost``) from
+real scores only (blank metric cells when missing, never fabricated).
 """
 
 from __future__ import annotations
@@ -43,7 +40,6 @@ import argparse
 import csv
 import json
 import math
-import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -61,7 +57,7 @@ from citylearn_v3_training_common import (  # noqa: E402
     normalize_algorithm_dir,
 )
 
-ALGORITHMS = ("HAPPO", "MASAC", "MATD3", "MAAC")
+ALGORITHMS = ("HAPPO", "MATD3", "MAAC")   # SPEC-015 D-M3-26
 SCENARIOS = ("E1", "E2", "E3")
 N_SEEDS_DEFAULT = 12
 
@@ -343,7 +339,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--n-seeds", type=int, default=N_SEEDS_DEFAULT)
     parser.add_argument("--seeds", default=None, help="Comma list; default 0..n_seeds-1")
     parser.add_argument("--out-dir", default=None, help="Stats output dir (default: output-root/resumen_comparativo/estadistica)")
-    parser.add_argument("--run-nonparametric-battery", action="store_true")
     parser.add_argument("--write-seed-poh", action="store_true")
     parser.add_argument("--min-seeds-for-poh", type=int, default=3)
     args = parser.parse_args(argv)
@@ -379,20 +374,6 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         poh_dir = out_dir / "problemas_objetivos_hipotesis_seed"
         meta = write_seed_unit_poh(poh_dir, rows, min_seeds=args.min_seeds_for_poh)
         print(f"[seed-agg] seed-unit POH -> {poh_dir} status={meta.get('status', 'ok')}")
-
-    if args.run_nonparametric_battery:
-        battery = REPO / "scripts" / "run_madrl_nonparametric_battery.py"
-        cmd = [
-            sys.executable,
-            str(battery),
-            "--run-root",
-            str(output_root),
-            "--n-seeds",
-            str(len(seeds)),
-        ]
-        print("[seed-agg] invoking", " ".join(cmd))
-        proc = subprocess.run(cmd, cwd=str(REPO))
-        return int(proc.returncode)
 
     return 0 if cov["complete"] or manifest["n_with_kpis"] >= 0 else 1
 

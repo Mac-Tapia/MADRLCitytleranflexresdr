@@ -1,5 +1,28 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-03 — Retiro total de MASAC
+
+- **Orden del propietario (2026-12-03):** la tesis tiene exactamente 3 MADRL, HAPPO, MATD3 y MAAC (SPEC-015 D-M3-26). MASAC sale del código y del texto vigente.
+- **Eliminado:** el entrenador `scripts/train_citylearn_v3_masac.py`, sus optimizaciones de ejecución (`scripts/masac_runtime_optimizations.py`), el adaptador SMAC discreto de `scripts/citylearn_v3_training_common.py`, el perfil de MASAC del contrato de backends y de los validadores, y el submódulo `external/MARL` del repositorio padre.
+- **Sustituye** a la línea «Siguen cubriendo los cuatro backends de la librería» de la entrada «Auditoría integral para factura_v21» de este mismo día y a «su código se conserva para reproducir campañas anteriores» de la entrada de D-M3-24: la librería cubre los 3 backends y las correcciones de MASAC de D-M3-24 salen con su código.
+- **Registro y trabajo futuro:** MASAC se evaluó hasta `factura_v20`; las entradas anteriores que lo nombran son registro fechado. El sustento del retiro y la recomendación de evaluarlo con un mezclador no monótono están en `docs/audits/retiro_masac_literatura_20261203.md`.
+
+## 2026-12-03 — Auditoría integral para factura_v21
+
+- **Aporte A1 activo en la simulación.** `Building.update_electrical_storage` fija `electrical_storage.cell_temperature_celsius` con la temperatura de bulbo seco exterior del paso, y `Battery.charge` la pasa a `degrade()`. Antes se llamaba siempre a 25 °C (f_T = 1). Supuesto declarado: BESS sin modelo térmico de la celda. Las baterías de los VE siguen a 25 °C. Prueba: `tests/test_battery_arrhenius_wiring.py`. El docstring de `degrade()` corrige las cifras: f_T(35 °C) = 1,38, no 1,14, y f_crate < 1 por debajo de 1C, de modo que A1 no es retrocompatible en magnitud.
+- **Recompensa D-M3-25.** La referencia del eje de costo incluye `cost_peak_billing`, reproducido con la regla de `BillTracker` (A1 de la auditoría), y `carbon_ci_import` tiene referencia propia (A6). Perfil `thesis_indicators_v8`.
+- **`scripts/check_citylearn_v3_training_ready.py`.**
+  - Los conteos de acciones de VE salen del schema: 31/154 en el dataset de 17 edificios del paquete, 62/78 en `iquitos_v6_trial14`.
+  - Las columnas estándar se exigen como prefijo y las añadidas en v6 se informan.
+  - Las camionetas se reconocen con el formato v5 (`ev_type`) y con el v6 (`vehicle_class: pickup`, `direction: v2b_through_v2l`).
+- **`citylearn/v3/marllib_env.py`.** La descripción de MARLlib usa el número real de edificios.
+- **Pruebas alineadas con cambios intencionales del fork.**
+  - Semántica terminal: N decisiones por episodio de N horas (commit 70ee386f).
+  - Degradación A1 (commit 54b1938e).
+  - Rutas de prueba independientes del cwd y del separador de Windows.
+  - `test_thesis_statistical_evidence.py` usa `mann_whitney_pairwise_rows`, el nombre que fijó 17d4f783.
+- **Validadores `validate_citylearn_v3_*`.** Siguen cubriendo los cuatro backends de la librería; la campaña entrena tres (D-M3-26).
+
 ## Persistencia, reanudación y catálogo explícito — continuación
 
 Las fachadas write_json/write_csv y append estable delegan en
@@ -176,7 +199,8 @@ Pruebas: `tests/fresh_training/test_native_capacity.py`.
   condición WITHOUT_STORAGE_BUT_WITH_PV de evaluate_v2; verificado igual a
   `net_electricity_consumption_without_storage`) y consumo ponderado por CI (solo importación);
   costo = neto y delta; pico facturable y price_signal_deviation pendientes (peso 0). Subpesos
-  internos declarados en el perfil, suman 1 por eje, iguales para los 4 MADRL y E1/E2/E3.
+  internos declarados en el perfil, suman 1 por eje, iguales para los 4 MADRL y E1/E2/E3
+  (desde `factura_v21` compiten 3; ver la entrada del 2026-12-03).
 
 Pruebas: `tests/fresh_training/test_kpi_catalog_complete.py`, `tests/uc3m/test_reward_*`.
 
@@ -198,3 +222,30 @@ Pruebas: `tests/fresh_training/test_kpi_catalog_complete.py`, `tests/uc3m/test_r
 - Advertencia: con facturación neta el baseline de costo o CO2 puede ser ≤ 0 en distritos
   exportadores; las razones `control/baseline` cambian de signo o quedan indefinidas y la
   ganancia orientada usa |baseline| (`objective_kpi_rows`).
+
+## 2026-12-03 — Recompensa v8 y correcciones de aprendizaje para `factura_v21` (SPEC-015 D-M3-24, D-M3-25, D-M3-26)
+
+Cambios en el árbol de trabajo del submódulo, pendientes de commit en la fecha de esta nota.
+
+- `citylearn/v3/reward.py`, perfil `thesis_indicators_v8` (D-M3-25): `set_baseline_series` toma
+  la corrida sin control del tramo cargado (`citylearn/v3/baseline.py`,
+  `uncontrolled_net_series`) y fija dos referencias antes de entrenar. Cada término se divide por
+  su magnitud media sin control y cada eje por la suya. Sin control, cada eje aporta su peso de la
+  matriz E1/E2/E3. Antes, con `peak_reference_kw` 25 y `ramp_reference_kw` 15, la flexibilidad era
+  ~94 % de la parte ponderada. No cambian la matriz, los subpesos, `term_bound` ni el pago común
+  `team_mean`. Sin la corrida sin control quedan las referencias fijas.
+  Prueba: `tests/fresh_training/test_d_m3_25_axis_references.py`.
+- `citylearn/dec_pomdp.py` (D-M3-25): el entorno llama a `set_baseline_series` con la serie sin
+  control, el precio y la intensidad de carbono de cada edificio del tramo cargado.
+- `scripts/train_citylearn_v3_matd3.py` (D-M3-24): nuevo argumento `--act-noise-std` (por defecto
+  el 0,1 del autor). `configs/algorithms/native.yaml` fija 0,25, `train_interval` 1 y 2 episodios
+  aleatorios, que el runner del autor convierte en 3 de calentamiento.
+- `scripts/train_citylearn_v3_happo.py` (D-M3-24): el lanzador ya no recorta `num_mini_batch` a
+  los hilos salvo en la política recurrente; `native.yaml` fija 4 minilotes.
+- `scripts/train_citylearn_v3_masac.py` y `scripts/masac_runtime_optimizations.py` (D-M3-24):
+  nuevos argumentos `--epsilon-anneal-steps`, `--target-entropy` e `--initial-alpha`, con los
+  valores del autor por defecto. `native.yaml` fija 17 520 pasos, `discrete_annealed`
+  (`discrete_target_entropy`, entropía objetivo de SAC discreto) y α inicial 0,2. Estas correcciones se escribieron pero no se
+  entrenaron: MASAC se retiró de `factura_v21` (D-M3-26) y su código se conserva para reproducir
+  campañas anteriores. Pruebas: `tests/fresh_training/test_d_m3_24_learning_fixes.py`,
+  `tests/fresh_training/test_d_m3_26_masac_retired.py`.

@@ -1,6 +1,8 @@
 # Capítulo 7. Recomendaciones
 
-> **Documento de tesis — recomendaciones.** Derivadas exclusivamente de los hallazgos de Cap. 5 y de las limitaciones de Cap. 6. Tercera persona. **No** se inventan resultados ni se elevan rankings descriptivos a superioridad estadística. Toda recomendación algorítmica se formula **bajo las condiciones experimentales estudiadas** (corrida canónica `madrl_v3_20260627_164047`, seed = 0, Capa A).
+> **Resultados históricos retirados (propietario, 2026-11-01; aviso añadido el 2026-12-03).** Las recomendaciones de §7.1–7.4 se derivan de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios, semilla única) y no son evidencia vigente. La campaña vigente es `factura_v21` (HAPPO, MATD3 y MAAC sobre 14 edificios de `iquitos_v6_trial14`, 12 semillas de confirmación); sus recomendaciones se escribirán con el informe único `tools/eval/build_campaign_statistical_report.py`. MASAC se retiró de la campaña (SPEC-015 D-M3-26) y queda como recomendación de trabajo futuro (§7.2).
+
+> **Documento de tesis — recomendaciones.** Derivadas exclusivamente de los hallazgos de Cap. 5 y de las limitaciones de Cap. 6. Tercera persona. **No** se inventan resultados ni se elevan rankings descriptivos a superioridad estadística. Toda recomendación algorítmica se formula **bajo las condiciones experimentales estudiadas** (corrida retirada `madrl_v3_20260627_164047`, seed = 0, Capa A; ver el aviso inicial).
 
 ---
 
@@ -18,7 +20,7 @@ Se recomienda evaluar **robustez** de las decisiones H0G/H1G y HE10–HE31 frent
 
 **HAPPO.** Bajo las condiciones experimentales estudiadas, HAPPO dispone de 49 episodios históricos y un episodio post-resume para la curva descriptiva, pero carece de KPI-gains finales comparables para HE. Se recomienda completar una evaluación homogénea y generar esos KPI-gains antes de reincorporarlo a la contrastación inferencial; los episodios no deben denominarse i.i.d. ni usarse como sustitutos de semillas.
 
-**MASAC.** En OE.1, MASAC es el único algoritmo con impacto Holm significativo vs baseline, en dirección de **deterioro**. Se recomienda revisar recompensa, exploración y estabilización de políticas antes de priorizarlo para flexibilidad.
+**MASAC (trabajo futuro).** MASAC se retiró de la campaña `factura_v21` (SPEC-015 D-M3-26): su mezclador del autor es lineal y monótono y no representa el acoplamiento no monótono del pico coincidente del distrito (Rashid et al., 2020), entrena ventanas de una semana frente a la factura mensual y en `factura_v20` no aprendió (coste +48 % y pico +160-180 % frente a no controlar). Se recomienda evaluarlo en un trabajo futuro con las correcciones de D-M3-24 (ε por paso, entropía objetivo de SAC discreto, α inicial 0,2), que se escribieron pero no se entrenaron, y con un mezclador no monótono: Weighted QMIX (Rashid et al., 2020), QTRAN (Son et al., 2019) o, para acciones continuas, FACMAC (Peng et al., 2021). Así se separa el límite de diseño de las posibles causas de implementación (`docs/audits/retiro_masac_literatura_20261203.md`). En la corrida retirada, MASAC era en OE.1 el único algoritmo con impacto Holm significativo frente a la línea base, en dirección de **deterioro**.
 
 **MATD3.** Bajo las condiciones experimentales estudiadas, MATD3 lidera descriptivamente la flexibilidad física de distrito y el eje CO₂ (OE.2). Se recomienda conservarlo como candidato preferente cuando el criterio de selección privilegie KPIs físicos de flexibilidad/emisiones, sin interpretarlo como ganador inferencial único.
 
@@ -41,7 +43,7 @@ A partir de la heterogeneidad documentada en Cap. 5 (throughput BESS, éxito EV 
 
 ## 7.4 Validación externa
 
-Se recomienda validar la generalización de los perfiles MATD3/MAAC/MASAC en:
+Se recomienda validar la generalización de los perfiles de HAPPO, MATD3 y MAAC en:
 
 - otros **períodos** temporales del dataset Iquitos;
 - condiciones **climáticas** distintas;

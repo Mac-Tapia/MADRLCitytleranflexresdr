@@ -1,15 +1,17 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
+> **Situación vigente (2026-12-03).** Campaña `factura_v21` (`fresh_iquitos_20261203_factura_v21`, dataset `data/campaigns/iquitos_v6_trial14`): 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
+
 # Arquitectura y Flujo de Trabajo — MADRL CityLearn v3
 ## Sustentacion de Tesis
 
 **Proyecto:** Multi-agente de aprendizaje por refuerzo profundo para gestion coordinada de
 flexibilidad energetica, emisiones de carbono y eficiencia economica en comunidades inteligentes.
 
-**Caso de estudio:** 17 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025).
+**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial14`).
 
-**Resultado principal (corrida v4):** MATD3 es el mejor MADRL global
-(Kruskal-Wallis p = 0.0459, Mann-Whitney MATD3 vs HAPPO p = 0.0182).
+**Resultado principal:** pendiente; `factura_v21` aún no se ha entrenado. La corrida v4 (MATD3 primero,
+Kruskal-Wallis p = 0.0459) se retiró el 2026-11-01 y no es evidencia vigente.
 
 ---
 
@@ -29,39 +31,39 @@ flowchart LR
 
     subgraph DATOS["② Dataset Iquitos"]
         direction TB
-        RAW["Facturas electricas reales\nCityLearn/data/buildingcsv/\n17 edificios B01-B17"]
-        PIPE["Pipeline destilacion\nNSL residual + EV + BESS\ngenerate_iquitos_dataset.py"]
-        DS[("citylearn_iquitos_2023_2025\nschema.json\n26 304 pasos horarios\n222 CSV activos")]
+        RAW["Facturas electricas medidas\n14 edificios (sin B01, B06, B11)\nD-V6-62"]
+        PIPE["Pipeline destilacion\nNSL residual + EV + BESS\ntools/dataset/build_fresh_campaign_dataset.py"]
+        DS[("data/campaigns/iquitos_v6_trial14\nschema.json\n26 304 pasos horarios")]
         RAW --> PIPE --> DS
     end
 
     subgraph SIM["③ Simulador"]
         direction TB
         V2["CityLearn v2 base\nFisica edificios\nBESS + PV + EV\nKPIs oficiales"]
-        V3["CityLearn v3 propuesto\nDec-POMDP 17 agentes\nCTDE: critic centralizado\nRecompensa multiobjetivo"]
+        V3["CityLearn v3 propuesto\nDec-POMDP 14 agentes\nCTDE: critic centralizado\nRecompensa thesis_indicators_v8"]
         V2 -->|"se extiende con\ncapa experimental"| V3
     end
 
     subgraph MADRL_BLOQUE["④ Entrenamiento MADRL"]
         direction TB
-        ALGS["4 algoritmos\nHAPPO · MASAC\nMATD3 · MAAC"]
+        ALGS["3 algoritmos (factura_v21)\nHAPPO · MATD3 · MAAC"]
         EJES["3 escenarios\nE1 Flex · E2 CO2 · E3 Costo"]
-        GPU["Colab A100 oficial (two_phase_happo_masac_v3)\n50 ep x 8 760 pasos = 438 000 steps/corrida\n12 jobs: Fase1 HAPPO+MASAC · Fase2 MATD3+MAAC\n~20 h wall (6 paralelos/fase, sin stagger)"]
+        GPU["Colab · CLI unica · tutorial\npiloto + compuerta de aprendizaje\ncribado E1 semilla 901 · HPO\nconfirmacion · sensibilidad\nuna fase: HAPPO+MATD3+MAAC (D-M3-27)"]
         ALGS --> EJES --> GPU
     end
 
     subgraph EVAL["⑤ Evaluacion y seleccion"]
         direction TB
         KPIS["KPIs CityLearn\npeak_average\ncarbon_emissions\nelectricity_cost"]
-        STAT["Pruebas estadisticas\nShapiro-Wilk\nKruskal-Wallis\nMann-Whitney U\nWilcoxon SR"]
-        RANK["Ranking inter-algoritmo\nScore ponderado global\nEfect size: Cliff delta\nHedges g · Bootstrap CI"]
+        STAT["Pruebas estadisticas\nShapiro-Wilk · Friedman\nWilcoxon pareado con Holm\n3 pares x 3 ejes\ncontrastes de una muestra 3 x 3"]
+        RANK["Seleccion del ganador\nwinner inferencial o hipervolumen\nEfecto: Cliff delta · Bootstrap CI"]
         KPIS --> STAT --> RANK
     end
 
     subgraph RESULT["⑥ Resultado"]
         direction TB
-        MEJOR(["Mejor MADRL: MATD3\nScore global: E1=0.75 E2=0.75 E3=0.73\nKW p=0.0459 · MWU p=0.0182"])
-        TESIS["Evidencia para tesis\nTablas + graficas + conclusiones\ngenerate_thesis_objective_evidence.py"]
+        MEJOR(["Un solo ganador (D-M3-24)\nwinner inferencial o mayor\nhipervolumen medio en validacion\npendiente de entrenamiento"])
+        TESIS["Evidencia para tesis\nTablas + graficas + conclusiones\ntools/eval/build_campaign_statistical_report.py"]
         MEJOR --> TESIS
     end
 
@@ -89,6 +91,8 @@ flowchart LR
 ---
 
 ## Diagrama 2 — Pipeline del Dataset Iquitos 2023-2025
+
+> Histórico (2026-12-03): pipeline del dataset de 17 edificios de la corrida v4. El dataset vigente es `data/campaigns/iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62), construido con `tools/dataset/build_fresh_campaign_dataset.py`.
 
 ```mermaid
 flowchart TD
@@ -141,7 +145,7 @@ flowchart TD
 
 ---
 
-## Diagrama 3 — Arquitectura Dec-POMDP y CTDE de los 17 Agentes
+## Diagrama 3 — Arquitectura Dec-POMDP y CTDE de los 14 Agentes
 
 ```mermaid
 flowchart TD
@@ -149,13 +153,13 @@ flowchart TD
         direction LR
         B1["Edificio 1\nBESS + PV + VE + A/C"]
         B2["Edificio 2\nBESS + PV + VE + A/C"]
-        BN["... Edificio 17\nBESS + PV + VE + A/C"]
+        BN["... Edificio 14\nBESS + PV + VE + A/C"]
         GRID(["Red electrica\nElectro Oriente\nSistema aislado diesel"])
         B1 --- B2 --- BN
         B1 & B2 & BN --> GRID
     end
 
-    subgraph OBS["Observaciones locales oᵢ(t) — 19 dimensiones"]
+    subgraph OBS["Observaciones locales oᵢ(t) — dimension dₒᵢ por edificio"]
         direction LR
         TIME["Tiempo\nmes hora tipo_dia"]
         PHYS["Edificio y confort\ncarga_no_desplazable generacion_solar\ntemperatura interior consigna ocupantes"]
@@ -167,23 +171,23 @@ flowchart TD
     subgraph POLICY["Politicas descentralizadas (ejecucion)"]
         P1["π₁(a₁|o₁)\nred neuronal\nedificio 1"]
         P2["π₂(a₂|o₂)\nred neuronal\nedificio 2"]
-        PN["π₁₇(a₁₇|o₁₇)\nred neuronal\nedificio 17"]
+        PN["π₁₄(a₁₄|o₁₄)\nred neuronal\nedificio 14"]
     end
 
     subgraph ACTIONS["Acciones locales aᵢ(t)"]
         A1["a₁: BESS carga/descarga\ncarga VE por toma\naire acondicionado\n(5 niveles por equipo)"]
         A2["a₂: BESS · VE · A/C"]
-        AN["a₁₇: BESS · VE · A/C"]
+        AN["a₁₄: BESS · VE · A/C"]
     end
 
     subgraph CRITIC["Critico centralizado (solo en entrenamiento CTDE)"]
-        STATE["Estado global s = concat(o₁,...,o₁₇)\nV(s) o Q(s,a) centralizado"]
-        REWARD["Recompensa mixta por agente\nr_i_mix = 0.30 * r_i + 0.70 * team_reward\nteam_reward = mean(r₁,...,r₁₇)"]
+        STATE["Estado global s = concat(o₁,...,o₁₄)\nV(s) o Q(s,a) centralizado"]
+        REWARD["Pago comun team_mean\nr = mean(r₁,...,r₁₄) para todos\njuego de interes identico"]
         STATE --> REWARD
     end
 
     subgraph UPDATE["Actualizacion de politicas (CTDE)"]
-        GRAD["Gradiente con informacion global\nHAPPO: secuencial con trust region\nMASAC: Q-mix + SAC discreto\nMATD3: TD3 con critico centralizado\nMAC: attention sobre Q"]
+        GRAD["Gradiente con informacion global\nHAPPO: secuencial con trust region\nMATD3: TD3 con critico centralizado\nMAAC: attention sobre Q"]
     end
 
     ENV -->|"emite oᵢ(t)"| OBS
@@ -207,7 +211,7 @@ flowchart TD
 
 ---
 
-## Diagrama 4 — Los 4 Algoritmos MADRL: Taxonomia y Diferencias
+## Diagrama 4 — Algoritmos MADRL: Taxonomia y Diferencias (los 3 de factura_v21)
 
 ```mermaid
 flowchart LR
@@ -215,44 +219,34 @@ flowchart LR
         direction TB
         HAPPO_T["Tipo: On-policy\nActualizacion secuencial\nTrust region por agente"]
         HAPPO_C["Critico: Centralizado V(s)\nActor: π(a|o) local\nBackend: HARL/external/HARL"]
-        HAPPO_P["Parametros A100 Colab\nhidden_size=512\nn_rollout_threads=1\nlog_interval=1"]
-    end
-
-    subgraph MASAC_BOX["MASAC — Multi-Agent SAC Discreto"]
-        direction TB
-        MASAC_T["Tipo: Off-policy\nEntropy regularization\nAcciones discretas por eje"]
-        MASAC_C["Critico: Q-mix centralizado\nActor: π(a|o) + temperatura\nBackend: MARL/external/MARL/src"]
-        MASAC_P["Parametros A100 Colab\naction_bins=3 axis mode\nbuffer_size=8 ep · max 11 GiB GPU\ncritic_batch_size=512 · cuda_frac=0.26"]
+        HAPPO_P["Parametros factura_v21\nnum_mini_batch=4\nlr 5e-4 / 1e-3\nhidden 128 / 256 · gamma 0.99 / 0.999"]
     end
 
     subgraph MATD3_BOX["MATD3 — Multi-Agent TD3"]
         direction TB
         MATD3_T["Tipo: Off-policy\nDoble critico (anti-overest)\nPolicy delay + target noise"]
         MATD3_C["Critico: Par Q₁ Q₂ centralizado\nActor: μ(o) deterministico\nBackend: off-policy/external"]
-        MATD3_P["Parametros A100 Colab\nbatch_size=1024\nbuffer_size=2M\nhidden_size=1024\ntrain_interval=100"]
+        MATD3_P["Parametros factura_v21\nbatch_size=256 · train_interval=1\nbuffer_size=613 200 (43 800 por politica)\nruido 0.25 · 3 ep de calentamiento\nlr 3e-4 / 5e-4"]
     end
 
     subgraph MAAC_BOX["MAAC — Multi-Agent Attention Critic"]
         direction TB
         MAAC_T["Tipo: Off-policy\nAtencion sobre agentes\nSAC con Q de atencion"]
         MAAC_C["Critico: Attention SAC Q(s,a)\nActor: π(a|o) estocastico\nBackend: MAAC/external/MAAC"]
-        MAAC_P["Parametros A100 Colab\nbatch_size=1024\nbuffer_length=1M\nhidden_size=1024\nnum_updates=16"]
+        MAAC_P["Parametros factura_v21 (sin cambios D-M3-24)\nbatch_size=1024\nbuffer_length=1M\nsteps_per_update=100 · num_updates=4\nlr 5e-4 / 1e-3"]
     end
 
-    HAPPO_BOX -->|"12/12 corridas\nv3+v4"| COMP(["Comparacion\nKPIs CityLearn\npor escenario"])
-    MASAC_BOX --> COMP
+    HAPPO_BOX --> COMP(["Comparacion\nKPIs CityLearn\npor escenario"])
     MATD3_BOX --> COMP
     MAAC_BOX --> COMP
 
-    COMP -->|"ranking global"| WINNER(["Mejor: MATD3\nScore E1=0.75 E2=0.75 E3=0.73\nKW p=0.0459"])
+    COMP -->|"un solo ganador"| WINNER(["winner (D-M3-24)\ninferencial o mayor hipervolumen\nmedio en validacion (winner_basis)"])
 
     classDef happo fill:#dbeafe,stroke:#2563eb,color:#1c1917,stroke-width:2px
-    classDef masac fill:#fae8ff,stroke:#a21caf,color:#1c1917,stroke-width:2px
     classDef matd3 fill:#dcfce7,stroke:#16a34a,color:#1c1917,stroke-width:2px
     classDef maac fill:#fef3c7,stroke:#d97706,color:#1c1917,stroke-width:2px
     classDef winner fill:#ffedd5,stroke:#ea580c,color:#1c1917,stroke-width:3px
     class HAPPO_BOX happo
-    class MASAC_BOX masac
     class MATD3_BOX matd3
     class MAAC_BOX maac
     class WINNER winner
@@ -261,6 +255,8 @@ flowchart LR
 ---
 
 ## Diagrama 5 — Flujo de Entrenamiento: 12 Corridas (two_phase_happo_masac_v3)
+
+> Histórico: protocolo de la corrida v4, retirada el 2026-11-01. El flujo vigente de `factura_v21` (una fase, `[[HAPPO, MATD3, MAAC]]`, D-M3-27) está en `docs/architecture/runbook.md`.
 
 ```mermaid
 flowchart TD
@@ -349,17 +345,14 @@ flowchart LR
         PE3["E3 Costos\nflex=0.15 co2=0.25 cost=0.60"]
     end
 
-    subgraph MIX["Recompensa mixta (CTDE)"]
-        TEAM["team_reward = mean(r₁...r₁₇)\ncooperacion distrital"]
-        MIXED["r_i_mix = 0.30 * r_i + 0.70 * team_reward\nteam_ratio=0.70"]
+    subgraph MIX["Pago comun (CTDE)"]
+        TEAM["team_mean = mean(r₁...r₁₄)\npago comun (interes identico)"]
+        MIXED["ejes normalizados por la corrida sin control\nsin control cada eje aporta su peso (D-M3-25)"]
         TEAM --> MIXED
     end
 
-    subgraph PERFILES["Perfiles por algoritmo (v4)"]
-        PH["happo_unified_comparable_v4\npeak_weight=0.45 ramp_weight=0.35\nev_weight=0.25 reward_scale=1.00"]
-        PM["masac_unified_comparable_v4"]
-        PT["matd3_unified_comparable_v4"]
-        PA["maac_unified_comparable_v4"]
+    subgraph PERFILES["Perfil comun vigente"]
+        PV8["thesis_indicators_v8\nmismo perfil para HAPPO, MATD3 y MAAC"]
     end
 
     REW_FUNC --> PESOS
@@ -381,6 +374,8 @@ flowchart LR
 ---
 
 ## Diagrama 7 — Pipeline de Evaluacion y Seleccion del Mejor MADRL
+
+> Histórico: evaluación de la corrida v4, retirada el 2026-11-01. En `factura_v21` la selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado.
 
 ```mermaid
 flowchart TD
@@ -472,6 +467,8 @@ flowchart TD
 
 ## Diagrama 8 — Infraestructura de Despliegue: Local, Colab A100 y AWS EC2
 
+> Histórico (2026-12-03): infraestructura de la corrida v4. La campaña vigente entrena solo en Colab, en una H100, con la CLI `uc3m.application.training.cli` (`docs/architecture/runbook.md`).
+
 ```mermaid
 flowchart LR
     subgraph COLAB["Colab A100 Pro+ (canal oficial de entrenamiento)"]
@@ -526,6 +523,8 @@ flowchart LR
 
 ## Diagrama 9 — Estructura de Capas del Software
 
+> Histórico (2026-12-03): capas y scripts de la corrida v4. La evidencia estadística vigente sale de `tools/eval/build_campaign_statistical_report.py`; el flujo vigente está en `docs/architecture/runbook.md`.
+
 ```mermaid
 flowchart TD
     subgraph L1["Capa 1: Simulador base (CityLearn v2)"]
@@ -553,9 +552,9 @@ flowchart TD
     subgraph L4["Capa 4: Backends MADRL externos"]
         direction LR
         HARL["external/HARL/\nHAPPO: on-policy\nsequential trust region"]
-        MARL["external/MARL/src/\nMASAC: Q-mix + SAC discreto"]
+        MARL["external/MARL/src/\nMASAC: Q-mix + SAC discreto\nretirado de factura_v21"]
         OFFP["external/off-policy/\nMATD3: doble critico TD3"]
-        MAAC_B["external/MAAC/\nMAC: attention critic SAC"]
+        MAAC_B["external/MAAC/\nMAAC: attention critic SAC"]
         HARL --- MARL --- OFFP --- MAAC_B
     end
 
@@ -597,7 +596,7 @@ flowchart TD
 
 ---
 
-## Tabla de Resultados v4 — Corrida Definitiva
+## Tabla de Resultados v4 — Corrida retirada el 2026-11-01 (histórica, no vigente)
 
 | Algoritmo | OE1 Flex Score | OE2 CO2 Score | OE3 Costo Score | Score Global | Rango |
 |:---:|:---:|:---:|:---:|:---:|:---:|

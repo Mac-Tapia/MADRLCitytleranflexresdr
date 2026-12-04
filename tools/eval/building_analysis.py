@@ -1,5 +1,10 @@
 """Análisis multiobjetivo de la campaña modular: KPIs por distrito y por edificio (17 edificios Iquitos).
 
+HISTÓRICO (2026-12-03): análisis del canal v4 (3 MADRL de la tesis; 50 episodios, 17 edificios del dataset
+heredado). No es la evaluación de factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios; SPEC-015
+D-M3-26, SPEC-016 D-V6-62), que está en uc3m/application/evaluation/ (fresh_analysis.py, fresh_delivery.py).
+
+
 Las carpetas de cada tratamiento se localizan con el catálogo de resultados
 (``uc3m.application.evaluation.results_catalog``): ``--results-root``, luego
 ``MADRL_RESULTS_ROOT`` y luego ``outputs/campaign``. Por tratamiento se leen
@@ -48,7 +53,7 @@ OUTPUT_SUBDIR = Path("resumen_comparativo") / "multiobjetivo"
 OUT = Path(OUTPUT_SUBDIR)
 SCHEMA_FILE = "building_observation_action_schema.csv"
 
-ALGOS = ("MASAC", "MATD3", "MAAC")
+ALGOS = ("MATD3", "MAAC")   # per-building detail; HAPPO has none (SPEC-015 D-M3-26)
 SCENARIOS = ("E1", "E2", "E3")
 SCENARIO_OBJECTIVE = {"E1": "OE1_flexibilidad", "E2": "OE2_co2", "E3": "OE3_costo"}
 
@@ -522,7 +527,7 @@ def plot_building_objectives_card(
         ("carbon_emissions_delta_kgco2", "OE2 Δ CO₂ (kg)", "E2"),
         ("electricity_cost_delta_eur", "OE3 Δ Costo (EUR)", "E3"),
     ]
-    colors = {"MASAC": "#2b6cb0", "MATD3": "#2f855a", "MAAC": "#dd6b20"}
+    colors = {"MATD3": "#2f855a", "MAAC": "#dd6b20"}
 
     fig, axes = plt.subplots(1, 3, figsize=(12, 4))
     fig.suptitle(f"{label} — {title_name}", fontsize=11)
@@ -660,7 +665,7 @@ def write_thesis_mapping(
 
 ## Cobertura por algoritmo
 
-Detalle por edificio disponible para **MASAC**, **MATD3** y **MAAC** (17 edificios × 3 escenarios).
+Detalle por edificio disponible para **MATD3** y **MAAC** (17 edificios × 3 escenarios).
 
 ## Edificios incluidos
 

@@ -1,3 +1,5 @@
+# HISTÓRICO (2026-12-03): B01 salió del sitio con SPEC-016 D-V6-62 (iquitos_v6_trial14, 14 edificios). Este archivo se
+# conserva para reproducir los datasets hasta iquitos_v6_trial13; el sitio vigente está en configs/experiments/iquitos.yaml.
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-46: B01 tariff MT3
 # SPEC-016 D-V6-36: synthetic bill of B01 (Electro Oriente S.A.), which has no distributor bill.

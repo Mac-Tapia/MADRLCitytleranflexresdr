@@ -2,8 +2,8 @@
 
 Layer A: the 9 thesis indicators (3 axes x 3 dimensions, tesis Tabla 2.1; cap2 §2.2.8).
 Layer B: the CityLearn v3 objective KPIs 1:1, and the structurally comparable subset
-         derived with objectives._baseline_for (12/5/9) with the oriented KPI-gain of
-         tools/eval/objective_analysis.py.
+         derived with objectives._baseline_for (12/5/9 = 26, owner 2026-12-04) with the oriented
+         KPI-gain; a *_delta or ratio KPI takes it from its control and baseline totals (SPEC-015 D-M3-28).
 Layer C: one dense reward term per Layer A indicator, pending ones with weight 0.
 """
 import math
@@ -55,7 +55,12 @@ def test_layer_b_is_citylearn_v3_one_to_one(payload):
 def test_comparable_set_is_derived_and_matches_the_thesis_counts():
     groups = kc.comparable_kpi_names()                    # = fresh_analysis.comparable_kpis()
     counts = {axis: len(names) for axis, (_, names) in groups.items()}
-    assert counts == {'flexibility': 12, 'co2_emissions': 5, 'energy_cost': 9}   # tesis ~1972: 26
+    # tesis ~1972: 26. The owner kept the 26 on 2026-12-04: the *_delta and ratio KPIs stay comparable, with the
+    # gain of their control and baseline totals (SPEC-015 D-M3-28, I3/I4 as amended).
+    assert counts == {'flexibility': 12, 'co2_emissions': 5, 'energy_cost': 9}
+    names = {n for _, kpis in groups.values() for n in kpis}
+    assert {'grid_import_delta', 'carbon_emissions_delta', 'electricity_cost_delta'} <= names
+    assert set(kc.RATIO_TWINS) <= names
     assert {axis: scenario for axis, (scenario, _) in groups.items()} == {
         'flexibility': 'E1', 'co2_emissions': 'E2', 'energy_cost': 'E3'}
     assert not any(n.endswith('_baseline') for _, names in groups.values() for n in names)
@@ -64,15 +69,25 @@ def test_comparable_set_is_derived_and_matches_the_thesis_counts():
 def test_gain_rows_follow_objective_analysis_and_keep_unavailable_rows():
     report = {'axes': {'OE1': {'kpis': {
         'peak_average': {'value': 0.9, 'comparison': {'available': True, 'baseline': 1.0}},
+        'net_exchange_control': {'value': -150.0, 'comparison': {'available': True, 'baseline': -100.0}},
         'grid_import_delta': {'value': 5.0, 'comparison': {'available': True, 'baseline': 0.0}},
+        'grid_import_control': {'value': 25.0, 'comparison': {'available': True, 'baseline': 20.0}},
+        'grid_import_baseline': {'value': 20.0, 'comparison': {'available': False}},
+        'zero_net_energy': {'value': 1.5, 'comparison': {'available': True, 'baseline': 1.0}},
+        'net_exchange_baseline': {'value': -100.0, 'comparison': {'available': False}},
         'grid_export_control': {'value': None, 'comparison': {'available': False, 'baseline': 3.0}}}}}}
     rows = {r['name']: r for r in kc.comparable_kpi_gain_rows(report)}
     assert len(rows) == 26
     assert rows['peak_average']['gain'] == pytest.approx(0.1)           # lower is better, |baseline| = 1
-    assert rows['grid_import_delta']['gain'] == pytest.approx(-5.0/5.0)  # |baseline| < 1e-12 -> max(|value|, 1)
+    assert rows['net_exchange_control']['gain'] == pytest.approx(0.5)  # negative baseline, improvement > 0 (I4)
+    # A *_delta (baseline 0) takes the gain of its control and baseline totals: (20 - 25)/20 (D-M3-28 I3).
+    assert rows['grid_import_delta']['gain'] == pytest.approx(-0.25) == rows['grid_import_control']['gain']
+    assert rows['grid_import_delta']['gain_basis'] == 'grid_import_control_vs_grid_import_baseline'
+    # The ratio control/baseline = 1.5 of a negative baseline would read as worse; its twin's totals give +0.5 (I4).
+    assert rows['zero_net_energy']['gain'] == pytest.approx(0.5)
     assert rows['grid_export_control']['available'] is False and rows['grid_export_control']['gain'] is None
     assert set(rows['peak_average']) == {'name', 'axis', 'value', 'baseline', 'lower_is_better', 'gain',
-                                         'available'}
+                                         'available', 'gain_basis'}
     assert all(r['available'] is False for n, r in rows.items() if n not in report['axes']['OE1']['kpis'])
 
 
@@ -156,6 +171,9 @@ def test_full_objective_inventory_preserves_values_and_explains_unavailable(payl
     assert rows['community_import_share']['cause'] == 'community_market_disabled'
     assert rows['grid_import']['value'] is None and rows['grid_import']['cause'] == 'invalid_value'
     assert all(row['available'] or row['cause'] for row in rows.values())
+    # SPEC-015 D-M3-28: every CityLearn v3 KPI declares its role; the 26 comparable ones, deltas included.
+    assert rows['grid_import_delta']['role'] == 'comparable_gain' == rows['grid_import_control']['role']
+    assert rows['grid_import']['role'] == 'comparable_gain' and rows['grid_import_baseline']['role'] == 'baseline_reference'
 
 
 def test_standard_citylearn_kpis_agree_without_export(catalog):

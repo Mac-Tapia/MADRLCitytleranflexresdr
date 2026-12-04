@@ -4,7 +4,7 @@
 **Ultima actualizacion:** 2026-06-16
 **Entornos cubiertos:** Windows local (RTX 4060) y AWS Linux (entrenamiento en la nube)
 
-Este manual documenta que dependencias instalar, en que orden y en que archivos del repositorio estan definidas, para poder entrenar los 4 MADRL (HAPPO, MASAC, MATD3, MAAC) sin errores de compatibilidad.
+Este manual documenta que dependencias instalar, en que orden y en que archivos del repositorio estan definidas, para poder entrenar sin errores de compatibilidad los 3 MADRL que compiten en la campaña vigente `factura_v21` (HAPPO, MATD3, MAAC). MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro; su backend ya no forma parte del repositorio.
 
 Desde 2026-06-16 todas las dependencias del proyecto estan consolidadas en un
 unico archivo en la raiz: **`requirements.txt`**. Windows y AWS instalan a
@@ -32,7 +32,8 @@ CityLearn/requirements.txt                                  CityLearn v2 base (l
 CityLearn/setup.py                                           instala CityLearn editable
 CityLearn/scripts/setup_citylearn_v3_training_env.ps1        script Windows: crea el venv y corre `pip install -r requirements.txt`
 external/HARL/setup.py                                       backend HAPPO (usado via sys.path, no se pip-instala)
-external/MARLlib/requirements.txt                            backend MASAC (usado via sys.path, no se pip-instala el paquete)
+external/MAAC/                                               backend MAAC (usado via sys.path; sin requirements propio)
+external/MARLlib/requirements.txt                            MARLlib, capa de referencia (citylearn/v3/marllib_env.py); no es backend de la campana
 external/off-policy/requirements.txt                         OBSOLETO — no usar (ver nota)
 ```
 
@@ -127,7 +128,7 @@ $Python = ".\.venv39-citylearn-v3\Scripts\python.exe"
 | Libreria | Version fija | Por que no se puede subir |
 | -------- | ------------- | -------------------------- |
 | `numpy` | `1.23.5` | MARLlib 1.0.3 / Ray 1.8.0 rompen con NumPy >=2.0 |
-| `ray[rllib]` | `1.8.0` | Backend MASAC depende de la API antigua de RLlib |
+| `ray[rllib]` | `1.8.0` | MARLlib (capa de referencia) depende de la API antigua de RLlib |
 | `gym` | `0.20.0` | Compatibilidad con Ray 1.8.0 |
 | `gymnasium` | `0.28.1` | Wrapper que usa CityLearn v2/v3 |
 | `protobuf` | `3.20.3` | Conflicto con Ray 1.8.0 si se sube |

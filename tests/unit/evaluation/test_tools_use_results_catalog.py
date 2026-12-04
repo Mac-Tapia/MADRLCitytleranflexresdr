@@ -19,7 +19,8 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 INVENTORY = REPO / "data" / "audits" / "evaluation_tools_inventory.json"
-ALGORITHMS = ("HAPPO", "MAAC", "MASAC", "MATD3")
+ALGORITHMS = ("HAPPO", "MAAC", "MATD3")   # SPEC-015 D-M3-26
+TREATMENTS = len(ALGORITHMS)*3            # one treatment per algorithm and scenario (9)
 SCENARIOS = ("E1", "E2", "E3")
 LEGACY_PATTERNS = (
     "_drive_madrl",
@@ -199,9 +200,9 @@ def test_complete_analysis_reads_every_treatment_from_the_catalog(tmp_path: Path
 
     audit = json.loads((out / "complete_quantitative_audit.json").read_text(encoding="utf-8"))
     assert audit["source_root"] == str(root)
-    assert audit["coverage"]["treatments"] == 12
-    assert audit["coverage"]["episode_rows_reconstructed"] == 600
-    assert audit["coverage"]["building_kpi_values"] == 12 * 1275
+    assert audit["coverage"]["treatments"] == TREATMENTS == 9
+    assert audit["coverage"]["episode_rows_reconstructed"] == TREATMENTS * 50
+    assert audit["coverage"]["building_kpi_values"] == TREATMENTS * 1275
     with (out / "run_coverage_quantitative.csv").open(encoding="utf-8-sig") as handle:
         coverage = list(csv.DictReader(handle))
     assert {(row["algorithm"], row["scenario"]): row["run_id"] for row in coverage} == {
@@ -258,7 +259,7 @@ def test_aggregate_reads_core_kpis_and_results_from_the_catalog(tmp_path: Path) 
     assert report["run_ids"]["MATD3/E2"] == run_ids[("MATD3", "E2", 0)]
     with (out / "comparison_metrics_colab.csv").open(encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
-    assert len(rows) == 12
+    assert len(rows) == TREATMENTS
     assert {row["run_id"] for row in rows} == set(run_ids.values())
 
     expected_flex = json.loads(
@@ -312,40 +313,19 @@ def test_multiobjective_reports_missing_treatments(tmp_path: Path, capsys) -> No
     from tools.eval import building_analysis as tool
 
     root = tmp_path / "campaign"
-    _campaign(root, skip={("MASAC", "E2")})
+    _campaign(root, skip={("MATD3", "E2")})
 
     assert tool.main(["--results-root", str(root), "--output-dir", str(tmp_path / "mo")]) == 2
-    assert "MASAC E2" in capsys.readouterr().err
+    assert "MATD3 E2" in capsys.readouterr().err
     assert not (tmp_path / "mo").exists()
 
 
-# --- run_madrl_nonparametric_battery -----------------------------------------------------------
+# --- run_madrl_nonparametric_battery: retired (SPEC-015 D-M3-28, m8) ----------------------------
 
 
-def test_battery_collects_one_value_per_seed_through_the_catalog(tmp_path: Path) -> None:
-    from scripts.run_madrl_nonparametric_battery import load_oe_groups_from_results_root
-
-    root = tmp_path / "campaign"
-    _campaign(root, seeds=(0, 1))
-
-    groups, meta = load_oe_groups_from_results_root(root, seeds=range(3), expected_n_seeds=3)
-
-    assert {algo: len(values) for algo, values in groups["OE.2"].items()} == {a: 2 for a in ALGORITHMS}
-    assert "MATD3/E2/seed=2" in meta["missing"]
-    assert meta["source_results_root"] == str(root)
-
-
-def test_battery_without_results_fails_instead_of_using_illustrative_values(tmp_path: Path, capsys) -> None:
-    from scripts.run_madrl_nonparametric_battery import main
-
-    empty = tmp_path / "empty"
-    empty.mkdir()
-
-    code = main(["--results-root", str(empty), "--n-seeds", "2", "--output-dir", str(tmp_path / "out")])
-
-    assert code == 2
-    assert "no verified" in capsys.readouterr().err.lower()
-    assert not (tmp_path / "out" / "nonparametric_battery.json").exists()
+def test_the_retired_battery_script_is_not_a_second_statistical_truth() -> None:
+    # The single statistics engine is fresh_analysis through `pipeline analyze`.
+    assert not (Path(__file__).resolve().parents[3] / "scripts/run_madrl_nonparametric_battery.py").exists()
 
 
 # --- uc3m.multicriteria.artifacts --------------------------------------------------------------

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Inserta en Cap. II (marco teorico) la figura CityLearn v3 control edificio
+"""HISTÓRICO (2026-12-03): parchea el Cap. II de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Inserta en Cap. II (marco teorico) la figura CityLearn v3 control edificio
 Actor-Critico / Dec-POMDP, con titulo APA y nota explicativa.
 
 Solo edita los 2 Word canonicos:

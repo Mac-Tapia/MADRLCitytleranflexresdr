@@ -20,6 +20,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 DATASET = CAMPAIGN/'dataset'
+# SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
+SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
 
 CELLS = ['TARIFA MT2', 'TARIFA CON DOBLE MEDICION', 'Cargo Fijo Mensual', 'S//mes', '15.13',
          'Cargo por Energ&iacute;a Activa en Punta', 'ctm. S//kW.h', '41.76',
@@ -121,7 +123,8 @@ def test_citylearn_price_is_the_sheet_energy_charge_of_each_building():
               for q in provenance['quantities'] if q['name'] == 'tariff_sheet'}
     schema = _json(DATASET/'schema.json')
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
-    for b in (2, 6, 11, 17):
+    # One building per tariff of the site: BT3, MT4, MT3, MT2 and BT2 (B06/MT3 and B11/MT2 left it, D-V6-62)
+    for b in (2, 3, 4, 12, 17):
         assert schema['buildings'][f'Building_{b}']['pricing'] == f'pricing_{b}.csv'
         with open(DATASET/f'pricing_{b}.csv', newline='', encoding='utf-8') as stream:
             prices = [float(r['electricity_pricing']) for r in csv.DictReader(stream)]
@@ -135,9 +138,11 @@ def test_citylearn_price_is_the_sheet_energy_charge_of_each_building():
 def test_bills_are_recomputed_and_errors_reported_per_building_and_month():
     report = _json(CAMPAIGN/'audit/tariff_bill_validation.json')
     # D-V6-57: the billed amount of a file with a shifted printed total cannot be tied to its month, so those
-    # months do not validate tariffs; each one stays listed with that reason. B01 has no bill (D-V6-36).
-    shifted = {2, 4, 9, 11, 16, 17}
-    assert report['rows'] and set(report['summary']) == {str(b) for b in set(range(2, 18)) - shifted}
+    # months do not validate tariffs; each one stays listed with that reason. B01 (no bill, D-V6-36), B06 and B11
+    # (whose files were shifted too) are out of the site (D-V6-62).
+    shifted = {2, 4, 9, 16, 17}
+    assert report['rows'] and set(report['summary']) == {str(b) for b in set(SITE) - shifted}
+    assert not {row['building'] for row in report['rows']} - set(SITE)
     excluded = {(e['building'], e['year'], e['month']): e['excluded_reason'] for e in report['excluded']}
     for row in report['rows']:
         if row['building'] in shifted:
@@ -153,7 +158,7 @@ def test_bess_sized_with_demand_charge_and_verified():
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
     shaving = _json(CAMPAIGN/'audit/bess_peak_shaving_check.json')
     assert 'tarifa-horaria-demanda' in sizing['formulation']
-    for b in range(1, 18):
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         assert row['termination_condition'] == 'optimal'
         assert len(row['demand_charge_usd_kw_month_2023']) == 12 and row['lp']['demand_charge_year_usd'] >= 0
@@ -169,7 +174,7 @@ def test_pv_bound_is_existing_area_times_base_rule():
     module = sizing['module']
     with open(REPO/'CityLearn/data/buildingcsv/building.csv', newline='', encoding='utf-8') as stream:
         areas = {int(r['ID_Edificio'].split('_')[1]): float(r['Area_Techada_m2']) for r in csv.DictReader(stream)}
-    for b in range(1, 18):
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         expected = int(areas[b]*0.63//module['Area'])*module['Vmpo']*module['Impo']/1000.0
         assert row['roof_bound_kwp'] == pytest.approx(expected) and row['usable_area_fraction'] == 0.63

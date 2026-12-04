@@ -16,7 +16,7 @@ class RecurrentPolicy(ABC):
 
         :return: (torch.Tensor / np.ndarray) computed actions (np.ndarray if explore is True, torch.Tensor else)
         :return: (torch.Tensor) updated RNN hidden states
-        :return: (torch.Tensor) additional information, depending on algorithms (e.g. action entropy for RMASAC).
+        :return: (torch.Tensor) additional information, depending on algorithms (e.g. action entropy for stochastic policies).
         """
         raise NotImplementedError
 

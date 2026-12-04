@@ -14,12 +14,16 @@ Inputs
 Single statistical truth
     This tool computes no estimator, interval or test. Every figure is a value of
     ``scientific_report.json``, written by ``uc3m.application.evaluation.fresh_analysis``:
-    mean, standard deviation and IQM per seed, percentile bootstrap interval of the mean
-    over whole seeds, Friedman omnibus, paired Wilcoxon post hoc, each with Holm inside its
-    family. The tool only derives the separation FR-005.5 asks for: ``descriptive_leader``
-    is the best IQM (gains are oriented to maximize) and ``inferential_decision`` names a
-    ``superior_algorithm`` only if the omnibus is significant after Holm and the leader
-    wins a confirmatory pair against every other algorithm.
+    mean, standard deviation and IQM per seed, BCa bootstrap interval of the mean over whole
+    seeds next to the t interval, Friedman omnibus (within-block permutation p), paired
+    Wilcoxon post hoc and one-sample contrasts against the RBC and the no-control reference,
+    each with Holm inside its family. The tool only derives the separation FR-005.5 asks for:
+    ``descriptive_leader`` is the best IQM (gains are oriented to maximize) and
+    ``inferential_decision`` names a ``superior_algorithm`` only if the omnibus is significant
+    after Holm and that algorithm (any of them, not only the IQM leader) wins a confirmatory
+    pair against every other algorithm, in the direction of the paired rank-biserial
+    (SPEC-015 D-M3-28, I2 and m14). The winner of the campaign and its hypervolume of the axis
+    means with its bootstrap interval are read from ``model_selection.json`` when it exists.
 
 Fail closed
     Exit code 2, a message on stderr and no output files when there is no registered
@@ -111,29 +115,40 @@ def _descriptive_leader(iqms: Mapping[str, float]) -> dict:
 
 def _inferential_decision(family: Mapping, omnibus: Mapping, leader: Optional[str], algorithms: Sequence[str],
                           alpha: float) -> dict:
+    """Friedman-Holm, then the confirmatory pairs of every algorithm (not only the IQM ``leader``).
+
+    ``leader`` is kept for the record: the superior algorithm is whichever dominates all the others in
+    the paired direction; at most one can (SPEC-015 D-M3-28, m14).
+    """
     scenario, endpoint = omnibus["scenario"], omnibus["endpoint"]
     decision = {
         "alpha": alpha,
         "omnibus": {
             "test": "friedman",
             "p_value": omnibus["p_value"],
+            "p_value_asymptotic": omnibus.get("p_value_asymptotic"),
+            "p_method": omnibus.get("p_method"),
             "p_holm": omnibus["p_holm"],
             "kendall_w": omnibus["kendall_w"],
         },
         "posthoc": [r for r in family["pairwise"] if r["scenario"] == scenario and r["endpoint"] == endpoint],
         "superior_algorithm": None,
+        "descriptive_leader": leader,
     }
     if omnibus["p_holm"] >= alpha:
         decision.update(
             status="no_significant_difference",
             rationale=f"Friedman Holm p={omnibus['p_holm']:.4g} >= alpha={alpha}; no superiority claim.",
         )
-    elif leader is not None and dominates(family, scenario, endpoint, leader,
-                                           [name for name in algorithms if name != leader]):
+        return decision
+    dominant = [name for name in algorithms
+                if dominates(family, scenario, endpoint, name, [other for other in algorithms if other != name])]
+    if len(dominant) == 1:
         decision.update(
             status="superior",
-            superior_algorithm=leader,
-            rationale=f"Friedman and Wilcoxon-Holm p<{alpha} for {leader} against every other algorithm.",
+            superior_algorithm=dominant[0],
+            rationale=(f"Friedman and Wilcoxon-Holm p<{alpha} for {dominant[0]} against every other algorithm, "
+                       "favourable paired rank-biserial."),
         )
     else:
         decision.update(
@@ -166,6 +181,17 @@ def comparison_rows(report: Mapping, algorithms: Sequence[str], alpha: float) ->
     return rows
 
 
+def selection_summary(folder: Path) -> Optional[dict]:
+    """The winner of model_selection.json next to the analysis (validation only), read, never recomputed."""
+    path = Path(folder) / "model_selection.json"
+    if not path.is_file():
+        return None
+    selection = json.loads(path.read_text(encoding="utf-8"))
+    return {key: selection.get(key) for key in (
+        "winner", "winner_basis", "superiority_claim", "claim", "hypervolume_of_means", "hypervolume_ci95",
+        "hypervolume_bootstrap_se", "excluded_by_service_gate", "inferential_status")}
+
+
 def compose_report(verified: VerifiedAnalysis, campaign_id: str, excluded: Sequence[Mapping]) -> dict:
     protocol, report = verified.protocol, verified.report
     rows = [dict(row) for row in verified.table.rows]
@@ -184,11 +210,17 @@ def compose_report(verified: VerifiedAnalysis, campaign_id: str, excluded: Seque
         "declared": {"algorithms": list(protocol.algorithms), "seeds": list(protocol.seeds)},
         "alpha": protocol.alpha,
         "bootstrap": {
-            "method": "percentile; whole seeds resampled with replacement",
+            "method": "BCa (scipy.stats.bootstrap); whole seeds resampled with replacement; t interval alongside",
             "statistic": "mean",
             "n_resamples": protocol.resamples,
             "seed": protocol.bootstrap_seed,
         },
+        "friedman_permutations": {"n": protocol.permutations, "seed": protocol.permutation_seed},
+        "versus_references": {
+            "rbc": report.get("test_families", {}).get("versus_baseline"),
+            "no_storage_reference": report.get("test_families", {}).get("versus_no_storage_reference"),
+        },
+        "selection": selection_summary(verified.folder),
         "iqm_definition": "fractional interquartile mean (uc3m.application.evaluation.fresh_analysis.iqm)",
         "coverage": report.get("coverage"),
         "excluded_attempts": list(excluded),

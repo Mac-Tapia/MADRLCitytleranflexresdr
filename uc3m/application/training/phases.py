@@ -1,8 +1,11 @@
 """Training phases inside a stage, bounded by measured resources.
 
-Owner instruction 2026-11-01: the new CLI keeps the two phases of the retired
-Colab launcher, {HAPPO, MASAC} then {MATD3, MAAC}, for an efficient use of
-resources. Owner decision 2026-11-29: every phase of a stage shares one pool.
+The phases come from ``training_phases`` of the campaign configuration;
+factura_v21 uses one phase, [[HAPPO, MATD3, MAAC]] (SPEC-015 D-M3-27,
+configs/experiments/iquitos.yaml). Background: the owner instruction of
+2026-11-01 kept two phases of the retired Colab launcher until factura_v20.
+Owner decision 2026-11-29: every phase of
+a stage shares one pool.
 Each attempt reserves its own algorithm's requirement; the phases order who
 enters (phase 1 first, heaviest first; then the lightest of phase 2 as soon as
 an attempt ends), they are no longer a barrier. Every function is pure except
@@ -21,8 +24,11 @@ Phases = Tuple[Tuple[str, ...], ...]
 # SPEC-015 D-M3-3: the floors of a requirement (re-exported by the native entrypoint, which applies the same
 # requirement in the child). SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): every requirement is now the
 # measured peak x 1.10 (configs/algorithms/native.yaml measured_peaks); the VRAM floor is 1 GiB because HAPPO and
-# MATD3 peak at 0.26 and 0.19 GiB, and the 4 GiB floor kept them out of the device beside MASAC.
-RAM_FLOOR_GIB = 8
+# MATD3 peak at 0.26 and 0.19 GiB, and the 4 GiB floor kept them out of the device beside a heavier attempt.
+# SPEC-015 D-M3-27 (factura_v21): 4 GiB (8 until factura_v20). With the trace on disk (D-M3-20) the factura_v20 pilot
+# measured HAPPO and MAAC at 2.7 GiB for the whole process tree; an 8 GiB floor kept a third of the screen out of a
+# 172 GiB H100. After the pilot each algorithm reserves its own measured peak x 1.10 (D-M3-21).
+RAM_FLOOR_GIB = 4
 VRAM_FLOOR_GIB = 1
 _FLOORS = {'ram': RAM_FLOOR_GIB, 'vram': VRAM_FLOOR_GIB}
 # factura_v16: every CUDA process holds a context on the device that torch's allocator does not count, so
@@ -50,12 +56,10 @@ def requirement_for_run(requirement: Optional[Mapping[str, Any]], run_episodes: 
     """The requirement of one attempt of ``run_episodes`` episodes.
 
     SPEC-015 D-M3-13, owner decision 2026-11-29 (factura_v16): a requirement may declare, in ``declared_for_episodes``,
-    the episodes its RAM and VRAM numbers cover. MASAC's replay holds min(buffer_size, run episodes)
-    episodes and its critic update unrolls min(critic_batch_size, buffer) of them
-    (CityLearn/scripts/train_citylearn_v3_masac.py), both linear in those episodes, so an attempt of
-    E episodes needs max(floor, ceil(value * min(E, n) / n)): 74 GiB of VRAM at 32 episodes are 24 for
-    a 10-episode HPO attempt and 7 for a 3-episode pilot. Without the declaration, or without a known
-    episode count, the declared numbers stay whole.
+    the episodes its RAM and VRAM numbers cover, for a backend whose memory is linear in the episodes it
+    stores, so an attempt of E episodes needs max(floor, ceil(value * min(E, n) / n)). No current backend
+    declares it (configs/algorithms/native.yaml). Without the declaration, or without a known episode
+    count, the declared numbers stay whole.
     """
     resolved = dict(requirement or {})
     declared = resolved.pop('declared_for_episodes', None)
@@ -71,9 +75,6 @@ def requirement_for_run(requirement: Optional[Mapping[str, Any]], run_episodes: 
             return max(floor, math.ceil(Fraction(str(value))*factor))
         if f'min_{what}_gib' in resolved:
             resolved[f'min_{what}_gib'] = scaled(resolved[f'min_{what}_gib'])
-        by_candidate = resolved.get(f'min_{what}_gib_by_rnn_hidden_dim')
-        if by_candidate:
-            resolved[f'min_{what}_gib_by_rnn_hidden_dim'] = {k: scaled(v) for k, v in by_candidate.items()}
     return resolved
 
 
@@ -105,11 +106,7 @@ def group_by_phase(treatments: Sequence[Mapping[str, Any]],
 
 
 def requirement_ceiling(requirement: Mapping[str, Any], what: str) -> float:
-    """The most a worker of this algorithm may need. A per-candidate VRAM requirement reserves its
-    largest candidate: any candidate of the grid may run in the phase, and none may count as zero."""
-    by_candidate = requirement.get(f'min_{what}_gib_by_rnn_hidden_dim')
-    if by_candidate:
-        return max(float(v) for v in by_candidate.values())
+    """The most a worker of this algorithm may need: its declared requirement (SPEC-015 D-M3-16)."""
     return float(requirement.get(f'min_{what}_gib', 0) or 0)
 
 
@@ -126,7 +123,7 @@ def worker_limit(algorithms_in_phase: Sequence[str], runtime_requirements: Mappi
     """Most treatments of one phase that may run at once, each reserving its own RAM and VRAM.
 
     Owner decision 2026-11-29: inside a phase every attempt reserves its own algorithm's requirement
-    (configs/algorithms/native.yaml), not the heaviest one of the phase, so HAPPO and MASAC train together
+    (configs/algorithms/native.yaml), not the heaviest one of the phase, so algorithms train together
     and the lighter algorithm fills what the heavier leaves. ``run_phases`` packs the attempts against
     the measured capacity; this bound (the concurrency of the lightest algorithm, capped by the CPUs)
     sizes the executor. A phase is refused when its heaviest algorithm does not fit alone. Requirements
@@ -186,14 +183,14 @@ def phase_budget(algorithms_in_phase: Sequence[str], measured: Mapping[str, Any]
     running ones and its own fit. Its ceiling is what the most other attempts that fit beside it leave
     (``_co_runners``): RAM and VRAM ceilings (``worker_ram_gib``, ``worker_vram_gib``, and the CUDA
     memory fraction when several may run) and torch threads (the CPUs split among it and those others),
-    so every running attempt keeps at least its reservation. HAPPO beside MASAC on 78.8 GiB may use
-    4.8 GiB and MASAC keeps its 74 GiB.
+    so every running attempt keeps at least its reservation: a light attempt beside a heavy one uses what
+    the heavy one leaves, and the heavy one keeps its reservation.
 
     Owner decision 2026-11-01 ("Ejecución + buffers"): an algorithm with a buffer rule reserves its
     floor (``base_ram_gib + min_value*ram_gib_per_unit``) to decide whether it fits; its buffer takes
     the largest value the equal share of the phase holds (``share``: one heaviest requirement per
     worker), never above native nor below the floor, and it then reserves the RAM of that buffer. Every
-    reduction is listed in ``adjustments``. VRAM needs (e.g. MASAC's critic update) are not buffers and
+    reduction is listed in ``adjustments``. VRAM needs are not buffers and
     still refuse the phase.
     """
     for algorithm, rule in buffer_rules.items():
@@ -317,7 +314,7 @@ def cuda_fraction(grant_vram_gib: float, capacity: Mapping[str, Any]) -> float:
 
     torch.cuda.set_per_process_memory_fraction multiplies the fraction by the device TOTAL memory,
     while the pool capacity is the FREE memory measured (mem_get_info()[0]); dividing by the free
-    memory let MASAC grow to about 75.1 GiB instead of its 74.83 GiB ceiling on an 80 GB GPU.
+    memory let an attempt grow above its ceiling (measured 2026-11-29: 75.1 GiB against 74.83 GiB on an 80 GB GPU).
     The total is used when measured; the free memory remains the fallback of older measurements.
     """
     total = capacity.get('vram_total_gib') or capacity.get('vram_gib')
@@ -364,7 +361,7 @@ def pool_execution(reservations: Mapping[str, Mapping[str, float]], capacity: Ma
 def _run_pool(phases, guarded, limits, pool, executor_factory, report):
     """Run every admitted phase in one pool; a phase orders who enters, it is no longer a barrier.
 
-    Owner decision 2026-11-29: phase 1 enters first, heaviest first (MASAC is never starved by HAPPO);
+    Owner decision 2026-11-29: phase 1 enters first, heaviest first (a heavy attempt is never starved by light ones);
     whenever an attempt ends, its reservation is released and the queue is walked again in order, so a
     phase-1 attempt that fits takes the place and otherwise the lightest phase-2 attempt that fits enters
     at once. A phase whose heaviest algorithm does not fit alone (limit < 1) and every later phase are not
@@ -377,9 +374,9 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
     Each attempt gets its ceiling when it enters (``_admission``): the VRAM and RAM free at that moment
     minus what the pending attempts that could still enter beside it reserve, and the free CPUs split
     among it and those attempts (at least one each). The pool then holds that grant, not only the
-    reservation, so the ceilings of the running attempts never exceed the capacity: MASAC entering first
-    holds 74.83 GiB and HAPPO beside it the 4.0 GiB left, and an attempt entering later beside MASAC finds
-    its grant free.
+    reservation, so the ceilings of the running attempts never exceed the capacity: a heavy attempt entering first
+    holds its grant, a light one beside it the memory left, and an attempt entering later finds its grant
+    free.
     """
     reservations = pool.get('reservations') or {}
     capacity = pool.get('capacity') or {}

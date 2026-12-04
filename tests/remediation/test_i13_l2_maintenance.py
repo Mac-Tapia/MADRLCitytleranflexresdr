@@ -103,12 +103,12 @@ sys.modules[_spec.name] = cm
 _spec.loader.exec_module(cm)
 FIXED_NUMBERS = ('0,9538', '0,8805', '0,8679')
 LEGACY_TEXT = 'El ranking evaluate_v2 4/4 sitúa a MAAC primero (0,9538).'
-CURRENT = {'MASAC': 0.7123, 'MAAC': 0.6, 'HAPPO': 0.25, 'MATD3': 0.5}
-CURRENT_TEXT = 'MASAC 0,7123 > MAAC 0,6000 > MATD3 0,5000 > HAPPO 0,2500'
+CURRENT = {'MAAC': 0.6, 'HAPPO': 0.25, 'MATD3': 0.5}   # the thesis's three MADRL (SPEC-015 D-M3-26)
+CURRENT_TEXT = 'MAAC 0,6000 > MATD3 0,5000 > HAPPO 0,2500'
 
 
 def _regen(**extra):
-    return {'source': 'synthetic', 'algorithms': sorted(CURRENT), 'topsis_winner': 'MASAC',
+    return {'source': 'synthetic', 'algorithms': sorted(CURRENT), 'topsis_winner': 'MAAC',
             'old_figure_sha256': {}, 'new_figure_sha256': {name: name for name in cm.MC_FIGS}, **extra}
 
 
@@ -175,7 +175,7 @@ def test_l2_002_refuses_a_ranking_that_does_not_match_the_run(word, scores):
 
 
 def test_l2_002_stale_fixed_ranking_in_word_is_not_accepted(word):
-    word.paragraphs[0].text = 'El ranking evaluate_v2 4/4 sitúa a MAAC 0,9538 > MATD3 0,8805 > MASAC 0,8679 > HAPPO 0,0000.'
+    word.paragraphs[0].text = 'El ranking evaluate_v2 4/4 sitúa a MAAC 0,9538 > MATD3 0,8805 > HAPPO 0,0000.'
     assert cm.main() != 0
     report = json.loads(cm.REPORT.read_text(encoding='utf-8'))
     assert report['ok'] is False

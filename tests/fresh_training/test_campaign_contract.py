@@ -22,30 +22,32 @@ def dag():
     return fc.build_dag(fc.load_campaign_config(CONFIG, REPO), REPO)
 
 
-def test_144_unique_confirmatory_treatments(dag):
+def test_108_unique_confirmatory_treatments(dag):
+    # SPEC-015 D-M3-26: the thesis's 3 algorithms x 3 scenarios x 12 seeds.
     confirm = [t for t in dag.treatments if t.stage == 'confirm']
-    assert len(confirm) == 144 and len({t.treatment_id for t in confirm}) == 144
+    assert len(confirm) == 108 and len({t.treatment_id for t in confirm}) == 108
     assert {t.seed for t in confirm} == set(range(1001, 1013))
     budget = dag.budget()
-    # MATD3's author warm-up (6 random episodes per attempt, native.yaml uncounted_warmup_episodes) is simulated on top
-    # of the training budget, which stays equal for the 4 backends (owner 2026-11-29).
+    # MATD3's warm-up (3 random episodes per attempt, native.yaml uncounted_warmup_episodes, D-M3-24) is simulated on
+    # top of the training budget, which stays equal for the 3 backends (owner 2026-11-29; D-M3-26).
     # factura_v18 (D-M3-17): confirm trains R = 20 episodes, the hpo budget.
-    assert budget['confirm'] == {'treatments': 144, 'episodes': 2880, 'env_steps': 25_228_800,
-                                 'warmup_episodes': 36*6, 'simulated_env_steps': 25_228_800 + 36*6*8760}
-    # No native clamp (owner 2026-11-01): 8 distinct configurations for the 4 MADRL (D-M3-8 retired by D-M3-11).
-    # factura_v16 (D-M3-12): hpo_screen trains all 288 for 3 episodes; hpo trains the 3 promoted of 8 per algorithm.
-    assert budget['hpo_screen'] == {'treatments': 288, 'episodes': 2016, 'env_steps': 17_660_160,
-                                    'warmup_episodes': 72*6, 'simulated_env_steps': 17_660_160 + 72*6*8760}
-    assert budget['hpo'] == {'treatments': 108, 'episodes': 2160, 'env_steps': 18_921_600,
-                             'warmup_episodes': 27*6, 'simulated_env_steps': 18_921_600 + 27*6*8760,
-                             'grid_treatments': 288, 'promotion': {'from': 'hpo_screen', 'eta': 3}}
-    assert budget['sensitivity'] == {'treatments': 72, 'episodes': 1440, 'env_steps': 12_614_400,
-                                     'warmup_episodes': 18*6, 'simulated_env_steps': 12_614_400 + 18*6*8760}
-    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 74_424_960
+    assert budget['confirm'] == {'treatments': 108, 'episodes': 2160, 'env_steps': 18_921_600,
+                                 'warmup_episodes': 36*3, 'simulated_env_steps': 18_921_600 + 36*3*8760}
+    # No native clamp (owner 2026-11-01): 8 distinct configurations per MADRL (D-M3-8 retired by D-M3-11).
+    # factura_v21 (D-M3-24, D-M3-26): hpo_screen trains the 24 candidates once on E1 with seed 901 for 7 episodes;
+    # hpo trains the 3 promoted of 8 per algorithm on 3 scenarios x 3 seeds.
+    assert budget['hpo_screen'] == {'treatments': 24, 'episodes': 168, 'env_steps': 1_471_680,
+                                    'warmup_episodes': 8*3, 'simulated_env_steps': 1_471_680 + 8*3*8760}
+    assert budget['hpo'] == {'treatments': 81, 'episodes': 1620, 'env_steps': 14_191_200,
+                             'warmup_episodes': 27*3, 'simulated_env_steps': 14_191_200 + 27*3*8760,
+                             'grid_treatments': 216, 'promotion': {'from': 'hpo_screen', 'eta': 3}}
+    assert budget['sensitivity'] == {'treatments': 54, 'episodes': 1080, 'env_steps': 9_460_800,
+                                     'warmup_episodes': 18*3, 'simulated_env_steps': 9_460_800 + 18*3*8760}
+    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 44_045_280
     # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per algorithm so it
-    # measures real RAM/VRAM and wall time; 4 treatments x 3 x 8760 = 105 120 steps.
-    assert budget['pilot'] == {'treatments': 4, 'episodes': 12, 'env_steps': 105_120,
-                               'warmup_episodes': 6, 'simulated_env_steps': 105_120 + 6*8760}
+    # measures real RAM/VRAM and wall time; 3 treatments x 3 x 8760 = 78 840 steps.
+    assert budget['pilot'] == {'treatments': 3, 'episodes': 9, 'env_steps': 78_840,
+                               'warmup_episodes': 3, 'simulated_env_steps': 78_840 + 3*8760}
     pilot = [t for t in dag.treatments if t.stage == 'pilot']
     assert {t.seed for t in pilot} == {901} and {t.scenario for t in pilot} == {'E1'}
 
@@ -101,7 +103,7 @@ def test_weights_only_keeps_tariff_and_assets_equal(dag):
 def test_resolved_config_matches_backend(dag):
     common = (REPO/'CityLearn/scripts/citylearn_v3_training_common.py').read_text(encoding='utf-8')
     shared = set(re.findall(r'add_argument\(\s*"(--[a-z0-9-]+)"', common))  # common launcher parser
-    for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
+    for algorithm in fc.load_campaign_config(CONFIG, REPO)['algorithms']:
         source = (REPO/'CityLearn/scripts'/f'train_citylearn_v3_{algorithm.lower()}.py').read_text(encoding='utf-8')
         accepted = set(re.findall(r'add_argument\(\s*"(--[a-z0-9-]+)"', source)) | shared
         for treatment in (t for t in dag.treatments if t.algorithm == algorithm):
@@ -110,7 +112,7 @@ def test_resolved_config_matches_backend(dag):
     # Native launchers default to CPU with one thread; the campaign runs them on the GPU.
     assert all('--cuda' in t.native_arguments for t in dag.treatments)
     hpo = [t for t in dag.treatments if t.stage == 'hpo' and t.algorithm == 'MAAC']
-    assert {t.hyperparameters['learning_rate'] for t in hpo} == {0.0001, 0.0003}
+    assert {t.hyperparameters['learning_rate'] for t in hpo} == {0.0005, 0.001}   # D-M3-24: MAAC's author 1e-3 and 5e-4
     sample = hpo[0]
     args = sample.native_arguments
     assert args[args.index('--pi-lr') + 1] == args[args.index('--q-lr') + 1] == str(sample.hyperparameters['learning_rate'])
@@ -144,14 +146,14 @@ def test_stage_runs_through_injected_learner_and_retries_from_zero(tmp_path):
     def learner(treatment, attempt_root):
         calls.append((treatment['treatment_id'], attempt_root.name))
         assert not any(p.name != 'attempt.json' for p in attempt_root.iterdir())  # fresh, empty attempt
-        ok = not (treatment['algorithm'] == 'MASAC' and len(calls) <= 2)
+        ok = not (treatment['algorithm'] == 'MAAC' and sum('/maac/' in tid for tid, _ in calls) == 1)   # first try fails
         return _learned(treatment, attempt_root, verified=ok, exit_code=0 if ok else 1,
                         reasons=[] if ok else ['boom'])
     result = fc.run_stage(tmp_path/'campaign/campaign_manifest.json', 'pilot', learner, REPO,
                           authorized=True, max_attempts=2)
-    assert result['planned_treatments'] == 4 and result['completed_treatments'] == 4
-    masac = [name for tid, name in calls if '/masac/' in tid]
-    assert masac == ['try_01', 'try_02'] and result['failed_attempts'] == 1
+    assert result['planned_treatments'] == 3 and result['completed_treatments'] == 3
+    retried = [name for tid, name in calls if '/maac/' in tid]
+    assert retried == ['try_01', 'try_02'] and result['failed_attempts'] == 1
     with pytest.raises(PermissionError):
         fc.run_stage(tmp_path/'campaign/campaign_manifest.json', 'confirm', learner, REPO, authorized=True)
     with pytest.raises(PermissionError):
@@ -164,13 +166,13 @@ def test_prepare_needs_no_gpu(tmp_path, monkeypatch):
     manifest = fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
     payload = json.loads((tmp_path/'campaign/campaign_manifest.json').read_text(encoding='utf-8'))
     assert payload['status'] == 'planned' and payload['launch_authorized'] == {}
-    assert payload['budget']['confirm']['treatments'] == 144 and manifest['spec_hash'] == payload['spec_hash']
+    assert payload['budget']['confirm']['treatments'] == 108 and manifest['spec_hash'] == payload['spec_hash']
     with pytest.raises(FileExistsError):
         fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
 
 
 # ---------------------------------------------------------------------------
-# Audit 2026-11-01: frozen configuration, effective weights, replay, MASAC grid.
+# Audit 2026-11-01: frozen configuration, effective weights, replay, grid.
 # ---------------------------------------------------------------------------
 AXES = ('flex', 'carbon', 'cost')
 
@@ -192,7 +194,7 @@ def _learned(treatment, attempt_root=None, **overrides):
         import hashlib
         record = json.loads((attempt_root/'attempt.json').read_text(encoding='utf-8'))
         algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-        owners = fc.expected_optimizer_owners(treatment['algorithm'], algorithm_config, n_agents=17)
+        owners = fc.expected_optimizer_owners(treatment['algorithm'], algorithm_config, n_agents=14)   # SPEC-016 D-V6-62
         checkpoint = attempt_root/'native/checkpoints/model.pt'
         checkpoint.parent.mkdir(parents=True, exist_ok=True)
         checkpoint.write_bytes(b'weights')
@@ -291,7 +293,7 @@ def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path
     manifest_path = campaign/'campaign_manifest.json'
     record = _freeze_all(manifest_path, json.loads(manifest_path.read_text(encoding='utf-8')), choose='c2')
     stored = json.loads((campaign/'configuration_freezes.json').read_text(encoding='utf-8'))
-    assert set(stored['freezes']) == {'HAPPO', 'MASAC', 'MATD3', 'MAAC'}
+    assert set(stored['freezes']) == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26
     assert record['sha256'] == fc._sha256(campaign/'configuration_freezes.json')
     seen = set()
 
@@ -303,7 +305,7 @@ def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path
     _restrict_stage(campaign, 'confirm', first_per_algorithm)
     calls, learner = _record_calls()
     result = fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
-    assert result['completed_treatments'] == 4
+    assert result['completed_treatments'] == 3   # one per algorithm (D-M3-26)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
     for call in calls:
         frozen = stored['freezes'][call['algorithm']]
@@ -413,31 +415,18 @@ def test_replay_and_batch_are_declared_for_off_policy_backends(dag):
         sys.path.insert(0, str(REPO/'CityLearn/scripts'))
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size
     total = int(native['algorithms']['MATD3']['fixed']['buffer_size'])
-    per_policy = effective_matd3_per_policy_buffer_size(total, num_agents=17)
+    per_policy = effective_matd3_per_policy_buffer_size(total, num_agents=14)   # SPEC-016 D-V6-62
     assert per_policy == 5*8760   # five 8760-step episodes per policy, the MAAC horizon
     # The requirement is bound to the active dataset's measured dims in test_runtime_requirements.py.
     assert int(native['algorithms']['MAAC']['fixed']['buffer_length']) >= 5*8760
 
 
-def test_masac_grid_has_eight_distinct_native_configurations(dag):
+def test_each_grid_has_eight_distinct_native_configurations(dag):
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
-    for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
+    assert {t.algorithm for t in hpo} == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26
+    for algorithm in ('HAPPO', 'MATD3', 'MAAC'):
         rows = [t for t in hpo if t.algorithm == algorithm and t.scenario == 'E1' and t.seed == 901]
         effective = [tuple(sorted(t.effective_hyperparameters.items())) for t in rows]
-        assert len(rows) == 8 and len(set(effective)) == 8, algorithm   # D-M3-11: the whole grid for MASAC too
+        assert len(rows) == 8 and len(set(effective)) == 8, algorithm   # D-M3-11: the whole grid
         assert all(not t.native_clamps for t in rows), algorithm
-    masac = [t for t in hpo if t.algorithm == 'MASAC']
-    assert {t.effective_hyperparameters['hidden_dimension'] for t in masac} == {128, 256}
-    for t in masac:
-        args = t.native_arguments
-        assert args[args.index('--rnn-hidden-dim') + 1] == str(t.hyperparameters['hidden_dimension'])
-    assert all(members == [label] for label, members in dag.collapsed_candidates['hpo']['MASAC'].items())
-
-
-def test_masac_native_update_budget_is_declared():
-    native = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
-    masac = native['algorithms']['MASAC']
-    assert masac['fixed']['critic_train_steps'] == 52 and masac['fixed']['critic_batch_size'] == 32   # D-M3-18
-    assert masac['fixed_flags']['critic_train_steps'] == '--critic-train-steps'
-    assert masac['fixed_flags']['critic_batch_size'] == '--critic-batch-size'
-    assert not any('clamp' in item or 'forced' in item for item in masac.get('declared_limitations', []))
+        assert all(members == [label] for label, members in dag.collapsed_candidates['hpo'][algorithm].items())

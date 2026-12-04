@@ -29,6 +29,8 @@ CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_te
 DATASET = CAMPAIGN/'dataset'
 REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
 EV_PILOT = yaml.safe_load((REPO/'configs/dataset/ev_pilot.yaml').read_text(encoding='utf-8'))
+# SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
+SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
 ORIGINS = {'measured', 'model', 'cited', 'assumption', 'design_rule', 'derived', 'user_decision'}
 
 
@@ -50,7 +52,7 @@ def _csv_column(path, column):
 
 def test_registry_declares_required_types():
     types = {int(b): row['canonical_type'] for b, row in REGISTRY['buildings'].items()}
-    assert set(types) == set(range(1, 18))
+    assert set(types) == set(SITE)
     assert types[16] == 'industrial_shipyard' and types[17] == 'laboratory_24h'
     assert types[2] == 'municipal_office' and types[9] == 'emergency_operations_office_24h'
     assert types[8] == 'police_school'
@@ -130,7 +132,7 @@ def test_depot_sessions_are_overnight_and_respect_year_boundaries():
 def test_pv_within_roof_bound():
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
     schema = _schema()
-    for b in range(1, 18):
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         kwp = schema['buildings'][f'Building_{b}']['pv']['attributes']['nominal_power']
         assert kwp == pytest.approx(row['pv_kwp'], abs=1e-6)
@@ -142,7 +144,7 @@ def test_pv_within_roof_bound():
 def test_microgrids_optimal_and_prosumpy_check_recorded():
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
     assert sizing['solver'] == 'appsi_highs'
-    for b in range(1, 18):
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         assert row['termination_condition'] == 'optimal', b
         check = row['prosumpy']
@@ -157,7 +159,7 @@ def test_microgrids_optimal_and_prosumpy_check_recorded():
 
 def test_export_credited_at_purchase_price_without_curtailment():
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
-    for b in range(1, 18):
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         assert row['lp']['curtailed_kwh'] == pytest.approx(0.0, abs=1e-6), b
         assert row['lp']['export_price_usd_per_kwh'] == pytest.approx(row['price_usd_per_kwh']), b
@@ -180,9 +182,14 @@ def test_every_provenance_quantity_has_an_origin_class():
         if entry['origin'] in {'measured', 'cited'}:
             assert entry.get('source'), entry
     names = {e['name'] for e in quantities}
-    for required in ('pv_kwp', 'bess_kwh', 'carbon_intensity', 'ev_battery_kwh', 'cooling_efficiency',
+    for required in ('pv_kwp', 'bess_kwh', 'carbon_intensity', 'cooling_efficiency',
                      'controlled_machine_cycle_kwh', 'pv_capex_usd_per_wp', 'monthly_energy_targets'):
         assert required in names, required
+    # EV battery: v6 declares it per vehicle class (SPEC-016 D-V6-27..35); v5 had one pilot value.
+    assert 'ev_battery_kwh' in names or {f'ev_{c}_battery_kwh' for c in ('moto', 'mototaxi', 'pickup')} <= names
+    if provenance.get('dataset_version', 'v6') == 'v6' or 'ev_pickup_battery_kwh' in names:
+        machine = [e for e in quantities if e['name'] == 'controlled_machine_cycle_kwh']
+        assert all('D-V6-1' in e['reason'] for e in machine), 'v6 keeps the machine energy in the base load'
 
 
 def test_one_building_type_per_building_across_modules():
@@ -204,11 +211,11 @@ def test_heat_pump_parameters_in_schema_equal_the_declared_and_the_frozen_ones()
     schema = _schema()
     declared = {e['scope']: e['value'] for e in _json(CAMPAIGN/'provenance.json')['quantities']
                 if e['name'] == 'cooling_efficiency'}
-    for b in range(1, 18):
+    for b in SITE:
         device = schema['buildings'][f'Building_{b}']['cooling_device']['attributes']
         assert device['efficiency'] == pytest.approx(declared[f'B{b:02d}']), b
     split = _json(CAMPAIGN/'split_manifest.json')['fixed_device_sizes']
-    assert set(split) == {f'Building_{b}' for b in range(1, 18)}
+    assert set(split) == {f'Building_{b}' for b in SITE}
     for key, devices in split.items():
         attributes = schema['buildings'][key]['cooling_device']['attributes']
         assert devices['cooling_device']['efficiency'] == pytest.approx(attributes['efficiency'])
@@ -222,7 +229,7 @@ def test_controlled_machines_left_and_the_distillation_closes_on_the_bills():
     assert not list(DATASET.glob('Washing_Machine_*.csv'))
     with open(CAMPAIGN/'audit/distillation_report.csv', newline='', encoding='utf-8') as stream:
         rows = list(csv.DictReader(stream))
-    assert {row['building_id'] for row in rows} == {str(b) for b in range(1, 18)}
+    assert {row['building_id'] for row in rows} == {str(b) for b in SITE}
     for row in rows:
         assert abs(float(row['delta_%'])) < 1e-3, (row['building_id'], row['year'], row['mes'])
 
@@ -235,10 +242,10 @@ def test_carbon_intensity_is_one_constant():
 def test_bills_close_against_citylearn_no_control_simulation():
     report = _json(CAMPAIGN/'audit/citylearn_balance.json')
     assert report['split'] == 'train_2023' and report['tolerance_relative'] <= 0.01
-    assert set(report['buildings']) == {str(b) for b in range(1, 18)}
+    assert set(report['buildings']) == {str(b) for b in SITE}
     for b, row in report['buildings'].items():
         assert len(row['months']) == 12 and row['passed'], (b, row['max_relative_error'])
-    assert 'peak_check' in report and len(report['peak_check']) == 17
+    assert 'peak_check' in report and len(report['peak_check']) == len(SITE)
 
 
 def test_acceptance_records_realism_gates():

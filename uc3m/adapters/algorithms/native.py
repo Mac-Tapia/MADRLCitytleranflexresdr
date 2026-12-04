@@ -1,4 +1,4 @@
-"""Adapter to existing HAPPO, MASAC, MATD3 and MAAC native launchers."""
+"""Adapter to existing HAPPO, MATD3 and MAAC native launchers (SPEC-015 D-M3-26)."""
 from __future__ import annotations
 
 import importlib
@@ -21,7 +21,7 @@ class NativeBackend:
         self.episode_time_steps = episode_time_steps
 
     def command(self, spec, run_root, resume):
-        if spec.algorithm not in {'HAPPO', 'MASAC', 'MATD3', 'MAAC'}:
+        if spec.algorithm not in {'HAPPO', 'MATD3', 'MAAC'}:
             raise ValueError('Unsupported native algorithm')
         return [sys.executable, str(self.project_root/'CityLearn/scripts'/
                 f'train_citylearn_v3_{spec.algorithm.lower()}.py'),

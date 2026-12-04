@@ -1,4 +1,4 @@
-"""The reward is a three-level cooperative game, and each of the four MADRL backends receives it.
+"""The reward is a three-level cooperative game, and each of the three MADRL backends (HAPPO, MATD3, MAAC) receives it.
 
 Level 1 (agent = building i): local terms on the three axes plus EV/BESS penalties.
 Level 3 (preference = scenario): the 3x3 matrix W of configs/objective_policies.yaml
@@ -63,7 +63,7 @@ def test_local_reward_applies_the_scenario_row_and_team_mean_pays_everyone(scena
         team = float(np.mean(locals_))
         assert breakdown['team_reward'] == pytest.approx(team, rel=1e-12, abs=1e-15)
         assert env.reward_aggregation == 'team_mean'                                                  # level 2
-        assert len(rewards) == 17
+        assert len(rewards) == 14                       # one per building of the site (SPEC-016 D-V6-62)
         # The Dec-POMDP hands rewards out as float32: equality up to float32 precision.
         assert all(float(r) == pytest.approx(team, rel=1e-6, abs=1e-9) for r in rewards.values())
 
@@ -72,12 +72,10 @@ def _received(algorithm, step_result):
     """The reward exactly as the backend adapter hands it to the learner."""
     if algorithm == 'HAPPO':                      # (obs, state, [[r] per agent], dones, infos, avail)
         return [float(r[0]) for r in step_result[2]]
-    if algorithm == 'MASAC':                      # (team reward, terminated, info) -> QMIX mixer
-        return [float(step_result[0])]
     return [float(r) for r in np.asarray(step_result[1], dtype=float).ravel()]   # MATD3/MAAC per agent
 
 
-@pytest.mark.parametrize('algorithm', ['HAPPO', 'MASAC', 'MATD3', 'MAAC'])
+@pytest.mark.parametrize('algorithm', ['HAPPO', 'MATD3', 'MAAC'])   # SPEC-015 D-M3-26
 def test_each_backend_learns_from_the_team_payoff(algorithm, monkeypatch, native_attempts):
     monkeypatch.setenv('UC3M_SCENARIO_CATALOG', str(REPO/'configs/scenarios.yaml'))
     policy = pi.load_native_policy(algorithm, native_attempts[algorithm])
@@ -95,7 +93,6 @@ def test_each_backend_learns_from_the_team_payoff(algorithm, monkeypatch, native
         observations, _ = policy.step(policy.act(observations))
         received = _received(algorithm, captured[-1])
         team = _reward_function(policy.adapter.env)._last_component_breakdown['team_reward']
-        expected_count = 1 if algorithm == 'MASAC' else len(policy.adapter.agents)
-        assert len(received) == expected_count
-        # Every agent (or the single mixed-value learner of MASAC) is paid the same team value.
+        assert len(received) == len(policy.adapter.agents)
+        # Every agent is paid the same team value.
         assert all(r == pytest.approx(team, rel=1e-6, abs=1e-9) for r in received), (received, team)

@@ -1,4 +1,4 @@
-"""T5: real native micro-training of the four backends on the fresh campaign.
+"""T5: real native micro-training of the campaign's backends (HAPPO, MATD3, MAAC) on the fresh campaign.
 
 Each backend runs as a child of uc3m.adapters.algorithms.native_entrypoint on
 the frozen training split, from a brand-new attempt. The test accepts only
@@ -13,10 +13,14 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 # SPEC-016 FR-016.10: the micro-training runs on the ACTIVE campaign (it was pinned to iquitos_v5).
-CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
+CONFIG = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
+CAMPAIGN = REPO/CONFIG['dataset_root']
+ALGORITHMS = list(CONFIG['algorithms'])   # SPEC-015 D-M3-26: HAPPO, MATD3 and MAAC
 EPISODE_STEPS = 168
+# one agent per building of the site: 14 since SPEC-016 D-V6-62 (B01, B06 and B11 left it)
+N_AGENTS = 14
 EPISODES = 2
-EXTRA = {'MATD3': ['--batch-size', '64'], 'MAAC': ['--batch-size', '64'], 'MASAC': [], 'HAPPO': []}
+EXTRA = {'MATD3': ['--batch-size', '64'], 'MAAC': ['--batch-size', '64'], 'HAPPO': []}
 
 
 def _cache_state(path):
@@ -27,7 +31,7 @@ def _cache_state(path):
                   for p in path.rglob('*') if p.is_file())
 
 
-@pytest.mark.parametrize('algorithm', ['HAPPO', 'MASAC', 'MATD3', 'MAAC'])
+@pytest.mark.parametrize('algorithm', ALGORITHMS)
 def test_real_optimizer_updates_and_policy_reload(algorithm, native_attempts):
     attempt_root = native_attempts[algorithm]
     evidence = json.loads((attempt_root/'learning_evidence.json').read_text(encoding='utf-8'))
@@ -40,7 +44,7 @@ def test_real_optimizer_updates_and_policy_reload(algorithm, native_attempts):
     assert evidence['env_steps'] >= EPISODE_STEPS and evidence['checkpoint_files']
     # Reload: the bundle checker deserializes this attempt's own checkpoints and checks finiteness.
     from uc3m.adapters.algorithms.evidence import checkpoint_bundle
-    assert checkpoint_bundle(attempt_root/'native', algorithm, 17)
+    assert checkpoint_bundle(attempt_root/'native', algorithm, N_AGENTS)
     from uc3m.adapters.citylearn.policy_inference import load_native_policy
     assert load_native_policy(algorithm, attempt_root).algorithm == algorithm
     assert evidence['env_steps_source'] == 'observed_native_interactions_including_internal_evaluation'
@@ -58,15 +62,16 @@ def test_real_optimizer_updates_and_policy_reload(algorithm, native_attempts):
     assert reconciliation['steps'] == reconciliation['returned_checked'] >= EPISODES*EPISODE_STEPS
     assert reconciliation['unreconciled_steps'] == 0 and reconciliation['aggregation'] == 'team_mean'
     supervision = json.loads((attempt_root/'supervision.json').read_text(encoding='utf-8'))['supervision']
-    assert all(len(e['building_reward_terms']) == 17 for e in supervision['episodes_detail'])
+    assert all(len(e['building_reward_terms']) == N_AGENTS for e in supervision['episodes_detail'])
 
 
-@pytest.mark.parametrize('algorithm', ['HAPPO', 'MASAC', 'MATD3', 'MAAC'])
+@pytest.mark.parametrize('algorithm', ALGORITHMS)
 def test_every_launcher_saves_its_training_state(algorithm, native_attempts):
-    # SPEC-015 FR-015.5: the four launchers write training_state.pt next to their weights, with the
-    # optimizers native.yaml declares (the same ones observed updating) and the RNG states. The
-    # campaign never resumes (remediacion_integrada.md: every attempt starts at episode zero), so
-    # the replay is not stored; the state serves inference, audit and backup.
+    # SPEC-015 FR-015.5: the launchers write training_state.pt next to their weights, with the
+    # optimizers native.yaml declares (the same ones observed updating) and the RNG states. The exact
+    # resume of an interrupted attempt (D-M3-14) uses the per-episode checkpoint in <output>/resume/
+    # (CityLearn/scripts/episode_resume.py), which stores the replay; training_state.pt does not
+    # store it and serves inference, audit and backup.
     import torch
     from uc3m.application.training import fresh_campaign as fc
     attempt_root = native_attempts[algorithm]
@@ -76,7 +81,7 @@ def test_every_launcher_saves_its_training_state(algorithm, native_attempts):
     payload = torch.load(states[0], map_location='cpu', weights_only=False)
     assert payload['schema'] == 'madrl.training_state.v1'
     declared = set(fc.expected_optimizer_owners(
-        algorithm, fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml'), n_agents=17))
+        algorithm, fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml'), n_agents=N_AGENTS))
     assert set(payload['optimizer_states']) == declared == set(evidence['successful_optimizer_updates_by_owner'])
     assert all(payload['optimizer_states'][owner]['state'] for owner in declared), 'an optimizer saved no moments'
     assert {'torch', 'numpy', 'python'} <= set(payload['rng_states'])

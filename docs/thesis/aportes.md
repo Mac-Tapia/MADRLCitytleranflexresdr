@@ -11,7 +11,16 @@
 
 ## Resumen
 
-Este documento describe cuatro contribuciones originales al motor de simulación del fork CityLearn v3 utilizado en la tesis doctoral. Cada aporte extiende el motor base con modelos físicos más precisos y relevantes para el contexto climático y regulatorio de Iquitos, Loreto, Perú. Todos los cambios son **retrocompatibles** (parámetros con valores por defecto que reproducen el comportamiento original).
+Este documento describe cuatro contribuciones originales al motor de simulación del fork CityLearn v3 utilizado en la tesis doctoral. Cada aporte extiende el motor base con modelos físicos más precisos y relevantes para el contexto climático y regulatorio de Iquitos, Loreto, Perú. Los aportes 2, 3 y 4 son retrocompatibles (con sus valores por defecto reproducen el comportamiento original). El aporte 1 no lo es en magnitud: ver su sección.
+
+> **Estado en la campaña vigente (2026-12-03, `factura_v21` sobre `data/campaigns/iquitos_v6_trial14`), comprobado en el código:**
+>
+> - **Aporte 1 (degradación del BESS): activo.** `Building.update_electrical_storage` pasa a `Battery.degrade()` la temperatura de bulbo seco exterior de cada paso como temperatura de celda (supuesto declarado: BESS sin modelo térmico de la celda, expuesto al ambiente). Hasta el 2026-12-03 la simulación llamaba a `degrade()` sin temperatura, con f_T = 1; lo prueba `CityLearn/tests/test_battery_arrhenius_wiring.py`. Las baterías de los VE siguen a 25 °C (f_T = 1).
+> - **Aporte 2 (temperatura del PV): inactivo en el simulador, por diseño.** `PV.get_generation()` se llama sin temperatura ni GHI porque la generación del dataset ya incluye la pérdida térmica: `tools/dataset/fix_solar_pvlib.py` la calcula con pvlib ModelChain SAPM (D-V6-9). Activarlo la contaría dos veces.
+> - **Aporte 3 (ventana de facturación del pico): inactivo.** El dataset es horario y nadie pasa `billing_window_steps`, así que `peak()` equivale al original. El cargo por potencia de la campaña lo modela `citylearn/v3/bill.py` (`BillTracker`, bloque de 18:00 a 23:00, D-V6-8) y entra en la recompensa como `cost_peak_billing`.
+> - **Aporte 4 (`CarbonIntensityModel`): inactivo.** Ningún módulo de la cadena lo instancia. El dataset vigente usa un factor de carbono constante de 0,6669 kgCO₂/kWh (`provenance.json`, `carbon_intensity`: factor de combustible citado con eficiencias supuestas), no la función dinámica 0,790 × (1 − 0,15·GHI/1000).
+>
+> Las secciones «Impacto en política MADRL» de los aportes 2, 3 y 4 describen, por tanto, lo que permitirían esos aportes, no lo que entrena la campaña vigente. Compiten los 3 MADRL de la tesis: HAPPO, MATD3 y MAAC (SPEC-015 D-M3-26).
 
 ---
 
@@ -42,13 +51,13 @@ f_temp   = exp[ Ea/R × (1/T_ref − 1/T) ]                  (Arrhenius)
             Ea = 24 500 J/mol, T_ref = 298.15 K
 ```
 
-- **f_crate**: penaliza ciclos de alta potencia (1C degrada más que C/5)  
-- **f_temp**: a 35°C (Iquitos peak) f_temp ≈ 1.14 — 14% de degradación adicional respecto a 25°C STC  
-- backward-compatible: `degrade()` sin argumentos equivale al modelo original con f_crate × f_temp ≈ 1 a T=25°C y C-rate típico
+- **f_crate**: penaliza ciclos de alta potencia (1C degrada más que C/5). Por debajo de 1C es menor que 1: 0,28, 0,47 y 0,68 a C-rates de 0,1, 0,25 y 0,5. A los C-rates habituales del BESS, A1 degrada entre un 30 % y un 70 % menos que el modelo lineal original antes del factor de temperatura, así que **no es retrocompatible en magnitud**.  
+- **f_temp**: con Ea = 24 500 J/mol, f_temp = 1,18 a 30 °C y 1,38 a 35 °C (pico de Iquitos) respecto a 25 °C.  
+- En la simulación, `Building.update_electrical_storage` pasa la temperatura exterior del paso (`cell_temperature_celsius`); sin ella, `degrade()` usa 25 °C. En pasos de menos de una hora, f_crate se calcula con la energía del paso y subestima el C-rate (no afecta a Iquitos, que es horario).
 
 ### Impacto en política MADRL
 
-Las políticas HAPPO/MASAC/MATD3/MAAC aprenden implícitamente a evitar sobrecargas de BESS durante horas calurosas (E2 mediodía amazónico) dado que la degradación aumentada reduce la capacidad disponible en episodios siguientes.
+La degradación depende de la temperatura del paso, así que cargar o descargar el BESS en horas calurosas reduce más su capacidad. Las políticas de la campaña vigente (HAPPO, MATD3 y MAAC) reciben ese efecto a través de la capacidad disponible y de la penalización de ciclado del BESS de la recompensa. Que aprendan a evitar esas horas es una hipótesis que miden los resultados; el simulador no la garantiza.
 
 ### Referencias
 
@@ -135,7 +144,7 @@ Este aporte permite alinear el KPI del simulador con la estructura real de factu
 
 ### Impacto en política MADRL
 
-El escenario E3 (optimización de costos) puede configurarse con `billing_window_steps=4` para penalizar picos de potencia de 15 minutos en lugar de picos horarios, generando políticas HAPPO/MASAC que aprenden a suavizar la demanda dentro de ventanas sub-horarias.
+El escenario E3 (optimización de costos) puede configurarse con `billing_window_steps=4` para penalizar picos de potencia de 15 minutos en lugar de picos horarios, generando políticas MADRL (HAPPO, MATD3, MAAC) que aprenden a suavizar la demanda dentro de ventanas sub-horarias.
 
 ### Referencias
 

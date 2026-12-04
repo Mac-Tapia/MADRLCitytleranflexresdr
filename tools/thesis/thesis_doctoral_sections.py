@@ -1,4 +1,10 @@
-"""Secciones doctorales: Cap. 5 Colab, multiobjetivo, verificación de completitud."""
+"""HISTÓRICO (2026-12-03): genera secciones de los Cap. 5 y 6 del borrador Word
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14). Las cifras v4 de un
+algoritmo retirado (SPEC-015 D-M3-26) se omitieron; Kruskal-Wallis, Friedman y rankings
+citados se calcularon entonces con ese grupo incluido.
+
+Secciones doctorales: Cap. 5 Colab, multiobjetivo, verificación de completitud."""
 
 from __future__ import annotations
 
@@ -192,7 +198,7 @@ def _antecedents_discussion_text() -> list[str]:
         ),
         (
             "Nweye et al. (2023b) reportan HAPPO (HARL) viable en comunidades heterogeneas "
-            "CityLearn, pero sin comparacion simultanea con MASAC, MATD3 y MAAC. La corrida "
+            "CityLearn, pero sin comparacion simultanea con MATD3 y MAAC. La corrida "
             "canonica confirma efectos diferenciados entre algoritmos, aunque HG y HE.1-HE.3 no "
             "alcanzan significancia omnibus (KW p > 0,05), coherente con la advertencia metodologica "
             "de comparaciones RL rigurosas (Agarwal et al., 2021)."
@@ -206,7 +212,7 @@ def _antecedents_discussion_text() -> list[str]:
         (
             "Liu et al. (2022) reportan ~15% de reduccion de CO2 y ~20% de costo con MADDPG. En "
             "PE.2 (E2), MATD3 presenta el menor delta de CO2 entre MADRL auditados (23 070 kg), "
-            "mientras MASAC y MAAC registran reducciones mayores; esto contrasta la expectativa de "
+            "mientras MAAC registra una reduccion mayor; esto contrasta la expectativa de "
             "dominancia unica y refuerza la lectura multiobjetivo de D-VD.2."
         ),
         (
@@ -219,7 +225,7 @@ def _antecedents_discussion_text() -> list[str]:
         (
             "Contrastacion con antecedentes nacionales/peruanos (Tabla 2.5). MINAM (2019) fija el "
             "factor 0,790 kgCO2/kWh del diesel aislado que parametriza CarbonIntensityModel en E2; "
-            "los deltas de CO2 de MATD3, MASAC y MAAC deben interpretarse sobre esa senal nacional, "
+            "los deltas de CO2 de MATD3 y MAAC deben interpretarse sobre esa senal nacional, "
             "no sobre intensidades de red continental."
         ),
         (
@@ -334,24 +340,13 @@ def _resumen_inferential_snippet() -> tuple[str, str]:
     global_row = _poh_decision_row("GLOBAL")
     friedman_p = float(global_row.get("friedman_p", "nan")) if global_row else float("nan")
     kw_p = float(global_row.get("kruskal_p", "nan")) if global_row else float("nan")
-    wc = next(
-        (
-            r
-            for r in _significant_wilcoxon_rows()
-            if r.get("scope") == "GLOBAL"
-            and {r.get("algorithm_a"), r.get("algorithm_b")} == {"MAAC", "MASAC"}
-        ),
-        {},
-    )
-    wc_p = float(wc.get("p_holm") or wc.get("p_value") or "nan") if wc else float("nan")
     es = (
         f"(Capa A GLOBAL: Friedman p={friedman_p:.4f}; Kruskal-Wallis exploratorio p={kw_p:.4f}"
-        + (f"; Wilcoxon–Holm MAAC–MASAC p={wc_p:.4f}" if wc else "")
         + ")"
     )
     en = (
         f"Capa A GLOBAL Friedman p={friedman_p:.4f}; exploratory Kruskal-Wallis p={kw_p:.4f}"
-        + (f"; Wilcoxon-Holm MAAC-MASAC p={wc_p:.4f}." if wc else ".")
+        + "."
     )
     return es, en
 
@@ -363,11 +358,11 @@ def add_resumen_doctoral(doc, p, heading) -> None:
         doc,
         "Esta tesis doctoral determina, mediante simulación computacional bajo diseño cuasiexperimental "
         "factorial 4×3, el efecto de cuatro algoritmos Multi-Agente de Aprendizaje por Refuerzo "
-        "Profundo (MADRL) —HAPPO, MASAC, MATD3 y MAAC— sobre la gestión coordinada de flexibilidad "
+        "Profundo (MADRL) —HAPPO, MATD3 y MAAC— sobre la gestión coordinada de flexibilidad "
         "energética, emisiones de CO₂ y costos en una comunidad inteligente del Sistema Eléctrico "
         "Aislado de Iquitos (SEAI). La formulación Dec-POMDP con CTDE se implementa sobre CityLearn "
         "v3 propuesto (17 edificios reales, 26 304 h, 185 cargadores EV). La corrida canónica "
-        f"Colab/Drive ({RUN_ID}) completó 50 episodios por escenario en MATD3, MAAC y MASAC. "
+        f"Colab/Drive ({RUN_ID}) completó 50 episodios por escenario en MATD3 y MAAC. "
         "En respuesta a PE.1–PE.3 y OE.1–OE.3 (evidencia descriptiva), MATD3 lidera flexibilidad "
         "(PE.1/OE.1) y emisiones (PE.2/OE.2); MAAC lidera costos (PE.3/OE.3); MATD3 obtiene el "
         "mejor score global (0,6667). Las figuras de convergencia, control MADRL y ranking provienen de "
@@ -722,16 +717,18 @@ def _mwu_narrative_text() -> str:
         if row.get("mann_whitney_significant_alpha_0_05") == "True" and row.get("mann_whitney_status") == "ok"
     ] if MWU_CSV.is_file() else []
     all_row = next((r for r in _read_csv(MWU_CSV) if r.get("scope") == "ALL" and r.get("mann_whitney_status") == "ok"
-                    and r.get("algorithm_a") == "MASAC" and r.get("algorithm_b") == "MATD3"), {}) if MWU_CSV.is_file() else {}
-    all_p = _fmt_p_es(all_row.get("mann_whitney_p_value", "0.0701"))
+                    and r.get("algorithm_a") == "MAAC" and r.get("algorithm_b") == "MATD3"), {}) if MWU_CSV.is_file() else {}
     if mwu_sig:
         pairs = ", ".join(f"{r['algorithm_a']} vs {r['algorithm_b']} (p={_fmt_p_es(r['mann_whitney_p_value'])})" for r in mwu_sig)
         tail = f"Pares significativos: {pairs}."
     else:
         tail = (
             f"Ningun par Mann-Whitney U alcanza significancia global a alpha = 0,05 en los ejes "
-            f"OE.1–OE.3; en ALL, MASAC vs MATD3 (p = {all_p}) tampoco alcanza el umbral."
+            "OE.1–OE.3."
         )
+        if all_row:
+            tail += (f" En ALL, MAAC vs MATD3 (p = {_fmt_p_es(all_row['mann_whitney_p_value'])}) "
+                     "tampoco alcanza el umbral.")
     return f"{tail} Estas pruebas complementan el Kruskal-Wallis sin sustituir la evidencia descriptiva."
 
 
@@ -859,15 +856,6 @@ def _og_oe_verdict_text() -> str:
 def _inferential_conclusion_text() -> str:
     og = _hyp_row_by_axis("OG")
     kw_all = float(og.get("KW_p_value", 1)) if og else 1.0
-    wc_all = next(
-        (
-            r
-            for r in _significant_wilcoxon_rows()
-            if r.get("scope") == "ALL" and r.get("algorithm_a") == "MASAC" and r.get("algorithm_b") == "MATD3"
-        ),
-        {},
-    )
-    wc_p = _fmt_p_es(wc_all.get("wilcoxon_p_value", "0.0049"))
     return (
         "Decision inferencial (H0G/H1G, HE10–HE31): en la corrida canonica de 50 episodios y una "
         "semilla, ningun Kruskal-Wallis omnibus sobre KPI-gains rechaza H0 por eje (alpha = 0,05): "
@@ -880,7 +868,7 @@ def _inferential_conclusion_text() -> str:
         "descriptivo difiere del contraste omnibus no significativo, la interpretacion debe "
         "priorizar intervalos y replicacion multi-semilla (Agarwal et al., 2021; Colas et al., "
         "2019). "
-        f"Wilcoxon exploratorio ALL (MASAC vs MATD3, p = {wc_p}) y otros pares por eje sugieren "
+        "Los pares Wilcoxon exploratorios por eje sugieren "
         "diferencias en KPI-gains pareados que requieren replicacion multi-semilla antes de "
         "sustentar conclusiones causales robustas."
     )
@@ -915,7 +903,7 @@ def _shapiro_rows_for_scope(scope: str) -> list[list[str]]:
         if (row.get("status") or "") == "datos insuficientes":
             continue
         algo = row.get("algorithm", "")
-        if algo not in ("MASAC", "MATD3", "MAAC"):
+        if algo not in ("MATD3", "MAAC"):
             continue
         rejected = str(row.get("normality_rejected", "")).lower() == "true"
         out.append(
@@ -1403,7 +1391,7 @@ def _add_per_algorithm_analysis_section(
         "(varianza intra-entrenamiento); (iii) KPIs distritales por escenario E1/E2/E3; "
         "(iv) heterogeneidad entre los 17 edificios; y (v) comportamiento EV/BESS cuando los datos "
         "lo permiten. La interpretacion se alinea con la literatura CityLearn: algoritmos off-policy "
-        "actor-critico (MASAC, MATD3) y atencion cooperativa (MAAC) exhiben patrones de convergencia "
+        "actor-critico (MATD3) y atencion cooperativa (MAAC) exhiben patrones de convergencia "
         "distintos; HAPPO on-policy muestra mayor varianza inter-episodio en entornos multiagente "
         "(Yu et al., 2022; Vazquez-Canteli et al., 2024).",
     )
@@ -1432,19 +1420,8 @@ def _add_per_algorithm_analysis_section(
             "(70 654 kg) refleja trade-off multiobjetivo.",
         ),
         (
-            "MASAC",
-            "5.2.3",
-            True,
-            "MASAC (Multi-Agent Soft Actor-Critic) maximiza entropia de politica para exploracion "
-            "estable; en benchmarks CityLearn, SAC y variantes multiagente suelen mejorar rapido "
-            "al inicio pero pueden plateauar antes que metodos on-policy cooperativos "
-            "(Haarnoja et al., 2018; arXiv:2602.19223). Aqui, MASAC muestra convergencia estable "
-            "pero KPIs distritales inferiores en flexibilidad y CO2; su score OE.3 intermedio "
-            "(0,7054) indica competencia parcial en costos sin liderar el eje.",
-        ),
-        (
             "HAPPO",
-            "5.2.4",
+            "5.2.3",
             True,
             "HAPPO (Heterogeneous-Agent PPO) aplica PPO secuencial por agente bajo CTDE "
             "(Yu et al., 2022). Cobertura episódica materializada: 49/50 por escenario. "
@@ -1452,7 +1429,7 @@ def _add_per_algorithm_analysis_section(
             "KPI-gains all_values (flex_composite E1 = 1,1105; carbon_emissions_delta E2 = "
             "1 431 341 kg; electricity_cost_delta E3 = 106 828; medianas de ganancia "
             "OE1/OE2/OE3 = −0,0972 / −715 671 / −53 414). HAPPO entra en pie de igualdad "
-            "descriptiva 4/4 (ranking evaluate_v2 score 0,0000, peor que MAAC/MATD3/MASAC). "
+            "descriptiva en el ultimo puesto (ranking evaluate_v2 score 0,0000, peor que MAAC/MATD3). "
             "El veredicto best_madrl 3×3 (MATD3 0,6667) y las HE sobre KPI-gains de "
             "entrenamiento se mantienen como lectura canónica de hipótesis; la batería "
             "episódica complementaria incluye HAPPO (49 ep).",
@@ -1549,7 +1526,7 @@ def _add_per_algorithm_analysis_section(
                 col_widths=[1.2, 1.5, 2.5, 2.0, 1.5, 2.0, 2.0],
             )
 
-        dom_scen = {"MATD3": "E1", "MAAC": "E3", "MASAC": "E2", "HAPPO": "E1"}[algo]
+        dom_scen = {"MATD3": "E1", "MAAC": "E3", "HAPPO": "E1"}[algo]
         conv_fig = _algo_figure(algo, dom_scen, "convergence_returns")
         if conv_fig:
             fig_counter[0] += 1
@@ -1660,9 +1637,9 @@ def _add_oe_results_section(
         f"{cfg['dimension']} ({cfg['vd']}) e identificar el algoritmo de mayor efecto en esta "
         f"dimension. El escenario {scenario} concentra el peso de recompensa en este eje "
         f"({cfg['weights']}). La evidencia proviene de la corrida canonica de 50 episodios "
-        f"({RUN_ID}) con MATD3, MAAC, MASAC y HAPPO. HAPPO aporta KPI-gains evaluate_v2 "
+        f"({RUN_ID}) con MATD3, MAAC y HAPPO. HAPPO aporta KPI-gains evaluate_v2 "
         "(Drive 2026-07-28; ranking 4/4 score 0,0000) y 49 episodios en la batería "
-        "episódica; las HE sobre KPI-gains de entrenamiento usan el trío MASAC/MATD3/MAAC "
+        "episódica; las HE sobre KPI-gains de entrenamiento usan el trío MATD3/MAAC "
         "(n KPI 12/5/9) y el best_madrl canónico 3×3 (MATD3 0,6667).",
     )
 
@@ -1788,13 +1765,13 @@ def add_chapter_6_doctoral(doc, p, heading, bullet, add_table) -> None:
         doc,
         "OE.2 (emisiones CO2, D-VD.2, escenario E2): el algoritmo de mayor efecto es MATD3 "
         "(delta CO2 = 23 070 kg; score OE.2 = 1,0000). La reduccion distrital es la menor entre "
-        "los tres MADRL auditados (MASAC: 77 649 kg; MAAC: 70 654 kg).",
+        "MADRL auditados (MAAC: 70 654 kg).",
     )
     p(
         doc,
         "OE.3 (costos energeticos, D-VD.3, escenario E3): el algoritmo de mayor efecto es MAAC "
-        "(delta costo = 9 515 USD; score OE.3 = 1,0000), frente a MATD3 (44 399 USD) y MASAC "
-        "(19 793 USD). Esta conclusion es independiente del score global y confirma trade-offs "
+        "(delta costo = 9 515 USD; score OE.3 = 1,0000), frente a MATD3 (44 399 USD). "
+        "Esta conclusion es independiente del score global y confirma trade-offs "
         "entre objetivos.",
     )
     p(
@@ -1820,10 +1797,10 @@ def add_chapter_6_doctoral(doc, p, heading, bullet, add_table) -> None:
         doc,
         "Las limitaciones principales son: (i) semilla unica (seed 0) en la campaña "
         "entrenada —el protocolo n_seeds=12 y el runner estan implementados "
-        "(uc3m/multicriteria/scenarios.py; scripts/run_madrl_nonparametric_battery.py) y "
+        "(uc3m/multicriteria/scenarios.py; uc3m/application/evaluation/fresh_analysis.py) y "
         "validados con smoke ilustrativo, pero no se entrenaron 12 semillas reales—; "
         "(ii) HAPPO con 49/50 episodios y KPI-gains evaluate_v2 peores que el trio "
-        "(ranking 4/4 score 0); las HE sobre KPI-gains de entrenamiento usan MASAC/"
+        "(ranking 4/4 score 0); las HE sobre KPI-gains de entrenamiento usan "
         "MATD3/MAAC; (iii) simulacion sin validacion en red fisica; (iv) CityLearn v3 "
         "propuesto como extension experimental de tesis (3 ejes OE); el paquete uc3m/ "
         "formaliza un mapeo aspiracional a 7 ejes sin ser el canal de las 12 corridas; "
@@ -1835,7 +1812,7 @@ def add_chapter_6_doctoral(doc, p, heading, bullet, add_table) -> None:
     bullet(
         doc,
         "Entrenar la campaña multi-semilla real (n_seeds=12, seeds 0..11) con el runner "
-        "ya implementado (EmpiricalProtocol + run_madrl_nonparametric_battery.py --run-root); "
+        "ya implementado (EmpiricalProtocol + python -m uc3m.application.pipeline analyze); "
         "el smoke ilustrativo (n=3 en outputs/madrl_nonparametric_battery_smoke_n3/) valida "
         "el pipeline y no sustituye entrenamiento.",
     )

@@ -14,6 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO/'CityLearn/scripts'
@@ -23,7 +24,9 @@ import episode_resume as er  # noqa: E402
 import maac_exact_resume as mer  # noqa: E402
 
 LAUNCHER = SCRIPTS/'train_citylearn_v3_maac.py'
-SCHEMA = REPO/'data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json'
+# The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
+SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
+    /'splits/train_2023/schema.json'
 EPISODES = 3
 ARGS = ['--schema-path', str(SCHEMA), '--scenario', 'E1', '--seed', '901', '--episodes', str(EPISODES),
         '--episode-time-steps', '40', '--batch-size', '16', '--steps-per-update', '10', '--num-updates', '2',

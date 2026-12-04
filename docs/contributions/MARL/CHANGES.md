@@ -1,5 +1,7 @@
 # Cambios propios — external/MARL (aporte de investigación)
 
+> **HISTÓRICO (2026-12-03):** el submódulo external/MARL (MASAC) se retiró con SPEC-015 D-M3-26; este registro documenta contribuciones a campañas anteriores.
+
 > Plantilla generada en la reorganización del proyecto (Fase 7). Completar
 > cada vez que se modifique este submódulo como parte de la tesis MADRL.
 > Workflow: forkear MARL a una cuenta propia, apuntar `.gitmodules` al

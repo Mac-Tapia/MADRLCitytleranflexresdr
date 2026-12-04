@@ -4,6 +4,10 @@ Energy: the measured EA of resultados_preliminares.xlsx (sheet 8.ELOR) and the m
 (2023 backcast x 0.98, 2025-11/12 scaled), with the peak split of v5. Load factor: median of the measured
 bills of the same month of the 24 h peers B09, B11, B12 and B17. Max demand = E / (hours x LF). Reactive:
 peers' median reactive/active ratio (P-V6-18). Amount: the official Osinergmin sheet, tariff MT3 (P-V6-19).
+
+SPEC-016 D-V6-62 (owner 2026-12-03): B01 and the peer B11 are out of the site, so the active dataset has neither
+their bills nor the synthetic bill. The synthetic-bill tools stay and are tested on the peers' versioned distributor
+bills (CityLearn/data/buildingcsv, the source every build copies into raw/); the builder must skip B01 entirely.
 """
 import statistics
 import sys
@@ -20,7 +24,9 @@ import write_b01_synthetic_bill as wb  # noqa: E402
 from uc3m.application.dataset import b01_synthetic as bs  # noqa: E402
 from uc3m.application.dataset import construction as cn  # noqa: E402
 
-RAW = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'raw'
+ACTIVE = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
+RAW = ACTIVE/'raw'
+BILLS = REPO/'CityLearn/data/buildingcsv'    # versioned source of the raw bills (build_fresh_campaign_dataset.BUILDINGCSV)
 RULES = yaml.safe_load((REPO/'configs/dataset/b01_synthetic_bill.yaml').read_text(encoding='utf-8'))
 PEERS = tuple(RULES['peers']['value'])
 
@@ -29,7 +35,7 @@ PEERS = tuple(RULES['peers']['value'])
 def peers_measured():
     records = []
     for b in PEERS:
-        records += cn.parse_billing_csv(RAW/'buildingcsv'/f'B_{b:02d}.csv', b, scale_tou_to_printed_total=True)
+        records += cn.parse_billing_csv(BILLS/f'B_{b:02d}.csv', b, scale_tou_to_printed_total=True)
     return records
 
 
@@ -79,3 +85,20 @@ def test_the_synthetic_bill_is_priced_with_the_official_sheet(tmp_path, peers_me
         assert record.billed_amount == pytest.approx(bill['total_with_igv_pen'], abs=0.01)
         assert record.load_factor == pytest.approx(month.load_factor, abs=1e-6)
         assert row['provenance'] == 'synthetic' and row['decision'] == 'D-V6-36'
+
+
+def test_b01_is_out_of_the_site_and_the_builder_writes_no_synthetic_bill_or_backcast():
+    # SPEC-016 D-V6-62: B01 had no distributor bill (synthetic, D-V6-36) and a backcast 2023; it left the site.
+    import build_fresh_campaign_dataset as bf
+    registry = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
+    assert RULES['building_id'] == 1 and 1 not in registry['buildings'] and 1 not in bf.BUILDINGS
+    assert bf.DECLARED_BACKCASTS == {}
+    assert bf.BUILDINGCSV == BILLS
+    assert not (RAW/'buildingcsv'/'B_01.csv').exists() and not (RAW/'buildingcsv'/'B_01_synthetic.csv').exists()
+    assert not (ACTIVE/'dataset'/'Building_1.csv').exists()
+    # the manifest limitations describe only the buildings of the site
+    for version in ('v5', 'v6'):
+        assert not any(text.startswith('B01') for text in bf.site_limitations(version, bf.BUILDINGS)), version
+    with_b01 = bf.site_limitations('v6', (1,) + tuple(bf.BUILDINGS))
+    assert sum(text.startswith('B01') for text in with_b01) == 2 and bf.EV_V6_LIMITATION in with_b01
+    assert bf.EV_PILOT_LIMITATION in bf.site_limitations('v5', (1,) + tuple(bf.BUILDINGS))

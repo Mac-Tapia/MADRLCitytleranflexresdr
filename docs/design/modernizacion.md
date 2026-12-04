@@ -73,7 +73,7 @@ uc3m/
 │   └── thesis/              # proyección de evidencia aceptada hacia la tesis
 ├── ports/
 │   ├── simulator.py         # contrato CityLearn u otro entorno
-│   ├── learner.py           # contrato HAPPO/MASAC/MATD3/MAAC
+│   ├── learner.py           # contrato HAPPO/MATD3/MAAC
 │   ├── artifact_store.py    # almacenamiento local, DVC opcional
 │   └── experiment_tracker.py
 └── adapters/

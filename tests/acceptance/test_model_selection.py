@@ -6,8 +6,9 @@ and are not campaign results.
 Contract under test (``uc3m.application.evaluation.model_selection.select_best_model``):
 
 * input: one evaluation mapping with ``campaign_complete`` and
-  ``algorithms -> {mean_hypervolume, variance_hypervolume, ...}``;
-* rule: highest ``mean_hypervolume``; ties broken by lowest ``variance_hypervolume``;
+  ``algorithms -> {hypervolume_of_means, hypervolume_bootstrap_se, ...}`` (SPEC-015 D-M3-28 I1: the
+  hypervolume of the per-axis seed means and the standard error of its per-axis bootstrap);
+* rule: highest ``hypervolume_of_means``; ties broken by lowest ``hypervolume_bootstrap_se``;
 * refusal: ``ValueError`` when ``campaign_complete`` is false or absent.
 
 What the contract does not model (reported as pending, not invented here):
@@ -34,32 +35,31 @@ def _evaluation() -> dict:
     return {
         "campaign_complete": True,
         "algorithms": {
-            "HAPPO": {"mean_hypervolume": 0.45, "variance_hypervolume": 0.010, "n_seeds": 3},
-            "MASAC": {"mean_hypervolume": 0.50, "variance_hypervolume": 0.020, "n_seeds": 3},
-            "MATD3": {"mean_hypervolume": 0.55, "variance_hypervolume": 0.005, "n_seeds": 3},
-            "MAAC": {"mean_hypervolume": 0.40, "variance_hypervolume": 0.030, "n_seeds": 3},
+            "HAPPO": {"hypervolume_of_means": 0.50, "hypervolume_bootstrap_se": 0.020, "n_seeds": 3},
+            "MATD3": {"hypervolume_of_means": 0.55, "hypervolume_bootstrap_se": 0.005, "n_seeds": 3},
+            "MAAC": {"hypervolume_of_means": 0.40, "hypervolume_bootstrap_se": 0.030, "n_seeds": 3},
         },
     }
 
 
-def test_selects_highest_mean_hypervolume_and_ranks_all_algorithms() -> None:
+def test_selects_highest_hypervolume_of_means_and_ranks_all_algorithms() -> None:
     result = select_best_model(_evaluation())
 
     assert result["best_algorithm"] == "MATD3"
-    assert result["mean_hypervolume"] == pytest.approx(0.55)
-    assert [row["algorithm"] for row in result["ranking"]] == ["MATD3", "MASAC", "HAPPO", "MAAC"]
-    assert "highest mean hypervolume" in result["justification"]
+    assert result["hypervolume_of_means"] == pytest.approx(0.55)
+    assert [row["algorithm"] for row in result["ranking"]] == ["MATD3", "HAPPO", "MAAC"]
+    assert "highest hypervolume of the axis means" in result["justification"]
 
 
-def test_equal_mean_is_broken_by_lower_variance() -> None:
+def test_equal_hypervolume_is_broken_by_lower_bootstrap_standard_error() -> None:
     evaluation = _evaluation()
-    evaluation["algorithms"]["MASAC"]["mean_hypervolume"] = 0.55
-    evaluation["algorithms"]["MASAC"]["variance_hypervolume"] = 0.001
+    evaluation["algorithms"]["HAPPO"]["hypervolume_of_means"] = 0.55
+    evaluation["algorithms"]["HAPPO"]["hypervolume_bootstrap_se"] = 0.001
 
     result = select_best_model(evaluation)
 
-    assert result["best_algorithm"] == "MASAC"
-    assert [row["algorithm"] for row in result["ranking"]][:2] == ["MASAC", "MATD3"]
+    assert result["best_algorithm"] == "HAPPO"
+    assert [row["algorithm"] for row in result["ranking"]][:2] == ["HAPPO", "MATD3"]
 
 
 def test_selection_does_not_depend_on_algorithm_order_without_full_ties() -> None:
@@ -127,8 +127,9 @@ def _evaluation_from_catalog(root: Path) -> dict:
     for algorithm in ALGORITHMS:
         values = [SYNTHETIC_HV[algorithm][i] for i, s in enumerate(SEEDS) if (algorithm, s) in verified]
         mean = sum(values) / len(values)
-        variance = sum((v - mean) ** 2 for v in values) / (len(values) - 1) if len(values) > 1 else 0.0
-        algorithms[algorithm] = {"mean_hypervolume": mean, "variance_hypervolume": variance, "n_seeds": len(values)}
+        spread = sum((v - mean) ** 2 for v in values) / (len(values) - 1) if len(values) > 1 else 0.0
+        algorithms[algorithm] = {"hypervolume_of_means": mean, "hypervolume_bootstrap_se": spread ** 0.5,
+                                 "n_seeds": len(values)}
     return {"campaign_complete": complete, "algorithms": algorithms}
 
 

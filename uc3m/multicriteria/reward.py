@@ -4,7 +4,7 @@ Uses the scalar form:
 
     R_i = -(w1 * C_i + w2 * E_CO2,i - w3 * F_i)
 
-with min-max or z-score normalization so EUR, kgCO2 and kWh are comparable.
+with min-max or z-score normalization so USD, kgCO2 and kWh are comparable.
 Complements CityLearn ``CityLearnV3MADRLRewardFunction`` without replacing it.
 """
 

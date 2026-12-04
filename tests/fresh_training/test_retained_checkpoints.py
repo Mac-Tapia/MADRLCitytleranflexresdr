@@ -22,7 +22,7 @@ from uc3m.application.training import drive_sync as ds  # noqa: E402
 from uc3m.application.training import fresh_campaign as fc  # noqa: E402
 
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
-ATTEMPT = 'hpo/masac/e1/c01/seed_901/try_01'
+ATTEMPT = 'hpo/matd3/e1/c01/seed_901/try_01'
 
 
 def _checkpoint(output: Path, episodes=3):
@@ -30,7 +30,7 @@ def _checkpoint(output: Path, episodes=3):
     net = torch.nn.Linear(3, 2)
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     for episode in range(1, episodes + 1):
-        er.save_episode_checkpoint(output, algorithm='masac', episode=episode, modules={'net': net},
+        er.save_episode_checkpoint(output, algorithm='matd3', episode=episode, modules={'net': net},
                                    optimizer_specs=[{'owner': 'critic', 'optimizer': opt}],
                                    counters={'train_steps': episode},
                                    replay_chunk={'o': np.full((2, 3), float(episode))})
@@ -66,7 +66,7 @@ def test_a_verified_attempt_moves_its_last_checkpoint_out_of_the_attempt(tmp_pat
     folder = artifacts/'retained'/ATTEMPT
     assert json.loads((folder/'retained.json').read_text(encoding='utf-8')) == {'checkpoints': kept}
     # The same files, at the same path relative to the attempt: a later R continues from them exactly.
-    checkpoint = er.load_episode_checkpoint(folder/'native/E1_s901', algorithm='MASAC')
+    checkpoint = er.load_episode_checkpoint(folder/'native/E1_s901', algorithm='MATD3')
     assert checkpoint['episode'] == 3 and checkpoint['counters'] == {'train_steps': 3}
     assert ds.verified_retained(folder)
 
@@ -82,13 +82,13 @@ def test_the_cli_retains_the_attempts_of_a_retaining_stage_only(tmp_path, monkey
     artifacts = tmp_path/'artifacts'
     learn = cli.native_learner(REPO, 'c', tmp_path, artifacts=artifacts, retaining_stages=['hpo'])
     for stage in ('hpo', 'confirm'):
-        attempt = artifacts/stage/'masac/e1/c01/seed_901/try_01'
+        attempt = artifacts/stage/'matd3/e1/c01/seed_901/try_01'
         attempt.mkdir(parents=True)
-        learn({'treatment_id': stage, 'stage': stage, 'algorithm': 'MASAC', 'scenario_catalog_path': str(catalog),
+        learn({'treatment_id': stage, 'stage': stage, 'algorithm': 'MATD3', 'scenario_catalog_path': str(catalog),
                'native_arguments': ['--seed', '901']}, attempt)
     hpo, confirm = commands
     flag = hpo.index('--retain-final-checkpoint')
-    assert Path(hpo[flag + 1]) == artifacts/'retained'/'hpo/masac/e1/c01/seed_901/try_01'
+    assert Path(hpo[flag + 1]) == artifacts/'retained'/'hpo/matd3/e1/c01/seed_901/try_01'
     assert hpo.index('--') > flag and '--retain-final-checkpoint' not in confirm
 
 

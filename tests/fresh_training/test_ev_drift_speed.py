@@ -84,7 +84,8 @@ def fleet_schema(tmp_path_factory):
     shutil.copytree(SPLIT, out, ignore=shutil.ignore_patterns('charger_*.csv'))
     schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
     assert schema.pop('electric_vehicle_arrival_soc') == 'endogenous'
-    charger = next(iter(schema['buildings']['Building_1']['chargers'].values()))
+    # B02, the office that replaces B01 as the charger template (B01 left the site, SPEC-016 D-V6-62)
+    charger = next(iter(schema['buildings']['Building_2']['chargers'].values()))
     rows = [line.split(',') for line in (SPLIT/charger['charger_simulation']).read_text(encoding='utf-8').splitlines()]
     column = rows[0].index('electric_vehicle_id')
     vehicle = next(row[column] for row in rows[1:] if row[column] != 'NONE')

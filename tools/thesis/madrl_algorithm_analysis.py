@@ -1,4 +1,8 @@
-"""Metricas de convergencia, aprendizaje y heterogeneidad por algoritmo MADRL."""
+"""Metricas de convergencia, aprendizaje y heterogeneidad por algoritmo MADRL.
+
+HISTÓRICO (2026-12-03): herramienta del canal Word v4 (corrida madrl_v3_20260627_164047). La tesis
+compara HAPPO, MATD3 y MAAC (SPEC-015 D-M3-26; docs/chapters/, configs/experiments/iquitos.yaml).
+"""
 
 from __future__ import annotations
 
@@ -30,8 +34,8 @@ OUT_JSON = (
     / "madrl_per_algorithm_metrics.json"
 )
 
-ALGOS_FULL = ("MATD3", "MAAC", "MASAC")
-ALGOS_ALL = ("MATD3", "MAAC", "MASAC", "HAPPO")
+ALGOS_FULL = ("MATD3", "MAAC")
+ALGOS_ALL = ("MATD3", "MAAC", "HAPPO")
 SCENARIOS = ("E1", "E2", "E3")
 
 BUILDING_KPI = {
@@ -170,7 +174,6 @@ def build_all_profiles() -> dict[str, Any]:
         "algorithms": {
             "MATD3": algorithm_profile("MATD3"),
             "MAAC": algorithm_profile("MAAC"),
-            "MASAC": algorithm_profile("MASAC"),
             "HAPPO": algorithm_profile("HAPPO", has_kpis=False),
         },
     }

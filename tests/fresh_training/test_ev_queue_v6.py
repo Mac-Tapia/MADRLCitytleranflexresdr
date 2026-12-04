@@ -96,7 +96,11 @@ def _district():
     rules = es.load_ev_rules(repo/'configs/dataset/ev_v6.yaml')
     registry = yaml.safe_load((repo/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
     inventory = load_building_inventory()
-    return rules, registry, inventory, es.district_ev_plan(inventory, rules)
+    # SPEC-016 D-V6-62: building.csv still lists B01, B06 and B11; the site plans only the buildings of its
+    # registry, as build_fresh_campaign_dataset.write_v6_fleet_and_bills does.
+    plans = {b: plan for b, plan in es.district_ev_plan(inventory, rules).items() if b in registry['buildings']}
+    assert sorted(plans) == [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17]
+    return rules, registry, inventory, plans
 
 
 YEAR = [date(2023, 1, 1) + timedelta(days=d) for d in range(365)]
@@ -132,9 +136,10 @@ def test_every_building_gets_one_table_per_charger_and_a_report_per_class():
 
 def test_the_queue_is_reproducible_with_its_fixed_seed():
     rules, registry, inventory, plans = _district()
-    schedule = registry['schedules'][registry['buildings'][6]['schedule']]
-    runs = [q.building_charging(6, plans[6], schedule=schedule, rules=rules, days=YEAR[:14],
-                                use_type=inventory[6].tipo_uso_citylearn) for _ in range(2)]
+    # B03, the largest fleet of the site (B06 left it, D-V6-62)
+    schedule = registry['schedules'][registry['buildings'][3]['schedule']]
+    runs = [q.building_charging(3, plans[3], schedule=schedule, rules=rules, days=YEAR[:14],
+                                use_type=inventory[3].tipo_uso_citylearn) for _ in range(2)]
     first, second = (r.chargers[0][2]['electric_vehicle_id'] for r in runs)
     assert list(first) == list(second)
 
@@ -195,7 +200,7 @@ def test_every_physical_charger_has_two_sockets():
     # socket of a unit is simulated (one action per socket), each at its class power (P-V6-20).
     rules, registry, inventory, plans = _district()
     assert rules['charging_unit']['sockets_per_unit']['value'] == 2
-    for building in (1, 6, 11):
+    for building in (2, 3, 16):     # office, largest fleet, five pickup units (B01, B06, B11 left, D-V6-62)
         schedule = registry['schedules'][registry['buildings'][building]['schedule']]
         charging = q.building_charging(building, plans[building], schedule=schedule, rules=rules, days=YEAR[:28],
                                        use_type=inventory[building].tipo_uso_citylearn)
@@ -255,10 +260,11 @@ def test_a_bidirectional_pickup_stays_connected_until_it_leaves():
 def test_sockets_are_the_95th_percentile_of_twenty_seeds():
     # D-V6-43: per class, the minimum serving every session in each of 20 drawn years; P95 of those.
     rules, registry, inventory, plans = _district()
-    schedule = registry['schedules'][registry['buildings'][6]['schedule']]
+    # B04 has the retail_extended schedule B06 had (D-V6-62)
+    schedule = registry['schedules'][registry['buildings'][4]['schedule']]
     spec = q.vehicle_class('moto', rules)
     needs = [q.required_chargers(q.class_sessions(spec, vehicles=21, schedule=schedule, rule=rules['arrivals']['moto'],
-                                                   days=YEAR[:28], rng=np.random.default_rng([k, 6, 0]),
+                                                   days=YEAR[:28], rng=np.random.default_rng([k, 4, 0]),
                                                    km=rules['daily_km'], kwh_per_km=0.039, mean_km=40.0,
                                                    max_km=2.7*0.8/0.039), spec, gap_h=1)
              for k in range(20)]

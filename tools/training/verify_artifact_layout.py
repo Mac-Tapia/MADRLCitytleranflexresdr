@@ -1,11 +1,11 @@
-"""Verifica y pre-crea los directorios de artefactos para las 12 corridas MADRL."""
+"""Verifica y pre-crea los directorios de artefactos para las 9 corridas MADRL (HAPPO, MATD3, MAAC x E1-E3)."""
 import argparse
 import sys
 sys.path.insert(0, 'CityLearn/scripts')
 from citylearn_v3_training_common import ensure_artifact_layout, resolve_job_run_dir
 from pathlib import Path
 
-ALGORITHMS = ['happo', 'masac', 'matd3', 'maac']
+ALGORITHMS = ['happo', 'matd3', 'maac']   # SPEC-015 D-M3-26
 SCENARIOS  = ['E1', 'E2', 'E3']
 
 
@@ -29,7 +29,7 @@ args = parser.parse_args()
 OUT = args.output_root
 
 print("=" * 70)
-print("VERIFICACION DE ESTRUCTURA DE DIRECTORIOS -- 12 CORRIDAS MADRL")
+print("VERIFICACION DE ESTRUCTURA DE DIRECTORIOS -- 9 CORRIDAS MADRL")
 print("=" * 70)
 
 all_ok = True

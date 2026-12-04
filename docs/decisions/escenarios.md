@@ -4,6 +4,8 @@
 **Contexto:** Tesis MADRL CityLearn v3 Iquitos — Diseno de 12 corridas oficiales (4 algoritmos × 3 escenarios)
 **Codigo de referencia:** `CityLearn/citylearn/reward_function.py:526-530`, `CityLearn/scripts/launch_citylearn_v3_official_training.ps1`
 
+> **Situación vigente (2026-12-03).** La matriz de pesos vigente es la de `configs/objective_policies.yaml` (la recoge la tabla 1.1): E1 flexibilidad 0,60 / costo 0,25 / CO2 0,15; E2 CO2 0,60 / flexibilidad 0,25 / costo 0,15; E3 costo 0,60 / CO2 0,25 / flexibilidad 0,15. En la campaña vigente `factura_v21` (14 edificios, `data/campaigns/iquitos_v6_trial14`) compiten tres MADRL: HAPPO, MATD3 y MAAC; MASAC se evaluó en campañas anteriores y se retiró (SPEC-015 D-M3-26). El perfil `thesis_indicators_v8` normaliza cada término y cada eje por su magnitud media en la corrida sin control, de modo que sin control cada eje aporta su peso de la matriz (D-M3-25). Las secciones 2.3 y 3.2 describen el lanzador local de junio de 2026; el flujo vigente está en `docs/architecture/runbook.md`.
+
 ---
 
 ## 1. Por que existen tres escenarios (E1, E2, E3)
@@ -14,13 +16,13 @@ Los escenarios E1, E2 y E3 no son repeticiones del mismo experimento: son **tres
 
 | Escenario | Vector de pesos (w_flex, w_CO2, w_costo) | Objetivo de investigacion |
 |---|:---:|---|
-| **E1** | (0.70, 0.15, 0.15) | ¿Puede MADRL reducir el pico de demanda y ramping del distrito priorizando flexibilidad energetica? |
-| **E2** | (0.15, 0.70, 0.15) | ¿Puede MADRL desplazar consumo hacia horas de baja intensidad de carbono en red diesel aislada? |
-| **E3** | (0.25, 0.15, 0.60) | ¿Puede MADRL arbitrar la tarifa TOU (0.26/0.38 USD/kWh) para minimizar el costo energetico distrital? |
+| **E1** | (0.60, 0.15, 0.25) | ¿Puede MADRL reducir el pico de demanda y ramping del distrito priorizando flexibilidad energetica? |
+| **E2** | (0.25, 0.60, 0.15) | ¿Puede MADRL desplazar consumo hacia horas de baja intensidad de carbono en red diesel aislada? |
+| **E3** | (0.15, 0.25, 0.60) | ¿Puede MADRL arbitrar la tarifa TOU (0.26/0.38 USD/kWh) para minimizar el costo energetico distrital? |
 
-Cada escenario produce una **politica entrenada diferente** — los pesos de las redes neuronales de los actores y criticos divergen porque el gradiente de politica se construye con funciones de recompensa distintas. Al final del experimento, las 12 politicas (4 algoritmos × 3 escenarios) se comparan entre si con los KPIs oficiales de CityLearn, permitiendo responder:
+Cada escenario produce una **politica entrenada diferente** — los pesos de las redes neuronales de los actores y criticos divergen porque el gradiente de politica se construye con funciones de recompensa distintas. Al final del experimento, las politicas de cada algoritmo en los 3 escenarios (3 algoritmos en `factura_v21`) se comparan entre si con los KPIs oficiales de CityLearn, permitiendo responder:
 
-> "¿Que algoritmo MADRL logra mejor reduccion de pico (OE.1), menor emision CO2 (OE.2) y menor costo (OE.3) en la comunidad de 17 edificios de Iquitos?"
+> "¿Que algoritmo MADRL logra mejor reduccion de pico (OE.1), menor emision CO2 (OE.2) y menor costo (OE.3) en la comunidad de 14 edificios de Iquitos?"
 
 Esta estructura es la base metodologica de los tres objetivos especificos de la tesis.
 
@@ -95,7 +97,7 @@ Los tres escenarios para el mismo algoritmo (p. ej. HAPPO/E1, HAPPO/E2, HAPPO/E3
 | Buffer de experiencias | On-policy propio | On-policy propio | No |
 | GPU VRAM | ~300 MiB | ~300 MiB | No |
 | Semilla aleatoria | seed=0, env_id=E1 | seed=0, env_id=E2 | No |
-| Funcion de recompensa | w=(0.70,0.15,0.15) | w=(0.15,0.70,0.15) | No |
+| Funcion de recompensa | w=(0.60,0.15,0.25) | w=(0.25,0.60,0.15) | No |
 
 La ejecucion en paralelo produce **exactamente los mismos resultados** que la ejecucion secuencial porque no existe ninguna dependencia entre los procesos. Esto es matematicamente equivalente a ejecutarlos en dias distintos en la misma maquina.
 
@@ -131,17 +133,21 @@ Con la RTX 4060 Laptop (8,188 MiB VRAM, reserva 1,500 MiB):
 
 ---
 
-## 3. Estructura completa del experimento de 12 corridas
+## 3. Estructura completa del experimento (12 corridas en el diseño de junio de 2026)
+
+> En `factura_v21` la matriz tiene 9 celdas, 3 MADRL × 3 escenarios (SPEC-015 D-M3-26), y cada celda se entrena con varias semillas en las etapas pilot → hpo_screen → hpo → freeze → confirm → sensitivity (`configs/experiments/iquitos.yaml`, `docs/architecture/runbook.md`). Las secciones 3.2 y 3.3 describen el diseño de junio de 2026 con 4 algoritmos y la semilla 0.
 
 ### 3.1 Matriz experimental
 
 Cada celda es una politica entrenada independiente que responde una pregunta especifica:
 
-| | **HAPPO** | **MASAC** | **MATD3** | **MAAC** |
-|---|:---:|:---:|:---:|:---:|
-| **E1** (flex=0.70) | happo/E1 | masac/E1 | matd3/E1 | maac/E1 |
-| **E2** (CO2=0.70) | happo/E2 | masac/E2 | matd3/E2 | maac/E2 |
-| **E3** (costo=0.60) | happo/E3 | masac/E3 | matd3/E3 | maac/E3 |
+| | **HAPPO** | **MATD3** | **MAAC** |
+|---|:---:|:---:|:---:|
+| **E1** (flex=0.60) | happo/E1 | matd3/E1 | maac/E1 |
+| **E2** (CO2=0.60) | happo/E2 | matd3/E2 | maac/E2 |
+| **E3** (costo=0.60) | happo/E3 | matd3/E3 | maac/E3 |
+
+MASAC (columna `masac/E*`) formó parte de la matriz hasta `factura_v20` y se retiró en `factura_v21` (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`).
 
 **Comparaciones que habilita esta matriz:**
 - **Por fila (mismo escenario):** ¿Que algoritmo optimiza mejor OE.1? ¿OE.2? ¿OE.3? → responde la pregunta de cual MADRL es superior por objetivo
@@ -161,7 +167,7 @@ El orden HAPPO → MATD3 → MASAC → MAAC esta motivado por uso de memoria: se
 
 ### 3.3 Artefactos producidos por cada corrida
 
-Cada una de las 12 corridas produce, en su directorio `<alg>/E<n>_seed_0/data/`:
+En el diseño de junio de 2026, cada una de las 12 corridas producía, en su directorio `<alg>/E<n>_seed_0/data/`:
 
 ```
 results.json          — KPIs finales CityLearn (peak_average, ramping_average,
@@ -180,8 +186,8 @@ Estos artefactos son la base de los graficos y tablas de comparacion de la tesis
 
 | Objetivo | Escenario | Metrica principal de evaluacion |
 |---|---|---|
-| **OE.1** Flexibilidad energetica | E1 (w_flex=0.70) | `peak_average`, `ramping_average`, `one_minus_load_factor_average` |
-| **OE.2** Reduccion de CO2 | E2 (w_CO2=0.70) | `carbon_emissions`, `carbon_emissions_delta` |
+| **OE.1** Flexibilidad energetica | E1 (w_flex=0.60) | `peak_average`, `ramping_average`, `one_minus_load_factor_average` |
+| **OE.2** Reduccion de CO2 | E2 (w_CO2=0.60) | `carbon_emissions`, `carbon_emissions_delta` |
 | **OE.3** Minimizacion de costos | E3 (w_costo=0.60) | `electricity_cost`, `cost_peak_average` |
 
 Sin los tres escenarios, la tesis no puede responder sus tres objetivos especificos de forma independiente. Los escenarios son la implementacion computacional de los OE.

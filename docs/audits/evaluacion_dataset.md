@@ -1,5 +1,7 @@
 # Evaluacion final dataset Iquitos - CityLearn v3
 
+> **HISTÓRICO (2026-12-03):** describe la evaluación del 2026-06-13 del dataset retirado `citylearn_iquitos_2023_2025` (17 edificios, 185 tomas, 1 850 VE en pool, estado CTDE 1856). El estado vigente está en `configs/experiments/iquitos.yaml` (`factura_v21`, `data/campaigns/iquitos_v6_trial14`: 14 edificios, 140 tomas de VE y 131 VE) y en `docs/chapters/cap2.md`, Tabla 2.A (\(d_s=516\)). El contenido siguiente no se modifica.
+
 Fecha UTC: `2026-06-13T02:21:38.076871+00:00`
 
 ## Resultado

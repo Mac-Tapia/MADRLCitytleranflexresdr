@@ -1,4 +1,4 @@
-"""SPEC-015 D-M3-5: the four MADRL keep the native capacity of their authors (owner 2026-11-06).
+"""SPEC-015 D-M3-5: the three MADRL (HAPPO, MATD3, MAAC; D-M3-26) keep the native capacity of their authors (owner 2026-11-06).
 
 Every value below is read from the authors' code in external/, not retyped, so a drift on either
 side fails the gate. A project value may differ from the author only where the year-long episode
@@ -18,7 +18,7 @@ EXTERNAL = REPO/'external'
 SCRIPTS = REPO/'CityLearn/scripts'
 EPISODE = 8760
 NATIVE = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
-# SPEC-015 D-M3-17 (factura_v18): the longest stage of the campaign (10 episodes), read from the config.
+# SPEC-015 D-M3-17 (factura_v18): the longest stage of the campaign (20 episodes), read from the config.
 LONGEST_STAGE_EPISODES = max(int(stage['episodes']) for stage in yaml.safe_load(
     (REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['stages'].values())
 ALGORITHMS = NATIVE['algorithms']
@@ -36,17 +36,9 @@ def _argparse_default(source, flag):
     return eval(match.group(1), {'int': int, 'float': float})  # literal defaults such as int(1e6)
 
 
-def _assignment(source, name):
-    match = re.search(r'args\.' + re.escape(name) + r'\s*=\s*([0-9.e]+)', source)
-    assert match, name
-    return float(match.group(1))
-
-
 @pytest.fixture(scope='module')
 def author():
     happo = yaml.safe_load(_text(EXTERNAL/'HARL/harl/configs/algos_cfgs/happo.yaml'))
-    marl = _text(EXTERNAL/'MARL/src/common/arguments.py')
-    mixer = marl[marl.index('def get_mixer_args'):marl.index('def get_centralv_args')]
     offpolicy = _text(EXTERNAL/'off-policy/offpolicy/config.py')
     maac = _text(EXTERNAL/'MAAC/main.py')
     return {
@@ -55,10 +47,6 @@ def author():
                   'critic_num_mini_batch': happo['algo']['critic_num_mini_batch'],
                   'width': max(happo['model']['hidden_sizes']),
                   'n_rollout_threads': happo['train']['n_rollout_threads']},
-        'MASAC': {'critic_batch_size': _assignment(mixer, 'critic_batch_size'),
-                  'critic_train_steps': _assignment(mixer, 'critic_train_steps'),
-                  'width': _assignment(mixer, 'rnn_hidden_dim'),
-                  'buffer_size': _argparse_default(marl, '--buffer_size')},
         'MATD3': {'buffer_size': _argparse_default(offpolicy, '--buffer_size'),
                   'batch_size': _argparse_default(offpolicy, '--batch_size'),
                   'width': _argparse_default(offpolicy, '--hidden_size')},
@@ -92,27 +80,24 @@ def test_happo_keeps_the_author_update(author):
     # Automatic minibatches are ceil(n_rollout_threads / 8): one copy gives the author's single minibatch.
     assert _argparse_default(source, '--num-mini-batch') == 0
     assert author['HAPPO']['actor_num_mini_batch'] == author['HAPPO']['critic_num_mini_batch'] == 1
+    # SPEC-015 D-M3-24 (factura_v21): the plan passes 4 minibatches (~2190 steps each, 20 gradient steps per
+    # episode instead of 5) and the launcher clamps num_mini_batch to the rollout threads only for the RNN policy.
+    assert ALGORITHMS['HAPPO']['fixed']['num_mini_batch'] == 4
+    assert ALGORITHMS['HAPPO']['fixed_flags']['num_mini_batch'] == '--num-mini-batch'
+    assert EPISODE//ALGORITHMS['HAPPO']['fixed']['num_mini_batch'] == 2190
+    assert re.search(r'if\s+[^\n]*use_recurrent_policy[^\n]*:\s*\n(\s*#[^\n]*\n)*\s*num_mini_batch = '
+                     r'min\(num_mini_batch, rollout_threads\)', source)
     # One 8760-step episode per update holds more samples than the author's rollout.
     assert EPISODE >= author['HAPPO']['n_rollout_threads']*200
-
-
-def test_masac_keeps_the_author_critic_and_a_lossless_buffer(author):
-    fixed = ALGORITHMS['MASAC']['fixed']
-    assert fixed['critic_batch_size'] == author['MASAC']['critic_batch_size']
-    # SPEC-015 D-M3-18: the author's replay ratio (critic_train_steps x critic_batch_size whole episodes per new
-    # episode) on windows of sequence_length trained steps of an EPISODE-step episode.
-    author_ratio = author['MASAC']['critic_train_steps']*author['MASAC']['critic_batch_size']
-    assert fixed['critic_train_steps'] == round(author_ratio*EPISODE/(fixed['critic_batch_size']*fixed['sequence_length']))
-    assert abs(fixed['critic_train_steps']*fixed['critic_batch_size']*fixed['sequence_length']/EPISODE - author_ratio) < 1
-    # buffer_size counts episodes: it holds every episode of the longest stage.
-    assert fixed['buffer_size'] >= min(author['MASAC']['buffer_size'], LONGEST_STAGE_EPISODES)
 
 
 def test_matd3_keeps_at_least_the_author_replay_and_batch(author):
     sys.path.insert(0, str(SCRIPTS)) if str(SCRIPTS) not in sys.path else None
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size
     fixed = ALGORITHMS['MATD3']['fixed']
-    per_policy = effective_matd3_per_policy_buffer_size(int(fixed['buffer_size']), num_agents=17)
+    # SPEC-016 D-V6-62: one policy per building of the configured dataset (14 in iquitos_v6_trial14).
+    from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS
+    per_policy = effective_matd3_per_policy_buffer_size(int(fixed['buffer_size']), num_agents=CAMPAIGN_AGENTS)
     assert per_policy >= author['MATD3']['buffer_size']
     assert fixed['batch_size'] >= author['MATD3']['batch_size']
 
@@ -167,16 +152,9 @@ def _yaml_value(source, key):
     return yaml.safe_load(match.group(1))
 
 
-def _number_assignment(source, name):
-    match = re.search(r'args\.' + re.escape(name) + r'\s*=\s*([0-9.]+(?:e-?[0-9]+)?)', source)
-    assert match, name
-    return float(match.group(1))
-
-
 def _author_update_rules():
     """Update rules the authors set outside the capacity above, read from their code (owner 2026-11-29)."""
     happo = _text(EXTERNAL/'HARL/harl/configs/algos_cfgs/happo.yaml')
-    marl = _text(EXTERNAL/'MARL/src/common/arguments.py')
     offpolicy = _text(EXTERNAL/'off-policy/offpolicy/config.py')
     maac = _text(EXTERNAL/'MAAC/main.py')
     buffer = _text(EXTERNAL/'MAAC/utils/buffer.py')
@@ -186,9 +164,6 @@ def _author_update_rules():
         'HAPPO': {'fixed': {'action_aggregation': _yaml_value(happo, 'action_aggregation'),
                             'max_grad_norm': _yaml_value(happo, 'max_grad_norm')},
                   'defaults': {'--actor-lr': _yaml_value(happo, 'lr'), '--critic-lr': _yaml_value(happo, 'critic_lr')}},
-        'MASAC': {'fixed': {'grad_norm_clip': _number_assignment(marl, 'grad_norm_clip')},
-                  'defaults': {'--actor-lr': _number_assignment(marl, 'actor_lr'),
-                               '--critic-lr': _argparse_default(marl, '--critic_lr')}},
         'MATD3': {'fixed': {'train_interval': _argparse_default(offpolicy, '--train_interval'),
                             'max_grad_norm': _argparse_default(offpolicy, '--max_grad_norm'),
                             'num_random_episodes': _argparse_default(offpolicy, '--num_random_episodes')},
@@ -199,18 +174,27 @@ def _author_update_rules():
     }
 
 
-LAUNCHERS = {'HAPPO': 'happo', 'MASAC': 'masac', 'MATD3': 'matd3', 'MAAC': 'maac'}
+LAUNCHERS = {'HAPPO': 'happo', 'MATD3': 'matd3', 'MAAC': 'maac'}
+
+# SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): declared departures from an author update rule, each with
+# the value the plan passes. The launcher default stays the author's; the plan passes the declared value.
+D_M3_24_DEPARTURES = {'MATD3': {'train_interval': 1, 'num_random_episodes': 2}}
 
 
 @pytest.mark.parametrize('name', sorted(LAUNCHERS))
 def test_update_rules_are_the_authors_and_passed_by_the_plan(name):
     """A launcher default the plan never passes silently changes the algorithm (MATD3 updated every step,
-    100 times the author's schedule): every author update rule is a fixed flag of native.yaml."""
+    100 times the author's schedule): every author update rule is a fixed flag of native.yaml, equal to the
+    author's value unless D-M3-24 declares the departure."""
     expected = _author_update_rules()[name]
     row = ALGORITHMS[name]
+    departures = D_M3_24_DEPARTURES.get(name, {})
     for key, value in expected['fixed'].items():
         assert key in row['fixed_flags'], key
-        assert str(row['fixed'][key]).lower() == str(value).lower(), (key, row['fixed'][key], value)
+        planned = departures.get(key, value)
+        assert str(row['fixed'][key]).lower() == str(planned).lower(), (key, row['fixed'][key], planned)
+    if departures:
+        assert any('D-M3-24' in text for text in row['declared_limitations'])
     source = _text(SCRIPTS/f'train_citylearn_v3_{LAUNCHERS[name]}.py')
     for key, value in expected['fixed'].items():
         flag = row['fixed_flags'][key]
@@ -234,8 +218,9 @@ def test_matd3_per_building_policies_are_declared():
 
 
 def test_matd3_uncounted_warmup_is_the_author_runner():
-    """Owner 2026-11-29: MATD3 keeps the author's num_random_episodes 5. The author runner turns it into 6
-    random-action episodes before training, outside total_env_steps; native.yaml declares and counts them."""
+    """SPEC-015 D-M3-24 (factura_v21): MATD3 passes num_random_episodes 2. The author runner turns it into 3
+    random-action episodes (26280 steps, TD3's ~25000 start steps) before training, outside total_env_steps;
+    native.yaml declares and counts them."""
     runner = _text(EXTERNAL/'off-policy/offpolicy/runner/mlp/mpe_runner.py')
     base = _text(EXTERNAL/'off-policy/offpolicy/runner/mlp/base_runner.py')
     assert ('num_warmup_episodes = max((int(self.batch_size//self.episode_length) + 1, '
@@ -245,7 +230,8 @@ def test_matd3_uncounted_warmup_is_the_author_runner():
     row = NATIVE['algorithms']['MATD3']
     episode_length, num_envs = 8760, 1   # iquitos_v6 episode; one parallel environment (declared)
     requested = max(row['fixed']['batch_size']//episode_length + 1, row['fixed']['num_random_episodes'])
-    assert row['uncounted_warmup_episodes'] == int(requested//num_envs) + 1 == 6
-    assert any('author warm-up' in text for text in row['declared_limitations'])
-    for name in ('HAPPO', 'MASAC', 'MAAC'):
+    assert row['uncounted_warmup_episodes'] == int(requested//num_envs) + 1 == 3
+    assert any('warm-up of 2 random-action episodes' in text for text in row['declared_limitations'])
+    assert (row['uncounted_warmup_episodes'] - 1)*episode_length < 25000 < row['uncounted_warmup_episodes']*episode_length
+    for name in ('HAPPO', 'MAAC'):
         assert 'uncounted_warmup_episodes' not in NATIVE['algorithms'][name]

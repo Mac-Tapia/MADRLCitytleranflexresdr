@@ -1,5 +1,8 @@
 """Agrega los KPI de la campaña MADRL modular (Colab) y genera el resumen comparativo.
 
+HISTÓRICO (2026-12-03): agregación del canal v4 (3 MADRL de la tesis; 17 edificios). La evaluación vigente de
+factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios; configs/experiments/iquitos.yaml) está en uc3m/application/evaluation/fresh_analysis.py.
+
 Las carpetas de cada tratamiento se localizan con el catálogo de resultados
 (``uc3m.application.evaluation.results_catalog``): ``--results-root``, luego
 ``MADRL_RESULTS_ROOT`` y luego ``outputs/campaign``. Por tratamiento se leen
@@ -29,7 +32,7 @@ from uc3m.application.evaluation.results_catalog import (  # noqa: E402
     resolve_results_root,
 )
 
-ALGOS = ("happo", "masac", "matd3", "maac")
+ALGOS = ("happo", "matd3", "maac")   # SPEC-015 D-M3-26
 SCENARIOS = ("E1", "E2", "E3")
 TARGET_EPISODES = 50
 SUMMARY_SUBDIR = Path("resumen_comparativo")
@@ -236,7 +239,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             for scen in SCENARIOS
         },
         "target_episodes": TARGET_EPISODES,
-        "algorithms_in_study": ["HAPPO", "MASAC", "MATD3", "MAAC"],
+        "algorithms_in_study": [a.upper() for a in ALGOS],
         "episode_coverage": episode_coverage,
         "treatments_below_target_episodes": incomplete,
         "ranking_with_kpis": ranking,

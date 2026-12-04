@@ -18,11 +18,6 @@ def checkpoint_bundle(root, algorithm, agents):
             parent = first.parent.parent
             candidates.append([parent/f'policy_{i}'/name for i in range(agents)
                                for name in ('actor.pt', 'critic.pt')])
-    elif algorithm == 'MASAC':
-        for first in root.rglob('*_rnn_net_params.pkl'):
-            prefix = first.name.split('_', 1)[0]
-            candidates.append([first.parent/f'{prefix}_{name}_net_params.pkl'
-                               for name in ('rnn', 'qmix', 'policy')])
     elif algorithm == 'MAAC':
         candidates = [[path] for path in root.rglob('*.pt')]
 

@@ -53,13 +53,15 @@ def test_the_screen_trains_every_candidate_and_the_hpo_only_the_promoted_third(d
     assert config['stages']['hpo']['promotion'] == {'from': 'hpo_screen', 'eta': 3}
     screen = [t for t in dag.treatments if t.stage == 'hpo_screen']
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
-    assert len(screen) == len(hpo) == 4*8*9          # the whole shared grid for the 4 MADRL (D-M3-8 retired)
+    # 8 configurations per MADRL (D-M3-8 retired); D-M3-24: the screen once on E1 with seed 901;
+    # D-M3-26: the thesis's 3 MADRL (HAPPO, MATD3, MAAC)
+    assert len(screen) == 3*8 and len(hpo) == 3*8*9
     # factura_v18 (D-M3-17): R = 20 and the screen ceil(R/eta) = 7.
     assert {t.episodes for t in screen} == {7} and {t.episodes for t in hpo} == {20}
     assert all(t.requires == () for t in screen) and all(t.requires == ('hpo_promotion',) for t in hpo)
     budget = dag.budget()
-    assert budget['hpo']['grid_treatments'] == 288 and budget['hpo']['treatments'] == 4*3*9   # ceil(8/3) = 3
-    assert budget['hpo']['episodes'] == 4*3*9*20 and budget['hpo_screen']['episodes'] == 288*7
+    assert budget['hpo']['grid_treatments'] == 216 and budget['hpo']['treatments'] == 3*3*9   # ceil(8/3) = 3
+    assert budget['hpo']['episodes'] == 3*3*9*20 and budget['hpo_screen']['episodes'] == 24*7
     assert budget['hpo']['promotion'] == {'from': 'hpo_screen', 'eta': 3}
 
 
@@ -78,7 +80,7 @@ def test_an_incoherent_promotion_is_refused(tmp_path, promotion, message):
         fc.load_campaign_config(path, REPO)
 
 
-def test_a_screen_must_be_shorter_and_on_the_same_seeds(tmp_path):
+def test_a_screen_must_be_shorter_on_a_subset_of_the_seeds(tmp_path):
     payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
     payload['stages']['hpo_screen']['episodes'] = payload['stages']['hpo']['episodes']
     path = tmp_path/'iquitos.yaml'
@@ -89,21 +91,28 @@ def test_a_screen_must_be_shorter_and_on_the_same_seeds(tmp_path):
 
 # --- the promotion --------------------------------------------------------------------------------
 
+def _labels(protocol, algorithm):
+    """The algorithm's 8 candidate labels of the shared grid (D-M3-24 overrides), by grid order."""
+    return sorted({c for c, _, _ in protocol.expected[algorithm]}, key=lambda c: int(c[1:]))
+
+
 def test_the_best_third_of_the_feasible_candidates_is_promoted(dag):
     protocol = protocol_from_dag(dag, CAMPAIGN_ID, stage='hpo_screen')
-    scores = {f'c{i}': i/10 for i in range(1, 9)}
-    entry = promote_candidates(_rows(protocol, 'HAPPO', scores.get), protocol, 3)
-    assert entry['promoted'] == ['c6', 'c7', 'c8'] and entry['planned_candidates'] == sorted(scores)
-    assert [r['candidate'] for r in entry['ranking']][:3] == ['c8', 'c7', 'c6']
+    labels = _labels(protocol, 'HAPPO')
+    assert len(labels) == 8
+    score = lambda c: int(c[1:])/100   # noqa: E731 - higher grid label, higher score
+    entry = promote_candidates(_rows(protocol, 'HAPPO', score), protocol, 3)
+    assert sorted(entry['promoted']) == sorted(labels[-3:]) and entry['planned_candidates'] == sorted(labels)
+    assert [r['candidate'] for r in entry['ranking']][:3] == labels[::-1][:3]
     # An infeasible candidate is never promoted, even when it scores best.
-    entry = promote_candidates(_rows(protocol, 'HAPPO', scores.get, feasible=lambda c: c != 'c8'), protocol, 3)
-    assert entry['promoted'] == ['c5', 'c6', 'c7'] and entry['infeasible'] == ['c8']
+    entry = promote_candidates(_rows(protocol, 'HAPPO', score, feasible=lambda c: c != labels[-1]), protocol, 3)
+    assert sorted(entry['promoted']) == sorted(labels[-4:-1]) and entry['infeasible'] == [labels[-1]]
     # Fewer feasible candidates than ceil(n/eta) promotes only those.
-    entry = promote_candidates(_rows(protocol, 'MASAC', scores.get, feasible=lambda c: c in ('c1', 'c2')),
-                               protocol, 3)
-    assert entry['promoted'] == ['c1', 'c2']
+    first = _labels(protocol, 'MATD3')[:2]
+    entry = promote_candidates(_rows(protocol, 'MATD3', score, feasible=lambda c: c in first), protocol, 3)
+    assert sorted(entry['promoted']) == sorted(first)
     with pytest.raises(SelectionBlocked):
-        promote_candidates(_rows(protocol, 'MAAC', scores.get, feasible=lambda c: False), protocol, 3)
+        promote_candidates(_rows(protocol, 'MAAC', score, feasible=lambda c: False), protocol, 3)
 
 
 def test_only_screening_rows_promote(dag):
@@ -116,14 +125,18 @@ def test_only_screening_rows_promote(dag):
 
 
 def test_the_selection_protocol_holds_only_the_promoted_candidates(dag):
-    promoted = {'HAPPO': ['c2', 'c5', 'c7'], 'MASAC': ['c1'], 'MATD3': ['c3', 'c4', 'c8'], 'MAAC': ['c6']}
+    full = protocol_from_dag(dag, CAMPAIGN_ID)
+    assert set(full.expected) == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26
+    happo, matd3, maac = (_labels(full, a) for a in ('HAPPO', 'MATD3', 'MAAC'))
+    promoted = {'HAPPO': sorted([happo[1], happo[4], happo[6]]), 'MATD3': sorted([matd3[2], matd3[3], matd3[7]]),
+                'MAAC': [maac[5]]}
     protocol = protocol_from_dag(dag, CAMPAIGN_ID, promoted=promoted)
     assert {a: sorted({c for c, _, _ in keys}) for a, keys in protocol.expected.items()} == promoted
     assert {len(keys) for keys in protocol.expected.values()} == {9, 27}
 
 
 def _manifest(tmp_path):
-    manifest = {'campaign_id': CAMPAIGN_ID, 'optimizer_owners': {a: [] for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')},
+    manifest = {'campaign_id': CAMPAIGN_ID, 'optimizer_owners': {a: [] for a in ('HAPPO', 'MATD3', 'MAAC')},
                 'promotion': {'stage': 'hpo', 'from': 'hpo_screen', 'eta': 3}}
     path = tmp_path/'campaign_manifest.json'
     path.write_text(json.dumps(manifest), encoding='utf-8')
@@ -137,15 +150,15 @@ def _entry(algorithm, promoted):
 
 def test_a_promotion_is_published_once_with_its_hash_and_verified(tmp_path):
     path = _manifest(tmp_path)
-    entries = [_entry(a, ['c1', 'c2', 'c3']) for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')]
+    entries = [_entry(a, ['c1', 'c2', 'c3']) for a in ('HAPPO', 'MATD3', 'MAAC')]
     record = fc.write_hpo_promotion(path, entries)
     manifest = json.loads(path.read_text(encoding='utf-8'))
     assert manifest['hpo_promotion'] == record
-    assert fc.load_hpo_promotion(tmp_path, manifest)['MASAC'] == ['c1', 'c2', 'c3']
+    assert fc.load_hpo_promotion(tmp_path, manifest)['MAAC'] == ['c1', 'c2', 'c3']
     assert fc.write_hpo_promotion(path, entries) == record                       # the identical retry is accepted
     with pytest.raises(FileExistsError):
         fc.write_hpo_promotion(path, [_entry('HAPPO', ['c4'])] + entries[1:])   # a different one never replaces it
-    rows = [{'algorithm': 'MASAC', 'candidate': c} for c in ('c1', 'c4')]
+    rows = [{'algorithm': 'MAAC', 'candidate': c} for c in ('c1', 'c4')]
     assert fc.promoted_rows(rows, fc.load_hpo_promotion(tmp_path, manifest)) == [rows[0]]
     (tmp_path/fc.PROMOTION_FILE).write_text('{}', encoding='utf-8')
     with pytest.raises(PermissionError, match='modified'):
@@ -153,9 +166,9 @@ def test_a_promotion_is_published_once_with_its_hash_and_verified(tmp_path):
 
 
 @pytest.mark.parametrize('entries', [
-    [_entry(a, ['c1']) for a in ('HAPPO', 'MASAC', 'MATD3')],                    # an algorithm missing
-    [_entry(a, ['c9']) for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')],            # not a planned candidate
-    [_entry(a, []) for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')],                # nothing promoted
+    [_entry(a, ['c1']) for a in ('HAPPO', 'MATD3')],                    # an algorithm missing
+    [_entry(a, ['c9']) for a in ('HAPPO', 'MATD3', 'MAAC')],            # not a planned candidate
+    [_entry(a, []) for a in ('HAPPO', 'MATD3', 'MAAC')],                # nothing promoted
 ])
 def test_an_invalid_promotion_is_refused(tmp_path, entries):
     with pytest.raises(ValueError):
@@ -164,15 +177,14 @@ def test_an_invalid_promotion_is_refused(tmp_path, entries):
 
 # --- reservations ---------------------------------------------------------------------------------
 
-def test_masac_reserves_its_measured_peak_in_every_stage():
-    # SPEC-015 D-M3-16 (factura_v18): the compact replay of the longest stage is inside the measured peak, so the
-    # requirement no longer scales with the stage's episodes (D-M3-13's declared_for_episodes is not used).
-    declared = NATIVE['algorithms']['MASAC']['runtime_requirements']
-    assert 'declared_for_episodes' not in declared
-    by_stage = {episodes: requirement_for_run(declared, episodes) for episodes in (3, 7, 20)}
-    assert {e: r['min_ram_gib'] for e, r in by_stage.items()} == {3: 19, 7: 19, 20: 19}
-    assert {e: r['min_vram_gib_by_rnn_hidden_dim'] for e, r in by_stage.items()} == {
-        e: {128: 8, 256: 12} for e in (3, 7, 20)}
+def test_every_algorithm_reserves_its_measured_peak_in_every_stage():
+    # SPEC-015 D-M3-16 (factura_v18): the replay of the longest stage is inside the measured peak, so no
+    # requirement scales with the stage's episodes (D-M3-13's declared_for_episodes is not used).
+    assert set(NATIVE['algorithms']) == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26
+    for name, row in NATIVE['algorithms'].items():
+        declared = row['runtime_requirements']
+        assert 'declared_for_episodes' not in declared, name
+        assert all(requirement_for_run(declared, episodes) == declared for episodes in (3, 7, 20)), name
 
 
 def test_a_requirement_without_declared_episodes_is_unchanged():
@@ -201,9 +213,10 @@ def test_every_cuda_attempt_reserves_its_context_on_the_device():
 
 def test_the_pool_keeps_allocators_and_contexts_inside_the_device():
     import threading
-    counts = {'HAPPO': 8, 'MASAC': 4, 'MATD3': 4, 'MAAC': 8}
-    v16 = {'HAPPO': {'ram_gib': 8.0, 'vram_gib': 4.0}, 'MASAC': {'ram_gib': 10.0, 'vram_gib': 11.0},
-           'MATD3': {'ram_gib': 40.0, 'vram_gib': 4.0}, 'MAAC': {'ram_gib': 8.0, 'vram_gib': 4.0}}
+    counts = {'HAPPO': 8, 'MATD3': 4, 'MAAC': 8}
+    # factura_v16 reservations; MATD3 is given a synthetic 11 GiB of VRAM so the device, not the CPUs, is tight.
+    v16 = {'HAPPO': {'ram_gib': 8.0, 'vram_gib': 4.0}, 'MATD3': {'ram_gib': 10.0, 'vram_gib': 11.0},
+           'MAAC': {'ram_gib': 8.0, 'vram_gib': 4.0}}
     execution = pool_execution(v16, H100, counts, workers=12)
     pool = {'workers': 12, 'capacity': dict(H100),
             'reservations': {n: {**v16[n], 'cpu_count': execution[n]['cpu_count']} for n in counts}}
@@ -221,8 +234,8 @@ def test_the_pool_keeps_allocators_and_contexts_inside_the_device():
         return {'treatment_id': treatment['treatment_id'], 'training_complete': True, 'attempts': []}
 
     rows = [{'treatment_id': f'hpo/{n}/{i}', 'algorithm': n} for n, k in counts.items() for i in range(k)]
-    report = run_phases(group_by_phase(rows, [['HAPPO', 'MASAC'], ['MATD3', 'MAAC']]), run,
+    report = run_phases(group_by_phase(rows, [['HAPPO', 'MATD3'], ['MAAC']]), run,
                         workers=[12, 12], pool=pool)
     assert report['status'] == 'training_complete'
-    assert max(n for n, _ in peaks) >= 8                      # MASAC no longer leaves room for a single attempt
+    assert max(n for n, _ in peaks) >= 8                      # the heavy attempt still leaves room for the others
     assert all(device <= H100['vram_gib'] + 1e-9 for _, device in peaks)

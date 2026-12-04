@@ -1,0 +1,42 @@
+{
+  "campaign_id": "fresh_iquitos_20261203_v6_trial14",
+  "dataset_hash": "6b0625aa23e4e692e8d15993504d888b8f855913f7cfe65bf31cf9a47cd54d46",
+  "source_manifest_hash": "190c2fcbe4ed407e31b726b9df5e97d3557fc0f2e749a6c698faedd5d275f40c",
+  "balance_checks": 1512,
+  "balance_failures": [],
+  "balance_failure_count": 0,
+  "modeled_monthly_targets": 0,
+  "measured_monthly_targets": 504,
+  "gates": {
+    "hourly_balance": true,
+    "citylearn_balance": true,
+    "microgrids_optimal": true,
+    "tariff_history_complete": true,
+    "tariff_crosscheck": true,
+    "pv_to_load_bounded": true,
+    "csv_integrity": true,
+    "bess_verified": true,
+    "v3_operational": true,
+    "ev_fleet_written": true,
+    "peak_contrast": true,
+    "indoor_temperature_in_range": true,
+    "bess_rule_shaves_peak": true
+  },
+  "dataset_verified": true,
+  "limitations": [
+    "Every monthly target is measured (no modeled month); hourly shapes are generated from registry schedules, not measured.",
+    "TOU registers differing from the printed total by >2 % are scaled to the printed total (owner rule); printed totals outside 0.5..2 x the registers are treated as transcription errors and the registers kept (flagged).",
+    "Weather is NASA POWER reanalysis for one grid point, not a local station.",
+    "PEN/USD uses the annual official average (World Bank); monthly variation is not represented.",
+    "Prices are the official Osinergmin sheets (sector IQUITOS, without IGV); recomputed bills differ from TotalFacturado (audit/tariff_bill_validation.json) because public lighting, rural-electrification contributions and multi-month demand averaging are not reproducible from a bill.",
+    "CityLearn core prices energy only. In v6 the peak-block demand charge of each building is written to bill_tariff_Building_<b>.csv (SPEC-016 D-V6-8, FR-016.7) and read by the v3 layer (citylearn/v3/bill.py, reward term cost_peak_billing); it also enters the MicroGrids sizing. Multi-month demand averaging is not modeled.",
+    "Carbon intensity is one constant: IPCC 2006 gas/diesel oil factor over an assumed 0.40 plant efficiency.",
+    "PV is a declared design scenario sized by the MicroGrids LP with assumed economics and the official tariff; export is credited at the energy charge (net billing, not available in Iquitos today) and nothing is curtailed; the PV bound is the lower of the covered built area x 0.63 (user decision), not a roof survey, and the capacity at PV/load = 1.0 (SPEC-014, a project criterion with no norm behind it).",
+    "EV (v6, SPEC-016 D-V6-27 to D-V6-35 and D-V6-45): a declared queue fleet with chargers in every building, sized by configs/dataset/ev_v6.yaml; motorcycles and mototaxis charge grid-to-vehicle only and pickups are bidirectional (V2L/V2B); arrivals and energy needs are modeled, not measured.",
+    "Cooling design COP and schedules are assumptions carried from the earlier tools. v6 has no controlled machine: SPEC-016 D-V6-1 leaves its energy in the non-shiftable load.",
+    "BESS replaces the MicroGrids optimum with a declared design rule (0.2 of each building peak-block import, owner decision 2026-11-02): it is a scenario, not an economic optimum and larger than what the LP chose. The percentage and the formula are project design choices, not taken from the literature. Battery curves are fixed at the midpoints of the CityLearn default draw, not a measured product."
+  ],
+  "dataset_version": "v6",
+  "pending_owner_decisions": {},
+  "checked_at": "2026-12-04T00:30:14.472231+00:00"
+}

@@ -1,6 +1,7 @@
 """S8 of the dataset substitution gate: no building is priced with another building's tariff.
 
-The active dataset has 17 tariffs, so a first-building shortcut stops being harmless there.
+The configured dataset has one pricing file per building of the site (14 in iquitos_v6_trial14, SPEC-016 D-V6-62)
+and more than one tariff among them, so a first-building shortcut stops being harmless there.
 """
 import csv
 import json
@@ -35,7 +36,10 @@ def _file_price(building, step):
 
 
 def test_campaign_really_has_different_tariffs():
-    assert _file_price('Building_1', 0) != _file_price('Building_17', 0)
+    # Every building of the configured schema (Building_1 left the site with D-V6-62); buildings of one tariff
+    # category share a price, so the site must hold at least two distinct ones.
+    names = sorted(json.loads((CAMPAIGN/'splits'/SPLIT/'schema.json').read_text(encoding='utf-8'))['buildings'])
+    assert len({_file_price(name, 0) for name in names}) > 1
 
 
 def test_observation_price_is_the_building_own_tariff():

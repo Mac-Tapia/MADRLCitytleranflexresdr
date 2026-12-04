@@ -1,7 +1,7 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261202_factura_v20`, alias de almacenamiento `iquitos_factura_v20`, sobre el dataset
-`data/campaigns/iquitos_v6_trial13` (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Campaña `fresh_iquitos_20261203_factura_v21`, alias de almacenamiento `iquitos_factura_v21`, sobre el dataset
+`data/campaigns/iquitos_v6_trial14` (14 edificios; B01, B06 y B11 retirados por tener datos modelados, SPEC-016 D-V6-62) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
 Estado vigente: `specs/STATUS.md`.
@@ -38,17 +38,23 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 ## 1. Dataset nuevo (T2)
 
 El dataset activo ya está construido y no hay que rehacerlo:
-`data/campaigns/iquitos_v6_trial13/dataset_acceptance.json` tiene
-`dataset_verified=true`, 12 de 12 puertas y hash `d4ccd3d3…`.
+`data/campaigns/iquitos_v6_trial14/dataset_acceptance.json` tiene
+`dataset_verified=true`, 13 de 13 puertas y hash `6b0625aa23e4e692…`.
 
 Un dataset nuevo lleva otro alias y otra campaña. Estas son las opciones del
 constructor; `dataset_build_manifest.json` no guarda la línea exacta usada en
-`iquitos_v6_trial13`:
+`iquitos_v6_trial14`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id <campaign_id> --storage-alias <alias> --dataset-version v6 --bess-design-rule
 ```
+
+Si la API del Banco Mundial no responde (ocurrió el 2026-12-03), `--fx-from
+data/campaigns/<alias anterior>/raw/fx/worldbank_pa_nus_fcrf_per.json` reutiliza la respuesta oficial que
+descargó una construcción anterior desde la misma URL: se copia byte a byte y `provenance.json` registra su
+origen, su sha256 y la fecha `lastupdated` del Banco Mundial. `iquitos_v6_trial14` se construyó así, con el
+archivo de `iquitos_v6_trial13` (2023-2025, `lastupdated` 2026-10-08).
 
 Escribe `data/campaigns/<alias>/{raw,dataset,audit}`, `provenance.json`,
 `quality_flags.csv`, `dataset_build_manifest.json` y `dataset_acceptance.json`.
@@ -71,48 +77,51 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v20/campaign_manifest.json` y
-`stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Presupuesto: piloto 4
-tratamientos × 3 episodios de 8760 pasos / 105 120 pasos (mide RAM, VRAM y tiempo
-reales; MASAC corre su candidato más pesado, `rnn_hidden_dim` 256; no cuenta como
-confirmación). La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
-Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena las 8
-configuraciones de la rejilla de los 4 MADRL, 288 tratamientos / 2 016 episodios / 17 660 160
-pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
+Crea `outputs/campaigns/iquitos_factura_v21/campaign_manifest.json` y
+`stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Compiten los 3 MADRL de la tesis: HAPPO,
+MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 3
+tratamientos × 3 episodios de 8760 pasos / 78 840 pasos (mide RAM, VRAM y tiempo
+reales; no cuenta como confirmación). Al terminar, la CLI aplica la compuerta de aprendizaje (SPEC-015 D-M3-24): cada algoritmo
+debe subir su recompensa media del primer al último episodio (`stages/pilot_learning_gate.json`); si no, sale
+con 3 y la cadena se detiene. La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
+Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena una vez, en E1 con la semilla
+901, las 8 configuraciones de la rejilla de cada uno de los 3 MADRL (D-M3-24): 24 tratamientos / 168 episodios /
+1 471 680 pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
 algoritmo con la puntuación de la selección y publica en `hpo_promotion.json` (con su hash
-en el manifiesto) los ⌈8/3⌉ = 3 mejores factibles, que entrenan `hpo`: 108 tratamientos de
-288 planificados / 2 160 episodios / 18 921 600 pasos, desde cero. La configuración se
-congela entre los promovidos. Confirmación 144 / 25 228 800; sensibilidad 72 / 12 614 400.
-Ese es el presupuesto de entrenamiento, igual para los 4 MADRL. MATD3 simula además 6
-episodios aleatorios de calentamiento por intento antes de entrenar (valor del autor
-`num_random_episodes` 5, decisión del propietario del 2026-11-29); el manifiesto los cuenta
-en `warmup_episodes` y `simulated_env_steps`: piloto 6 / 157 680, cribado 432 / 21 444 480,
-HPO 162 / 20 340 720, confirmación 216 / 27 120 960 y sensibilidad 108 / 13 560 480.
-MASAC entrena su crítico y su actor con 32 ventanas de 168 pasos tras 24 de *burn-in*
-(replay de secuencias de R2D2, SPEC-015 D-M3-11): sobre los 32 episodios completos de su
-autor necesitaba, medido, ~80 GiB de VRAM en la HPO y ~258 GiB en la confirmación; con
-ventanas necesita 8 GiB (`rnn_hidden_dim` 128, medido 5,96) o 12 (256), y busca en la
-rejilla completa. Cada etapa entrena en un solo pool
+en el manifiesto) los ⌈8/3⌉ = 3 mejores factibles, que entrenan `hpo`: 81 tratamientos de
+216 planificados / 1 620 episodios / 14 191 200 pasos, desde cero. La configuración se
+congela entre los promovidos. Confirmación 108 / 18 921 600; sensibilidad 54 / 9 460 800.
+Ese es el presupuesto de entrenamiento, igual para los 3 MADRL. MATD3 simula además 3
+episodios aleatorios de calentamiento por intento antes de entrenar (`num_random_episodes` 2, del orden
+de los 25 000 pasos iniciales de TD3, D-M3-24); el manifiesto los cuenta en `warmup_episodes` y
+`simulated_env_steps`: piloto 3 / 105 120, cribado 24 / 1 681 920, HPO 81 / 14 900 760, confirmación
+108 / 19 867 680 y sensibilidad 54 / 9 933 840. La selección final nombra siempre un solo ganador
+(`model_selection.json`: `winner` y `winner_basis`, D-M3-24).
+La recompensa (perfil `thesis_indicators_v8`, SPEC-015 D-M3-25) normaliza cada término y cada eje por su
+magnitud media en la corrida sin control del tramo cargado; sin control, cada eje aporta su peso de la matriz
+E1/E2/E3 y se cumple su orden de prioridad. Las referencias quedan en `metadata['axis_references']` del intento.
+Cada etapa entrena en un solo pool
 (decisión del propietario del 2026-11-29): cada intento reserva la RAM y la VRAM de su
 propio algoritmo (`runtime_requirements` de `native.yaml`) y entra cuando su reserva cabe
-en lo que dejan los que ya corren. Las fases ({HAPPO, MASAC} y luego {MATD3, MAAC}) fijan
-el orden de entrada, no una barrera: la fase 1 entra primero, MASAC antes que HAPPO, y
-cada vez que termina un intento su lugar lo toma un intento de la fase 1 que quepa o, si
-no, el más liviano de la fase 2. Así HAPPO entrena junto a MASAC y la fase 2 empieza en
-cuanto se libera sitio. Cada intento reserva lo que su corrida necesita (SPEC-015 D-M3-13): la RAM base de cada
-algoritmo está en `native.yaml` (MASAC 19 GiB) y, tras el piloto, cada uno reserva su pico medido × 1,10
+en lo que dejan los que ya corren. Los 3 MADRL entrenan en una sola fase (SPEC-015 D-M3-27): los intentos entran en el orden de la etapa y,
+cada vez que termina uno, su lugar lo toma el siguiente que quepa. Con dos fases y pocas CPU entraba primero
+HAPPO y MATD3, el más lento, quedaba al final. Cada intento reserva lo que su corrida necesita (SPEC-015 D-M3-13): la RAM base de cada
+algoritmo está en `native.yaml`, tomada del piloto de `factura_v20` (`docs/audits/mediciones_factura_v20.json`,
+el primero con el trace en disco): HAPPO 4, MATD3 10 y MAAC 5 GiB, con un piso de 4 GiB (D-M3-27); en una H100
+de 48 CPU (medidas en `factura_v17`, `docs/audits/mediciones_factura_v17.json`) y 172 GiB de RAM (piloto de
+`factura_v20`) el cribado entra entero a la vez y las demás etapas admiten 26 intentos. Además, tras el piloto, cada uno reserva su pico medido × 1,10
 crecido con `ram_growth_gib_per_episode` hasta los episodios de la etapa (D-M3-16, D-M3-21); el
 pool cuenta junto a cada intento CUDA su contexto en el dispositivo (0,6 GiB, medido en la
 H100), que el asignador de torch no ve. Cada intento recibe al entrar su techo de VRAM y RAM
 (lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos,
 y el pool le retiene ese techo entero, no solo su reserva: la suma de techos y contextos
-nunca supera la capacidad medida. En una H100 caben así 12 intentos a la vez y las 12 CPU
-son el límite. Cada intento registra su pico CUDA real (`cuda_peak` en `learning_evidence.json`). La fracción
+nunca supera la capacidad medida; cada intento ocupa una CPU, así que las CPU medidas en el servidor
+(48 en la H100 de `factura_v17`) también limitan los intentos a la vez. Cada intento registra su pico CUDA real (`cuda_peak` en `learning_evidence.json`). La fracción
 de CUDA es el techo dividido por la VRAM total del dispositivo, que es sobre la que
 torch la aplica, y en el pool el hijo comprueba sus requisitos contra el techo concedido,
 no contra la memoria libre de ese instante; esta última queda registrada como
-`machine_vram_gib` (auditoría del 2026-11-29: con la v14 un MAAC que entraba junto a un
-MASAC ya crecido podía ser rechazado y detener la etapa). Un fallo
+`machine_vram_gib` (auditoría del 2026-11-29: con la v14 un intento que entraba junto a otro ya crecido podía ser
+rechazado y detener la etapa). Un fallo
 no detiene el pool: solo tres fallos seguidos detienen las admisiones, y un tratamiento completo o
 resuelto las reanuda (D-M3-22, D-M3-23). `prepare` no entrena, pero mide la RAM
 y la VRAM libres y las CPU para imprimir `phase_plan` y `pool_plan`.
@@ -142,10 +151,10 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   El piloto, el cribado y la HPO de `factura_v20` tienen autorización vigente
-   (`STANDING_AUTHORIZATION`): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina
-   verificado y sincronizado, sigue con el cribado y, completo este, con la HPO
-   (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`), que empieza con la promoción.
+   El piloto, el cribado y la HPO de `factura_v21` tienen autorización vigente (`STANDING_AUTHORIZATION`,
+   propietario 2026-12-03): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado,
+   sincronizado y supera la compuerta de aprendizaje, sigue sin cortar con el cribado y la HPO
+   (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Compiten HAPPO, MATD3 y MAAC (D-M3-26);
    `confirm` y `sensitivity` siguen los pasos 3 y 4.
 3. En el tutorial, fijar `RUN_STAGE` en la celda 7.2 (`pilot`, y luego `hpo_screen`, `hpo`,
    `confirm`, `sensitivity`) y revisar el plan que imprime.
@@ -155,12 +164,12 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    etapa se repite la misma referencia. Cada
    intento terminado se copia a Drive. Al terminar, volver a `EXECUTE_STAGE = False`.
 
-Orden obligatorio: piloto → HPO → evaluación de HPO en validación 2024 (C9 con
+Orden obligatorio: piloto → cribado (`hpo_screen`) → HPO → evaluación de HPO en validación 2024 (C9 con
 `EVAL_STAGE = 'hpo'`) → congelado de configuración (C8) → confirmación →
-evaluación de confirmación en validación 2024 (C9, 144 intentos) → análisis y
+evaluación de confirmación en validación 2024 (C9, 108 intentos) → análisis y
 selección sobre esa partición (C10) → sensibilidad y su evaluación en validación
-2024 (C9, 72 intentos; C10 por variante con `ANALYSIS_CANDIDATE`, `p055` o `p065`)
-→ evaluación congelada de confirmación en prueba 2025 (C9, 144 intentos) → análisis
+2024 (C9, 54 intentos; C10 por variante con `ANALYSIS_CANDIDATE`, `p055` o `p065`)
+→ evaluación congelada de confirmación en prueba 2025 (C9, 108 intentos) → análisis
 en prueba 2025 (C10, sin selección). `confirm` y `sensitivity` se niegan sin
 congelado de configuración. `pipeline select` solo acepta validación 2024, y nada
 vuelve de la prueba a la selección. La evaluación de `confirm` en prueba 2025 se niega

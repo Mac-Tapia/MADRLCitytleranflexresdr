@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """
+HISTÓRICO (2026-12-03): esta plantilla dibuja el canal v4 (N=17, unified_comparable_v4). La figura vigente es docs/architecture/control.svg, editada a mano
+(N = 14 edificios de iquitos_v6_trial14, D-V6-62; HAPPO, MATD3 y MAAC, D-M3-26). Para no
+sobrescribirla, el script se niega a escribir sin un --output explícito.
+
 Figura de control CityLearn v3 propuesto con la MISMA simbología que CityLearn v2.
 
 Referencia oficial (descargada en docs/architecture/_refs/):
@@ -24,13 +28,13 @@ Adaptación proyecto (Iquitos / capa v3):
   - Térmico v2 se mantiene en simbología; acciones cooling/heating/DHW
     inactivas en schema Iquitos (etiqueta "v2 physics / inactive action")
 
-Salidas:
-  docs/architecture/control.svg
-  docs/architecture/control.png
+Salidas (solo con --output explícito; antes: docs/architecture/control.svg y control.png):
+  <output>.svg y, salvo --no-png, <output>.png
 """
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import sys
@@ -284,8 +288,8 @@ SVG = r"""<?xml version="1.0" encoding="UTF-8"?>
     <text x="14" y="312" class="math eq2">γ = 0,9999 · T = 8760</text>
     <line x1="14" y1="326" x2="266" y2="326" stroke="#ddd6fe"/>
     <text x="14" y="348" class="t tiny" font-weight="700" fill="#6d28d9">Algoritmos MADRL</text>
-    <text x="14" y="366" class="t lab2">HAPPO · MASAC</text>
-    <text x="14" y="384" class="t lab2">MATD3 · MAAC</text>
+    <text x="14" y="366" class="t lab2">HAPPO · MATD3</text>
+    <text x="14" y="384" class="t lab2">MAAC</text>
     <text x="14" y="406" class="t tiny">E1/E2/E3 · unified_comparable_v4</text>
   </g>
 
@@ -329,7 +333,7 @@ SVG = r"""<?xml version="1.0" encoding="UTF-8"?>
     <line x1="178" y1="85" x2="208" y2="100" stroke="#0f172a"/>
     <text x="170" y="156" text-anchor="middle" class="t tiny" font-weight="700" fill="#6d28d9">solo en entrenamiento CTDE</text>
     <text x="170" y="174" text-anchor="middle" class="math eq2">s = [o₁,…,o₁₇] ∈ ℝ¹⁸⁵⁶</text>
-    <text x="170" y="192" text-anchor="middle" class="t tiny">HAPPO:V · MASAC/MATD3:Q · MAAC:attn</text>
+    <text x="170" y="192" text-anchor="middle" class="t tiny">HAPPO:V · MATD3:Q · MAAC:attn</text>
   </g>
 
   <!-- Other agents -->
@@ -430,11 +434,21 @@ def screenshot_png(svg_path: Path, png_path: Path, width: int = 1600, height: in
             pass
 
 
-def main() -> None:
-    ARCH_DIR.mkdir(parents=True, exist_ok=True)
-    svg_path = ARCH_DIR / "control.svg"
-    png_path = ARCH_DIR / "control.png"
+def main(argv=None) -> None:
+    parser = argparse.ArgumentParser(description="Figura de control HISTÓRICA del canal v4 (N=17).")
+    parser.add_argument("--output", type=Path, help="ruta .svg explícita; el PNG va junto con sufijo .png")
+    parser.add_argument("--no-png", action="store_true", help="no renderizar el PNG con Chrome")
+    args = parser.parse_args(argv)
+    if args.output is None:
+        print("REFUSED: plantilla HISTÓRICA (N=17, unified_comparable_v4); la figura vigente "
+              f"{ARCH_DIR / 'control.svg'} no se sobrescribe. Pase --output <ruta.svg> explícito.")
+        sys.exit(2)
+    svg_path = args.output.with_suffix(".svg")
+    png_path = svg_path.with_suffix(".png")
+    svg_path.parent.mkdir(parents=True, exist_ok=True)
     write_svg(svg_path)
+    if args.no_png:
+        sys.exit(0)
 
     # Prefer schematic SVG→PNG (crisp equations). Keep AI reference copy as alt if Chrome fails.
     if not os.path.exists(CHROME):

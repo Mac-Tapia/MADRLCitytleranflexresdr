@@ -20,10 +20,6 @@ submodules:
   external/MAAC:
     role: runtime
     evidence: "Backend MAAC: CityLearn/scripts/train_citylearn_v3_maac.py usa external/MAAC."
-  external/MARL:
-    role: runtime
-    evidence: "Backend MASAC: CityLearn/scripts/train_citylearn_v3_masac.py declara backend_repository external/MARL/src."
-    license_evidence: "Sin licencia declarada: la API de GitHub devuelve license=null para puyuan1996/MARL y el árbol fijado no tiene LICENSE (2026-10-31). Requiere decisión del propietario."
   external/MARLlib:
     role: runtime
     evidence: "Backend opcional: uc3m/algorithms/factory.py y CityLearn/citylearn/v3/marllib_env.py importan marllib."

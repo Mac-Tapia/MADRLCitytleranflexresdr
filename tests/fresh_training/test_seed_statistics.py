@@ -10,7 +10,7 @@ import pytest
 
 from uc3m.application.evaluation import fresh_analysis as fa
 
-ALGORITHMS = ('HAPPO', 'MASAC', 'MATD3', 'MAAC')
+ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 AXES = ('flexibility', 'co2_emissions', 'energy_cost')
 
 
@@ -20,7 +20,7 @@ def _row(algorithm, scenario, seed, endpoint, value, split='validation_2024'):
 
 
 def _complete_table(effect=None):
-    """One row per algorithm x protocol endpoint x seed: 3 axes and the 26 comparable KPIs."""
+    """One row per algorithm x protocol endpoint x seed: 3 axes, 3 no-control contrasts and the 26 comparable KPIs."""
     rows = []
     for algorithm, (scenario, endpoint), seed in itertools.product(
             ALGORITHMS, fa.FrozenProtocol.default().endpoints, range(1001, 1013)):
@@ -40,26 +40,29 @@ def test_nested_native_report_extracts_new_kpis():
               'values': {}, 'trace_hash': 'b'*64}
     rows = fa.rows_from_kpi_report(report, report_sha256='c'*64)
     by_endpoint = {r['endpoint']: r['value'] for r in rows}
-    # E1 is scored on flexibility only: its axis gain plus its 12 comparable KPI gains.
-    assert set(by_endpoint) == {'flexibility', *e1_kpis} and by_endpoint['flexibility'] == 0.12
+    # E1 is scored on flexibility only: its axis gain, its gain against the no-control reference (missing here:
+    # the report has no axis_gains_by_reference) and its 12 comparable KPI gains (SPEC-015 D-M3-28).
+    assert set(by_endpoint) == {'flexibility', 'flexibility' + fa.REFERENCE_SUFFIX, *e1_kpis}
+    assert by_endpoint['flexibility'] == 0.12 and by_endpoint['flexibility' + fa.REFERENCE_SUFFIX] is None
     assert by_endpoint[e1_kpis[0]] is None and by_endpoint[e1_kpis[1]] == pytest.approx(0.01)
     assert all(r['kpi_report_sha256'] == 'c'*64 for r in rows)
 
 
 def test_the_26_comparable_kpis_come_from_citylearn_v3():
+    # The owner kept the 26 comparable KPIs on 2026-12-04 (SPEC-015 D-M3-28, I3/I4 as amended).
     comparable = fa.comparable_kpis()
     assert {axis: (scenario, len(kpis)) for axis, (scenario, kpis) in comparable.items()} == {
         'flexibility': ('E1', 12), 'co2_emissions': ('E2', 5), 'energy_cost': ('E3', 9)}
     assert {'peak_average', 'ramping_average', 'one_minus_load_factor_average'} <= set(comparable['flexibility'][1])
     assert 'price_signal_deviation' in comparable['energy_cost'][1]
-    assert len(fa.FrozenProtocol.default().endpoints) == 3 + 26
+    assert len(fa.FrozenProtocol.default().endpoints) == 3 + 3 + 26
 
 
 def test_every_kpi_gets_descriptives_normality_and_the_full_nonparametric_battery():
     report = fa.analyze_campaign(fa.SeedTable.from_rows(_complete_table({'MATD3': 0.2})),
                                  fa.FrozenProtocol.default())
     stats = report.seed_statistics
-    assert len(stats) == 4*29
+    assert len(stats) == len(ALGORITHMS)*32
     row = next(s for s in stats if s['endpoint'] == 'ramping_average' and s['algorithm'] == 'MAAC')
     assert {'n', 'mean', 'median', 'std', 'variance', 'min', 'max', 'q1', 'q3', 'iqr', 'cv', 'skewness',
             'kurtosis_excess', 'iqm', 'ci95_mean'} <= set(row) and row['n'] == 12
@@ -70,11 +73,11 @@ def test_every_kpi_gets_descriptives_normality_and_the_full_nonparametric_batter
     assert all('kendall_w' in r for f in families.values() for r in f['omnibus'])
     assert all('cliffs_delta' in r for f in families.values() for r in f['pairwise'])
     battery = report.battery
-    assert len(battery) == 29
+    assert len(battery) == 29      # the no-control contrasts are one-sample only: no algorithm battery
     entry = battery[0]
     independent, paired = entry['independent_view'], entry['paired_seed_blocks']
     assert {'shapiro_wilk', 'fligner_killeen', 'kruskal_wallis', 'epsilon_squared', 'dunn_holm',
-            'cliffs_delta_pairs', 'complementary'} <= set(independent)
+            'cliffs_delta_pairs', 'complementary', 'exploratory_leader'} <= set(independent)
     assert {'moods_median', 'conover_iman', 'mann_whitney', 'brunner_munzel', 'wilcoxon_paired'} <= set(
         independent['complementary'])
     assert {'friedman', 'nemenyi', 'quade', 'wilcoxon_pairs'} <= set(paired)
@@ -135,8 +138,11 @@ def test_negative_results_can_be_scientifically_complete():
     assert report.coverage['complete'] is True
     assert report.decisions['scientifically_complete'] is True
     assert report.decisions['algorithm_difference'] == 'not_detected'
-    assert len(report.test_families['pairwise']) == 18 and len(report.test_families['omnibus']) == 3
-    assert len(report.test_families['versus_baseline']) == 12
+    # C(k, 2) pairs and k versus the RBC on each of the 3 axes: 9 and 9 with the thesis's k = 3 (SPEC-015 D-M3-26).
+    k = len(ALGORITHMS)
+    assert len(report.test_families['pairwise']) == k*(k - 1)//2*3 == 9 and len(report.test_families['omnibus']) == 3
+    assert len(report.test_families['versus_baseline']) == k*3 == 9
+    assert len(report.test_families['versus_no_storage_reference']) == k*3 == 9
     assert all(r['p_holm'] >= r['p_value'] for r in report.test_families['pairwise'] if r['p_value'] is not None)
     json.dumps(report.as_dict())  # serializable for delivery
 
@@ -168,6 +174,7 @@ def test_catalog_kpi_rules_equal_citylearn_v3():
               'energy_cost': objectives.OE3_COST_KPIS}
     probe = {n: 1.0 for n in set().union(*groups.values()) | {'price_signal_deviation_baseline'}}
     codes = {'flexibility': 'OE1', 'co2_emissions': 'OE2', 'energy_cost': 'OE3'}
+    # CityLearn's comparable rule, 1:1 (the 26 kept by the owner on 2026-12-04).
     expected = {axis: (objectives.OBJECTIVE_AXES[codes[axis]].scenario,
                        tuple(k for k in kpis if not k.endswith('_baseline')
                              and objectives._baseline_for(k, probe) is not None))

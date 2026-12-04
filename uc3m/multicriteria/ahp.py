@@ -22,20 +22,12 @@ _SAATY_RI: Mapping[int, float] = {
     10: 1.49,
 }
 
-# Default pairwise matrix calibrated to recover approx. methodology weights
-# C1=0.25, C2=0.25, C3=0.15, C4=0.10, C5=0.10, C6=0.15 with CR < 0.1.
-# Order: C1, C2, C3, C4, C5, C6.
-DEFAULT_AHP_PAIRWISE = np.asarray(
-    [
-        [1.0, 1.0, 2.0, 3.0, 3.0, 2.0],
-        [1.0, 1.0, 2.0, 3.0, 3.0, 2.0],
-        [1 / 2, 1 / 2, 1.0, 2.0, 2.0, 1.0],
-        [1 / 3, 1 / 3, 1 / 2, 1.0, 1.0, 1 / 2],
-        [1 / 3, 1 / 3, 1 / 2, 1.0, 1.0, 1 / 2],
-        [1 / 2, 1 / 2, 1.0, 2.0, 2.0, 1.0],
-    ],
-    dtype=float,
-)
+# Default pairwise matrix (SPEC-015 D-M3-28, m10): the ratio-consistent matrix a_ij = w_i / w_j of the
+# nominal methodology weights C1=0.25, C2=0.25, C3=0.15, C4=0.10, C5=0.10, C6=0.15 (the thesis text is
+# the source of truth). Its principal eigenvector reproduces those weights exactly and CR = 0. The
+# earlier integer Saaty matrix gave 0.270/0.270/0.149/0.082/0.082/0.149 instead. Order: C1..C6.
+NOMINAL_AHP_WEIGHTS = np.asarray([0.25, 0.25, 0.15, 0.10, 0.10, 0.15], dtype=float)
+DEFAULT_AHP_PAIRWISE = np.outer(NOMINAL_AHP_WEIGHTS, 1.0 / NOMINAL_AHP_WEIGHTS)
 
 
 class NonPositiveAutomaticAHP(ValueError):
@@ -205,13 +197,14 @@ def default_weights_or_ahp(
     use_ahp: bool = True,
     pairwise: Optional[np.ndarray] = None,
 ) -> Dict[str, float]:
-    """Return AHP weights when consistent, else methodology defaults."""
+    """AHP weights of ``pairwise`` (default: the nominal matrix); ValueError when CR >= 0.1.
+
+    An inconsistent judgment matrix is refused, never replaced silently by the defaults
+    (SPEC-015 D-M3-28, m10). ``use_ahp=False`` returns the methodology defaults explicitly.
+    """
 
     if not use_ahp:
         return dict(DEFAULT_CRITERION_WEIGHTS)
-    try:
-        result = ahp_priority_weights(pairwise, require_consistent=True)
-        weights = cast(Dict[str, float], result["weights"])
-        return {k: float(v) for k, v in weights.items()}
-    except ValueError:
-        return dict(DEFAULT_CRITERION_WEIGHTS)
+    result = ahp_priority_weights(pairwise, require_consistent=True)
+    weights = cast(Dict[str, float], result["weights"])
+    return {k: float(v) for k, v in weights.items()}

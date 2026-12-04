@@ -58,7 +58,7 @@ La limpieza libero 246.413 MB y no removio ningun checkpoint necesario.
 
 ## Validacion
 
-Comandos ejecutados:
+Comandos ejecutados (`tools/training/verify_training_optimization.py` se retiró el 2026-12-03, D-M3-26):
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -m pytest CityLearn\tests\test_citylearn_v3_training_artifacts.py -q

@@ -2,7 +2,7 @@
 """Inserta en Cap. 1 de ambos Word canónicos los criterios C1–C5 de impacto.
 
 Incluye C5 = control de recursos. No regenera Caps. 2–6.
-Cap. 5 se actualiza aparte con replace_cap5_structured_in_tesis.py.
+Cap. 5 se actualiza aparte (el reemplazo estructurado del canal v4 se retiró el 2026-12-03).
 """
 from __future__ import annotations
 

@@ -6,7 +6,7 @@
 
 **Arquitectura:** cada módulo se cierra por separado con un ciclo fijo: spec, pruebas en rojo y luego en verde, puerta `-Scope Repository` sobre su commit, CI en verde, registros actualizados y publicación ([hoja de ruta](hoja_ruta_modulos.md)). Los módulos 3b, 5 y 8 son subsistemas grandes: antes de ejecutarlos, cada uno recibe su propio plan TDD detallado, derivado de la sección correspondiente de este documento.
 
-**Stack:** Python 3, pytest, CityLearn v3 (fork `Mac-Tapia/CityLearn`), backends nativos en `external/` (HARL, MARL, MATD3implementation y MAAC), PowerShell para las puertas y Colab A100 80 GB para el módulo 8.
+**Stack:** Python 3, pytest, CityLearn v3 (fork `Mac-Tapia/CityLearn`), backends nativos en `external/` (HARL, MARL, MATD3implementation y MAAC), PowerShell para las puertas y Colab para el módulo 8 (una H100 en `factura_v21`, SPEC-015 D-M3-27; el plan original preveía una A100 de 80 GB).
 
 **Specs:** [STATUS](../../specs/STATUS.md), [SPEC-015](../../specs/015-modulo3-algoritmos/spec.md), [SPEC-016](../../specs/016-iquitos-v6/spec.md) y las carpetas `specs/000-…` a `specs/012-…`.
 
@@ -14,9 +14,9 @@
 
 - Antes de editar u operar con Git: `powershell -ExecutionPolicy Bypass -File scripts\verify_project_context.ps1`. Si falla, detenerse.
 - No leer ni usar `D:\madrl_lima`.
-- No se entrena hasta cerrar todo: `resource_authorization.authorized_stages=[]` se mantiene vacío, porque ese archivo forma parte de la identidad de la campaña. Cada etapa necesita la autorización explícita del propietario y se lanza con `--owner-authorized`.
+- `resource_authorization.authorized_stages=[]` se mantiene vacío, porque ese archivo forma parte de la identidad de la campaña. Cada etapa necesita la autorización explícita del propietario y se lanza con `--owner-authorized`. Para `factura_v21` el propietario autorizó el 2026-12-03, de forma permanente, pilot, hpo_screen y hpo encadenados (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`, SPEC-015 D-M3-26); confirm y sensitivity exigen una autorización aparte.
 - `scientific_acceptance=false` e `implementation_ready_for_training=false` hasta que sus puertas lo acrediten.
-- Los 4 MADRL conservan la capacidad nativa de sus autores (D-M3-5). Ninguna tarea encoge un búfer, un lote o una red.
+- Los MADRL conservan la capacidad nativa de sus autores (D-M3-5); la tesis tiene 3 MADRL (HAPPO, MATD3 y MAAC); MASAC se retiró y su backend se eliminó (SPEC-015 D-M3-26). Ninguna tarea encoge un búfer, un lote o una red.
 - Los ajustes de Colab no cambian salvo para mejorar (D-M3-4).
 - Commits con rutas explícitas; nunca `git add -A`. Commit y push solo con autorización del propietario en la sesión, una fase revisada cada vez.
 - El submódulo `CityLearn/` se publica en su fork (`git -C CityLearn push origin <rama>`) antes de actualizar su referencia en el repositorio principal.
@@ -49,10 +49,10 @@ El código ya está escrito y sin commit (ver traspaso, sesión `-e0`).
 
 **Interfaces producidas:** `discrete_action_rows_by_agent(env) -> list[list[int]]`, `discrete_action_mask_by_agent(env) -> list[list[int]]` y `discrete_action_map() -> dict`. SPEC-016 las reutiliza (FR-016.10).
 
-- [ ] **Paso 1: comprobar que `test_action_masks.py` cubre lo que exige FR-015.7.** Debe afirmar que, en los 17 edificios del dataset activo, el mapa coincide con `action_names`, y que con la máscara aplicada ningún agente de MASAC o MAAC puede elegir una acción sin equipo. Si falta un caso, añadirlo y verlo en rojo con el código comentado.
+- [ ] **Paso 1: comprobar que `test_action_masks.py` cubre lo que exige FR-015.7.** Debe afirmar que, en todos los edificios del dataset activo (17 cuando se escribió este paso, 2026-11-06; 14 en `iquitos_v6_trial14` desde D-V6-62), el mapa coincide con `action_names`, y que con la máscara aplicada ningún agente de MAAC (ni de MASAC, retirado por D-M3-26) puede elegir una acción sin equipo. Si falta un caso, añadirlo y verlo en rojo con el código comentado.
 - [ ] **Paso 2: ejecutar la tanda completa, sola.**
   `python -m pytest tests/fresh_training/test_action_masks.py tests/fresh_training/test_author_capacity.py tests/fresh_training/test_campaign_contract.py tests/fresh_training/test_runtime_requirements.py tests/fresh_training/test_learning_observer.py tests/fresh_training/test_real_learning.py tests/fresh_training/test_frozen_evaluation.py -v`
-  Resultado esperado: todo en verde, incluido `test_real_learning.py` para los 4 backends.
+  Resultado esperado: todo en verde, incluido `test_real_learning.py` para los backends de la campaña (4 cuando se escribió; 3 MADRL en `factura_v21`, D-M3-26).
 - [ ] **Paso 3: con autorización, commit y push del submódulo.**
   `git -C CityLearn add scripts/citylearn_v3_training_common.py scripts/train_citylearn_v3_maac.py scripts/train_citylearn_v3_masac.py`, luego `git -C CityLearn commit -m "feat(v3): native discrete action masks per agent (D03)"` y `git -C CityLearn push origin <rama>`.
 - [ ] **Paso 4: commit en el repositorio principal**, con los 4 archivos y `CityLearn` (referencia del submódulo). Mensaje: `feat(algorithms): native action interface with masks (FR-015.7)`.
@@ -124,7 +124,7 @@ Necesita su propio plan TDD detallado antes de ejecutarse: `docs/plans/modulo3b_
   - **produce** `calibrate_cooling(capacity_kw, hourly_temp_c, schedule, monthly_bill_kwh) -> CalibrationResult`, con la serie horaria de refrigeración eléctrica, `cv_rmse_pct`, `nmbe_pct` y `passed`.
 - **Pruebas** (`tests/fresh_training/test_cooling_calibration.py`):
   - la refrigeración más la carga base reproduce cada factura mensual (punta + fuera de punta) con tolerancia 1e-6;
-  - la carga base es mayor que 0 en las 8 760 horas de los 17 edificios;
+  - la carga base es mayor que 0 en las 8 760 horas de todos los edificios del sitio (17 al escribirse; 14 desde D-V6-62);
   - un caso sintético con capacidad y factura conocidas recupera la fracción de refrigeración;
   - un edificio que no cumple los criterios de ASHRAE G14 queda marcado y la puerta falla;
   - el lector de facturas descarta las filas vacías (`B_04.csv`) y registra en `quality_flags` cada mes en que `totalEnergiaActiva` difiere de punta + fuera de punta.
@@ -262,11 +262,11 @@ Necesita plan detallado propio: `docs/plans/modulo5_flujo.md`.
 
 ## Módulo 8: entrenamiento y evaluación (último; necesita autorización)
 
-Necesita plan detallado propio (`docs/plans/modulo8_campana.md`) y la autorización explícita del propietario para cada etapa, que se lanza con `--owner-authorized` (sección 4 de ese plan).
+Necesita plan detallado propio (`docs/plans/modulo8_campana.md`, histórico hasta `factura_v20`; la guía vigente es `docs/architecture/runbook.md` con el tutorial) y la autorización explícita del propietario para cada etapa, que se lanza con `--owner-authorized` (sección 4 de ese plan).
 
 - **Tarea 8.1: piloto en Colab.** Prueba real del cuaderno: instalación, bloqueo de Drive, desconexión y reanudación (SPEC-008, pendiente 4 de STATUS). Copia de los artefactos fuera de la máquina, con copia y restauración que verifican cada SHA-256 contra `drive_sync_manifest.json`. Los intentos de la campaña no generan `evidence.json`, y `backup_run` los rechaza.
 - **Tarea 8.2: HPO, congelado y confirmación.** Selección sobre validación con los cargadores nativos (FR-N09) y `configuration_freezes.json` por etapa.
-- **Tarea 8.3: sensibilidad** (escenarios; el propietario decidió el 2026-11-08 que los 17 edificios, incluido B01, entrenan en todas las etapas; no hay campaña sin B01 y la sensibilidad sin B01 queda solo en la evaluación (D-M2-4)) y evaluación congelada en `test`.
+- **Tarea 8.3: sensibilidad** (escenarios; cada edificio del dataset activo entrena en todas las etapas: 14 en `iquitos_v6_trial14`, porque B01, B06 y B11 salieron del sitio el 2026-12-03, SPEC-016 D-V6-62. Hasta entonces regía la decisión del 2026-11-08: los 17 edificios, incluido B01, y la sensibilidad sin B01 solo en la evaluación, D-M2-4) y evaluación congelada en `test`.
 - **Tarea 8.4: informe estadístico multisemilla** (módulo 4) y selección.
 - **Tarea 8.5: tesis.** SPEC-006 (vista multiobjetivo, §3.1.3, APA y los dos DOCX canónicos); observaciones experimentales del jurado (SPEC-009); D04 y los supuestos económicos con IRENA y la tasa social del MEF (SPEC-013 y SPEC-014); retirar `iquitos_v1` (D01).
 - **Tarea 8.6: aceptación integral (fase 8 de STATUS).**

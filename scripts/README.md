@@ -41,8 +41,11 @@ Los únicos `.py` de tesis permitidos aquí son **shims** (<1 KB) que delegan en
 
 | Archivo | Rol |
 |---------|-----|
-| `run_madrl_nonparametric_battery.py` | Batería no paramétrica 50 ep |
 | `run_madrl_multicriteria_selection.py` | TOPSIS/AHP multicriterio |
+
+La estadística inferencial tiene un solo motor (SPEC-015 D-M3-28, m8):
+`python -m uc3m.application.pipeline analyze`, que usa `uc3m/application/evaluation/fresh_analysis.py`.
+La batería no paramétrica de `scripts/` se retiró.
 
 ### Shims → `tools/thesis/`
 
@@ -62,8 +65,7 @@ Diagnóstico y límites actuales: `docs/audits/architecture_thesis_20261101/info
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\verify_project_context.ps1
-.\.venv39-citylearn-v3\Scripts\python.exe scripts\run_madrl_nonparametric_battery.py
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\generate_tesis_doctoral_final_docx.py
+.\.venv39-citylearn-v3\Scripts\python.exe -m uc3m.application.pipeline analyze --manifest <campaign_manifest.json> --stage confirm --split validation_2024
 ```
 
 ## Subdivisión `training/` / `monitoring/` / `setup/`

@@ -5,7 +5,7 @@ from uc3m.domain.campaigns import CampaignSpec, TreatmentKey, canonical_hash
 def fresh_spec(campaign_id='fresh_test_v1', **overrides):
     values = dict(
         campaign_id=campaign_id,
-        algorithms=('HAPPO', 'MASAC', 'MATD3', 'MAAC'),
+        algorithms=('HAPPO', 'MATD3', 'MAAC'),
         scenarios=('E1', 'E2', 'E3'),
         development_seeds=(901, 902, 903),
         confirmatory_seeds=tuple(range(1001, 1013)),

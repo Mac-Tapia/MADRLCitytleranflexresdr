@@ -1,7 +1,6 @@
-"""SPEC-015 D-M3-7/D-M3-9/D-M3-10: the CityLearn v3 adapter gives the 4 MADRL the same 5-level grid per equipment.
+"""SPEC-015 D-M3-7/D-M3-9/D-M3-10: the CityLearn v3 adapter gives the 3 MADRL the same 5-level grid per equipment.
 
-On the active dataset: MASAC sees a flat head of max equipments x 5 with padded branches masked, MAAC a MultiDiscrete
-per agent, and HAPPO/MATD3 continuous outputs reach the simulator rounded to the same levels.
+On the active dataset: MAAC sees a MultiDiscrete of 5 levels per real equipment of each agent, and HAPPO/MATD3 continuous outputs reach the simulator rounded to the same levels.
 """
 import sys
 from pathlib import Path
@@ -20,30 +19,6 @@ def common():
     sys.path.insert(0, str(REPO/'CityLearn/scripts'))
     import citylearn_v3_training_common as c
     return c
-
-
-def test_masac_head_is_max_equipments_by_levels_with_padding_masked(common):
-    from citylearn.v3.action_grid import LEVELS
-    env = common.CityLearnSMACDiscreteEnv(schema_path=SCHEMA, scenario='E1', seed=0, episode_time_steps=4,
-                                          discrete_action_mode='grid', algorithm='MASAC')
-    try:
-        info = env.get_env_info()
-        grid = env.adapter.action_grid
-        assert info['action_branches'] == (grid.max_branches, LEVELS)
-        assert info['n_actions'] == grid.max_branches*LEVELS
-        rng = np.random.default_rng(0)
-        actions = []
-        for i in range(env.n_agents):
-            mask = env.get_avail_agent_actions(i).reshape(grid.max_branches, LEVELS)
-            assert mask[:grid.branches[i]].all() and mask[grid.branches[i]:].sum() == grid.max_branches - grid.branches[i]
-            actions.append(np.array([rng.integers(0, LEVELS) if k < grid.branches[i] else 0
-                                     for k in range(grid.max_branches)]))
-        reward, terminated, _ = env.step(actions)
-        assert np.isfinite(reward) and terminated is False
-        recorded = env.adapter.trace_records[-1] if env.adapter.trace_records else None
-        assert recorded is None or recorded
-    finally:
-        env.close()
 
 
 def test_maac_has_one_branch_of_levels_per_real_equipment(common):

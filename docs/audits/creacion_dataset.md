@@ -1,5 +1,7 @@
 # Informe de validacion integral del dataset CityLearn Iquitos
 
+> **HISTÓRICO: dataset `citylearn_iquitos_2023_2025` retirado (2026-11-01); vigente `iquitos_v6_trial14` (14 edificios).** Este informe describe el dataset retirado y no cambia de contenido. El estado vigente está en `specs/016-iquitos-v6/spec.md` (D-V6-62), `configs/experiments/iquitos.yaml` y `specs/STATUS.md`.
+
 Fecha de validacion: 2026-06-12
 
 Dataset activo:

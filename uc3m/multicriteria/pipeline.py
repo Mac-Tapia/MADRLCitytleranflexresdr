@@ -134,7 +134,13 @@ def run_selection_pipeline(
         # Kruskal on C2 seed samples across algorithms (benefit metric).
         if "C2" in seed_samples:
             stats_block["kruskal_C2"] = kruskal_wallis(seed_samples["C2"])
-            stats_block["pairwise_wilcoxon_C2"] = pairwise_wilcoxon(seed_samples["C2"])
+            samples = seed_samples["C2"]
+            # SPEC-015 D-M3-28 (m6): paired only by seed id, never by position.
+            stats_block["pairwise_wilcoxon_C2"] = (
+                pairwise_wilcoxon(samples)
+                if all(isinstance(v, Mapping) for v in samples.values())
+                else {"status": "not_paired", "reason": "seed samples carry no seed ids"}
+            )
         stats_block["significance_gate"] = significance_gate_top_metrics(
             seed_samples,
             top_criteria=("C1", "C2"),

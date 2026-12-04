@@ -1,5 +1,7 @@
 # Informe de auditoria EV - Iquitos CityLearn V3
 
+> **HISTÓRICO: dataset `citylearn_iquitos_2023_2025` retirado (2026-11-01); vigente `iquitos_v6_trial14` (14 edificios).** Este informe describe el dataset retirado y no cambia de contenido. El estado vigente está en `specs/016-iquitos-v6/spec.md` (D-V6-62), `configs/experiments/iquitos.yaml` y `specs/STATUS.md`.
+
 ## Resultado ejecutivo
 
 El dataset queda dimensionado como escenario EV de tesis para Iquitos por edificio, tipo de vehiculo y concurrencia. En CityLearn cada `charger_X_Y` representa una toma o loadpoint controlable Mode 3; el equipo fisico real agrupa dos tomas simultaneas mediante `physical_charger_id` y `socket_count_per_physical_unit = 2`. Los EV no son 1:1 con tomas: cada toma usa un pool de vehiculos para que cada sesion cargue segun `estimated_soc_arrival` y `required_soc_departure`.

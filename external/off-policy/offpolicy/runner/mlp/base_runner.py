@@ -101,9 +101,6 @@ class MlpRunner(object):
         elif self.algorithm_name == "maddpg":
             from offpolicy.algorithms.maddpg.algorithm.MADDPGPolicy import MADDPGPolicy as Policy
             from offpolicy.algorithms.maddpg.maddpg import MADDPG as TrainAlgo
-        elif self.algorithm_name == "masac":
-            from offpolicy.algorithms.masac.algorithm.MASACPolicy import MASACPolicy as Policy
-            from offpolicy.algorithms.masac.masac import MASAC as TrainAlgo
         elif self.algorithm_name == "mqmix":
             from offpolicy.algorithms.mqmix.algorithm.mQMixPolicy import M_QMixPolicy as Policy
             from offpolicy.algorithms.mqmix.mqmix import M_QMix as TrainAlgo

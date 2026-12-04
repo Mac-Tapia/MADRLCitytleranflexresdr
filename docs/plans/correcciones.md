@@ -101,7 +101,7 @@ unreviewed publishing."
 
 **Files:**
 - Modify: `CityLearn/citylearn/scenario_manager.py:67-103` — leer de catálogo en vez de hardcodear
-- Modify: `tools/training/verify_training_optimization.py:132-134` — importar de canónico
+- Modify: `tools/training/verify_training_optimization.py:132-134` (retirado el 2026-12-03, D-M3-26) — importar de canónico
 - Modify: `tools/colab/generate_colab_notebook.py:327-346` — importar de canónico
 - Modify: `tools/colab/test_notebook_cells.py:321-323` — importar de canónico
 - Create: `tests/contract/test_weight_single_source.py`
@@ -160,7 +160,7 @@ En las líneas 67-103 donde están hardcodeados los pesos E1/E2/E3, reemplazar c
 
 - [ ] **Step 4: Reemplazar pesos hardcodeados en scripts de tools/**
 
-En `tools/training/verify_training_optimization.py:132-134`, `tools/colab/generate_colab_notebook.py:327-346` y `tools/colab/test_notebook_cells.py:321-323`: importar `canonical_objective_policies()` o leer del YAML en vez de definir literales.
+En `tools/training/verify_training_optimization.py:132-134` (retirado el 2026-12-03, D-M3-26), `tools/colab/generate_colab_notebook.py:327-346` y `tools/colab/test_notebook_cells.py:321-323`: importar `canonical_objective_policies()` o leer del YAML en vez de definir literales.
 
 - [ ] **Step 5: Marcar documentación como referencia, no fuente activa**
 
@@ -392,7 +392,7 @@ Acceptance gates cover the constitutional flow."
 **Hallazgo:** H-01 (sin campaña modular completa)
 
 **Files:**
-- Create: `configs/experiments/full_campaign_4x3x3.yaml`
+- Create: `configs/experiments/full_campaign_4x3x3.yaml` (retirado el 2026-12-03, D-M3-26)
 - Create: `scripts/training/launch_full_campaign.py`
 - Create: `tests/contract/test_campaign_manifest.py`
 - Produce: `data/audits/orchestration_acceptance.json` (generado al completar)

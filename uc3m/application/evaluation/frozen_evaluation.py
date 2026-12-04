@@ -5,12 +5,14 @@
 Writes, once and never over an existing one:
   <attempt_root>/evaluation/<split>/kpi_report.json       KPI contract report (trace-based)
   <attempt_root>/evaluation/<split>/evaluation_manifest.json  {"files": {"kpi_report.json": sha256}}
-  <attempt_root>/evaluation/<split>/frozen_runs.json      control and baseline run records
+  <attempt_root>/evaluation/<split>/frozen_runs.json      control, baseline and no-control run records
 The report context is the attempt's identity {campaign_id, treatment_id, algorithm,
 scenario, seed, split}; results_catalog.build_seed_table reads exactly this layout.
 Explicit short diagnostics are stored under evaluation/diagnostics instead.
-The policy and the baseline share split, scenario, seed and episode length, so they
-see the same EV services, initial storage and exogenous signals.
+The policy, the RBC baseline and the no-control reference (``no_storage_reference``:
+RBC EV and machine behaviour, battery never dispatched) share split, scenario, seed and
+episode length, so they see the same EV services, initial storage and exogenous signals;
+``axis_gains_by_reference`` holds the axis gains against each reference (SPEC-015 D-M3-28, I5).
 """
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ import tempfile
 from pathlib import Path
 from typing import Dict, Optional
 
+from uc3m.application.evaluation.fresh_analysis import NO_CONTROL_REFERENCE
 from uc3m.application.evaluation.kpi_contract import (
     compute_fresh_kpis, load_kpi_catalog, load_thesis_indicators, validate_kpi_report,
 )
@@ -107,8 +110,9 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                     steps: Optional[int] = None, seed: Optional[int] = None,
                     catalog_path: Optional[Path] = None) -> Dict[str, object]:
     """``adapters`` (uc3m.adapters.citylearn.frozen_adapters.citylearn_frozen_adapters()) is
-    injected by a composition root: load_native_policy, run_frozen_episode, rbc_policy and
-    extra_measures (CityLearn v3 rules such as price_signal_deviation)."""
+    injected by a composition root: load_native_policy, run_frozen_episode, rbc_policy,
+    no_control_policy (the no_storage_reference of SPEC-015 D-M3-28, I5) and extra_measures
+    (CityLearn v3 rules such as price_signal_deviation)."""
     attempt_root, campaign_root = Path(attempt_root), Path(campaign_root)
     if split_id not in SPLIT_HOURS:
         raise ValueError('unknown frozen evaluation split')
@@ -122,6 +126,9 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
         raise FileExistsError(f'{folder} already holds an evaluation; it is never overwritten')
     if not (attempt_root/'attempt.json').is_file():
         raise FileNotFoundError(f'{attempt_root} has no attempt.json: not an attempt of a campaign stage')
+    if not callable(getattr(adapters, 'no_control_policy', None)):
+        raise ValueError('adapters need no_control_policy: the no-control reference of the same episode '
+                         '(SPEC-015 D-M3-28, I5)')
     trusted = read_trusted_attempt(attempt_root)
     catalog_path = _evaluation_catalog(trusted, campaign_root, catalog_path, adapters)
     record, treatment, evidence = trusted.record, trusted.resolved, trusted.evidence
@@ -144,9 +151,11 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                                           scenario=scenario, **access)
     baseline = adapters.run_frozen_episode(split_dir, adapters.rbc_policy(), campaign_root, steps=horizon, seed=run_seed,
                                   scenario=scenario, **access)
+    no_control = adapters.run_frozen_episode(split_dir, adapters.no_control_policy(), campaign_root, steps=horizon,
+                                             seed=run_seed, scenario=scenario, **access)
     schema = json.loads((split_dir/'schema.json').read_text(encoding='utf-8'))
     expected_buildings = {name for name, attributes in schema['buildings'].items() if attributes.get('include', True)}
-    for run in (control, baseline):
+    for run in (control, baseline, no_control):
         if run.completed_steps != horizon or len(run.trace.timestamps) != horizon:
             raise RuntimeError(f'{run.policy}: evaluation does not cover the requested {horizon} steps')
         if set(run.trace.building_ids) != expected_buildings or len(run.trace.building_ids) != len(expected_buildings):
@@ -154,10 +163,11 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
         if (run.training_updates or run.contract.get('grad_enabled_during_act')
                 or run.contract.get('parameter_hash_before') != run.contract.get('parameter_hash_after')):
             raise RuntimeError(f'{run.policy}: policy was not frozen during evaluation')
-    if (control.ev_connection_hash != baseline.ev_connection_hash
-            or control.initial_storage_kwh != baseline.initial_storage_kwh
-            or control.trace.exogenous_hash != baseline.trace.exogenous_hash):
-        raise RuntimeError('policy and baseline did not see the same EV services, storage and signals')
+    for reference in (baseline, no_control):
+        if (control.ev_connection_hash != reference.ev_connection_hash
+                or control.initial_storage_kwh != reference.initial_storage_kwh
+                or control.trace.exogenous_hash != reference.trace.exogenous_hash):
+            raise RuntimeError(f'policy and {reference.policy} did not see the same EV services, storage and signals')
     context = {'campaign_id': evidence['campaign_id'], 'treatment_id': record['treatment_id'],
                'algorithm': algorithm, 'scenario': scenario, 'seed': int(record['seed']), 'split': split_id}
     kpi_catalog = load_kpi_catalog(catalog_path)
@@ -170,13 +180,26 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     validation = validate_kpi_report(report, kpi_catalog)
     if not validation.passed:
         raise ValueError('invalid KPI report: ' + ', '.join(validation.reasons))
+    # SPEC-015 D-M3-28 (I5): the same trace KPIs against the no-control reference of the same episode.
+    reference_report = compute_fresh_kpis(control.trace, no_control.trace, kpi_catalog, context=context,
+                                          citylearn_v3_catalog_path=catalog_path,
+                                          extra_measures=adapters.extra_measures)
+    reference_validation = validate_kpi_report(reference_report, kpi_catalog)
+    if not reference_validation.passed:
+        raise ValueError('invalid KPI report against the no-control reference: '
+                         + ', '.join(reference_validation.reasons))
     unavailable = [row['name'] for row in report.citylearn_v3_kpis if row['availability'] == 'unavailable']
     if horizon == expected_rows and unavailable:
         raise ValueError('full evaluation has undefined CityLearn v3 KPIs: ' + ', '.join(unavailable))
     payload = report.as_dict()
     payload['bill_tariffs_sha256'] = getattr(adapters, 'bill_tariffs_sha256', None)
     payload['citylearn_v3_building_kpis'] = control.citylearn_v3_report.get('building_objective_kpis') or []
-    payload['comparison_references'] = {'trace': 'rbc', 'citylearn_v3': 'citylearn_native_baseline'}
+    payload['axis_gains_by_reference'] = {'rbc': dict(report.axis_gains),
+                                          NO_CONTROL_REFERENCE: dict(reference_report.axis_gains)}
+    payload['reference_trace_hashes'] = {'rbc': report.baseline_trace_hash,
+                                         NO_CONTROL_REFERENCE: reference_report.baseline_trace_hash}
+    payload['comparison_references'] = {'trace': 'rbc', 'trace_second_reference': NO_CONTROL_REFERENCE,
+                                        'citylearn_v3': 'citylearn_native_baseline'}
     payload['service_gate'] = service_gate(control.citylearn_v3_report, baseline.citylearn_v3_report)
     raw = json.dumps(payload, indent=2, default=str, allow_nan=False).encode('utf-8')
     digest = hashlib.sha256(raw).hexdigest()
@@ -185,7 +208,8 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     with tempfile.TemporaryDirectory(prefix='.partial_evaluation_', dir=folder.parent) as scratch:
         staging = Path(scratch)
         (staging/'kpi_report.json').write_bytes(raw)
-        runs = json.dumps({'control': _run_record(control), 'baseline': _run_record(baseline)},
+        runs = json.dumps({'control': _run_record(control), 'baseline': _run_record(baseline),
+                           'no_control': _run_record(no_control)},
                           indent=2, default=str, allow_nan=False).encode('utf-8')
         (staging/'frozen_runs.json').write_bytes(runs)
         (staging/'evaluation_manifest.json').write_bytes((json.dumps({

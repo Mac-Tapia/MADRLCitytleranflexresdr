@@ -32,18 +32,19 @@ def test_iquitos_site_declares_its_years_and_place_with_origin():
 
 
 def test_the_building_set_comes_from_the_registry():
-    assert st.site_buildings(REGISTRY, NORMS) == tuple(range(1, 18))
+    # SPEC-016 D-V6-62: B01, B06 and B11 left the registry, so they leave the site
+    assert st.site_buildings(REGISTRY, NORMS) == (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
     two = _registry({7: REGISTRY['buildings'][7], 3: REGISTRY['buildings'][3]})
     assert st.site_buildings(two, NORMS) == (3, 7)
 
 
 def test_a_building_without_schedule_or_norm_is_rejected_by_name():
-    no_schedule = dict(REGISTRY['buildings'][1], schedule='night_market')
-    with pytest.raises(ValueError, match=r"building 1.*night_market"):
-        st.site_buildings(_registry({1: no_schedule}), NORMS)
-    no_norm = dict(REGISTRY['buildings'][1], peer_group='Stadium')
-    with pytest.raises(ValueError, match=r"building 1.*Stadium"):
-        st.site_buildings(_registry({1: no_norm}), NORMS)
+    no_schedule = dict(REGISTRY['buildings'][2], schedule='night_market')
+    with pytest.raises(ValueError, match=r"building 2.*night_market"):
+        st.site_buildings(_registry({2: no_schedule}), NORMS)
+    no_norm = dict(REGISTRY['buildings'][2], peer_group='Stadium')
+    with pytest.raises(ValueError, match=r"building 2.*Stadium"):
+        st.site_buildings(_registry({2: no_norm}), NORMS)
     with pytest.raises(ValueError, match='no buildings'):
         st.site_buildings(_registry({}), NORMS)
 

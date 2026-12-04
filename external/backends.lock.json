@@ -25,11 +25,6 @@
       "repository": "https://github.com/PKU-MARL/HARL",
       "commit": "b1af98b0dbab72a2eee9d160751cd09aedbb8ce2"
     },
-    "MASAC": {
-      "path": "external/MARL",
-      "repository": "https://github.com/puyuan1996/MARL",
-      "commit": "3bda2edc73e6bc611010052c247888ad0cfc8066"
-    },
     "MATD3": {
       "path": "external/MATD3implementation",
       "repository": "https://github.com/JohannesAck/MATD3implementation",

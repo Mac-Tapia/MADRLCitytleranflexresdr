@@ -14,7 +14,7 @@ class MLPPolicy(ABC):
         :param explore: (bool) whether to return actions using an exploration policy.
 
         :return: (torch.Tensor / np.ndarray) computed actions (np.ndarray if explore is True, torch.Tensor else)
-        :return: (torch.Tensor) additional information, depending on algorithms (e.g. action entropy for RMASAC).
+        :return: (torch.Tensor) additional information, depending on algorithms (e.g. action entropy for stochastic policies).
         """
         raise NotImplementedError
 

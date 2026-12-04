@@ -144,7 +144,11 @@ def test_table_agrees_with_what_sized_the_dataset():
 
 def test_table_energy_agrees_with_the_dataset_price_files():
     rates = load_bill_tariffs(TABLE)
-    for building in range(1, 18):
+    # SPEC-016 D-V6-62: the versioned table keeps the 17 supplies; the active dataset prices only its 14 buildings
+    site = sorted(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))['buildings'])
+    assert site == [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17]
+    assert not any((ACTIVE/f'dataset/pricing_{building}.csv').exists() for building in (1, 6, 11))
+    for building in site:
         with open(ACTIVE/f'dataset/pricing_{building}.csv', newline='', encoding='utf-8') as handle:
             prices = [float(row['electricity_pricing']) for row in csv.DictReader(handle)]
         # Rows are hourly from 2023-01-01; 744 h = January, 2023 has 8760 h.

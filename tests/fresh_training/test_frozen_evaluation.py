@@ -21,7 +21,7 @@ STEPS = 48  # two complete days (baselines)
 NATIVE_STEPS = 24  # one complete day per native policy
 SEED = 2024  # exogenous evaluation seed, shared by every policy of a comparison
 ATTEMPTS = {}
-NATIVE = ('HAPPO', 'MASAC', 'MATD3', 'MAAC')
+NATIVE = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26: the thesis's three MADRL
 
 
 @pytest.fixture(scope='module', autouse=True)
@@ -130,39 +130,6 @@ def _rebuild_actions(algorithm, policy, history):
                     rnn[:, index] = state.numpy()
                     actions.append(action.numpy()[0])
                 rebuilt.append(np.asarray(actions))
-        elif algorithm == 'MASAC':
-            args = policy.backend_args
-            net = backend['rnn_policy'](policy.policy_input_shape, args)
-            net.load_state_dict(torch.load(files[next(n for n in files if n.endswith('_policy_net_params.pkl'))],
-                                           map_location='cpu'))
-            net.eval()
-            agents, n_actions = args.n_agents, args.n_actions
-            hidden = torch.zeros((1, agents, args.rnn_hidden_dim))
-            last = np.zeros((agents, n_actions))
-            for step in history:
-                actions = []
-                for index in range(agents):
-                    inputs = np.asarray(step['observations'][index], dtype=np.float64)
-                    if args.last_action:
-                        inputs = np.hstack((inputs, last[index]))
-                    if args.reuse_network:
-                        inputs = np.hstack((inputs, np.eye(agents)[index]))
-                    out, hidden[:, index, :] = net(torch.tensor(inputs, dtype=torch.float32).unsqueeze(0),
-                                                   hidden[:, index, :])
-                    # D03: the native agent sets unavailable actions to -inf before choosing.
-                    available = torch.tensor(policy.env.get_avail_agent_actions(index)).unsqueeze(0)
-                    out = out.masked_fill(available == 0, float('-inf'))
-                    branches = getattr(args, 'action_branches', None)
-                    if branches:            # D-M3-9: greedy level of every branch (softmax per branch)
-                        k, levels_per_branch = branches
-                        levels = torch.softmax(out.view(k, levels_per_branch)/args.temp, dim=1).argmax(dim=1).numpy()
-                        last[index] = policy.adapter.action_grid.onehot(index, levels)
-                        actions.append(levels)
-                        continue
-                    action = int(torch.softmax(out/args.temp, dim=1).argmax(dim=1)[0])
-                    last[index] = np.eye(n_actions)[action]
-                    actions.append(action)
-                rebuilt.append(np.asarray(actions))
         elif algorithm == 'MATD3':
             nets = {}
             for agent_id, policy_id in enumerate(policy.policy_ids):
@@ -216,7 +183,7 @@ def test_loaded_actions_match_saved_policy(algorithm):
     policy = native_policy(algorithm)
     assert len(history) == run.completed_steps == NATIVE_STEPS
     rebuilt = _rebuild_actions(algorithm, policy, history)
-    grid = algorithm in ('MASAC', 'MAAC') and policy.adapter.discrete_action_mode == 'grid'
+    grid = algorithm == 'MAAC' and policy.adapter.discrete_action_mode == 'grid'
     for step, (record, expected) in enumerate(zip(history, rebuilt)):
         if grid:   # D-M3-9: one level per equipment, agents may have different equipment counts (MAAC)
             assert [list(np.asarray(a).reshape(-1)) for a in record['actions']] == \
@@ -233,14 +200,14 @@ def test_loaded_actions_match_saved_policy(algorithm):
                 levels = np.asarray(action).reshape(-1)
                 assert all(0 <= v < LEVELS for v in levels[:branches[index]]), (algorithm, step, index)
                 assert all(v == PAD_LEVEL for v in levels[branches[index]:]), (algorithm, step, index)
-    elif algorithm in ('MASAC', 'MAAC'):  # D03: every recorded action moves real equipment only
+    elif algorithm == 'MAAC':  # D03: every recorded action moves real equipment only
         rows = policy.adapter.discrete_action_rows_by_agent
         for step, record in enumerate(history):
             for agent, action in zip(policy.agents, record['actions']):
                 assert int(action) in rows[agent], f'{algorithm} step {step} {agent} chose row {action}'
     contract = run.contract
     assert contract['algorithm'] == algorithm and contract['deterministic'] is True
-    assert contract['agents'] == list(policy.agents) and len(contract['agents']) == 17
+    assert contract['agents'] == list(policy.agents) and len(contract['agents']) == 14   # SPEC-016 D-V6-62
     assert contract['checkpoint_bundle_hash'] == json.loads(
         (attempt_for(algorithm)/'learning_evidence.json').read_text(encoding='utf-8'))['checkpoint_bundle_hash']
     assert set(contract['observation_dims']) == set(contract['agents'])
@@ -250,7 +217,7 @@ def test_loaded_actions_match_saved_policy(algorithm):
         meta = contract['discrete_action_metadata']
         assert meta['mode'] == 'grid' and meta['n_actions'] == meta['max_branches']*meta['levels']
         assert set(contract['grid_action_map']) == set(contract['agents'])
-    elif algorithm in ('MASAC', 'MAAC'):
+    elif algorithm == 'MAAC':
         table = np.asarray(contract['discrete_action_table'])
         assert table.shape == (contract['discrete_action_metadata']['n_discrete_actions'],
                                contract['max_action_dim'])
@@ -287,8 +254,7 @@ def test_recurrent_state_resets(algorithm):
     assert first.trace.series_by_building == second.trace.series_by_building
     policy.reset(SEED)
     assert policy.recurrent_state_is_initial()
-    assert policy.recurrent == (algorithm == 'MASAC' or bool(getattr(policy, 'model_args', {})
-                                                             .get('use_recurrent_policy', False)))
+    assert policy.recurrent == bool(getattr(policy, 'model_args', {}).get('use_recurrent_policy', False))
 
 
 @pytest.mark.parametrize('algorithm', NATIVE)
@@ -333,7 +299,7 @@ def _copy_attempt(algorithm, destination):
     return evidence
 
 
-@pytest.mark.parametrize('algorithm', ('MASAC', 'MAAC'))
+@pytest.mark.parametrize('algorithm', ('MAAC',))
 def test_policy_without_its_trained_action_map_is_rejected(algorithm):
     from uc3m.adapters.citylearn import policy_inference as pi
     missing = pi.load_native_policy(algorithm, ATTEMPTS[algorithm])

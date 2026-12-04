@@ -24,6 +24,9 @@ from uc3m.application.training.interruption import ChildKilled
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
+# SPEC-015 D-M3-26/D-M3-27 (factura_v21): the pilot trains HAPPO, MATD3 and MAAC in one phase; MATD3 is the
+# killed attempt below.
+PILOT = len(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
 OOM_LINE = ('[ 2238.072033] Memory cgroup out of memory: Killed process {pid} (python) total-vm:44924428kB, '
             'anon-rss:23181836kB, file-rss:62208kB, shmem-rss:8064kB, UID:0 pgtables:47496kB oom_score_adj:0')
 
@@ -35,7 +38,7 @@ def _checkpoint(attempt_root, episode):
     output = attempt_root/'native/E1_s901'
     (output/'data').mkdir(parents=True, exist_ok=True)
     (output/'data/timeseries.csv').write_text('ep\n' * episode, encoding='utf-8')
-    er.save_episode_checkpoint(output, algorithm='MASAC', episode=episode, modules={'net': torch.nn.Linear(2, 2)})
+    er.save_episode_checkpoint(output, algorithm='MATD3', episode=episode, modules={'net': torch.nn.Linear(2, 2)})
 
 
 def test_kernel_oom_kills_match_only_the_attempts_own_pids():
@@ -74,17 +77,17 @@ def test_a_killed_attempt_with_a_checkpoint_continues_in_its_own_folder_without_
 
     def learner(treatment, attempt_root):
         calls.append((treatment['algorithm'], attempt_root))
-        if treatment['algorithm'] == 'MASAC' and 'killed' not in seen:
+        if treatment['algorithm'] == 'MATD3' and 'killed' not in seen:
             seen['killed'] = attempt_root
             _checkpoint(attempt_root, 2)
             raise ChildKilled(-9, ['child ended by SIGKILL'])
-        if treatment['algorithm'] == 'MASAC':
+        if treatment['algorithm'] == 'MATD3':
             assert not (attempt_root/'completion.json').exists()      # nothing was decided for the kill
         return _learned(treatment, attempt_root)
     result = fc.run_stage(campaign/'campaign_manifest.json', 'pilot', learner, REPO, authorized=True)
-    assert result['completed_treatments'] == 4
-    masac = [root for algorithm, root in calls if algorithm == 'MASAC']
-    assert masac == [seen['killed'], seen['killed']]                  # resumed in try_01, not a new attempt
+    assert result['completed_treatments'] == PILOT
+    matd3 = [root for algorithm, root in calls if algorithm == 'MATD3']
+    assert matd3 == [seen['killed'], seen['killed']]                  # resumed in try_01, not a new attempt
     log = [json.loads(line) for line in (seen['killed']/fc.INTERRUPTIONS).read_text(encoding='utf-8').splitlines()]
     assert log[0]['action'] == 'resume_from_checkpoint' and log[0]['checkpoint'] and log[0]['exit_code'] == -9
     decision = json.loads((seen['killed']/'completion.json').read_text(encoding='utf-8'))
@@ -101,14 +104,15 @@ def test_a_killed_attempt_is_left_interrupted_and_resumable_when_it_cannot_conti
     roots = []
 
     def always_killed(treatment, attempt_root):
-        if treatment['algorithm'] == 'MASAC':
+        if treatment['algorithm'] == 'MATD3':
             roots.append(attempt_root)
             _checkpoint(attempt_root, 3)
             raise ChildKilled(1, [OOM_LINE.format(pid=1)])
         return _learned(treatment, attempt_root)
     result = fc.run_stage(manifest_path, 'pilot', always_killed, REPO, authorized=True)
-    # MASAC's phase stays incomplete (the stage stops there, as for any unfinished treatment).
-    assert result['completed_treatments'] == 1 and len(roots) == 2 and roots[0] == roots[1]
+    # MATD3 stays unfinished and its phase incomplete; the other treatments of the one phase finish (D-M3-27).
+    assert result['status'] == 'incomplete'
+    assert result['completed_treatments'] == PILOT - 1 and len(roots) == 2 and roots[0] == roots[1]
     attempt = roots[0]
     assert not (attempt/'completion.json').exists()
     relative = attempt.relative_to(campaign).as_posix()
@@ -120,8 +124,8 @@ def test_a_killed_attempt_is_left_interrupted_and_resumable_when_it_cannot_conti
         calls.append((treatment['algorithm'], attempt_root))
         return _learned(treatment, attempt_root)
     second = fc.run_stage(manifest_path, 'pilot', relaunch, REPO, authorized=True)
-    assert second['completed_treatments'] == 4
-    assert calls[0] == ('MASAC', attempt) and [a for a, _ in calls] == ['MASAC', 'MATD3', 'MAAC']
+    assert second['completed_treatments'] == PILOT
+    assert calls == [('MATD3', attempt)]                              # the verified ones are reused
 
 
 def test_a_killed_attempt_without_a_checkpoint_is_not_recorded_as_a_result(tmp_path, monkeypatch):
@@ -137,7 +141,7 @@ def test_a_killed_attempt_without_a_checkpoint_is_not_recorded_as_a_result(tmp_p
             raise ChildKilled(-9, ['child ended by SIGKILL'])
         return _learned(treatment, attempt_root)
     result = fc.run_stage(campaign/'campaign_manifest.json', 'pilot', learner, REPO, authorized=True)
-    assert result['completed_treatments'] == 3
+    assert result['completed_treatments'] == PILOT - 1
     assert not (roots[0]/'completion.json').exists()
     entry = json.loads((roots[0]/fc.INTERRUPTIONS).read_text(encoding='utf-8'))
     assert entry['action'] == 'left_interrupted' and entry['checkpoint'] is False
@@ -150,7 +154,7 @@ def test_the_drive_sync_releases_a_checkpoint_only_for_a_verified_completion(tmp
                                                     encoding='utf-8')
     attempts = {}
     for name in ('failed', 'verified'):
-        attempt = artifacts/f'hpo_screen/masac/e1/config_01/seed_90{len(attempts) + 1}/try_01'
+        attempt = artifacts/f'hpo_screen/matd3/e1/config_01/seed_90{len(attempts) + 1}/try_01'
         attempt.mkdir(parents=True)
         (attempt/'attempt.json').write_text('{}', encoding='utf-8')
         _checkpoint(attempt, 4)
@@ -190,14 +194,14 @@ def _pilot_attempt(artifacts, algorithm, peak, episodes=3, complete=True):
 def test_after_the_pilot_each_algorithm_reserves_its_measured_peak_grown_to_the_stage(tmp_path):
     algorithms = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')['algorithms']
     _pilot_attempt(tmp_path, 'HAPPO', 33.0)                # the whole tree, environment child included
-    _pilot_attempt(tmp_path, 'MASAC', 9.0)
+    _pilot_attempt(tmp_path, 'MAAC', 9.0)                  # its replay grows with the episodes
     _pilot_attempt(tmp_path, 'MATD3', 50.0, complete=False)
-    floors = cli.pilot_ram_floors(tmp_path, algorithms, {'HAPPO': 7, 'MASAC': 20, 'MATD3': 7, 'MAAC': 7})
+    floors = cli.pilot_ram_floors(tmp_path, algorithms, {'HAPPO': 7, 'MATD3': 7, 'MAAC': 20})
     assert floors['HAPPO']['ram_gib'] == 37                # ceil(1.10 x 33.0); its rollout does not grow
-    growth = float(algorithms['MASAC']['ram_growth_gib_per_episode'])
+    growth = float(algorithms['MAAC']['ram_growth_gib_per_episode'])
     assert growth > 0
-    assert floors['MASAC']['ram_gib'] == __import__('math').ceil(1.10*(9.0 + growth*17))
-    assert 'MATD3' not in floors and 'MAAC' not in floors  # an unverified pilot never sets a reservation
+    assert floors['MAAC']['ram_gib'] == __import__('math').ceil(1.10*(9.0 + growth*17))
+    assert 'MATD3' not in floors                           # an unverified pilot never sets a reservation
 
 
 def test_the_tree_peak_counts_the_children_of_the_attempt(tmp_path):
@@ -251,7 +255,7 @@ def test_the_terminal_stop_kills_the_cli_first_and_forces_only_what_outlives_it(
                              alive=lambda: alive.pop(0) if alive else [], sleep=lambda s: None)
     assert killed == [300] and order == ['cli'] and report['alive_children'] == []
     artifacts = tmp_path/'campaign'
-    cut = artifacts/'hpo_screen/masac/e1/config_02/seed_903/try_01'
+    cut = artifacts/'hpo_screen/matd3/e1/config_02/seed_903/try_01'
     cut.mkdir(parents=True)
     (cut/'attempt.json').write_text('{}', encoding='utf-8')
     _checkpoint(cut, 4)
@@ -260,4 +264,4 @@ def test_the_terminal_stop_kills_the_cli_first_and_forces_only_what_outlives_it(
     (done/'attempt.json').write_text('{}', encoding='utf-8')
     (done/'completion.json').write_text('{"training_complete": true}', encoding='utf-8')
     assert stop_stage.interrupted_attempts(artifacts) == [
-        {'attempt': 'hpo_screen/masac/e1/config_02/seed_903/try_01', 'episode': 4}]
+        {'attempt': 'hpo_screen/matd3/e1/config_02/seed_903/try_01', 'episode': 4}]

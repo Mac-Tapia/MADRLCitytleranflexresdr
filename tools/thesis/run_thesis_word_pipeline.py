@@ -2,16 +2,13 @@
 # -*- coding: utf-8 -*-
 """Orquestador del pipeline Word → 2 canónicos (Tesis + Informe).
 
-Por defecto NO regenera la Tesis completa (protege ediciones manuales).
-Use --regenerate para reconstruir desde generate_tesis_doctoral_final_docx.
+No regenera la Tesis (protege ediciones manuales). El 2026-12-03 se retiraron el regenerador, los
+parches de Cap. 3-4 y el verificador del canal v4, que incrustaban los resultados de una campaña con un
+algoritmo retirado (SPEC-015 D-M3-26).
 
 Pasos:
-  1) (opcional) regenerate Tesis
-  2) update PG/PE/OE/H en los 2 canons
-  3) patch Cap.3 cuasiexperimental en los 2 canons
-  4) (opcional) update_word_quantitative → Informe
-  5) sync Cap.5 Tesis → Informe
-  6) verify --all-canons
+  1) update PG/PE/OE/H en los 2 canons
+  2) sync Cap.5 Tesis → Informe
 """
 
 from __future__ import annotations
@@ -36,40 +33,19 @@ def run_step(label: str, script: str, extra: list[str] | None = None) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Pipeline Word tesis (2 canons)")
-    parser.add_argument(
-        "--regenerate",
-        action="store_true",
-        help="Regenerar Tesis desde generate_tesis_doctoral_final_docx (destructivo)",
-    )
     parser.add_argument("--skip-generate", action="store_true", default=True, help=argparse.SUPPRESS)
-    parser.add_argument("--sync-only", action="store_true", help="Solo sync Cap.5 + verify")
-    parser.add_argument("--verify-only", action="store_true", help="Solo verify --all-canons")
+    parser.add_argument("--sync-only", action="store_true", help="Solo sync Cap.5")
     parser.add_argument("--dry-run-sync", action="store_true", help="Sync Cap.5 en dry-run")
     args = parser.parse_args()
 
-    if args.verify_only:
-        return run_step("verify all canons", "verify_tesis_doctoral_docx.py", ["--all-canons"])
-
-    if args.sync_only:
-        sync_args = ["--dry-run"] if args.dry_run_sync else []
-        rc = run_step("sync Cap.5", "sync_cap5_to_canon_words.py", sync_args)
-        if rc != 0:
-            return rc
-        return run_step("verify all canons", "verify_tesis_doctoral_docx.py", ["--all-canons"])
-
-    steps: list[tuple[str, str, list[str]]] = []
-    if args.regenerate:
-        steps.append(("regenerate Tesis", "generate_tesis_doctoral_final_docx.py", []))
-    steps.extend(
-        [
-            ("update PG/PE/OE/H", "update_pg_pe_oe_h_exact_docx.py", []),
-            ("patch Cap.3 cuasiexperimental", "patch_cap3_cuasiexperimental_docx.py", []),
-            ("patch Cap.4 implementación/validación", "patch_cap4_implementacion_docx.py", []),
-        ]
-    )
     sync_args = ["--dry-run"] if args.dry_run_sync else []
-    steps.append(("sync Cap.5", "sync_cap5_to_canon_words.py", sync_args))
-    steps.append(("verify all canons", "verify_tesis_doctoral_docx.py", ["--all-canons"]))
+    if args.sync_only:
+        return run_step("sync Cap.5", "sync_cap5_to_canon_words.py", sync_args)
+
+    steps: list[tuple[str, str, list[str]]] = [
+        ("update PG/PE/OE/H", "update_pg_pe_oe_h_exact_docx.py", []),
+        ("sync Cap.5", "sync_cap5_to_canon_words.py", sync_args),
+    ]
 
     for label, script, extra in steps:
         rc = run_step(label, script, extra)

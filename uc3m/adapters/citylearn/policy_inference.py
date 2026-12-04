@@ -44,7 +44,7 @@ from uc3m.application.evaluation.kpi_contract import PhysicalTrace
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'battery_throughput': 'kWh'}
-NATIVE_ALGORITHMS = ('HAPPO', 'MASAC', 'MATD3', 'MAAC')
+NATIVE_ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 ADAPTER_PADDING = ('CityLearnV3BackendAdapter.padded_observations: CityLearn observations of the agent, '
                    'then its EV-type codes, then trailing zeros up to max_observation_dim')
 # Optimizer-only HARL keys: they never change the acting network.
@@ -610,123 +610,6 @@ def require_trained_action_map(hyperparameters, adapter):
         raise FrozenPolicyRejected('trained action map differs from the equipment of the evaluation env')
 
 
-MASAC_TOP_LEVEL = ('common', 'agent', 'network', 'policy', 'ac_discrete')
-
-
-class MasacFrozenPolicy(NativeFrozenPolicy):
-    env_class = 'CityLearnSMACDiscreteEnv'
-    discrete = True
-    recurrent = True  # the MASAC policy network is a GRUCell
-
-    def _build_networks(self):
-        common = self.common
-        env_info = self.env.get_env_info()
-        hyper = self.hyperparameters
-        expected = {'n_actions': hyper.get('n_discrete_actions'), 'state_shape': hyper.get('ctde_state_shape')}
-        observed = {k: env_info[k] for k in expected}
-        if observed != expected:
-            raise FrozenPolicyRejected(f'MASAC env {observed} differs from the trained {expected}')
-        require_trained_action_map(hyper, self.adapter)
-        with _backend_import_scope(common.EXTERNAL_ROOT/'MARL'/'src', MASAC_TOP_LEVEL):
-            from common.arguments import get_common_args, get_mixer_args
-            from agent.agent_msac_mcsac import Agents
-            from ac_discrete.qmix_msac import QMIX_PG
-            from ac_discrete.rnn_policy import rnn_policy
-            saved = sys.argv
-            sys.argv = [saved[0]]
-            try:
-                args = get_mixer_args(get_common_args())
-            finally:
-                sys.argv = saved
-            args.alg, args.map, args.seed = 'qmix', f'citylearn_v3_{self.scenario}', self.args.seed
-            for key in ('n_actions', 'n_agents', 'state_shape', 'obs_shape'):
-                setattr(args, key, env_info[key])
-            if env_info.get('action_branches'):   # D-M3-9: the multi-discrete head of the trained policy
-                args.action_branches = tuple(env_info['action_branches'])
-            for key, value in hyper.items():
-                if hasattr(args, key) and not isinstance(value, (dict, list)):
-                    setattr(args, key, value)
-            args.use_rnn = bool(hyper.get('use_recurrent_policy', False))
-            args.cuda, args.load_model = False, False
-            bundle = common.find_masac_checkpoint_bundle(self.job_dir/'checkpoints'/'models')
-            if not bundle or {Path(p).resolve() for p in bundle.values()} != {Path(p).resolve()
-                                                                              for p in self.checkpoint_files}:
-                raise FrozenPolicyRejected('MASAC: the trainer bundle finder disagrees with the verified files')
-            self.agents_backend = Agents(args)
-            self.learner = QMIX_PG(self.agents_backend, args)
-            common.load_masac_checkpoint_bundle(self.learner, bundle, use_cuda=False)
-        self.backend_args = args
-        self.backend = {'rnn_policy': rnn_policy, 'Agents': Agents, 'QMIX_PG': QMIX_PG}
-        self.policy_input_shape = (args.obs_shape + (args.n_actions if args.last_action else 0)
-                                   + (args.n_agents if args.reuse_network else 0))
-        self.agents_backend.policy.eval()
-
-    def build_env(self, common, schema_path, scenario, seed, episode_time_steps):
-        env = super().build_env(common, schema_path, scenario, seed, episode_time_steps)
-        self._constructor_seed, self._constructor_reset = seed, True  # CityLearnSMACDiscreteEnv resets in __init__
-        return env
-
-    def reset(self, seed):
-        if self._constructor_reset and seed in (None, self._constructor_seed):
-            # A second CityLearn reset would advance to the next episode window of the split.
-            observations = self.env.get_obs()
-        else:
-            if seed is not None:
-                self.env.adapter.seed(seed)
-            observations = self.env.reset()
-        self._constructor_reset = False
-        self.agents_backend.init_hidden(1)
-        self._last_action = np.zeros((self.backend_args.n_agents, self.backend_args.n_actions))
-        self.history = []
-        return observations
-
-    def act(self, observations, deterministic: bool = True):
-        if not deterministic:
-            raise ValueError('frozen MASAC evaluation is greedy')
-        n_actions = self.backend_args.n_actions
-
-        def compute():
-            actions = []
-            for index in range(self.backend_args.n_agents):
-                # D03: the same per-building mask the agent was trained with.
-                available = self.env.get_avail_agent_actions(index)
-                choice = self.agents_backend.choose_action(observations[index], self._last_action[index], index,
-                                                           available, 0, None, True)
-                if getattr(self.backend_args, 'action_branches', None):   # D-M3-9: one level per branch
-                    levels = np.asarray(choice, dtype=int).reshape(-1)
-                    self._last_action[index] = self.env.adapter.action_grid.onehot(index, levels)
-                    actions.append(levels)
-                    continue
-                action = int(choice)
-                self._last_action[index] = np.eye(n_actions)[action]
-                actions.append(action)
-            return np.asarray(actions)
-        actions = self._no_grad_act(compute)
-        self._record(observations, actions)
-        return actions
-
-    def step(self, actions):
-        if getattr(self.backend_args, 'action_branches', None):
-            _, terminated, _ = self.env.step([np.asarray(a, dtype=int) for a in actions])
-        else:
-            _, terminated, _ = self.env.step([int(a) for a in actions])
-        return self.env.get_obs(), bool(terminated)
-
-    def recurrent_state_is_initial(self):
-        return not bool(self.agents_backend.policy_eval_hidden.abs().sum()) and not np.any(self._last_action)
-
-    def recurrent_state_nonzero(self):
-        return bool(self.agents_backend.policy_eval_hidden.abs().sum())
-
-    def parameter_hash(self):
-        return _module_hash([('policy', self.agents_backend.policy), ('eval_rnn', self.learner.eval_rnn),
-                             ('eval_qmix_net', self.learner.eval_qmix_net)])
-
-    def contract(self):
-        return {**super().contract(), 'policy_input': 'observation + last action one-hot + agent id one-hot',
-                'action_selection': 'Agents.choose_action(evaluate=True, epsilon=0): argmax softmax(q/temp)'}
-
-
 class Matd3FrozenPolicy(NativeFrozenPolicy):
     env_class = 'CityLearnOffPolicyVecEnv'
 
@@ -888,8 +771,7 @@ class MaacFrozenPolicy(NativeFrozenPolicy):
                 'action_selection': 'AttentionSAC.step(explore=False): one-hot argmax of each DiscretePolicy'}
 
 
-NATIVE_POLICIES = {'HAPPO': HappoFrozenPolicy, 'MASAC': MasacFrozenPolicy, 'MATD3': Matd3FrozenPolicy,
-                   'MAAC': MaacFrozenPolicy}
+NATIVE_POLICIES = {'HAPPO': HappoFrozenPolicy, 'MATD3': Matd3FrozenPolicy, 'MAAC': MaacFrozenPolicy}
 
 
 def load_native_policy(algorithm: str, attempt_root: Path) -> NativeFrozenPolicy:

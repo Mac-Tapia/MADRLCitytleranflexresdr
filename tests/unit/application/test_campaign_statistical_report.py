@@ -19,11 +19,14 @@ from uc3m.application.evaluation import fresh_analysis as fa
 from uc3m.application.evaluation.model_selection import select_best_model
 
 AXES = (("E1", "flexibility"), ("E2", "co2_emissions"), ("E3", "energy_cost"))
-ALGORITHMS = ("HAPPO", "MASAC", "MATD3", "MAAC")
+ALGORITHMS = ("HAPPO", "MATD3", "MAAC")   # SPEC-015 D-M3-26
 SEEDS = tuple(range(1001, 1013))
 PROTOCOL = dataclasses.replace(fa.FrozenProtocol.default(), endpoints=AXES, seeds=SEEDS, resamples=200,
-                               confirmatory_endpoints=AXES, not_applicable_endpoints=())
-SEPARATED = {"HAPPO": 0.1, "MASAC": 0.2, "MATD3": 0.3, "MAAC": 0.4}
+                               confirmatory_endpoints=AXES, not_applicable_endpoints=(),
+                               # the no-control reference family (SPEC-015 D-M3-28, I5) is covered in
+                               # tests/fresh_training/test_statistical_corrections_d_m3_28.py
+                               reference_endpoints=())
+SEPARATED = {"HAPPO": 0.1, "MATD3": 0.3, "MAAC": 0.4}
 NOISE = np.linspace(-0.01, 0.01, len(SEEDS))
 
 
@@ -81,7 +84,7 @@ def test_a_significant_omnibus_without_a_clear_top_pair_names_nobody():
     # the pair at the top does not separate.
     high = [0.4 + (0.01 if i % 2 else -0.01)*(i + 1)/10 for i in range(len(SEEDS))]
     other = [0.4 - (0.01 if i % 2 else -0.01)*(i + 1)/10 for i in range(len(SEEDS))]
-    levels = {"HAPPO": 0.1, "MASAC": 0.2, "MATD3": other, "MAAC": high}
+    levels = {"HAPPO": 0.1, "MATD3": other, "MAAC": high}
     decision = _comparisons([levels]*3)["E1"]["inferential_decision"]
     assert decision["omnibus"]["p_holm"] < decision["alpha"]
     assert decision["status"] == "omnibus_significant_no_unique_superior"
@@ -136,21 +139,22 @@ def test_a_winner_needs_all_three_axes():
 
 
 def test_winning_one_axis_is_not_a_universal_winner():
-    reversed_levels = {"HAPPO": 0.4, "MASAC": 0.3, "MATD3": 0.2, "MAAC": 0.1}
+    reversed_levels = {"HAPPO": 0.4, "MATD3": 0.2, "MAAC": 0.1}
     result = _selection([SEPARATED, SEPARATED, reversed_levels])
     assert result["inferential_winner"] is None and result["inferential_status"] == "no_inferential_winner"
     assert result["selection_kind"] == "descriptive"
 
 
-def test_the_hypervolume_is_taken_per_seed_over_the_three_axes():
+def test_the_hypervolume_is_taken_over_the_axis_means_never_by_seed():
+    # SPEC-015 D-M3-28 (I1): E1, E2 and E3 are independent trainings, so a seed id pairs nothing across them.
     table, report = _analysis([SEPARATED]*3)
     evaluation = pipeline.selection_evaluation(table, report, PROTOCOL)
     row = evaluation["algorithms"]["HAPPO"]
-    expected = [(1.1 + float(noise))**3 for noise in NOISE]
-    assert list(row["hypervolume_by_seed"].values()) == pytest.approx(expected)
-    assert row["mean_hypervolume"] == pytest.approx(np.mean(expected))
-    assert row["variance_hypervolume"] == pytest.approx(np.var(expected, ddof=1))
-    assert row["n_seeds"] == len(SEEDS) and row["saturated_axes"] == {}
+    assert "hypervolume_by_seed" not in row and "mean_hypervolume" not in row
+    assert row["hypervolume_of_means"] == pytest.approx(1.1**3)       # the mean of the noise is zero
+    low, high = row["hypervolume_ci95"]
+    assert low <= row["hypervolume_of_means"] <= high and row["hypervolume_bootstrap_se"] > 0
+    assert row["n_seeds"] == len(SEEDS) and not row["saturated_axes"]
 
 
 def test_a_campaign_without_all_three_axes_is_incomplete_for_selection():

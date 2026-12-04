@@ -7,7 +7,7 @@ from tests.fresh_training.test_security_and_acceptance import CAMPAIGN_ID, _camp
 from tools.eval.report_fresh_campaign import build_fresh_delivery, verify_delivery
 from uc3m.application.evaluation.fresh_analysis import FrozenProtocol
 
-ALGORITHMS = ('HAPPO', 'MASAC', 'MATD3', 'MAAC')
+ALGORITHMS = FrozenProtocol.default().algorithms   # SPEC-015 D-M3-26: HAPPO, MATD3, MAAC
 ENDPOINTS = (('E1', 'flexibility'), ('E2', 'co2_emissions'), ('E3', 'energy_cost'))
 
 
@@ -51,19 +51,13 @@ def test_delivery_contains_no_prior_result_input_reference(tmp_path):
         build_fresh_delivery(_campaign(tmp_path/'again'), tmp_path/'delivery', gate_report=_passed_gate(tmp_path))
 
 
-def test_report_values_match_seed_table(tmp_path):
-    rows = _seed_rows()
-    delivery = build_fresh_delivery(_campaign(tmp_path), tmp_path/'delivery', gate_report=_passed_gate(tmp_path),
-                                    seed_rows=rows)
-    report = json.loads((tmp_path/'delivery/scientific_report.json').read_text(encoding='utf-8'))
-    table = json.loads((tmp_path/'delivery/seed_table.json').read_text(encoding='utf-8'))
-    assert table['rows'] == rows and report['coverage']['complete'] is True
-    for stat in report['seed_statistics']:
-        values = [r['value'] for r in rows if r['algorithm'] == stat['algorithm']
-                  and r['scenario'] == stat['scenario'] and r['endpoint'] == stat['endpoint']]
-        assert stat['n'] == 12 and stat['mean'] == pytest.approx(sum(values)/12)
-    assert report['decisions']['winner_forced'] is False
-    assert delivery['state'] != 'new_campaign_scientifically_complete'   # no scientific report of the campaign itself
+def test_seed_rows_without_the_registered_analysis_are_refused(tmp_path):
+    # SPEC-015 D-M3-28 (m13): a delivery never analyses seed rows with a default protocol; the statistics come
+    # only from the registered analysis of the campaign (pipeline analyze), whose report it copies.
+    with pytest.raises(ValueError, match='registered analysis'):
+        build_fresh_delivery(_campaign(tmp_path), tmp_path/'delivery', gate_report=_passed_gate(tmp_path),
+                             seed_rows=_seed_rows())
+    assert not (tmp_path/'delivery/scientific_report.json').exists()
 
 
 def test_status_never_equates_prepared_with_trained(tmp_path):

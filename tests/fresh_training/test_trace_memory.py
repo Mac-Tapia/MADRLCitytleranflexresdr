@@ -28,22 +28,33 @@ def common():
 
 
 def _env(common, folder, **kwargs):
-    return common.CityLearnSMACDiscreteEnv(schema_path=SCHEMA, scenario='E1', seed=0, episode_time_steps=STEPS,
-                                           discrete_action_mode='grid', algorithm='MASAC',
-                                           live_progress_path=str(Path(folder)/'live_progress.json'), **kwargs)
+    # MAAC's grid adapter (SPEC-015 D-M3-26): the trace persistence is the common adapter's, for every backend.
+    return common.CityLearnMAACVecEnv(schema_path=SCHEMA, scenario='E1', seed=0, episode_time_steps=STEPS,
+                                      discrete_action_mode='grid', algorithm='MAAC',
+                                      live_progress_path=str(Path(folder)/'live_progress.json'), **kwargs)
+
+
+def _lowest_levels(env):
+    """One MAAC action per agent: the one-hot of level 0 on every real equipment."""
+    from citylearn.v3.action_grid import LEVELS
+    return [[np.tile(np.eye(LEVELS)[0], k) for k in env.adapter.action_grid.branches]]
+
+
+def _step(env, actions):
+    _, _, dones, _ = env.step(actions)
+    return bool(np.asarray(dones).all())
 
 
 def _play(env, episodes):
     """Play ``episodes`` episodes; return the most unwritten trace rows held at any step."""
-    grid = env.adapter.action_grid
-    actions = [np.zeros(grid.max_branches, dtype=int) for _ in range(env.n_agents)]
+    actions = _lowest_levels(env)
     held = 0
     start = env.adapter.completed_episode_count
     for episode in range(episodes):
         if episode:
             env.reset()
         for _ in range(STEPS + 2):
-            _, terminated, _ = env.step(actions)
+            terminated = _step(env, actions)
             held = max(held, len(env.adapter.trace_records))
             if terminated or env.adapter.completed_episode_count > start + episode:
                 break
@@ -121,10 +132,9 @@ def test_trace_rows_are_written_in_blocks_inside_an_episode_and_a_resume_drops_t
         held = _play(env, 2)
         n_agents = env.n_agents
         assert held < 20 + n_agents
-        grid = env.adapter.action_grid
         env.reset()
-        env.step([np.zeros(grid.max_branches, dtype=int) for _ in range(n_agents)])
-        env.step([np.zeros(grid.max_branches, dtype=int) for _ in range(n_agents)])
+        _step(env, _lowest_levels(env))
+        _step(env, _lowest_levels(env))
         # Two steps of the third episode: 2 x n_agents >= 20 rows reached the file before the episode ended.
         rows = _file_rows(tmp_path/'data/trace.csv')
         assert any(int(r['episode']) == 2 for r in rows)

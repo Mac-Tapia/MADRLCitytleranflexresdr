@@ -35,7 +35,7 @@ def test_a_checkpoint_restores_weights_optimizers_rng_counters_and_providers(tmp
     seen = {'steps': 17}
     er.register_state_provider('observer', lambda: dict(seen), lambda state: seen.update(state))
     np.random.seed(5); random.seed(5); torch.manual_seed(5)
-    er.save_episode_checkpoint(tmp_path, algorithm='masac', episode=2, modules={'net': net},
+    er.save_episode_checkpoint(tmp_path, algorithm='maac', episode=2, modules={'net': net},
                                optimizer_specs=[{'owner': 'critic', 'optimizer': opt}], counters={'train_steps': 2},
                                replay_chunk={'o': np.arange(6.0).reshape(2, 3)})
     expected = (np.random.rand(), random.random(), torch.rand(1).item())
@@ -47,7 +47,7 @@ def test_a_checkpoint_restores_weights_optimizers_rng_counters_and_providers(tmp
         for p in net.parameters():
             p.add_(1.0)
     other = torch.optim.Adam(net.parameters(), lr=1e-3)
-    checkpoint = er.load_episode_checkpoint(tmp_path, algorithm='MASAC')
+    checkpoint = er.load_episode_checkpoint(tmp_path, algorithm='MAAC')
     net.load_state_dict(checkpoint['modules']['net'])
     info = er.restore_common(checkpoint, [{'owner': 'critic', 'optimizer': other}])
     assert info['episode'] == 2 and checkpoint['counters'] == {'train_steps': 2} and seen['steps'] == 17
@@ -75,7 +75,7 @@ def test_a_missing_or_changed_file_and_another_algorithm_are_refused(tmp_path):
     er.save_episode_checkpoint(tmp_path, algorithm='MAAC', episode=1, modules={'net': net},
                                replay_chunk={'x': np.zeros(2)})
     with pytest.raises(er.EpisodeResumeError):
-        er.load_episode_checkpoint(tmp_path, algorithm='MASAC')
+        er.load_episode_checkpoint(tmp_path, algorithm='HAPPO')
     chunk = next((er.resume_root(tmp_path)/'replay').glob('*.npz'))
     chunk.write_bytes(b'changed')
     with pytest.raises(er.EpisodeResumeError, match='changed'):

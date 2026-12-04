@@ -13,12 +13,12 @@ CATALOG = load_scenario_catalog(PROJECT_ROOT / "configs" / "scenarios.yaml")
 
 def _spec() -> ExperimentSpec:
     return ExperimentSpec(
-        algorithm="MASAC",
+        algorithm="MAAC",
         scenario=CATALOG["E3"],
         seed=7,
         dataset_sha256="a" * 64,
         code_commit="b" * 40,
-        submodule_commits={"CityLearn": "c" * 40, "external/MARL": "d" * 40},
+        submodule_commits={"CityLearn": "c" * 40, "external/MAAC": "d" * 40},
         target_episodes=50,
     )
 
@@ -51,7 +51,7 @@ def test_every_scientific_input_changes_experiment_identity() -> None:
 def test_run_identity_and_status_are_explicit() -> None:
     identity = RunIdentity.from_spec(_spec())
 
-    assert identity.run_id.startswith("masac-e3-s007-")
+    assert identity.run_id.startswith("maac-e3-s007-")
     assert identity.experiment_fingerprint == _spec().fingerprint()
     assert {status.value for status in RunStatus} == {
         "planned",

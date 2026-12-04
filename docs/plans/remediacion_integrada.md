@@ -499,7 +499,7 @@ Para comprobar si la coordinación mejora el trabajo, y no suponerlo, cada acta 
 
 **Hallazgos de la revisión I13 ([detalle](../audits/revision_semantica_20261102/hallazgos_revisor_a.md)):** R-A-003, R-A-004, R-A-006, R-A-007, R-A-014, R-A-015, R-A-018, R-A-019, R-A-020, R-A-022, R-A-023, R-A-024, R-A-025, R-A-026, R-A-030, R-A-033, R-A-034, R-A-035, R-A-036, R-A-037, R-A-038, R-A-039, R-A-041, R-A-042, R-A-045, R-A-064, R-A-066, R-A-079, R-A-080, R-A-081, R-A-097, R-A-107, R-A-108, R-A-110, R-A-113, R-A-114, R-A-118.
 
-**Archivos propios previstos:** `uc3m/ports/simulator.py`, `uc3m/algorithms/factory.py`, `tools/thesis/generate_borrador_tesis_docx.py`, `tools/thesis/validate_integral_word_50ep_4madrl.py`, `tools/training/verify_training_optimization.py`, `deploy/plant_adapter/modbus_adapter.py`. Los que no existan deben registrarse como propuesta antes de crearse.
+**Archivos propios previstos:** `uc3m/ports/simulator.py`, `uc3m/algorithms/factory.py`, `tools/thesis/generate_borrador_tesis_docx.py`, `tools/thesis/validate_integral_word_50ep_4madrl.py`, `tools/training/verify_training_optimization.py` (retirado el 2026-12-03, D-M3-26), `deploy/plant_adapter/modbus_adapter.py`. Los que no existan deben registrarse como propuesta antes de crearse.
 
 **Entradas:** contrato y evidencia hash-verificada de las tareas predecesoras; las fuentes específicas están en la matriz JSON. **Salida:** acta de tarea `data/maintenance/integracion/<cut_id>/I13/acceptance.json` con los campos comunes definidos abajo.
 

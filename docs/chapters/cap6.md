@@ -1,5 +1,7 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
+> **Situación vigente (2026-12-03).** Las conclusiones de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v21`. En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial14`; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`).
+
 # Capítulo 6. Conclusiones
 
 > **Documento de tesis — conclusiones.** Alineado a la corrida canónica Colab/Drive (`madrl_v3_20260627_164047`) y a la Capa A de Cap. 5 (`problemas_objetivos_hipotesis/`). α = 0,05. Semilla de campaña = 0. HAPPO excluido de la contrastación HE. **No** se inventan hallazgos; **no** se cita Kruskal–Wallis ALL como veredicto de H0G/H1G; TOPSIS y evaluate_v2 4/4 son descriptivos y no sustituyen hipótesis.

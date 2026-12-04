@@ -25,6 +25,7 @@ ROOT = REPO/CAMPAIGN['dataset_root']
 SPLIT = ROOT/'splits/train_2023'
 FIELDS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month')
 STEPS = 30          # 00:00 to 06:00 of day 2: two 18:00-23:00 blocks of day 1 are inside
+# The probe building is B04 (retail, MT3), the same tariff and use as the B06 mall that left the site (D-V6-62).
 
 
 def _reward():
@@ -139,8 +140,8 @@ def test_every_agent_observes_the_bill_state(rollout):
 
 def test_reward_and_observation_share_the_month_peak_of_the_tariff_file(rollout, schema_dir):
     env, base, history, breakdowns, nets = rollout
-    agent, index = 'Building_6', env.possible_agents.index('Building_6')
-    with open(schema_dir/'bill_tariff_Building_6.csv', newline='', encoding='utf-8') as stream:
+    agent, index = 'Building_4', env.possible_agents.index('Building_4')
+    with open(schema_dir/'bill_tariff_Building_4.csv', newline='', encoding='utf-8') as stream:
         rows = list(csv.DictReader(stream))
     names = env.observation_names(agent)
     normalized = env.observation_space(agent).high.max() <= 1.0 + 1e-6
@@ -195,8 +196,8 @@ def test_the_terminal_observation_of_an_episode_keeps_the_bill_state(schema_dir)
             if done:
                 break
         assert done
-        names = env.observation_names('Building_6')
-        assert all(f in names for f in FIELDS) and len(observations['Building_6']) == len(names)
+        names = env.observation_names('Building_4')
+        assert all(f in names for f in FIELDS) and len(observations['Building_4']) == len(names)
     finally:
         env.close()
 
@@ -205,7 +206,7 @@ def test_a_later_episode_reads_its_own_tariff_rows(schema_dir):
     """CityLearn's time step is relative to the episode start and its series are cut to the episode: the second
     24-hour episode starts at step 24, so the tracker must read row 24 + t of the year file, not row t."""
     from citylearn.v3.environment import make_citylearn_v3_env
-    with open(schema_dir/'bill_tariff_Building_6.csv', newline='', encoding='utf-8') as stream:
+    with open(schema_dir/'bill_tariff_Building_4.csv', newline='', encoding='utf-8') as stream:
         rows = list(csv.DictReader(stream))
     env = make_citylearn_v3_env(schema_path=schema_dir/'schema.json', scenario='E3', seed=0, episode_time_steps=24)
     try:
@@ -221,11 +222,11 @@ def test_a_later_episode_reads_its_own_tariff_rows(schema_dir):
         assert start == 24
         tracker = base._bill_tracker
         assert [tracker._row(index, t) for index in (0, 5) for t in (0, 23, 24)] == [24, 47, 47]*2   # 24 = terminal
-        names = env.observation_names('Building_6')
-        index = env.possible_agents.index('Building_6')
+        names = env.observation_names('Building_4')
+        index = env.possible_agents.index('Building_4')
         blocks = 0
         for t in range(24):
-            seen = dict(zip(names, observations['Building_6']))
+            seen = dict(zip(names, observations['Building_4']))
             block = int(rows[start + t]['peak_block'])
             assert seen['bill_in_peak_block'] == pytest.approx(float(block)), t
             assert seen['bill_month_block_peak_kw'] == pytest.approx(0.0) or t > 0

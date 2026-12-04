@@ -1,0 +1,71 @@
+{
+  "source": "factura_v20 (fresh_iquitos_20261202_factura_v20), Colab H100 (94.97 GiB device, 172.49 GiB RAM), pilot 2026-12-03, dataset iquitos_v6_trial13 (17 buildings)",
+  "drive_root": "MyDrive/MADRL_campaigns/iquitos_factura_v20/fresh_iquitos_20261202_factura_v20/outputs",
+  "note": "Measurements behind configs/algorithms/native.yaml measured_peaks since SPEC-015 D-M3-27. First pilot with the trace on disk (D-M3-20): ram_peak_gib is the whole process tree. The four attempts started together; wall_minutes is completion.json mtime minus the segment start (MATD3 includes its random warm-up episodes). MASAC reserved 86 GiB of the device; it is retired from factura_v21 (D-M3-26).",
+  "attempts": [
+    {
+      "drive_path": "pilot/happo/e1/seed_901/try_01",
+      "algorithm": "HAPPO",
+      "completed_episodes": 3,
+      "started_at": "2026-12-03T02:31:19.688386+00:00",
+      "completion_written_at": "2026-12-03T02:58:29+00:00",
+      "wall_minutes": 27.2,
+      "ram_peak_gib": 2.6727066040039062,
+      "cuda_peak": {
+        "allocated_gib": 0.2265334129333496,
+        "reserved_gib": 0.263671875
+      },
+      "granted_ram_gib": 10.0,
+      "granted_vram_gib": 0.9999999999999979,
+      "learning_evidence_sha256": "8a5efb378a674d328a0d07db0897a4e2627c3a3b6a54aed1535cf079568c23f2"
+    },
+    {
+      "drive_path": "pilot/matd3/e1/seed_901/try_01",
+      "algorithm": "MATD3",
+      "completed_episodes": 3,
+      "started_at": "2026-12-03T02:31:19.686987+00:00",
+      "completion_written_at": "2026-12-03T03:36:08+00:00",
+      "wall_minutes": 64.8,
+      "ram_peak_gib": 9.016551971435547,
+      "cuda_peak": {
+        "allocated_gib": 0.18157434463500977,
+        "reserved_gib": 0.189453125
+      },
+      "granted_ram_gib": 18.0,
+      "granted_vram_gib": 0.9999999999999979,
+      "learning_evidence_sha256": "987ff49cfe43b41ce118c4b228bbfbdf0f7b8bf1820e1e70ba74924dbf5b292e"
+    },
+    {
+      "drive_path": "pilot/maac/e1/seed_901/try_01",
+      "algorithm": "MAAC",
+      "completed_episodes": 3,
+      "started_at": "2026-12-03T02:31:19.688403+00:00",
+      "completion_written_at": "2026-12-03T02:57:24+00:00",
+      "wall_minutes": 26.1,
+      "ram_peak_gib": 2.714160919189453,
+      "cuda_peak": {
+        "allocated_gib": 1.6774425506591797,
+        "reserved_gib": 3.076171875
+      },
+      "granted_ram_gib": 11.0,
+      "granted_vram_gib": 3.999999999999998,
+      "learning_evidence_sha256": "35bf3a327daf5837514a705eef983082874f64642b1873b564553a87e983023f"
+    },
+    {
+      "drive_path": "pilot/masac/e1/seed_901/try_01",
+      "algorithm": "MASAC",
+      "completed_episodes": 3,
+      "started_at": "2026-12-03T02:31:19.683264+00:00",
+      "completion_written_at": "2026-12-03T03:02:51+00:00",
+      "wall_minutes": 31.5,
+      "ram_peak_gib": 7.710029602050781,
+      "cuda_peak": {
+        "allocated_gib": 10.598364353179932,
+        "reserved_gib": 86.0078125
+      },
+      "granted_ram_gib": 122.53787994384766,
+      "granted_vram_gib": 86.02565917968751,
+      "learning_evidence_sha256": "b771dc77ed4192ef85c21a67d3caee783c64df8e94ea1f10cfd409c14b92fb8a"
+    }
+  ]
+}

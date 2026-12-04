@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Cierra Cap. II Dec-POMDP: dims reales + jerarquía distrito/edificio + Tabla 2.A.
+"""HISTÓRICO (2026-12-03): parchea el Cap. II (Dec-POMDP, Tabla 2.A) de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Cierra Cap. II Dec-POMDP: dims reales + jerarquía distrito/edificio + Tabla 2.A.
 
 Edita solo los 2 Word canónicos. Idempotente.
 """

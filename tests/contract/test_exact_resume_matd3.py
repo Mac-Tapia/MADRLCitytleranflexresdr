@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'CityLearn/scripts'))
@@ -23,8 +24,13 @@ sys.path.insert(0, str(REPO/'CityLearn/scripts'))
 import episode_resume as er  # noqa: E402
 
 LAUNCHER = REPO/'CityLearn/scripts/train_citylearn_v3_matd3.py'
-SCHEMA = REPO/'data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json'
+# The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
+SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
+    /'splits/train_2023/schema.json'
 STEPS, EPISODES, BUFFER = 24, 3, 60
+# Test scale: --train-interval 10, --batch-size 16 and --num-random-episodes 1 keep the 3 short episodes cheap; the
+# campaign uses train_interval 1 (configs/algorithms/native.yaml, SPEC-015 D-M3-24). The resume contract (state
+# equality at the cut) does not depend on the update interval.
 ARGS = ['--schema-path', str(SCHEMA), '--scenario', 'E1', '--seed', '901', '--episode-time-steps', str(STEPS),
         '--episodes', str(EPISODES), '--buffer-size', str(BUFFER), '--batch-size', '16', '--train-interval', '10',
         '--num-random-episodes', '1', '--action-grid-levels', '5', '--hidden-size', '32',

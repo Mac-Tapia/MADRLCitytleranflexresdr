@@ -7,6 +7,10 @@ the price the simulator used, which a scenario may flatten. Per building and mon
     demand = max(0, max P(t) in 18:00-23:00) x demand rate
     fixed  = fixed charge, once per calendar month in the trace
 
+The evaluated gain of the bill is taken on its controllable part, energy + demand: the fixed
+charge does not depend on the control and is reported apart (``bill_fixed_charge``), outside the
+gain denominator (SPEC-015 D-M3-28, m16; kpi_contract.FIXED_PART_OF).
+
 Without IGV. Not modeled: reactive energy, public lighting, rural electrification and the
 regulation's multi-month averaging of distribution capacity. A month only partly in the
 trace pays the whole demand and fixed charge, so only complete splits are scientific
@@ -83,4 +87,4 @@ def bill_measures(rates: Mapping[RateKey, BillRate]) -> Dict[str, Callable]:
             return None if parts is None else parts[key]
         return measure
     return {'bill_cost': part('total_usd'), 'bill_energy_cost': part('energy_usd'),
-            'bill_demand_charge': part('demand_usd')}
+            'bill_demand_charge': part('demand_usd'), 'bill_fixed_charge': part('fixed_usd')}

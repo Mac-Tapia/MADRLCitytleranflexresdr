@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Actualiza datos Dec-POMDP en Cap. IV de los 2 Word canónicos (sin reescribir el bloque).
+"""HISTÓRICO (2026-12-03): parchea el Cap. IV (Dec-POMDP) de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Actualiza datos Dec-POMDP en Cap. IV de los 2 Word canónicos (sin reescribir el bloque).
 
 Solo corrige/amplía párrafos existentes de §4.2 (dims, r_team, anclaje implementación).
 Idempotente.

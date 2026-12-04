@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from uc3m.application.dataset.provenance import contained_path
-from uc3m.domain.campaigns import ALGORITHMS, canonical_hash
+from uc3m.domain.campaigns import canonical_hash
 
 
 def protocol_for_stage(manifest_path: Path, stage: str, split: str):
@@ -19,14 +19,16 @@ def protocol_for_stage(manifest_path: Path, stage: str, split: str):
     if contract.reasons or not rows:
         raise ValueError('analysis requires a verified nonempty stage plan')
     algorithms, scenarios = {r['algorithm'] for r in rows}, {r['scenario'] for r in rows}
-    default = FrozenProtocol.default()
+    # SPEC-015 D-M3-26: the protocol is restricted to the algorithms of the campaign's stage plan (factura_v21:
+    # HAPPO, MATD3 and MAAC); fewer than two known algorithms is refused.
+    default = FrozenProtocol.for_algorithms(algorithms)
     from uc3m.application.evaluation.endpoint_applicability import not_applicable_endpoints
     return dataclasses.replace(default, split=split,
-                               algorithms=tuple(a for a in ALGORITHMS if a in algorithms),
                                seeds=tuple(sorted({r['seed'] for r in rows})),
                                endpoints=tuple(e for e in default.endpoints if e[0] in scenarios),
                                confirmatory_endpoints=tuple(e for e in default.confirmatory_endpoints
                                                            if e[0] in scenarios),
+                               reference_endpoints=tuple(e for e in default.reference_endpoints if e[0] in scenarios),
                                not_applicable_endpoints=tuple(e for e in not_applicable_endpoints(manifest, split=split)
                                                               if e[0] in scenarios))
 
@@ -72,8 +74,9 @@ def verify_scientific_analysis(manifest_path: Path, *, analysis_manifest=None) -
         protocol = protocol_for_stage(manifest_path, 'confirm', 'test_2025')
         from uc3m.application.evaluation.fresh_analysis import FrozenProtocol
         from uc3m.application.evaluation.endpoint_applicability import not_applicable_endpoints
-        if protocol != dataclasses.replace(FrozenProtocol.default(), split='test_2025',
-                                           not_applicable_endpoints=not_applicable_endpoints(manifest, split='test_2025')):
+        # SPEC-015 D-M3-26: the protocol of the campaign's algorithms (HAPPO, MATD3 and MAAC).
+        if protocol != FrozenProtocol.for_algorithms(manifest['optimizer_owners'], split='test_2025',
+                                                     not_applicable_endpoints=not_applicable_endpoints(manifest, split='test_2025')):
             return False
         if analysis.get('protocol') != json.loads(json.dumps(dataclasses.asdict(protocol))):
             return False

@@ -19,8 +19,8 @@ class TestAlgorithmRegistry:
         assert harl.issubset(_ALL_ALGOS)
 
     def test_offpolicy_algos_present(self):
-        """Los 3 algoritmos off-policy deben estar registrados."""
-        offpolicy = {"MASAC", "MATD3", "MAAC"}
+        """Los algoritmos off-policy de la tesis (MATD3, MAAC) deben estar registrados."""
+        offpolicy = {"MATD3", "MAAC"}
         assert offpolicy.issubset(_ALL_ALGOS)
 
     def test_marllib_algos_present(self):
@@ -39,10 +39,10 @@ class TestAlgorithmRegistry:
         harl_names = algos.get("HARL", [])
         assert "HAPPO" in harl_names
 
-    def test_masac_in_offpolicy_backend(self):
+    def test_maac_in_offpolicy_backend(self):
         algos = AlgorithmFactory.list_algorithms()
         offpolicy_names = algos.get("off-policy", [])
-        assert "MASAC" in offpolicy_names
+        assert "MAAC" in offpolicy_names
 
 
 class TestAlgorithmFactoryCreate:
@@ -74,11 +74,11 @@ class TestAlgorithmFactoryCreate:
                 pytest.skip(f"HARL no configurado: {e}")
             raise
 
-    def test_masac_creates_without_error(self, uc3m_env, tmp_path):
-        """MASAC (off-policy) se instancia sin error."""
+    def test_maac_creates_without_error(self, uc3m_env, tmp_path):
+        """MAAC (off-policy) se instancia sin error."""
         try:
             algo = AlgorithmFactory.create(
-                algorithm="MASAC",
+                algorithm="MAAC",
                 env=uc3m_env,
                 cfg={"lr_actor": 3e-4, "lr_critic": 3e-4, "buffer_size": 1000},
                 checkpoint_dir=tmp_path,
@@ -110,7 +110,7 @@ class _TinyEnv:
 class TestNoPlaceholderLearning:
     """P02/A15: a missing backend never trains with random actions or announces a model."""
 
-    @pytest.mark.parametrize("algorithm", ["HAPPO", "MASAC", "MAPPO"])
+    @pytest.mark.parametrize("algorithm", ["HAPPO", "MAAC", "MAPPO"])
     def test_missing_backend_fails_instead_of_random_learning(self, algorithm, tmp_path):
         from uc3m.algorithms.factory import BackendUnavailable
         algo = AlgorithmFactory.create(algorithm, _TinyEnv(), cfg={}, checkpoint_dir=tmp_path)
@@ -120,7 +120,7 @@ class TestNoPlaceholderLearning:
         with pytest.raises(BackendUnavailable):
             algo.learn(total_timesteps=3)
 
-    @pytest.mark.parametrize("algorithm", ["HAPPO", "MASAC"])
+    @pytest.mark.parametrize("algorithm", ["HAPPO", "MAAC"])
     def test_explicit_smoke_is_never_eligible_for_promotion(self, algorithm, tmp_path):
         algo = AlgorithmFactory.create(algorithm, _TinyEnv(), cfg={"smoke": True}, checkpoint_dir=tmp_path)
         result = algo.learn(total_timesteps=3)
@@ -128,7 +128,7 @@ class TestNoPlaceholderLearning:
         assert result["promotion_eligible"] is False
         assert result["learned"] is False
 
-    @pytest.mark.parametrize("algorithm", ["HAPPO", "MASAC", "MAPPO"])
+    @pytest.mark.parametrize("algorithm", ["HAPPO", "MAAC", "MAPPO"])
     def test_save_without_model_does_not_announce_a_checkpoint(self, algorithm, tmp_path):
         from uc3m.algorithms.factory import BackendUnavailable
         algo = AlgorithmFactory.create(algorithm, _TinyEnv(), cfg={"smoke": True}, checkpoint_dir=tmp_path)

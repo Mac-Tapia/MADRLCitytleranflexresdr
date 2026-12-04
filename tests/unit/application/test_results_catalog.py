@@ -30,12 +30,12 @@ def _run(root: Path, run_id: str, algorithm: str, scenario: str, seed: int, stat
 
 def test_discovers_verified_runs_from_the_modular_layout(tmp_path: Path) -> None:
     happo = _run(tmp_path, "happo-e1-s000-aaa", "HAPPO", "E1", 0)
-    _run(tmp_path, "masac-e2-s001-bbb", "MASAC", "E2", 1)
+    _run(tmp_path, "maac-e2-s001-bbb", "MAAC", "E2", 1)
     _run(tmp_path, "matd3-e3-s000-ccc", "MATD3", "E3", 0, status="partial")
 
     runs = discover_runs(tmp_path)
 
-    assert [(r.algorithm, r.scenario, r.seed) for r in runs] == [("HAPPO", "E1", 0), ("MASAC", "E2", 1)]
+    assert [(r.algorithm, r.scenario, r.seed) for r in runs] == [("HAPPO", "E1", 0), ("MAAC", "E2", 1)]
     assert runs[0].scenario_dir == happo
     assert runs[0].completed_episodes == 50
 

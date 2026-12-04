@@ -1,5 +1,7 @@
 # Entrenamiento MADRL nuevo sin resultados históricos — Implementation Plan
 
+> **HISTÓRICO (2026-12-03):** este plan implementa el diseño inicial del 2026-11-01 (`docs/design/entrenamiento.md`), con los 4 algoritmos (incluido MASAC) y los 17 edificios del corte del 2026-11-01 (`docs/decisions/contrato_v1_pt.md`) e intentos interrumpidos que se reiniciaban desde cero. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62) y reanudación exacta desde el último episodio completo (D-M3-14). Ver la nota de situación vigente de `docs/design/entrenamiento.md`, `docs/architecture/runbook.md` y `specs/STATUS.md`.
+
 > **For agentic workers:** Use `superpowers:executing-plans` para implementar secuencialmente este plan. No delegar por defecto. Si el usuario pide agentes, leer primero `tools/skills/madrl-agent-coordination/SKILL.md` y asignar un solo escritor por archivo. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Construir y verificar una campaña nueva reproducible, sin consumir artefactos de entrenamientos previos, preparada para entrenamiento independiente y evidencia científica nueva.

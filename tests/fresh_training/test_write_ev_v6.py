@@ -40,15 +40,15 @@ def _schema(buildings):
 @pytest.fixture(scope='module')
 def written(tmp_path_factory):
     out = tmp_path_factory.mktemp('ev')
-    schema = _schema((6, 11))
-    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (6, 11)}, registry=REGISTRY, rules=RULES,
+    schema = _schema((3, 17))
+    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (3, 17)}, registry=REGISTRY, rules=RULES,
                                inventory=INVENTORY, days=YEAR)
     return out, schema, report
 
 
 def test_every_charger_gets_its_csv_and_schema_entry_and_old_ones_are_replaced(written):
     out, schema, report = written
-    for b in (6, 11):
+    for b in (3, 17):
         chargers = schema['buildings'][f'Building_{b}']['chargers']
         assert 'old_charger' not in chargers and len(chargers) == report[b]['chargers']
         # physical units never outnumber the vehicles (sockets may: a pickup keeps its socket, D-V6-42)
@@ -58,14 +58,14 @@ def test_every_charger_gets_its_csv_and_schema_entry_and_old_ones_are_replaced(w
             frame = pd.read_csv(out/entry['charger_simulation'])
             assert list(frame.columns) == list(q.CHARGER_COLUMNS) + [q.TRIP_COLUMN] and len(frame) == 8760, name
     assert 'EV_OLD' not in schema['electric_vehicles_def']
-    assert sum(report[6]['class_chargers'].values()) == report[6]['chargers'] and set(report[6]['load_factor']) == set(es.CLASSES)
+    assert sum(report[3]['class_chargers'].values()) == report[3]['chargers'] and set(report[3]['load_factor']) == set(es.CLASSES)
 
 
 def test_every_ev_in_a_csv_exists_with_its_class_battery(written):
     out, schema, _ = written
     evs = schema['electric_vehicles_def']
-    assert len(evs) == PLANS[6].vehicles + PLANS[11].vehicles
-    for b in (6, 11):
+    assert len(evs) == PLANS[3].vehicles + PLANS[17].vehicles
+    for b in (3, 17):
         for entry in schema['buildings'][f'Building_{b}']['chargers'].values():
             ids = set(pd.read_csv(out/entry['charger_simulation'])['electric_vehicle_id']) - {'NONE'}
             kind = entry['hardware']['vehicle_class']
@@ -78,7 +78,7 @@ def test_every_ev_in_a_csv_exists_with_its_class_battery(written):
 
 def test_only_pickups_discharge_and_equipment_follows_the_class(written):
     _, schema, _ = written
-    for entry in schema['buildings']['Building_6']['chargers'].values():
+    for entry in schema['buildings']['Building_3']['chargers'].values():
         kind, hardware, attributes = entry['hardware']['vehicle_class'], entry['hardware'], entry['attributes']
         charging = RULES['classes'][kind]['charging']
         assert hardware['charging_mode'] == f"IEC_61851-1_Mode_{charging['mode']}_AC"
@@ -96,7 +96,7 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={6: PLANS[6]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
                       days=YEAR, keep_others=True)
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=24)
@@ -105,10 +105,10 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
         actions = {a: np.zeros(env.action_space(a).shape, dtype=np.float32) for a in env.possible_agents}
         _, rewards, _, _, _ = env.step(actions)
         assert all(np.isfinite(float(r)) for r in rewards.values())
-        b6 = next(b for b in env.env.buildings if b.name == 'Building_6')
-        written = schema['buildings']['Building_6']['chargers']
-        assert len(b6.electric_vehicle_chargers) == len(written)
-        pickups = [c for c in b6.electric_vehicle_chargers if c.max_discharging_power > 0]
+        b3 = next(b for b in env.env.buildings if b.name == 'Building_3')
+        written = schema['buildings']['Building_3']['chargers']
+        assert len(b3.electric_vehicle_chargers) == len(written)
+        pickups = [c for c in b3.electric_vehicle_chargers if c.max_discharging_power > 0]
         assert len(pickups) == sum(1 for e in written.values() if e['hardware']['vehicle_class'] == 'pickup')
         assert all(c.max_discharging_power == pytest.approx(6.6) for c in pickups)
     finally:
@@ -118,7 +118,7 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
 def test_charger_csv_names_follow_the_pattern_the_integrity_audit_reads(written):
     # The CSV integrity audit and the orphan cleaner only see charger_*.csv (failure of iquitos_v6_trial2).
     out, schema, _ = written
-    referenced = {e['charger_simulation'] for b in (6, 11) for e in schema['buildings'][f'Building_{b}']['chargers'].values()}
+    referenced = {e['charger_simulation'] for b in (3, 17) for e in schema['buildings'][f'Building_{b}']['chargers'].values()}
     assert referenced and all(name.startswith('charger_') and name.endswith('.csv') for name in referenced)
     assert referenced <= {p.name for p in out.glob('charger_*.csv')}
 
@@ -131,7 +131,7 @@ def test_ev_battery_curves_are_fixed_so_the_departure_soc_is_reachable(written):
         attributes = ev['battery']['attributes']
         assert attributes['capacity_power_curve'] == [[0.0, 1.0], [1.0, 1.0]]
         assert attributes['power_efficiency_curve'] == [[0.0, 0.92], [1.0, 0.92]]
-    hardware = next(iter(schema['buildings']['Building_6']['chargers'].values()))['hardware']
+    hardware = next(iter(schema['buildings']['Building_3']['chargers'].values()))['hardware']
     assert hardware['socket_count_per_physical_unit'] == RULES['charging_unit']['sockets_per_unit']['value']
 
 
@@ -143,12 +143,12 @@ def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={6: PLANS[6]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_arrival_soc'] == 'endogenous'
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     connections = []                                  # (hour, EV, trip kWh) of every moto connection
-    for entry in schema['buildings']['Building_6']['chargers'].values():
+    for entry in schema['buildings']['Building_3']['chargers'].values():
         if entry['hardware']['vehicle_class'] != 'moto':
             continue
         frame = pd.read_csv(split/entry['charger_simulation'])
@@ -187,16 +187,16 @@ def test_pickup_discharge_never_exceeds_the_building_demand(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={11: PLANS[11]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    wv.write_ev_fleet(split, schema, plans={17: PLANS[17]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_discharge_limit'] == 'building_demand'
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=72)
     try:
         env.reset()
-        b11 = next(b for b in env.env.buildings if b.name == 'Building_11')
-        agent = env.possible_agents[[b.name for b in env.env.buildings].index('Building_11')]
-        names = list(b11.active_actions)
+        b17 = next(b for b in env.env.buildings if b.name == 'Building_17')
+        agent = env.possible_agents[[b.name for b in env.env.buildings].index('Building_17')]
+        names = list(b17.active_actions)
         action = np.zeros(env.action_space(agent).shape, dtype=np.float32)
         for i, n in enumerate(names):
             action[i] = -1.0 if 'electric_vehicle' in n else 0.0                # every charger discharges fully
@@ -205,9 +205,9 @@ def test_pickup_discharge_never_exceeds_the_building_demand(tmp_path):
         for _ in range(70):
             env.step({**others, agent: action})
             t = env.env.time_step - 1
-            ev_kw = sum(min(float(c.electricity_consumption[t]), 0.0) for c in b11.electric_vehicle_chargers)
+            ev_kw = sum(min(float(c.electricity_consumption[t]), 0.0) for c in b17.electric_vehicle_chargers)
             discharged |= ev_kw < -1e-6
-            rest = float(b11.net_electricity_consumption[t]) - ev_kw              # building without EV discharge
+            rest = float(b17.net_electricity_consumption[t]) - ev_kw              # building without EV discharge
             assert -ev_kw <= max(rest, 0.0) + 1e-6, (t, ev_kw, rest)
         assert discharged
     finally:
@@ -219,7 +219,7 @@ def test_the_integrity_audit_accepts_the_optional_trip_column(written):
     # D-V6-41 is an optional column, as CityLearn's own loader reads it (citylearn/internal/loading.py).
     import audit_citylearn_csv_integrity as integrity
     out, schema, _ = written
-    entry = next(iter(schema['buildings']['Building_6']['chargers'].values()))
+    entry = next(iter(schema['buildings']['Building_3']['chargers'].values()))
     issues = []
     frame = pd.read_csv(out/entry['charger_simulation'])
     integrity._base_checks(out/entry['charger_simulation'], frame, integrity.CHARGER_COLUMNS, issues)

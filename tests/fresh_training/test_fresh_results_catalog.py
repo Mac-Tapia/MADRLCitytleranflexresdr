@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.fresh_training.test_attempt_acceptance import _stage_learner
+from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from uc3m.application.evaluation import fresh_analysis as fa
 from uc3m.application.evaluation import results_catalog as rc
 from uc3m.application.training import fresh_campaign as fc
@@ -21,13 +21,15 @@ from uc3m.application.training import fresh_campaign as fc
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 SPLIT = 'validation_2024'
+# SPEC-015 D-M3-26 (factura_v21): the pilot has one attempt per algorithm of the campaign.
+ALGORITHMS = set(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
 
 
 def _campaign(tmp_path, name='campaign', mutate=None):
     fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/name)
     manifest_path = tmp_path/name/'campaign_manifest.json'
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    fc.run_stage(manifest_path, 'pilot', _stage_learner(algorithm_config, 17, mutate), REPO, authorized=True)
+    fc.run_stage(manifest_path, 'pilot', _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate), REPO, authorized=True)
     return manifest_path
 
 
@@ -50,8 +52,8 @@ def _write_report(attempt, *, gains=None, **context_overrides):
 def test_fresh_attempt_is_visible_in_catalog(tmp_path):
     manifest_path = _campaign(tmp_path)
     attempts = rc.discover_attempts(manifest_path)
-    assert len(attempts) == 4
-    assert {a.algorithm for a in attempts} == {'HAPPO', 'MASAC', 'MATD3', 'MAAC'}
+    assert len(attempts) == len(ALGORITHMS) == 3
+    assert {a.algorithm for a in attempts} == ALGORITHMS == {'HAPPO', 'MATD3', 'MAAC'}
     for attempt in attempts:
         assert attempt.accepted and attempt.reasons == () and attempt.stage == 'pilot'
         assert attempt.seed == 901 and attempt.scenario == 'E1'
@@ -94,7 +96,7 @@ def test_seed_row_binds_kpi_hash_campaign_policy_and_split(tmp_path):
     per_report = len(fa.rows_from_kpi_report(
         json.loads((attempts[0].attempt_root/'evaluation'/SPLIT/'kpi_report.json').read_text(encoding='utf-8')),
         report_sha256='0'*64))
-    assert per_report >= 1 and len(table.rows) == 4*per_report
+    assert per_report >= 1 and len(table.rows) == len(ALGORITHMS)*per_report
     for row in table.rows:
         assert row['split'] == SPLIT and row['seed'] == 901
         assert row['kpi_report_sha256'] in digests.values()

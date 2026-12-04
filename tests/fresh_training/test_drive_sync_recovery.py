@@ -164,7 +164,7 @@ def test_c1_a_rejected_drive_attempt_number_is_never_reused_by_the_relaunch(tmp_
     cut = []
 
     def learner(treatment, attempt_root):
-        if treatment['algorithm'] == 'MASAC':
+        if treatment['algorithm'] == 'MATD3':
             cut.append(attempt_root)
             (attempt_root/'native/E1_s901').mkdir(parents=True)
             _episode_checkpoint(attempt_root/'native/E1_s901', 2 if len(cut) == 1 else 1)

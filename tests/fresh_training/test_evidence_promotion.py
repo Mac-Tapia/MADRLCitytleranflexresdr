@@ -66,12 +66,12 @@ def test_manifest_status_is_not_acceptance(tmp_path):
 
 # --- inference -------------------------------------------------------------------------------------
 
-RANKS = {'MATD3': 9.0, 'MASAC': 7.0, 'HAPPO': 4.0, 'MAAC': 2.0}
-GROUPS = {'MATD3': [0.9, 0.8, 0.85], 'MASAC': [0.6, 0.65, 0.7], 'HAPPO': [0.4, 0.3, 0.35], 'MAAC': [0.1, 0.2, 0.15]}
+RANKS = {'MATD3': 9.0, 'HAPPO': 6.0, 'MAAC': 2.0}
+GROUPS = {'MATD3': [0.9, 0.8, 0.85], 'HAPPO': [0.6, 0.65, 0.7], 'MAAC': [0.1, 0.2, 0.15]}
 
 
 def _dunn(significant):
-    return [{'algorithm_a': 'MATD3', 'algorithm_b': 'MASAC', 'significant': significant, 'p_holm': 0.01}]
+    return [{'algorithm_a': 'MATD3', 'algorithm_b': 'HAPPO', 'significant': significant, 'p_holm': 0.01}]
 
 
 def test_no_significance_no_inferential_winner():
@@ -95,7 +95,7 @@ def test_significant_omnibus_and_posthoc_name_an_inferential_winner():
 def test_runner_up_not_separated_has_no_inferential_winner():
     result = decide_oe_winner(RANKS, _dunn(False), GROUPS, omnibus_p=0.01)
     assert result['inferential_winner'] is None
-    assert result['winners'] == ['MATD3', 'MASAC']
+    assert result['winners'] == ['MATD3', 'HAPPO']
     assert result['descriptive_leader'] == 'MATD3'
 
 
@@ -106,7 +106,7 @@ def test_invalid_omnibus_p_is_refused(p):
 
 
 def test_battery_without_difference_has_no_winner():
-    groups = {name: [0.5, 0.5, 0.5] for name in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')}
+    groups = {name: [0.5, 0.5, 0.5] for name in ('HAPPO', 'MATD3', 'MAAC')}
     result = run_oe_battery(groups, objective='OE.1', higher_is_better=True, complementary=False,
                             expected_n_seeds=3)
     assert result['winner']['inferential_winner'] is None
@@ -117,8 +117,8 @@ def test_battery_without_difference_has_no_winner():
 
 def _evaluation(**inference):
     evaluation = {'campaign_complete': True, 'algorithms': {
-        'HAPPO': {'mean_hypervolume': 0.45, 'variance_hypervolume': 0.010, 'n_seeds': 12},
-        'MATD3': {'mean_hypervolume': 0.55, 'variance_hypervolume': 0.005, 'n_seeds': 12}}}
+        'HAPPO': {'hypervolume_of_means': 0.45, 'hypervolume_bootstrap_se': 0.010, 'n_seeds': 12},
+        'MATD3': {'hypervolume_of_means': 0.55, 'hypervolume_bootstrap_se': 0.005, 'n_seeds': 12}}}
     if inference:
         evaluation['inference'] = inference
     return evaluation
@@ -141,8 +141,8 @@ def test_inferential_winner_needs_significant_omnibus_and_posthoc():
     assert decided['inferential_winner'] == 'MATD3' and decided['inferential_status'] == 'detected'
 
 
-@pytest.mark.parametrize('field, value', [('mean_hypervolume', math.nan), ('variance_hypervolume', math.inf),
-                                          ('mean_hypervolume', True), ('n_seeds', 0), ('n_seeds', True),
+@pytest.mark.parametrize('field, value', [('hypervolume_of_means', math.nan), ('hypervolume_bootstrap_se', math.inf),
+                                          ('hypervolume_of_means', True), ('n_seeds', 0), ('n_seeds', True),
                                           ('n_seeds', 11)])
 def test_descriptive_candidate_requires_verified_runs(field, value):
     evaluation = _evaluation()
@@ -153,5 +153,5 @@ def test_descriptive_candidate_requires_verified_runs(field, value):
 
 def test_full_tie_is_broken_by_algorithm_id():
     evaluation = _evaluation()
-    evaluation['algorithms']['HAPPO'].update(mean_hypervolume=0.55, variance_hypervolume=0.005)
+    evaluation['algorithms']['HAPPO'].update(hypervolume_of_means=0.55, hypervolume_bootstrap_se=0.005)
     assert select_best_model(evaluation)['descriptive_candidate'] == 'HAPPO'

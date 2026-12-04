@@ -62,7 +62,7 @@ Recomiendo moverlo fuera del proyecto. Esa decisión es tuya, porque cerraría l
 - **Declarados y sin retirar:** 27 herramientas clasificadas como obsoletas en `evaluation_tools_inventory.json` siguen presentes, y otras 16 esperan tu decisión.
 - **Scripts que nadie nombra:** 48, de ellos 21 en `tools/thesis/`. Pueden ser de uso manual, así que no significa que sobren. `patch_cap6_conclusiones_desc_inf_docx.py` y `patch_resumen_align_kpi_gains_docx.py` tienen contenido único: **no borrarlos**.
 - **Con señales de ser antiguos, por confirmar:**
-  - `configs/experiments/full_campaign_4x3x3.yaml`
+  - `configs/experiments/full_campaign_4x3x3.yaml` (retirado el 2026-12-03, D-M3-26)
   - `scripts/quality/run_orchestration_gates.ps1`
   - `docs/workflow_manifest.json` (lo citan 16 archivos)
   - el tutorial que aún nombra el perfil v5

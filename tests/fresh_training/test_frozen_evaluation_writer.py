@@ -49,7 +49,7 @@ def test_writes_the_report_the_seed_table_reads(attempt):
                                  'treatment_id': identity['treatment_id'],
                                  'algorithm': 'HAPPO', 'scenario': 'E1', 'seed': 901, 'split': 'validation_2024'}
     assert set(report['axis_gains']) == {'flexibility', 'co2_emissions', 'energy_cost'}
-    # Layer B: the 26 comparable CityLearn v3 KPI gains come from evaluate_objectives of the control run.
+    # Layer B: the 26 comparable CityLearn v3 KPI gains (owner 2026-12-04) come from evaluate_objectives.
     gains = report['comparable_kpi_gains']
     assert len(gains) == 26 and sum(1 for g in gains if g['available']) >= 20, \
         [g['name'] for g in gains if not g['available']]
@@ -119,6 +119,7 @@ def synthetic_writer_inputs(tmp_path, monkeypatch):
     adapters = SimpleNamespace(**vars(ADAPTERS))
     adapters.load_native_policy = lambda *_: 'control'
     adapters.rbc_policy = lambda: 'rbc'
+    adapters.no_control_policy = lambda: 'no_storage_reference'
     adapters.run_frozen_episode = lambda _split, policy, *_args, **_kwargs: replace(run, policy=policy)
     return attempt, root, adapters, trusted
 
@@ -152,4 +153,34 @@ def test_bill_tariff_mismatch_is_refused_before_any_rollout(synthetic_writer_inp
     trusted.manifest['inputs'] = {'bill_tariffs': {'sha256': '0'*64}}
     adapters.run_frozen_episode = lambda *_a, **_kw: pytest.fail('unexpected rollout')
     with pytest.raises(PermissionError, match='bill tariffs'):
+        evaluate_frozen(attempt, 'validation_2024', root, steps=24, adapters=adapters)
+
+
+def test_the_no_control_reference_runs_on_the_same_episode(synthetic_writer_inputs):
+    """SPEC-015 D-M3-28 (I5): a second reference trace with the same exogenous inputs, EV services and storage."""
+    attempt, root, adapters, _ = synthetic_writer_inputs
+    result = evaluate_frozen(attempt, 'validation_2024', root, steps=24, adapters=adapters)
+    folder = Path(result['folder'])
+    report = json.loads((folder/'kpi_report.json').read_text(encoding='utf-8'))
+    runs = json.loads((folder/'frozen_runs.json').read_text(encoding='utf-8'))
+    assert set(report['axis_gains_by_reference']) == {'rbc', 'no_storage_reference'}
+    assert report['axis_gains_by_reference']['rbc'] == report['axis_gains']
+    assert set(report['axis_gains_by_reference']['no_storage_reference']) == set(report['axis_gains'])
+    assert runs['no_control']['policy'] == 'no_storage_reference'
+    assert report['reference_trace_hashes']['no_storage_reference'] == runs['no_control']['trace_hash']
+    for key in ('ev_connection_hash', 'initial_storage_kwh', 'trace_exogenous_hash'):
+        assert runs['no_control'][key] == runs['control'][key]
+
+
+def test_an_evaluation_without_the_no_control_reference_is_refused(synthetic_writer_inputs):
+    attempt, root, adapters, _ = synthetic_writer_inputs
+    del adapters.no_control_policy
+    with pytest.raises(ValueError, match='no_control_policy'):
+        evaluate_frozen(attempt, 'validation_2024', root, steps=24, adapters=adapters)
+    original = adapters.run_frozen_episode
+    adapters.no_control_policy = lambda: 'no_storage_reference'
+    adapters.run_frozen_episode = lambda split, policy, *a, **k: (
+        replace(original(split, policy, *a, **k), initial_storage_kwh=1.0) if policy == 'no_storage_reference'
+        else original(split, policy, *a, **k))
+    with pytest.raises(RuntimeError, match='no_storage_reference did not see the same'):
         evaluate_frozen(attempt, 'validation_2024', root, steps=24, adapters=adapters)

@@ -1,5 +1,7 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
+> **Situación vigente (2026-12-03).** La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, dataset `data/campaigns/iquitos_v6_trial14`): 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro (`docs/audits/retiro_masac_literatura_20261203.md`): su mezclador lineal y monótono no representa el acoplamiento del pico coincidente. El pago es común (`team_mean`, juego de interés idéntico) y el perfil `thesis_indicators_v8` normaliza cada término y cada eje por su magnitud media sin control (D-M3-25); la mezcla 0,30/0,70 del diseño anterior se retiró y las cuotas de la §3.3 son un esquema de ese diseño. La campaña termina con un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`). Score_OG, Borda y Kruskal-Wallis de la §5 describen el diseño anterior.
+
 # Cooperación, Coordinación y Control Distrital MADRL
 
 **Fecha:** 2026-06-12
@@ -10,7 +12,7 @@
 
 ## 1. KPIs por Escenario de Entrenamiento
 
-Cada escenario evalúa **todos los KPIs** del entorno CityLearn al final del episodio, aunque el entrenamiento priorice uno. Los KPIs son computados a nivel **distrital** (suma o promedio sobre los 17 edificios y 8 760 pasos del episodio), no por edificio individual. Los nombres exactos de los KPIs corresponden a los definidos en la API oficial de CityLearn v2 (Nweye et al., 2024) y empleados como estándar de benchmarking en el CityLearn Challenge (Nweye et al., 2023).
+Cada escenario evalúa **todos los KPIs** del entorno CityLearn al final del episodio, aunque el entrenamiento priorice uno. Los KPIs son computados a nivel **distrital** (suma o promedio sobre los 14 edificios y 8 760 pasos del episodio), no por edificio individual. Los nombres exactos de los KPIs corresponden a los definidos en la API oficial de CityLearn v2 (Nweye et al., 2024) y empleados como estándar de benchmarking en el CityLearn Challenge (Nweye et al., 2023).
 
 | Escenario | OE | w_eje | KPI primario de evaluación | KPIs secundarios evaluados |
 | --------- | -- | :---: | -------------------------- | -------------------------- |
@@ -43,12 +45,12 @@ Estos se usan para seguimiento de convergencia, no para el ranking inter-algorit
 Edificio (agente)  ≠  MADRL
 
 Edificio  →  quién decide (la entidad que actúa)
-MADRL     →  cómo aprendió a decidir, y cómo los 17 aprenden coordinadamente
+MADRL     →  cómo aprendió a decidir, y cómo los 14 aprenden coordinadamente
 ```
 
 El **edificio es el agente**: tiene una red neuronal πᵢ que mapea su observación local a su acción local. En ejecución, solo corre esa política — MADRL ya no "corre". Esta propiedad corresponde al paradigma de Proceso de Decisión de Markov Parcialmente Observable Descentralizado (Dec-POMDP), donde la ejecución es descentralizada aunque el entrenamiento puede ser centralizado (Oliehoek & Amato, 2016).
 
-El **MADRL es el framework algorítmico** que entrena las 17 políticas simultáneamente con mecanismos de coordinación bajo el paradigma CTDE — Centralized Training with Decentralized Execution (Lowe et al., 2017). Cuando el entrenamiento termina, MADRL produjo 17 redes neuronales calibradas para trabajar juntas.
+El **MADRL es el framework algorítmico** que entrena las 14 políticas simultáneamente con mecanismos de coordinación bajo el paradigma CTDE — Centralized Training with Decentralized Execution (Lowe et al., 2017). Cuando el entrenamiento termina, MADRL produjo 14 redes neuronales calibradas para trabajar juntas.
 
 ### Qué tiene cada edificio-agente
 
@@ -60,23 +62,25 @@ Observación local oᵢ(t):
    EV_estado_k, EV_salida_k, EV_SOC_requerido_k, EV_llegada_estimada_k,
    intensidad_carbono, precio_electricidad,
    GHI, T_ambiente, HR]
-  → dimensiones: 54–327 por edificio según cantidad de cargadores EV
+  → dimensión dₒᵢ por edificio: depende de sus equipos; las observaciones de las tomas se
+    agregan por clase de vehículo (SPEC-016 D-V6-49)
 
 Acción local aᵢ(t):
   [P_BESS ∈ [−P_max, +P_max] kW,
-   P_EV_cargador_k ∈ [0, P_nominal_k] kW por toma,
-   acción_lavadora ∈ {operar, diferir}]
-  → dimensiones: 2–44 por edificio
+   aire_acondicionado (cooling_device),
+   P_EV_cargador_k por toma]
+  → dimensión dₐᵢ = 2 + nᵢᶜʰ (BESS, aire acondicionado y una acción por toma);
+    5 niveles comunes por equipo (SPEC-015 D-M3-7)
 
 Red neuronal πᵢ: oᵢ → aᵢ   (MLP o RNN según el backend)
 ```
 
-### Qué añade MADRL sobre 17 DRL independientes
+### Qué añade MADRL sobre 14 DRL independientes
 
 | Problema sin MADRL | Solución MADRL |
 | ------------------ | -------------- |
 | Todos los edificios descargan BESS al mismo tiempo (misma señal de precio) → pico de exportación | Crítico centralizado aprende que la acción individual es mala cuando el distrito está en ese estado |
-| Agente que mejora localmente puede perjudicar al distrito | `mixed_reward_i = 0.30·reward_i + 0.70·team_reward` — 70% del gradiente es señal distrital |
+| Agente que mejora localmente puede perjudicar al distrito | Pago común `team_mean`: todos los agentes reciben `R = (1/N) Σᵢ rᵢ` (juego de interés idéntico); la mezcla 0,30/0,70 anterior se retiró porque no tenía efecto bajo `team_mean` (`CityLearn/citylearn/v3/reward.py`) |
 | Sin garantía de que mejoras individuales sean compatibles | HAPPO: actualización secuencial garantiza mejora monótona de la política conjunta (Kuba et al., 2021) |
 | Sin ponderación de influencia entre agentes | MAAC: atención aprende cuánto influye cada edificio en el valor distrital (Iqbal & Sha, 2019) |
 
@@ -88,12 +92,10 @@ Red neuronal πᵢ: oᵢ → aᵢ   (MLP o RNN según el backend)
 
 | Mecanismo | Qué hace | Algoritmo |
 | --------- | -------- | --------- |
-| **Crítico centralizado** `Q(s, a₁,…,a₁₇)` o `V(s)` | Ve estado global `s = [o₁,…,o₁₇]` — evalúa si la acción conjunta es buena para el distrito (Lowe et al., 2017) | HAPPO, MATD3, MAAC |
-| **QMIX mixing network** | Combina Q-values individuales en Q global con propiedad IGM: `argmax Q_total = (argmax Q₁,…,argmax Q₁₇)` — la acción distrital óptima coincide con cada agente maximizando su propio Q (Rashid et al., 2018) | MASAC |
-| **team_reward** `= (1/N) Σᵢ reward_i` | Señal colectiva del desempeño distrital | Todos |
-| **mixed_reward_i = 0.30·reward_i + 0.70·team_reward** | 70% del gradiente de cada agente refleja el rendimiento del distrito (Kuba et al., 2021) | Todos |
-| **Actualización secuencial (HAPPO)** | Actualiza π₁, luego π₂ condicionado al nuevo π₁, ..., π₁₇ al final. Garantiza que ninguna actualización individual deteriora la política conjunta (Kuba et al., 2021; Hu et al., 2023) | HAPPO |
-| **Mecanismo de atención (MAAC)** | Crítico de cada agente pondera contribuciones de los otros 16 con 4 cabezas de atención (Iqbal & Sha, 2019) | MAAC |
+| **Crítico centralizado** `Q(s, a₁,…,a₁₄)` o `V(s)` | Ve estado global `s = [o₁,…,o₁₄]` — evalúa si la acción conjunta es buena para el distrito (Lowe et al., 2017) | HAPPO, MATD3, MAAC |
+| **team_reward** `= (1/N) Σᵢ reward_i` (`team_mean`) | Recompensa común: cada agente recibe la misma señal colectiva del distrito; perfil `thesis_indicators_v8`, con cada término y eje normalizados por su magnitud sin control (D-M3-25) | Todos |
+| **Actualización secuencial (HAPPO)** | Actualiza π₁, luego π₂ condicionado al nuevo π₁, ..., π₁₄ al final. Garantiza que ninguna actualización individual deteriora la política conjunta (Kuba et al., 2021; Hu et al., 2023) | HAPPO |
+| **Mecanismo de atención (MAAC)** | Crítico de cada agente pondera contribuciones de los otros 13 con 4 cabezas de atención (Iqbal & Sha, 2019) | MAAC |
 
 ### 3.2 Durante ejecución — NO hay comunicación
 
@@ -101,7 +103,7 @@ Red neuronal πᵢ: oᵢ → aᵢ   (MLP o RNN según el backend)
 Ejecución: πᵢ(aᵢ | oᵢ)  ←  solo observación local del edificio i
 ```
 
-Los 17 agentes actúan **completamente independientes** en tiempo de inferencia. No hay red de comunicación, no hay mensajes entre edificios, no hay acceso al estado de otros agentes. La coordinación fue **internalizada** en los pesos de la red neuronal durante el entrenamiento CTDE (Lowe et al., 2017; Oliehoek & Amato, 2016).
+Los 14 agentes actúan **completamente independientes** en tiempo de inferencia. No hay red de comunicación, no hay mensajes entre edificios, no hay acceso al estado de otros agentes. La coordinación fue **internalizada** en los pesos de la red neuronal durante el entrenamiento CTDE (Lowe et al., 2017; Oliehoek & Amato, 2016).
 
 Esta propiedad es la que hace el sistema desplegable en edificios reales sin infraestructura de comunicación especial.
 
@@ -111,63 +113,53 @@ Tres fuentes de coordinación que no requieren mensajes explícitos:
 
 1. **Señales compartidas**: todos los edificios observan el mismo `electricity_price(t)` y `carbon_intensity(t)`. En hora punta todos tienen incentivo a descargar BESS → reducción colectiva sin coordinación explícita.
 
-2. **Internalización CTDE**: durante 43 800 pasos de entrenamiento el crítico centralizado evaluó miles de combinaciones de acciones conjuntas. La política aprendida tiene codificado implícitamente "qué hacen los otros en este contexto de precio/clima".
+2. **Internalización CTDE**: durante los episodios de entrenamiento (8 760 pasos cada uno) el crítico centralizado evaluó miles de combinaciones de acciones conjuntas. La política aprendida tiene codificado implícitamente "qué hacen los otros en este contexto de precio/clima".
 
 3. **Física del entorno** (único canal implícito en ejecución):
 ```
 district_import(t) = Σᵢ max(0, net_load_i(t))
-peak_share(t)      = district_import(t) / 17
-ramp_share(t)      = |district_import(t) − district_import(t−1)| / 17
+peak_share(t)      = district_import(t) / N
+ramp_share(t)      = |district_import(t) − district_import(t−1)| / N
 ```
-Si 16 edificios descargan BESS y reducen `district_import(t)`, el edificio 17 recibe menor penalización flex vía `team_reward`. Este es el único "mensaje" entre agentes en ejecución: el estado compartido de la red eléctrica.
+Esquema del diseño anterior (`/ 17`); el perfil vigente `thesis_indicators_v8` normaliza con referencias por edificio y por la corrida sin control (D-M3-23, D-M3-25).
+Si 13 edificios descargan BESS y reducen `district_import(t)`, el edificio restante recibe menor penalización flex vía `team_reward`. Este es el único "mensaje" entre agentes en ejecución: el estado compartido de la red eléctrica.
 
 ---
 
-## 4. Control a Nivel Distrito — Cómo los 17 Agentes Producen Control Emergente
+## 4. Control a Nivel Distrito — Cómo los 14 Agentes Producen Control Emergente
 
 ### 4.1 No existe un agente distrital
 
-No hay controlador central, no hay maestro enviando setpoints, no hay jerarquía de control. El control distrital es un **comportamiento emergente** de los 17 agentes descentralizados actuando en el mismo entorno físico.
+No hay controlador central, no hay maestro enviando setpoints, no hay jerarquía de control. El control distrital es un **comportamiento emergente** de los 14 agentes descentralizados actuando en el mismo entorno físico.
 
 ### 4.2 Loop de control distrital en cada paso horario t
 
 ```
 1. Cada edificio i observa oᵢ local
-2. πᵢ(aᵢ | oᵢ) → acción local (BESS, EV, lavadora)
-3. Entorno ejecuta las 17 acciones simultáneamente
+2. πᵢ(aᵢ | oᵢ) → acción local (BESS, aire acondicionado, tomas VE)
+3. Entorno ejecuta las 14 acciones simultáneamente
 4. Entorno computa:
      net_load_i(t)       = import_i(t) − export_i(t)
      district_import(t)  = Σᵢ max(0, net_load_i(t))   ← señal distrital
-     peak_share(t)       = district_import(t) / 17
-     ramp_share(t)       = |district_import(t) − district_import(t−1)| / 17
-5. reward_function computa reward_i(t)
-     → flex_component usa peak_share y ramp_share      ← efecto distrital entra aquí
-6. team_reward(t) = mean(reward_i(t))                  ← promedia los 17
-7. mixed_reward_i = 0.30·reward_i + 0.70·team_reward
-8. [entrenamiento] gradiente actualiza πᵢ usando mixed_reward_i
-9. t+1: cada edificio actúa de nuevo
+5. reward_function computa reward_i(t) (thesis_indicators_v8)
+     → el eje de flexibilidad usa el pico y la rampa del distrito,
+       normalizados por la corrida sin control (D-M3-25)  ← efecto distrital entra aquí
+6. team_reward(t) = mean(reward_i(t))                  ← promedia los 14 (team_mean)
+7. [entrenamiento] gradiente actualiza πᵢ usando team_reward
+8. t+1: cada edificio actúa de nuevo
 ```
 
 ### 4.3 Mecanismo distrital por algoritmo
 
 **HAPPO — garantía matemática de mejora distrital:**
 
-El Surrogate Objective garantiza `J(π_new) ≥ J(π_old)` sobre la política **conjunta** (Kuba et al., 2021; Hu et al., 2023). Cada actualización individual de πᵢ está condicionada a que no deteriore el rendimiento conjunto mediante el ratio de importancia por secuencia de agentes. El crítico centralizado `V(s)` donde `s = [o₁,...,o₁₇]` evalúa el valor del estado completo del distrito.
-
-**MASAC + QMIX — descomposición distrital:**
-
-```
-Q_total(s, a₁,...,a₁₇) = f( Q₁(o₁,a₁), ..., Q₁₇(o₁₇,a₁₇), s )
-con ∂Q_total/∂Qᵢ ≥ 0   (monotónica)
-```
-
-Propiedad IGM (*Individual-Global-Max*): `argmax Q_total = (argmax Q₁,..., argmax Q₁₇)` (Rashid et al., 2018). En ejecución, cada edificio actúa greedy local y el resultado es globalmente óptimo — sin comunicación. El razonamiento distrital queda codificado en los pesos de la red de mezcla monótona.
+El Surrogate Objective garantiza `J(π_new) ≥ J(π_old)` sobre la política **conjunta** (Kuba et al., 2021; Hu et al., 2023). Cada actualización individual de πᵢ está condicionada a que no deteriore el rendimiento conjunto mediante el ratio de importancia por secuencia de agentes. El crítico centralizado `V(s)` donde `s = [o₁,...,o₁₄]` evalúa el valor del estado completo del distrito.
 
 **MATD3 — doble crítico conjunto:**
 
-Dos críticos `Q1(s, a₁,...,a₁₇)` y `Q2(s, a₁,...,a₁₇)` evalúan la acción conjunta de los 17 edificios, extendiendo el paradigma de doble crítico de TD3 (Fujimoto et al., 2018) al entorno multiagente con estado global compartido (Hu et al., 2023). El estimador pesimista `min(Q1, Q2)` evita sobreestimar el valor distrital. El gradiente del actor de cada edificio i es:
+Dos críticos `Q1(s, a₁,...,a₁₄)` y `Q2(s, a₁,...,a₁₄)` evalúan la acción conjunta de los 14 edificios, extendiendo el paradigma de doble crítico de TD3 (Fujimoto et al., 2018) al entorno multiagente con estado global compartido (Hu et al., 2023). El estimador pesimista `min(Q1, Q2)` evita sobreestimar el valor distrital. El gradiente del actor de cada edificio i es:
 ```
-∇_{θᵢ} J = E[ ∇_{aᵢ} Q1(s, a₁,...,aᵢ,...,a₁₇) · ∇_{θᵢ} πᵢ(oᵢ) ]
+∇_{θᵢ} J = E[ ∇_{aᵢ} Q1(s, a₁,...,aᵢ,...,a₁₄) · ∇_{θᵢ} πᵢ(oᵢ) ]
 ```
 El edificio i aprende a mejorar el Q **distrital**, no su Q individual.
 
@@ -176,14 +168,14 @@ El edificio i aprende a mejorar el Q **distrital**, no su Q individual.
 ```
 Vᵢ = f( encode(oᵢ, aᵢ),  attention-pool({ encode(oⱼ, aⱼ) : j≠i }) )
 ```
-El crítico de cada edificio aprende a ponderar la influencia de los otros 16 mediante mecanismos de auto-atención multi-cabeza (Iqbal & Sha, 2019). Edificios con mayor impacto distrital (B01 BESS 6 747 kWh, B06 32 cargadores, B07 42 cargadores) recibirán mayor peso de atención de los demás, reflejando su contribución relativa a la dinámica del distrito.
+El crítico de cada edificio aprende a ponderar la influencia de los otros 13 mediante mecanismos de auto-atención multi-cabeza (Iqbal & Sha, 2019). Edificios con mayor impacto distrital (por ejemplo, los de más tomas o mayor BESS; §6.4) recibirán mayor peso de atención de los demás, reflejando su contribución relativa a la dinámica del distrito.
 
 ### 4.4 Comportamiento distrital emergente
 
 ```
 Sin MADRL (baseline):                    Con MADRL entrenado:
   Pico = Σᵢ pico_i (todos sincronizan)   Pico < Σᵢ pico_i (descarga escalonada)
-  Ramping violento (17 sinc)             Ramping suavizado
+  Ramping violento (14 sinc)             Ramping suavizado
   EV carga al llegar                     EV carga en valle / solar disponible
   BESS reactivo                          BESS anticipa pico distrital
 
@@ -289,15 +281,14 @@ ramp_district(t)   = |district_import(t) − district_import(t−1)|
 
 ### 6.4 Edificios críticos para la coordinación
 
-Edificios con mayor Δpeak_i esperado por tamaño de DER:
+Edificios con mayor Δpeak_i esperado por tamaño de DER. Cifras leídas del `schema.json` de `iquitos_v6_trial14` (2026-12-03). B01, B06 y B11 salen del sitio (D-V6-62).
 
 | Edificio | BESS kWh | EV tomas | Factor crítico |
 | -------- | :------: | :------: | -------------- |
-| B01 ELECTRO ORIENTE | 6 747 | 4 | BESS más grande del distrito |
-| B06 MALL AVENTURA | 2 541 | 32 | Mayor concentración de cargadores EV |
-| B07 UNAP BIOLOGÍA | 984 | 42 | Mayor número de tomas EV |
-| B11 HOSPITAL LORETO | 1 901 | 3 | Carga base constante 24h (healthcare) |
-| B12 ESSALUD | 4 346 | 3 | Segundo BESS más grande |
+| B03 (aeropuerto) | 2 633,4 | 24 | Mayor número de tomas VE |
+| B10 (gobierno regional) | 4 062,3 | 14 | Segundo BESS del sitio |
+| B12 (establecimiento de salud) | 6 870,6 | 6 | BESS más grande del sitio vigente |
+| B16 (astillero) | 2 039,4 | 14 | BESS y tomas grandes |
 
 ---
 
@@ -305,10 +296,8 @@ Edificios con mayor Δpeak_i esperado por tamaño de DER:
 
 ```
 ENTRENAMIENTO (donde ocurre la cooperación):
-  Crítico centralizado  → ve s = [o₁,...,o₁₇]
-  QMIX (MASAC)          → mezcla Q-values con garantía IGM
+  Crítico centralizado  → ve s = [o₁,...,o₁₄]
   team_reward           → señal colectiva del distrito
-  mixed_reward (70/30)  → 70% gradiente = señal de equipo
   Actualiz. secuencial  → HAPPO garantiza mejora conjunta
   Atención (MAAC)       → ponderación dinámica de agentes
 
@@ -321,10 +310,10 @@ ENTORNO (canal físico siempre activo):
   team_reward           → propaga efecto colectivo a gradientes individuales
 
 PREGUNTA DE TESIS:
-  ¿Cuál algoritmo (HAPPO/MASAC/MATD3/MAAC) produce las 17 políticas
+  ¿Cuál algoritmo (HAPPO/MATD3/MAAC) produce las 14 políticas
   que mejor coordinan flexibilidad, CO₂ y costos de forma simultánea?
-  → Score_OG = mean(KPI_flex_norm, KPI_co2_norm, KPI_cost_norm)
-  → Verificado con dominancia de Pareto, ranking de Borda y suite estadística
+  → Un solo ganador (D-M3-24): winner inferencial o, si no se detecta,
+    mayor hipervolumen medio en validación (winner_basis)
 ```
 
 ---

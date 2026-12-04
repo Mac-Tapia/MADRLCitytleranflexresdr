@@ -34,6 +34,8 @@ from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
+import numpy as np
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 VALIDATION_SPLIT = 'validation_2024'
 
@@ -441,7 +443,12 @@ def read_verified_analysis(manifest_path: Path, stage: str, split: str) -> Verif
 def dominates(family: Dict[str, List[dict]], scenario: str, endpoint: str, algorithm: str,
               others: Sequence[str]) -> bool:
     """``algorithm`` beats each of ``others`` on one endpoint: a confirmatory pair (Holm, with its
-    omnibus also significant after Holm, design section 8) whose Cliff's delta favours it."""
+    omnibus also significant after Holm, design section 8) whose paired rank-biserial favours it.
+
+    The direction is the one the paired Wilcoxon tested (SPEC-015 D-M3-28, I2): the rank-biserial of the
+    signed-rank sums of first - second, positive when the first algorithm of ``pair`` is better. Cliff's
+    delta compares the marginal distributions and stays descriptive.
+    """
     pairs = {r['pair']: r for r in family.get('pairwise') or []
              if r['scenario'] == scenario and r['endpoint'] == endpoint}
     if not others:
@@ -450,9 +457,9 @@ def dominates(family: Dict[str, List[dict]], scenario: str, endpoint: str, algor
         row, sign = pairs.get(f'{algorithm}-{other}'), 1
         if row is None:
             row, sign = pairs.get(f'{other}-{algorithm}'), -1
-        if row is None or row.get('confirmatory') is not True or row.get('cliffs_delta') is None:
+        if row is None or row.get('confirmatory') is not True or row.get('rank_biserial') is None:
             return False
-        if sign*row['cliffs_delta'] <= 0:
+        if sign*row['rank_biserial'] <= 0:
             return False
     return True
 
@@ -460,8 +467,9 @@ def dominates(family: Dict[str, List[dict]], scenario: str, endpoint: str, algor
 def selection_inference(report: Dict[str, object], protocol) -> Dict[str, object]:
     """The input of select_best_model: a winner only if it dominates on all three axes.
 
-    Per-axis decisions stay in the statistical report. Design section 8 forbids a universal
-    winner when results are not distinguishable; requiring every axis is that reading.
+    Every algorithm is checked (not only a descriptive leader). Per-axis decisions stay in the
+    statistical report. Design section 8 forbids a universal winner when results are not
+    distinguishable; requiring every axis is that reading.
     """
     family = report.get('test_families') or {}
     endpoints = tuple(protocol.confirmatory_endpoints)
@@ -473,36 +481,102 @@ def selection_inference(report: Dict[str, object], protocol) -> Dict[str, object
                       for scenario, endpoint in endpoints)]
     return {'omnibus_p_holm': max(p_values), 'posthoc_significant': len(winners) == 1,
             'winner': winners[0] if len(winners) == 1 else None,
-            'rule': 'confirmatory and favourable against every other algorithm on all three axes'}
+            'rule': 'confirmatory and favourable (paired rank-biserial) against every other algorithm on all '
+                    'three axes'}
 
 
-def selection_evaluation(table, report: Dict[str, object], protocol) -> Dict[str, object]:
-    """Hypervolume per seed of the three axis gains (design section 8), then mean and variance over seeds."""
-    from uc3m.application.evaluation.fresh_analysis import AXES, clip_gains, describe, hypervolume
+def _hypervolume_of_means(vectors, protocol) -> Dict[str, object]:
+    """Hypervolume of the point of per-axis seed means and its BCa bootstrap (SPEC-015 D-M3-28, I1).
+
+    The three axes come from three independent trainings (E1, E2 and E3), so a seed id pairs nothing
+    across them: the estimate is the hypervolume of [mean E1, mean E2, mean E3] (oriented gains, the
+    common reference HV_REFERENCE) and the bootstrap resamples each axis's seed vector independently
+    (paired=False), with the protocol's seed and number of resamples.
+    """
+    import warnings
+    from scipy import stats
+    from uc3m.application.evaluation.fresh_analysis import AXES, HV_REFERENCE, clip_gains, hypervolume
+    means = [float(np.mean(v)) for v in vectors]
+    estimate = hypervolume([means])
+
+    def statistic(*samples, axis=-1):
+        volume = 1.0
+        for sample, reference in zip(samples, HV_REFERENCE):
+            volume = volume*(np.clip(np.mean(sample, axis=axis), -1.0, 1.0) - reference)
+        return volume
+
+    result = {'axis_means': dict(zip(AXES, means)), 'hypervolume_of_means': estimate,
+              'saturated_axes': list(clip_gains(means)[1]), 'n_seeds': len(vectors[0])}
+    if all(np.all(v == v[0]) for v in vectors):
+        return {**result, 'hypervolume_ci95': [estimate, estimate], 'hypervolume_ci95_method': 'degenerate_constant',
+                'hypervolume_bootstrap_se': 0.0}
+    for method in ('BCa', 'percentile'):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            boot = stats.bootstrap(tuple(vectors), statistic, paired=False, vectorized=True, method=method,
+                                   n_resamples=protocol.resamples, random_state=protocol.bootstrap_seed)
+        low, high = float(boot.confidence_interval.low), float(boot.confidence_interval.high)
+        if np.isfinite(low) and np.isfinite(high):
+            return {**result, 'hypervolume_ci95': [low, high], 'hypervolume_ci95_method': method,
+                    'hypervolume_bootstrap_se': float(boot.standard_error),
+                    'bootstrap': {'resamples': protocol.resamples, 'seed': protocol.bootstrap_seed,
+                                  'resampling': 'each axis seed vector independently'}}
+    raise ValueError('hypervolume bootstrap undefined')
+
+
+def selection_evaluation(table, report: Dict[str, object], protocol,
+                         service_gates: Optional[Dict[tuple, bool]] = None) -> Dict[str, object]:
+    """Hypervolume of the per-axis means with its bootstrap interval, per eligible algorithm (design section 8).
+
+    ``service_gates`` maps (algorithm, scenario, seed) -> kpi_report ``service_gate.passed``. An algorithm
+    with a failed or missing gate in any of its confirmatory evaluations is excluded before ranking and
+    recorded in ``excluded_by_service_gate`` (SPEC-015 D-M3-23/D-M3-28, I7). Without gates the evaluation
+    states ``service_gate_status: not_checked``.
+    """
+    from uc3m.application.evaluation.fresh_analysis import AXES
     axis_scenario = {endpoint: scenario for scenario, endpoint in protocol.confirmatory_endpoints}
     complete = (report.get('coverage', {}).get('complete') is True and set(axis_scenario) == set(AXES)
                 and report.get('decisions', {}).get('scientifically_complete') is True)
     if not complete:
         return {'campaign_complete': False, 'algorithms': {}}
+    excluded: Dict[str, List[dict]] = {}
+    if service_gates is not None:
+        for algorithm in protocol.algorithms:
+            failed = [{'scenario': axis_scenario[axis], 'seed': seed} for axis in AXES for seed in protocol.seeds
+                      if service_gates.get((algorithm, axis_scenario[axis], seed)) is not True]
+            if failed:
+                excluded[algorithm] = failed
     algorithms = {}
     for algorithm in protocol.algorithms:
-        by_seed, saturated = {}, {}
-        for seed in protocol.seeds:
-            point = [table.values(algorithm, axis_scenario[axis], axis, protocol.split)[seed] for axis in AXES]
-            by_seed[str(seed)] = hypervolume([point])
-            saturation = clip_gains(point)[1]
-            if saturation:
-                saturated[str(seed)] = list(saturation)
-        stats = describe(list(by_seed.values()))
-        algorithms[algorithm] = {'mean_hypervolume': stats['mean'], 'variance_hypervolume': stats['variance'],
-                                 'n_seeds': stats['n'], 'hypervolume_by_seed': by_seed, 'saturated_axes': saturated}
-    return {'campaign_complete': True, 'algorithms': algorithms, 'inference': selection_inference(report, protocol)}
+        if algorithm in excluded:
+            continue
+        vectors = [np.asarray([table.values(algorithm, axis_scenario[axis], axis, protocol.split)[seed]
+                               for seed in protocol.seeds], dtype=float) for axis in AXES]
+        algorithms[algorithm] = _hypervolume_of_means(vectors, protocol)
+    return {'campaign_complete': True, 'algorithms': algorithms, 'excluded_by_service_gate': excluded,
+            'service_gate_status': 'checked' if service_gates is not None else 'not_checked',
+            'inference': selection_inference(report, protocol)}
+
+
+def service_gates_of_stage(manifest_path: Path, stage: str, split: str) -> Dict[tuple, bool]:
+    """(algorithm, scenario, seed) -> service_gate.passed of each verified kpi_report.json of the stage."""
+    from uc3m.application.evaluation.results_catalog import discover_attempts, read_evaluation_report
+    gates = {}
+    for attempt in discover_attempts(manifest_path):
+        if attempt.stage != stage:
+            continue
+        measurement = read_evaluation_report(attempt, split, require_full_split=requires_full_split(stage, split))
+        if measurement is not None:
+            gate = (measurement[0].get('service_gate') or {}).get('passed')
+            gates[(attempt.algorithm, attempt.scenario, int(attempt.seed))] = gate is True
+    return gates
 
 
 def select_model(manifest_path: Path, *, stage: str = 'confirm', split: str = VALIDATION_SPLIT) -> Dict[str, object]:
-    """Descriptive candidate of a verified analysis, written once next to it.
+    """The winner of a verified analysis (SPEC-015 D-M3-24/D-M3-28), written once next to it.
 
-    The candidate is chosen on validation and nothing returns from test (design section 8,
+    Candidates whose confirmatory evaluations fail the service gate are excluded first (I7). The
+    candidate is chosen on validation and nothing returns from test (design section 8,
     FR-005.6), so any other split is refused before reading it.
     """
     from uc3m.application.dataset.provenance import contained_path
@@ -518,7 +592,8 @@ def select_model(manifest_path: Path, *, stage: str = 'confirm', split: str = VA
         target = verified.folder/'model_selection.json'
         if target.exists():
             raise FileExistsError(f'{target} exists; a selection is never overwritten')
-        evaluation = selection_evaluation(verified.table, verified.report, verified.protocol)
+        evaluation = selection_evaluation(verified.table, verified.report, verified.protocol,
+                                          service_gates=service_gates_of_stage(manifest_path, stage, split))
         selection = select_best_model(evaluation)
         payload = {**selection, 'campaign_id': _read(manifest_path)['campaign_id'], 'stage': stage, 'split': split,
                    'analysis_manifest_sha256': verified.manifest_sha256, 'inference': evaluation['inference'],
@@ -533,12 +608,15 @@ def deliver(manifest_path: Path, destination: Path, *, stage: str = 'confirm',
     from uc3m.application.evaluation.fresh_delivery import build_fresh_delivery
     _validate_stage_split(stage, split)
     from uc3m.application.evaluation.results_catalog import build_seed_table
-    rows = [dict(r) for r in build_seed_table(manifest_path, stage=stage, split=split).rows]
     if analysis_manifest is None:
         record = (_read(manifest_path).get('analyses') or {}).get(f'{stage}:{split}')
         if record:
             from uc3m.application.dataset.provenance import contained_path
             analysis_manifest = contained_path(manifest_path.parent, record['path'])
+    # SPEC-015 D-M3-28 (m13): statistics travel only with their registered analysis; the seed rows are
+    # passed to be checked against it, never analysed again with a default protocol.
+    rows = ([dict(r) for r in build_seed_table(manifest_path, stage=stage, split=split).rows]
+            if analysis_manifest is not None else None)
     return build_fresh_delivery(Path(manifest_path), Path(destination), seed_rows=rows,
                                 gate_report=gate_report, analysis_manifest=analysis_manifest)
 

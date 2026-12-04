@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 import torch
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'CityLearn/scripts'))
@@ -23,10 +24,14 @@ sys.path.insert(0, str(REPO/'CityLearn/scripts'))
 import episode_resume as er  # noqa: E402
 
 SCRIPT = REPO/'CityLearn/scripts/train_citylearn_v3_happo.py'
-SCHEMA = REPO/'data/campaigns/iquitos_v6_trial13/splits/train_2023/schema.json'
+# The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
+SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
+    /'splits/train_2023/schema.json'
 EPISODES, STEPS, CUT = 3, 48, 2
-# Campaign HAPPO fixed flags (configs/algorithms/native.yaml, algorithms.HAPPO.fixed).
-NATIVE = ['--action-grid-levels', '5', '--action-aggregation', 'prod', '--max-grad-norm', '10.0']
+# Campaign HAPPO fixed flags read from configs/algorithms/native.yaml (algorithms.HAPPO fixed and fixed_flags),
+# num_mini_batch 4 included (SPEC-015 D-M3-24).
+_HAPPO = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']['HAPPO']
+NATIVE = [item for name, flag in _HAPPO['fixed_flags'].items() for item in (flag, str(_HAPPO['fixed'][name]))]
 # Wall-clock stamps of a saved file (checkpoint_state.save_owner_training_state), not training state.
 WALL_CLOCK_KEYS = ('saved_at',)
 

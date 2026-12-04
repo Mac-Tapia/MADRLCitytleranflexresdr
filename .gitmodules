@@ -8,9 +8,6 @@
 [submodule "external/MAAC"]
 	path = external/MAAC
 	url = https://github.com/Mac-Tapia/MAAC.git
-[submodule "external/MARL"]
-	path = external/MARL
-	url = https://github.com/Mac-Tapia/MARL.git
 [submodule "external/MARLlib"]
 	path = external/MARLlib
 	url = https://github.com/Mac-Tapia/MARLlib.git

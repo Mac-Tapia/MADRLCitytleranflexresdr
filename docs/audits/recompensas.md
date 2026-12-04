@@ -1,5 +1,7 @@
 # Informe de validacion de recompensas multiobjetivo MADRL
 
+> **HISTÓRICO: dataset `citylearn_iquitos_2023_2025` retirado (2026-11-01); vigente `iquitos_v6_trial14` (14 edificios).** Este informe describe el dataset retirado y no cambia de contenido. El estado vigente está en `specs/016-iquitos-v6/spec.md` (D-V6-62), `configs/experiments/iquitos.yaml` y `specs/STATUS.md`.
+
 **Fecha:** 2026-06-13
 **Proyecto:** `MADRLCitytleranflexresdr`
 **Dataset activo:** `CityLearn/data/datasets/citylearn_iquitos_2023_2025/schema.json`
@@ -194,7 +196,7 @@ Edificios:
 Validadores vinculados:
 
 - `CityLearn/scripts/validate_citylearn_v3_reward_profiles.py`
-- `tools/training/verify_training_optimization.py`
+- `tools/training/verify_training_optimization.py` (retirado el 2026-12-03, D-M3-26)
 - `tools/ops/verify_workflow_integrity.py`
 - `CityLearn/scripts/check_citylearn_v3_training_ready.py`
 

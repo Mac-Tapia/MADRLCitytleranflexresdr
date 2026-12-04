@@ -1,8 +1,13 @@
+"""HISTÓRICO (2026-12-03): contraste de hipótesis del canal v4 (17 edificios). La evaluación vigente de
+factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios; configs/experiments/iquitos.yaml) está en
+uc3m/application/evaluation/fresh_analysis.py.
+"""
 from __future__ import annotations
 
 import argparse
 import json
 import math
+import sys
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
@@ -13,6 +18,10 @@ from scipy import stats
 
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from uc3m.multicriteria.campaign_algorithms import configured_algorithms  # noqa: E402
+
 DEFAULT_RUN_ID = "madrl_v3_20260627_164047"
 RUN_ID = DEFAULT_RUN_ID
 STATS_DIR = (
@@ -28,22 +37,26 @@ SCENARIO_SCORES_CSV = STATS_DIR / "scenario_scores_colab.csv"
 OUT_DIR = STATS_DIR / "problemas_objetivos_hipotesis"
 
 ALPHA = 0.05
-ALGORITHMS = ["MAAC", "MASAC", "MATD3"]
-EXPECTED_ALGORITHMS = ["HAPPO", "MAAC", "MASAC", "MATD3"]
+# The configured campaign's algorithms (SPEC-015 D-M3-26; read, not typed, D-M3-28 m9). The historical
+# single-seed run this tool reads has no comparable KPI-gains for HAPPO, so its inference uses the others:
+# a fact of that run (RUN_ID), not a second algorithm list.
+EXPECTED_ALGORITHMS = list(configured_algorithms())
+WITHOUT_KPI_GAINS_IN_RUN = ("HAPPO",)
+ALGORITHMS = [a for a in EXPECTED_ALGORITHMS if a not in WITHOUT_KPI_GAINS_IN_RUN]
 # Formulaciones alineadas a docs/chapters/cap1_objetivos.md
 TARGETS = {
     "OE1": {
         "scenario": "E1",
         "dimension": "Flexibilidad energética",
         "problem": (
-            "PE.1: ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC "
+            "PE.1: ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC "
             "producen efectos diferenciales sobre la flexibilidad energética "
             "(eje E1) y cuál presenta el mejor desempeño en la comunidad "
             "inteligente heterogénea de Iquitos?"
         ),
         "objective": (
             "OE.1: Determinar y cuantificar los efectos diferenciales de los "
-            "algoritmos HAPPO, MASAC, MATD3 y MAAC sobre la flexibilidad "
+            "algoritmos HAPPO, MATD3 y MAAC sobre la flexibilidad "
             "energética (eje E1) e identificar el algoritmo de mejor desempeño "
             "en la comunidad inteligente heterogénea de Iquitos."
         ),
@@ -54,14 +67,14 @@ TARGETS = {
         "scenario": "E2",
         "dimension": "Emisiones de CO₂",
         "problem": (
-            "PE.2: ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC "
+            "PE.2: ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC "
             "producen efectos diferenciales sobre las emisiones de CO₂ (eje E2) "
             "y cuál presenta el mejor desempeño en la comunidad inteligente "
             "heterogénea de Iquitos?"
         ),
         "objective": (
             "OE.2: Determinar y cuantificar los efectos diferenciales de los "
-            "algoritmos HAPPO, MASAC, MATD3 y MAAC sobre las emisiones de CO₂ "
+            "algoritmos HAPPO, MATD3 y MAAC sobre las emisiones de CO₂ "
             "(eje E2) e identificar el algoritmo de mejor desempeño en la "
             "comunidad inteligente heterogénea de Iquitos."
         ),
@@ -72,14 +85,14 @@ TARGETS = {
         "scenario": "E3",
         "dimension": "Costos energéticos",
         "problem": (
-            "PE.3: ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC "
+            "PE.3: ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC "
             "producen efectos diferenciales sobre los costos energéticos "
             "(eje E3) y cuál presenta el mejor desempeño en la comunidad "
             "inteligente heterogénea de Iquitos?"
         ),
         "objective": (
             "OE.3: Determinar y cuantificar los efectos diferenciales de los "
-            "algoritmos HAPPO, MASAC, MATD3 y MAAC sobre los costos energéticos "
+            "algoritmos HAPPO, MATD3 y MAAC sobre los costos energéticos "
             "(eje E3) e identificar el algoritmo de mejor desempeño en la "
             "comunidad inteligente heterogénea de Iquitos."
         ),
@@ -579,7 +592,7 @@ def build_decisions(
                 ),
                 "coverage_limitation": (
                     "HAPPO no dispone de KPI-gains finales comparables; la "
-                    "inferencia incluye MAAC, MASAC y MATD3."
+                    "inferencia incluye MAAC y MATD3."
                 ),
             }
         )
@@ -606,7 +619,7 @@ def build_decisions(
         {
             "scope": "GLOBAL",
             "problem": (
-                "PG: ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC "
+                "PG: ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC "
                 "producen efectos diferenciales en la coordinación energética "
                 "multiobjetivo de una comunidad inteligente heterogénea de "
                 "Iquitos, considerando la flexibilidad energética, las emisiones "
@@ -615,7 +628,7 @@ def build_decisions(
             ),
             "objective": (
                 "OG: Determinar y cuantificar los efectos diferenciales de los "
-                "algoritmos HAPPO, MASAC, MATD3 y MAAC en la coordinación "
+                "algoritmos HAPPO, MATD3 y MAAC en la coordinación "
                 "energética multiobjetivo de una comunidad inteligente "
                 "heterogénea de Iquitos, considerando la flexibilidad energética, "
                 "las emisiones de CO₂ y los costos energéticos, e identificar el "
@@ -636,7 +649,7 @@ def build_decisions(
             "kendall_w": float(global_friedman["effect_size"]),
             "hypothesis_decision": (
                 "se rechaza H0G y se respalda H1G de forma exploratoria para "
-                "MAAC, MASAC y MATD3"
+                "MAAC y MATD3"
                 if bool(global_friedman["significant"])
                 and bool(
                     impact[
@@ -651,7 +664,7 @@ def build_decisions(
                 "no se identifica un ganador global estadísticamente concluyente"
             ),
             "coverage_limitation": (
-                "El ranking global comprende MAAC, MASAC y MATD3; HAPPO carece "
+                "El ranking global comprende MAAC y MATD3; HAPPO carece "
                 "de KPI-gains finales y la corrida dispone de una sola semilla."
             ),
         }
@@ -678,7 +691,7 @@ def write_markdown(
         (
             "Alcance: análisis exploratorio de una sola semilla. HAPPO conserva "
             "episodios descriptivos, pero no KPI-gains finales comparables; por "
-            "ello los contrastes de KPI incluyen MAAC, MASAC y MATD3."
+            "ello los contrastes de KPI incluyen MAAC y MATD3."
         ),
         "",
     ]

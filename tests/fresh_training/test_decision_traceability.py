@@ -2,6 +2,8 @@
 
 Each identifier found in the three specs needs an entry in ``governance/decision_traceability.yaml``:
 either ``code`` (repo-relative files that carry the identifier) or ``no_code`` with a kind and a reason.
+An optional ``evidence`` list names tests and notebooks (outside the code roots) that check or show the
+decision; each must exist and carry the identifier.
 The checker is a pure function so a falsified registry can prove that it rejects what it must reject.
 """
 import re
@@ -78,6 +80,18 @@ def check_traceability(identifiers, registry, read_file):
                     out.append(f'{ident}: {path} does not contain the identifier')
             if ident in untagged:
                 out.append(f'{ident}: listed in implemented_without_tag but traced by code')
+        evidence = entry.get('evidence')
+        if evidence is not None:
+            if not isinstance(evidence, list) or not evidence:
+                out.append(f'{ident}: evidence must be a non-empty list of paths')
+            else:
+                for path in evidence:
+                    text = read_file(path)
+                    if text is None:
+                        out.append(f'{ident}: evidence {path} does not exist')
+                    elif not _tagged(ident, text):
+                        out.append(f'{ident}: evidence {path} does not contain the identifier')
+        if has_code:
             continue
         no_code = entry['no_code'] or {}
         kind = no_code.get('kind')
@@ -168,6 +182,15 @@ def test_checker_rejects_a_falsified_registry():
         assert any(v.startswith(fragment) for v in violations), (fragment, violations)
     assert not any(v.startswith('D-V6-1:') for v in violations), violations
     assert len(violations) == len(expected), violations
+
+
+def test_checker_rejects_evidence_that_is_missing_or_untagged():
+    files = {'uc3m/a.py': 'D-V6-1', 'tests/t.py': 'D-V6-1', 'tests/u.py': 'nothing'}
+    registry = {'decisions': {'D-V6-1': {'code': ['uc3m/a.py'], 'evidence': ['tests/t.py', 'tests/u.py', 'tests/x.py']}}}
+    assert check_traceability({'D-V6-1'}, registry, files.get) == [
+        'D-V6-1: evidence tests/u.py does not contain the identifier', 'D-V6-1: evidence tests/x.py does not exist']
+    registry['decisions']['D-V6-1']['evidence'] = []
+    assert check_traceability({'D-V6-1'}, registry, files.get) == ['D-V6-1: evidence must be a non-empty list of paths']
 
 
 def test_checker_rejects_the_tag_of_a_longer_identifier():

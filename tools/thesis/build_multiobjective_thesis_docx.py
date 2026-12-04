@@ -1,4 +1,8 @@
-"""Genera resumen multiobjetivo Colab/Drive en Word (.docx) para la tesis."""
+"""HISTÓRICO (2026-12-03): genera el resumen multiobjetivo Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Genera resumen multiobjetivo Colab/Drive en Word (.docx) para la tesis."""
 
 from __future__ import annotations
 
@@ -99,7 +103,7 @@ def build(out_docx: Path = OUT_DOCX) -> Path:
     meta = doc.add_paragraph()
     meta.alignment = WD_ALIGN_PARAGRAPH.CENTER
     meta.add_run(
-        "17 edificios · 185 cargadores EV · MASAC / MATD3 / MAAC\n"
+        "17 edificios · 185 cargadores EV · MATD3 / MAAC\n"
         f"Generado: {dt.date.today().strftime('%d/%m/%Y')}"
     ).font.size = Pt(10)
 
@@ -182,7 +186,7 @@ def build(out_docx: Path = OUT_DOCX) -> Path:
 
     doc.add_heading("6. Detalle por edificio (B01–B17)", level=1)
     doc.add_paragraph(
-        "Cada figura siguiente compara MASAC, MATD3 y MAAC en los tres escenarios "
+        "Cada figura siguiente compara MATD3 y MAAC en los tres escenarios "
         "multiobjetivo para un edificio."
     )
     per_dir = MO_DIR / "por_edificio"
@@ -201,7 +205,6 @@ def build(out_docx: Path = OUT_DOCX) -> Path:
         ("CSV distrito", "district_objectives_by_algorithm.csv"),
         ("CSV edificio", "building_objectives_by_algorithm.csv"),
         ("Inventario", "building_inventory_multiobjective.csv"),
-        ("Detalle MASAC", "building_detail_masac_by_scenario.md"),
         ("Detalle MATD3", "building_detail_matd3_by_scenario.md"),
         ("Detalle MAAC", "building_detail_maac_by_scenario.md"),
     ):

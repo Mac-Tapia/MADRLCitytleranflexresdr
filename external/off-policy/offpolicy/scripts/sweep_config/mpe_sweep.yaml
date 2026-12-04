@@ -19,7 +19,7 @@ parameters:
     value: "simple_spread"
   algorithm_name:
     distribution: constant
-    value: "rmasac"
+    value: "rmatd3"
   num_agents:
     distribution: constant
     value: 3

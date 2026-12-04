@@ -36,13 +36,14 @@ def test_default_manifest_is_the_storage_alias_of_the_campaign_config():
     assert path == ROOT/'outputs/campaigns'/alias/'campaign_manifest.json'
 
 
-def test_four_accepted_pilot_algorithms_pass_and_pending_is_computed(tmp_path, monkeypatch, foundation_ready):
-    manifest = _manifest(tmp_path, {'pilot': 4, 'hpo': 2, 'confirm': 1, 'sensitivity': 1})
+def test_the_three_accepted_pilot_algorithms_pass_and_pending_is_computed(tmp_path, monkeypatch, foundation_ready):
+    assert amt.ALGORITHMS == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26
+    manifest = _manifest(tmp_path, {'pilot': len(amt.ALGORITHMS), 'hpo': 2, 'confirm': 1, 'sensitivity': 1})
     found = [_attempt('pilot', a) for a in sorted(amt.ALGORITHMS)]
     found += [_attempt('hpo', 'HAPPO', n=0), _attempt('hpo', 'HAPPO', n=1), _attempt('confirm', 'MAAC')]
     monkeypatch.setattr(results_catalog, 'discover_attempts', lambda path, accepted_only: found)
     report = amt.audit_campaign(manifest, project_root=tmp_path)
-    assert report['four_algorithm_smoke_verified'] is True
+    assert report['campaign_algorithms_pilot_verified'] is True
     assert report['status'] == 'pilot_verified'
     assert report['stages']['hpo'] == {'planned_treatments': 2, 'accepted_treatments': 2}
     assert report['pending'] == ['stage_sensitivity', 'scientific_acceptance']
@@ -51,13 +52,12 @@ def test_four_accepted_pilot_algorithms_pass_and_pending_is_computed(tmp_path, m
 
 def test_rejected_or_missing_pilot_algorithm_keeps_the_gate_closed(tmp_path, monkeypatch):
     monkeypatch.setattr(amt, '_foundation_ready', lambda root: False)
-    manifest = _manifest(tmp_path, {'pilot': 4})
-    found = [_attempt('pilot', 'HAPPO'), _attempt('pilot', 'MASAC'), _attempt('pilot', 'MATD3'),
-             _attempt('pilot', 'MAAC', accepted=False)]
+    manifest = _manifest(tmp_path, {'pilot': len(amt.ALGORITHMS)})
+    found = [_attempt('pilot', 'HAPPO'), _attempt('pilot', 'MATD3'), _attempt('pilot', 'MAAC', accepted=False)]
     monkeypatch.setattr(results_catalog, 'discover_attempts', lambda path, accepted_only: found)
     report = amt.audit_campaign(manifest, project_root=tmp_path)
-    assert report['four_algorithm_smoke_verified'] is False
-    assert report['pending'][:2] == ['pilot_four_algorithms', 'open_source_provenance_gate']
+    assert report['campaign_algorithms_pilot_verified'] is False
+    assert report['pending'][:2] == ['pilot_campaign_algorithms', 'open_source_provenance_gate']
     assert {'stage_hpo', 'stage_confirm', 'stage_sensitivity'} <= set(report['pending'])
     assert [row['reasons'] for row in report['runs'] if row['status'] == 'rejected'] == [['not_complete']]
 
@@ -71,7 +71,7 @@ def test_unprepared_campaign_is_reported_not_raised(tmp_path, foundation_ready):
 def test_main_writes_its_own_report_and_never_the_tracked_history(tmp_path, monkeypatch, foundation_ready):
     tracked = ROOT/'data/audits/modular_training_acceptance.json'
     before = tracked.read_bytes()
-    manifest = _manifest(tmp_path, {'pilot': 4})
+    manifest = _manifest(tmp_path, {'pilot': len(amt.ALGORITHMS)})
     monkeypatch.setattr(results_catalog, 'discover_attempts', lambda path, accepted_only: [])
     output = tmp_path/'report.json'
     assert amt.main(['--manifest', str(manifest), '--output', str(output)]) == 1
@@ -86,6 +86,8 @@ def test_configured_campaign_audits_cleanly_before_the_pilot():
         pytest.fail(f'configured campaign not prepared: {manifest}')
     report = amt.audit_campaign(manifest)
     assert report['campaign_id'].startswith('fresh_')
-    assert report['stages']['pilot']['planned_treatments'] == 4
-    if not report['four_algorithm_smoke_verified']:
-        assert report['pending'][0] == 'pilot_four_algorithms'
+    import yaml
+    algorithms = yaml.safe_load((ROOT/amt.CONFIG).read_text(encoding='utf-8'))['algorithms']
+    assert report['stages']['pilot']['planned_treatments'] == len(algorithms) == 3     # SPEC-015 D-M3-26
+    if not report['campaign_algorithms_pilot_verified']:
+        assert report['pending'][0] == 'pilot_campaign_algorithms'

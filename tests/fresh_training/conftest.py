@@ -43,7 +43,7 @@ def pytest_sessionfinish(session, exitstatus):
 
 @pytest.fixture(scope='session')
 def native_attempts():
-    """Four new native learners; no dependency on another session's scratch.
+    """The campaign's native learners (HAPPO, MATD3, MAAC); no dependency on another session's scratch.
 
     Only the bounded pilot is authorized here (2 x 168 steps per backend).
     Its independently hashed configuration is never the annual experiment.
@@ -69,6 +69,9 @@ def native_attempts():
     algorithm_path = owned/'native.yaml'
     algorithm_path.write_text(yaml.safe_dump(algorithms), encoding='utf-8')
     config['algorithm_config'] = algorithm_path.relative_to(repo).as_posix()
+    # SPEC-015 D-M3-26: the thesis trains exactly the campaign's three native backends (HAPPO, MATD3, MAAC).
+    assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
+    config['training_phases'] = [list(config['algorithms'])]
     config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 168,
                                   'seeds': [901], 'scenarios': ['E1']}}
     config['resource_authorization'] = {'authorized_stages': ['pilot']}
@@ -83,6 +86,6 @@ def native_attempts():
     assert _cache_state(cache) == before, 'native fixture changed the retired cache'
     (owned/'micro_result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
     attempts = {a.algorithm: a.attempt_root for a in discover_attempts(manifest_path)}
-    assert result['status'] == 'training_complete' and len(attempts) == 4, (owned, result)
+    assert result['status'] == 'training_complete' and len(attempts) == len(config['algorithms']), (owned, result)
     yield attempts
     shutil.rmtree(owned, ignore_errors=True)    # about 950 MB per session: nothing keeps growing in the repository

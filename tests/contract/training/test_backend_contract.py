@@ -6,7 +6,7 @@ from uc3m.application.configuration import load_scenario_catalog
 from uc3m.domain.experiments import ExperimentSpec
 
 
-@pytest.mark.parametrize('algorithm', ['HAPPO', 'MASAC', 'MATD3', 'MAAC'])
+@pytest.mark.parametrize('algorithm', ['HAPPO', 'MATD3', 'MAAC'])   # SPEC-015 D-M3-26
 @pytest.mark.parametrize('scenario', ['E1', 'E2', 'E3'])
 def test_native_backend_command_preserves_scientific_inputs(tmp_path, algorithm, scenario):
     from uc3m.adapters.algorithms.native import NativeBackend

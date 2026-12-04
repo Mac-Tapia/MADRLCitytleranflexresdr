@@ -1,8 +1,7 @@
 """Module 8 prerequisites found by its plan: the pilot must be launchable and authorizing a stage must keep the campaign.
 
-- MASAC's guard refuses an attempt without its rnn_hidden_dim candidate; the pilot has no grid values, so it runs with
-  the heaviest declared width (factura_v16; until then the single width of SPEC-015 D-M3-8) and measures the most any
-  grid attempt needs. Otherwise phase 1 never ends and MATD3 and MAAC never start.
+- The pilot has no grid values: HAPPO, MATD3 and MAAC (SPEC-015 D-M3-26) run with their native defaults and no
+  grid width is injected into any of them.
 - The YAML is a hashed input of the campaign: editing authorized_stages between stages would invalidate the campaign
   and its configuration freezes. Authorization is an explicit option of each launch, recorded outside the identity.
 """
@@ -27,21 +26,13 @@ def pilot():
     return [t for t in fc.build_dag(config, REPO).treatments if t.stage == 'pilot']
 
 
-def test_the_masac_pilot_runs_its_heaviest_width_and_the_guard_accepts_it(pilot):
-    masac = next(t for t in pilot if t.algorithm == 'MASAC')
-    args = list(masac.native_arguments)
-    widths = NATIVE['algorithms']['MASAC']['runtime_requirements']['min_vram_gib_by_rnn_hidden_dim']
-    assert args[args.index('--rnn-hidden-dim') + 1] == str(max(int(w) for w in widths)) == '256'
-    assert args[args.index('--sequence-length') + 1] == '168' and args[args.index('--sequence-burn-in') + 1] == '24'
-    check = ne.check_runtime_resources('MASAC', NATIVE['algorithms']['MASAC']['runtime_requirements'],
-                                       episode_time_steps=8760, native_args=args,
-                                       measure=lambda: {'ram_gib': 83.0, 'vram_gib': 74.5})
-    assert check['accepted'] is True, check
+def test_the_campaign_pilot_trains_the_three_madrl(pilot):
+    expected = fc.load_campaign_config(CONFIG, REPO)['algorithms']
+    assert sorted(t.algorithm for t in pilot) == sorted(expected) == ['HAPPO', 'MAAC', 'MATD3']   # SPEC-015 D-M3-26
 
 
-def test_the_masac_pilot_is_labelled_with_the_width_it_runs(pilot):
-    assert next(t for t in pilot if t.algorithm == 'MASAC').hyperparameter_source == 'pilot_declared_candidate'
-    assert {t.hyperparameter_source for t in pilot if t.algorithm != 'MASAC'} == {'native_default'}
+def test_the_pilots_are_labelled_native_default(pilot):
+    assert {t.hyperparameter_source for t in pilot} == {'native_default'}
 
 
 def test_a_blank_decision_does_not_authorize(tmp_path, monkeypatch, capsys):
@@ -96,9 +87,9 @@ def test_execution_limits_reach_the_trainer_and_the_resource_check():
 
 
 def test_a_pooled_attempt_is_checked_against_its_grant_not_the_instant_free_memory():
-    # Audit 2026-11-29 (F1): MAAC enters beside a MASAC whose allocator grew to its ceiling; the free
+    # Audit 2026-11-29 (F1): MAAC enters beside a heavier attempt whose allocator grew to its ceiling; the free
     # memory at that instant (3.2 GiB) is below MAAC's 4 GiB, but the pool granted it 4.0 GiB net of
-    # MASAC's own grant. The pooled check uses the grant and keeps the instant value recorded.
+    # the other attempt's own grant. The pooled check uses the grant and keeps the instant value recorded.
     environ = {'UC3M_WORKER_RAM_GIB': '40.0', 'UC3M_WORKER_VRAM_GIB': str(78.83 - 74.83),
                'UC3M_CUDA_MEMORY_FRACTION': '0.05'}
     measure = lambda: {'ram_gib': 30.0, 'vram_gib': 3.2, 'vram_total_gib': 79.15}  # noqa: E731
@@ -117,11 +108,10 @@ def test_a_pooled_attempt_is_checked_against_its_grant_not_the_instant_free_memo
         assert '--torch-threads' in ne.trainer_script(REPO, algorithm).read_text(encoding='utf-8'), algorithm
 
 
-def test_the_other_pilots_do_not_gain_a_width(pilot):
+def test_no_pilot_gains_a_width(pilot):
     for treatment in pilot:
-        if treatment.algorithm != 'MASAC':
-            assert '--rnn-hidden-dim' not in treatment.native_arguments
-            assert '--hidden-size' not in treatment.native_arguments, treatment.algorithm
+        assert '--rnn-hidden-dim' not in treatment.native_arguments, treatment.algorithm
+        assert '--hidden-size' not in treatment.native_arguments, treatment.algorithm
 
 
 def _launch(tmp_path, monkeypatch, *extra):

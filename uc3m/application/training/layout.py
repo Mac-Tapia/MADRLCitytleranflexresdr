@@ -29,7 +29,7 @@ def treatment_path(campaign_manifest: Path, phase: str, algorithm: str,
     if phase not in STAGES:
         raise ValueError('unknown treatment phase')
     algorithm, scenario = algorithm.lower(), scenario.lower()
-    if algorithm not in {'happo', 'masac', 'matd3', 'maac'} or scenario not in {'e1', 'e2', 'e3'}:
+    if algorithm not in {'happo', 'matd3', 'maac'} or scenario not in {'e1', 'e2', 'e3'}:
         raise ValueError('unknown treatment algorithm/scenario')
     if (type(seed) is not int or not 0 <= seed < 100000 or
             type(attempt) is not int or not 1 <= attempt < 10000):

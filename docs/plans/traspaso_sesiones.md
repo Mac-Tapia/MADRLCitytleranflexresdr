@@ -11,7 +11,7 @@ aceptación científica: `implementation_ready_for_training=false`,
 - Ejecutar `powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1` antes de editar u operar con Git.
 - **Un solo escritor por archivo.** Antes de tocar un archivo de otra sesión, pedirlo por mensaje (`ListAgents` → `SendMessage`).
 - **Sin commits ni push** salvo autorización explícita del usuario en esa sesión. El árbol tiene cientos de cambios concurrentes: nunca `git add -A`.
-- `resource_authorization.authorized_stages` está vacío: no se entrena, ni local ni en Colab, sin autorización del usuario.
+- `resource_authorization.authorized_stages` está vacío: no se entrena, ni local ni en Colab, sin autorización del usuario. Para `factura_v21` el propietario autorizó el 2026-12-03 pilot, hpo_screen y hpo encadenados (sección del 2026-12-03); confirm y sensitivity exigen otra autorización.
 - **Deriva de fuentes:** `run_stage` y la CLI recalculan la identidad de entradas (`uc3m/application/training/integrity.py`). Mientras otra sesión edita fuentes, los tests que preparan y luego ejecutan una etapa pueden fallar con `campaign inputs refused: source_changed`. Es el comportamiento correcto; se repite el test aislado. La suite integral solo vale sobre un corte estable.
 
 ## Planes
@@ -47,7 +47,7 @@ Registro detallado de decisiones (`Ruling:`) de `-ff`: `.superpowers/sdd/remedia
 
 ## Pendiente
 
-1. ~~Fases de entrenamiento~~ **hecho (`-ff`)**: `training_phases: [[HAPPO, MASAC], [MATD3, MAAC]]` en `configs/experiments/iquitos.yaml`, validado en `load_campaign_config` y registrado en el manifiesto. `run_stage(..., workers=int|lista por fase)` ejecuta con `phases.run_phases`, omite fases sin tratamientos en la etapa, no arranca la Fase 2 si la Fase 1 no quedó completa y serializa `create_attempt`/`treatments.json` con un `threading.Lock`. `cli --stage prepare` imprime `phase_plan` (tratamientos y trabajadores por fase) y `measured_resources`; `--execute` usa esos trabajadores. Un error dentro del learner queda como tratamiento fallido (`error`), no como excepción. Tests: `tests/fresh_training/test_stage_phases.py`.
+1. ~~Fases de entrenamiento~~ **hecho (`-ff`)** (sustituido el 2026-12-03 por una sola fase `[[HAPPO, MATD3, MAAC]]`, SPEC-015 D-M3-26 y D-M3-27): `training_phases: [[HAPPO, MASAC], [MATD3, MAAC]]` en `configs/experiments/iquitos.yaml`, validado en `load_campaign_config` y registrado en el manifiesto. `run_stage(..., workers=int|lista por fase)` ejecuta con `phases.run_phases`, omite fases sin tratamientos en la etapa, no arranca la Fase 2 si la Fase 1 no quedó completa y serializa `create_attempt`/`treatments.json` con un `threading.Lock`. `cli --stage prepare` imprime `phase_plan` (tratamientos y trabajadores por fase) y `measured_resources`; `--execute` usa esos trabajadores. Un error dentro del learner queda como tratamiento fallido (`error`), no como excepción. Tests: `tests/fresh_training/test_stage_phases.py`.
 2. Suite integral `tests/fresh_training` sobre un corte de fuentes estable (pedirlo a `-d8`).
 3. P10 restante: columnas de fase/semilla/aceptación en `uc3m/presentation/training_panel.py` (respetar loopback, solo GET, `no-store`, 404 ante traversal).
 4. `deploy/docker-compose.aws.yml` sigue publicando puertos en todas las interfaces: decisión del usuario (infraestructura pública).
@@ -185,3 +185,18 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 - **D7 cerrado:** el propietario decidió el 2026-11-08 que los 17 edificios, incluido B01, entrenan en todas las etapas; no hay campaña sin B01 y la sensibilidad sin B01 queda solo en la evaluación (D-M2-4).
 - **Abierto, sin bloquear el piloto:** D15, D16 y los documentos dudosos de FR-012.4. Ver `modulo8_campana.md`, sección 9.
 - **Ninguna etapa está autorizada** y nada se ha ejecutado en Colab.
+
+## 2026-12-03: campaña `factura_v21`
+
+- **Campaña vigente:** `fresh_iquitos_20261203_factura_v21` (alias `iquitos_factura_v21`, `configs/experiments/iquitos.yaml`). La v20 (`iquitos_v6_trial13`, 17 edificios) queda como corte anterior: su cribado se detuvo porque no aprendía.
+- **Dataset:** `data/campaigns/iquitos_v6_trial14`, 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01 (factura sintética), B06 y B11 (meses modelados) salen del sitio (SPEC-016 D-V6-62). Esto sustituye el cierre de D7 del 2026-11-08: ya no hay entrenamiento con B01. El hash del dataset está pendiente; ver `specs/STATUS.md`.
+- **Algoritmos:** compiten HAPPO, MATD3 y MAAC. MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`): es mSAC (Pu et al., 2021), diseñado solo para SMAC con acciones discretas, y su mezclador del autor es lineal y monótono (Q_tot = Σ|w_i(s)|·Q_i + b(s)), que no representa el acoplamiento del pico coincidente. En `factura_v20` no aprendió (coste +48 %, pico +160-180 % frente a no controlar). Trabajo futuro: evaluarlo con las correcciones de D-M3-24 y un mezclador no monótono. Retiro total (orden del propietario, 2026-12-03): el backend `external/MARL`, el entrenador, el adaptador y las pruebas de MASAC se eliminan del repositorio; la tesis tiene 3 MADRL.
+- **Correcciones de aprendizaje (D-M3-24):** MATD3 actualiza en cada paso, con ruido 0,25 y 3 episodios de calentamiento; HAPPO usa 4 minilotes; MAAC no cambia. El piloto tiene una compuerta de aprendizaje (`stages/pilot_learning_gate.json`; la CLI sale con 3 si no aprende). El cribado entrena cada candidato una vez en E1 con la semilla 901: 8 configuraciones por algoritmo, 24 intentos.
+- **Recompensa (D-M3-25):** perfil `thesis_indicators_v8`. Cada término y cada eje se normalizan por su magnitud media sin control, así que sin control cada eje aporta su peso de la matriz. Antes la flexibilidad era ~94 % de la parte ponderada.
+- **Selección:** un solo ganador (D-M3-24): `winner` inferencial o, si las pruebas no lo detectan, mayor hipervolumen medio en validación (`winner_basis`).
+- **Fases y reservas (D-M3-27):** una sola fase `[[HAPPO, MATD3, MAAC]]` en una H100. Reservas de RAM/VRAM del piloto de la v20 × 1,10: HAPPO 4/1 GiB, MATD3 10/1 GiB y MAAC 5/4 GiB, con un piso de RAM de 4 GiB. Al terminar un intento entra el siguiente pendiente que quepa en la memoria libre.
+- **Reanudación (D-M3-14):** un corte continúa desde el último episodio completo; ya no rige «cada intento empieza en el episodio 0».
+- **Etapas y presupuesto:** pilot → hpo_screen → hpo → freeze → confirm → sensitivity, con pilot=3, hpo_screen=24, hpo=81 (de 216 planificados), confirm=108 y sensitivity=54 tratamientos.
+- **Autorización:** el propietario autorizó de forma permanente, en el chat del 3 de diciembre de 2026, pilot, hpo_screen y hpo, encadenados sin corte en la celda 7.2 (`STANDING_AUTHORIZATION`, `CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Confirm y sensitivity exigen una autorización explícita aparte. Esto sustituye «Ninguna etapa está autorizada» de la sección del 2026-11-08.
+- **Estado:** campaña configurada en `configs/experiments/iquitos.yaml`; este registro no tiene constancia de que el piloto de `factura_v21` se haya ejecutado.
+- **Presupuesto y lanzamiento:** ver `docs/architecture/runbook.md`.

@@ -28,6 +28,12 @@ def protocol(dag):
     return protocol_from_dag(dag, CAMPAIGN_ID)
 
 
+def _labels(protocol, algorithm):
+    """The algorithm's candidate labels of the shared grid, by grid order (SPEC-015 D-M3-24: each algorithm searches
+    its own subset, e.g. c5..c12, so the labels come from the protocol, never c1..c8 by name)."""
+    return sorted({c for c, _, _ in protocol.expected[algorithm]}, key=lambda c: int(c[1:]))
+
+
 def _report(gains, balanced=True, service=True):
     return {'trace_hash': 'a'*64, 'baseline_trace_hash': 'b'*64, 'axis_gains': dict(gains),
             'balance_checks': {'energy': {'passed': balanced}}, 'service_gate': {'passed': service}}
@@ -64,8 +70,10 @@ def _rows(protocol, algorithm, score_of, *, feasible=lambda c: True, split='vali
 
 def test_equal_hpo_budget_across_algorithms(dag, protocol):
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
-    grid = {f'c{i}' for i in range(1, 9)}
-    for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
+    grid = set(dag.candidates)                         # the shared grid
+    algorithms = tuple(dag.config['algorithms'])
+    assert algorithms == ('HAPPO', 'MATD3', 'MAAC')     # SPEC-015 D-M3-26
+    for algorithm in algorithms:
         rows = [t for t in hpo if t.algorithm == algorithm]
         # Every distinct configuration gets the same 3 scenarios x 3 development seeds x 20 x 8760 steps (D-M3-17).
         per_candidate = {}
@@ -74,19 +82,19 @@ def test_equal_hpo_budget_across_algorithms(dag, protocol):
         assert {len(v) for v in per_candidate.values()} == {9}
         assert {sum(v) for v in per_candidate.values()} == {9*20*8760}
         # Every grid point the algorithm searches is covered; a collapsed point is a native clamp, not a skip.
-        # factura_v16: with sequence replay MASAC searches the whole shared grid again (D-M3-8 retired).
+        # SPEC-015 D-M3-24: each algorithm searches the 8 points of the shared grid with its own learning rates.
         from uc3m.application.training.fresh_campaign import algorithm_candidates
         searched = set(algorithm_candidates(algorithm, {c: dag.candidates[c] for c in grid},
                                             dag.config['_algorithm_config']))
         collapsed = dag.collapsed_candidates['hpo'][algorithm]
         assert set(itertools.chain.from_iterable(collapsed.values())) == searched
-        assert searched == grid
+        assert len(searched) == 8 and searched <= grid and searched == set(_labels(protocol, algorithm))
         assert protocol.equivalents[algorithm] == collapsed
-    # Native capacity (no rnn_hidden_dim clamp): no configuration collapses. The 4 MADRL keep 8 distinct
-    # configurations: 288 treatments in total, planned for hpo (only the promoted ones train, factura_v16).
-    for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
+    # Native capacity (no rnn_hidden_dim clamp): no configuration collapses. The 3 MADRL keep 8 distinct
+    # configurations: 216 treatments in total, planned for hpo (only the promoted ones train, factura_v16).
+    for algorithm in algorithms:
         assert all(len(group) == 1 for group in dag.collapsed_candidates['hpo'][algorithm].values()), algorithm
-    assert len(hpo) == 4*8*9
+    assert len(hpo) == len(algorithms)*8*9 == dag.budget()['hpo']['grid_treatments'] == 216
 
 
 def test_only_new_validation_can_select(protocol):
@@ -108,21 +116,28 @@ def test_no_test_or_historical_score_in_selection(protocol):
     with pytest.raises(ValueError):
         select_hyperparameters([dict(rows[0], historical_rank=1)] + rows[1:], protocol)
     # The choice depends only on validation gains, with equal 1/3 weights and the declared tie-breaks.
-    best = select_hyperparameters(_rows(protocol, 'HAPPO', lambda c, s: 0.5 if c == 'c6' else 0.1), protocol)
-    assert best.hyperparameters == protocol.hyperparameters[('HAPPO', 'c6')]
+    labels = _labels(protocol, 'HAPPO')
+    sixth = labels[5]
+    best = select_hyperparameters(_rows(protocol, 'HAPPO', lambda c, s: 0.5 if c == sixth else 0.1), protocol)
+    assert best.hyperparameters == protocol.hyperparameters[('HAPPO', sixth)]
+    # The last resort is the lexicographic candidate id (fresh_tuning), not the grid order: with HAPPO's labels
+    # c5..c12 (D-M3-24) it is 'c10'.
     noisy = {901: 0.0, 902: 0.4, 903: 0.2}
-    tied = select_hyperparameters(_rows(protocol, 'HAPPO', lambda c, s: noisy[s] if c == 'c1' else 0.2), protocol)
-    assert tied.hyperparameters == protocol.hyperparameters[('HAPPO', 'c2')]   # same mean, lower seed variance
+    smallest = min(labels)
+    assert smallest == 'c10'
+    tied = select_hyperparameters(_rows(protocol, 'HAPPO', lambda c, s: noisy[s] if c == smallest else 0.2), protocol)
+    assert tied.hyperparameters == protocol.hyperparameters[('HAPPO', min(set(labels) - {smallest}))]  # lower variance
     flat = select_hyperparameters(_rows(protocol, 'HAPPO', lambda c, s: 0.2), protocol)
-    assert flat.hyperparameters == protocol.hyperparameters[('HAPPO', 'c1')]   # lexicographic last resort
+    assert flat.hyperparameters == protocol.hyperparameters[('HAPPO', smallest)]   # lexicographic last resort
     assert json.loads(flat.reason)['rule_weights'] == [1/3, 1/3, 1/3]
 
 
 def test_all_infeasible_blocks_selection(protocol):
     with pytest.raises(SelectionBlocked):
         select_hyperparameters(_rows(protocol, 'MAAC', lambda c, s: 0.9, feasible=lambda c: False), protocol)
-    only_one = _rows(protocol, 'MAAC', lambda c, s: 0.9 if c == 'c8' else 0.1, feasible=lambda c: c != 'c8')
-    assert select_hyperparameters(only_one, protocol).hyperparameters != protocol.hyperparameters[('MAAC', 'c8')]
+    last = _labels(protocol, 'MAAC')[-1]
+    only_one = _rows(protocol, 'MAAC', lambda c, s: 0.9 if c == last else 0.1, feasible=lambda c: c != last)
+    assert select_hyperparameters(only_one, protocol).hyperparameters != protocol.hyperparameters[('MAAC', last)]
     with pytest.raises(SelectionBlocked):     # a missing treatment is not a smaller grid
         select_hyperparameters(_rows(protocol, 'MAAC', lambda c, s: 0.1)[1:], protocol)
     unbalanced = _rows(protocol, 'MAAC', lambda c, s: 0.1)
@@ -133,7 +148,9 @@ def test_all_infeasible_blocks_selection(protocol):
 
 def test_weight_extremes_preserve_cyclic_order(dag):
     rows = build_weight_sensitivity(dag)
-    assert len(rows) == 72 and {r['seed'] for r in rows} == {1001, 1002, 1003}
+    # 3 algorithms (D-M3-26) x 3 scenarios x 3 seeds x 2 dominance extremes.
+    assert len(rows) == len(dag.config['algorithms'])*3*3*2 == dag.budget()['sensitivity']['treatments'] == 54
+    assert {r['seed'] for r in rows} == {1001, 1002, 1003}
     assert {r['episodes'] for r in rows} == {20} and {r['requires'][0] for r in rows} == {'configuration_freeze'}   # D-M3-17
     base = {'E1': (0.60, 0.15, 0.25), 'E2': (0.25, 0.60, 0.15), 'E3': (0.15, 0.25, 0.60)}
     expected = {0.55: (0.55, 0.28125, 0.16875), 0.65: (0.65, 0.21875, 0.13125)}

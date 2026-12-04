@@ -3,7 +3,10 @@
 # code: files that carry the identifier and implement it.
 # no_code: kind superseded | process | pending | rationale, with a reason.
 # implemented_in (pending only): files that implement it without the tag; the integrator adds the tag.
+# evidence (optional): tests and notebooks outside the code roots that check or show it; each carries the tag.
 # Classified 2026-11-07 on branch fix/madrl-traceability-docs.
+# 2026-12-03 (D-M3-26): MASAC retired; its MASAC-only decisions (D-M3-1, D-M3-2, D-M3-11, D-M3-15, D-M3-18,
+# FR-015.2) are dated history, superseded by D-M3-26, and the current code traces only HAPPO, MATD3 and MAAC.
 schema: madrl.decision_traceability.v1
 specs:
   - specs/015-modulo3-algoritmos/spec.md
@@ -16,9 +19,15 @@ implemented_without_tag:
 decisions:
   # ---------------- SPEC-015 ----------------
   D-M3-1:
-    code: [configs/algorithms/native.yaml]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   D-M3-2:
-    code: [configs/algorithms/native.yaml, uc3m/adapters/algorithms/native_entrypoint.py]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   D-M3-3:
     code: [uc3m/adapters/algorithms/native_entrypoint.py]
   D-M3-4:
@@ -35,12 +44,14 @@ decisions:
       reason: "with sequence replay the rnn 256 candidate needs 11 GiB, so MASAC searches the whole shared grid (factura_v16)"
       superseded_by: D-M3-11
   D-M3-9:
-    code: [CityLearn/citylearn/v3/action_grid.py, CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/citylearn_v3_training_common.py]
+    code: [CityLearn/citylearn/v3/action_grid.py, CityLearn/scripts/citylearn_v3_training_common.py]
   D-M3-10:
     code: [CityLearn/citylearn/v3/action_grid.py, configs/algorithms/native.yaml]
   D-M3-11:
-    code: [CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/train_citylearn_v3_masac.py,
-           configs/algorithms/native.yaml]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   D-M3-12:
     code: [uc3m/application/training/fresh_campaign.py, uc3m/application/training/fresh_tuning.py,
            uc3m/application/pipeline.py, configs/experiments/iquitos.yaml]
@@ -52,14 +63,20 @@ decisions:
            uc3m/application/training/fresh_campaign.py, uc3m/application/training/drive_sync.py,
            uc3m/application/training/attempt_trust.py]
   D-M3-15:
-    code: [CityLearn/scripts/masac_runtime_optimizations.py, CityLearn/scripts/train_citylearn_v3_masac.py]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   D-M3-16:
     code: [configs/algorithms/native.yaml, uc3m/application/training/phases.py,
            uc3m/application/training/fresh_campaign.py]
   D-M3-17:
     code: [configs/experiments/iquitos.yaml]
   D-M3-18:
-    code: [configs/algorithms/native.yaml]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   D-M3-19:
     code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
            uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py,
@@ -82,21 +99,53 @@ decisions:
            uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
            CityLearn/citylearn/v3/charger_aggregate.py, CityLearn/citylearn/v3/thermal.py,
            CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py,
-           CityLearn/scripts/train_citylearn_v3_masac.py, CityLearn/scripts/train_citylearn_v3_matd3.py,
+           CityLearn/scripts/train_citylearn_v3_matd3.py,
            CityLearn/scripts/train_citylearn_v3_maac.py, CityLearn/scripts/happo_exact_resume.py,
            CityLearn/citylearn/v3/baseline.py, CityLearn/citylearn/v3/objectives.py,
            uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/training/fresh_tuning.py]
+  D-M3-24:
+    code: [configs/algorithms/native.yaml, configs/experiments/iquitos.yaml,
+           CityLearn/scripts/train_citylearn_v3_matd3.py, CityLearn/scripts/train_citylearn_v3_happo.py,
+           uc3m/application/training/fresh_campaign.py, uc3m/application/training/cli.py,
+           uc3m/application/evaluation/model_selection.py, uc3m/application/evaluation/fresh_delivery.py,
+           tools/colab/colab_session.py]
+    evidence: [tests/fresh_training/test_d_m3_24_learning_fixes.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
+  D-M3-25:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/v3/baseline.py, CityLearn/citylearn/dec_pomdp.py]
+    evidence: [tests/fresh_training/test_d_m3_25_axis_references.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
+  D-M3-26:
+    code: [configs/experiments/iquitos.yaml, uc3m/application/evaluation/fresh_analysis.py,
+           uc3m/application/evaluation/analysis_acceptance.py, uc3m/application/evaluation/test_access.py,
+           tools/ops/audit_modular_training.py, uc3m/domain/campaigns.py,
+           uc3m/adapters/algorithms/native_entrypoint.py, configs/algorithms/native.yaml,
+           uc3m/multicriteria/stats_tests.py]
+    evidence: [tests/fresh_training/test_d_m3_26_masac_retired.py,
+               examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
+  D-M3-27:
+    code: [configs/experiments/iquitos.yaml, configs/algorithms/native.yaml, uc3m/application/training/phases.py]
+    evidence: [tests/fresh_training/test_d_m3_26_masac_retired.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
+  D-M3-28:
+    code: [uc3m/application/evaluation/fresh_analysis.py, uc3m/application/evaluation/kpi_contract.py,
+           uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/evaluation/model_selection.py,
+           uc3m/application/evaluation/bill_cost.py, uc3m/application/pipeline.py,
+           uc3m/adapters/citylearn/frozen_adapters.py, uc3m/multicriteria/stats_tests.py,
+           uc3m/multicriteria/ahp.py, uc3m/multicriteria/topsis.py, uc3m/multicriteria/campaign_algorithms.py,
+           tools/eval/power_coverage_n12.py]
+    evidence: [tests/fresh_training/test_statistical_corrections_d_m3_28.py, docs/chapters/cap3.md]
   P-M3-1:
     no_code:
       kind: superseded
-      reason: "the 11 levels did not fit MASAC on an 80 GB GPU; the owner set 5 levels"
+      reason: "the 11 levels did not fit the retired fourth algorithm on an 80 GB GPU; the owner set 5 levels"
       superseded_by: D-M3-10
   P-M3-2:
     code: [CityLearn/citylearn/v3/action_grid.py]
   FR-015.1:
     code: [uc3m/adapters/algorithms/native_entrypoint.py]
   FR-015.2:
-    code: [configs/algorithms/native.yaml, uc3m/adapters/algorithms/native_entrypoint.py]
+    no_code:
+      kind: superseded
+      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      superseded_by: D-M3-26
   FR-015.3:
     code: [configs/algorithms/native.yaml]
   FR-015.4:
@@ -225,7 +274,7 @@ decisions:
   D-V6-48:
     code: [uc3m/application/dataset/peak_contrast.py, tools/dataset/build_v6_parts.py, configs/dataset/dataset_gates.yaml]
   D-V6-49:
-    code: [tools/dataset/write_ev_v6.py, configs/algorithms/native.yaml, CityLearn/citylearn/dec_pomdp.py,
+    code: [tools/dataset/write_ev_v6.py, CityLearn/citylearn/dec_pomdp.py,
            CityLearn/citylearn/v3/charger_aggregate.py, CityLearn/scripts/citylearn_v3_training_common.py]
   D-V6-51:
     no_code:
@@ -242,6 +291,10 @@ decisions:
     code: [uc3m/application/dataset/construction.py, tools/dataset/build_fresh_campaign_dataset.py]
   D-V6-59:
     code: [uc3m/application/dataset/weather_correction.py, tools/dataset/fit_weather_station_correction.py, tools/dataset/build_fresh_campaign_dataset.py]
+  D-V6-62:
+    code: [configs/dataset/building_types.yaml, tools/dataset/build_fresh_campaign_dataset.py,
+           configs/experiments/iquitos.yaml, tools/dataset/compare_campaign_baselines.py, tools/ops/fresh_workflow.py]
+    evidence: [tests/ops/test_fresh_workflow_agent_count.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
   D-V6-61:
     code: [CityLearn/citylearn/v3/thermal.py, tools/dataset/build_v6_parts.py, configs/dataset/hvac_norms.yaml, configs/dataset/dataset_gates.yaml]
   D-V6-60:

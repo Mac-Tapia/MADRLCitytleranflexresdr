@@ -1,4 +1,10 @@
-"""Capitulo 5 reestructurado por objetivos: 5.1 marco; 5.2 OE.1; 5.3 OE.2; 5.4 OE.3;
+"""HISTÓRICO (2026-12-03): genera el Cap. 5 del borrador Word
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14). Las cifras v4 de un
+algoritmo retirado (SPEC-015 D-M3-26) se omitieron; Kruskal-Wallis, Friedman y rankings
+citados se calcularon entonces con ese grupo incluido.
+
+Capitulo 5 reestructurado por objetivos: 5.1 marco; 5.2 OE.1; 5.3 OE.2; 5.4 OE.3;
 5.5 OG; 5.6 contrastacion consolidada; 5.7 discusion. Inferencia canónica = Capa A
 (problemas_objetivos_hipotesis/); Friedman principal; KW/MWU exploratorio.
 """
@@ -510,7 +516,7 @@ def _otros_og_block(doc, p, heading, add_table, fig_counter) -> None:
         "efecto primario distrital vs baseline (4 algoritmos) y heterogeneidad de 17 edificios. "
         "Descriptivo; no decide HE.",
     )
-    for algo in ("MATD3", "MAAC", "MASAC", "HAPPO"):
+    for algo in ("MATD3", "MAAC", "HAPPO"):
         path = perf_dir / f"{algo}_performance_comparison.png"
         if path.is_file():
             fig_counter[0] += 1
@@ -616,18 +622,18 @@ STATS_EXACT_BLOCK = [
     "[[STATS_EXACTAS_KPI_GAINS_50EP]]",
     (
         "Síntesis de pruebas estadísticas con valores exactos (KPI-gains, 50 episodios Drive, "
-        "carpeta problemas_objetivos_hipotesis/; α = 0,05; MAAC, MASAC y MATD3; HAPPO sin "
+        "carpeta problemas_objetivos_hipotesis/; α = 0,05; MAAC y MATD3; HAPPO sin "
         "KPI-gains finales comparables). Los números siguientes son la referencia obligatoria "
         "para HG/HE1–HE3."
     ),
     (
         "Shapiro–Wilk (W y p) por objetivo. OE.1/E1: MAAC W = 0,7152, p = 0,001184; "
-        "MASAC W = 0,5997, p = 1,066e-04; MATD3 W = 0,7160, p = 0,001208. "
-        "OE.2/E2: MAAC W = 0,6993, p = 0,009419; MASAC W = 0,6999, p = 0,009548; "
+        "MATD3 W = 0,7160, p = 0,001208. "
+        "OE.2/E2: MAAC W = 0,6993, p = 0,009419; "
         "MATD3 W = 0,7012, p = 0,009848. "
-        "OE.3/E3: MAAC W = 0,5575, p = 3,029e-05; MASAC W = 0,5879, p = 6,905e-05; "
+        "OE.3/E3: MAAC W = 0,5575, p = 3,029e-05; "
         "MATD3 W = 0,5464, p = 2,246e-05. "
-        "GLOBAL: MAAC W = 0,6772, p = 2,628e-06; MASAC W = 0,6011, p = 3,047e-07; "
+        "GLOBAL: MAAC W = 0,6772, p = 2,628e-06; "
         "MATD3 W = 0,6734, p = 2,343e-06. Normalidad rechazada en todos los grupos calculables."
     ),
     (
@@ -640,19 +646,14 @@ STATS_EXACT_BLOCK = [
         "GLOBAL: χ² = 9,2911, p = 0,0096, Kendall's W = 0,1787."
     ),
     (
-        "Mann–Whitney U exploratorio (U, p-Holm, Cliff's δ). OE.1: MAAC–MASAC U = 89,0, p-Holm = 0,8498, δ = 0,2361; "
-        "MAAC–MATD3 U = 67,5, p-Holm = 0,8498, δ = −0,0625; MASAC–MATD3 U = 53,0, p-Holm = 0,8498, "
-        "δ = −0,2639. OE.2: U ∈ {15,0; 10,0; 10,0}, p-Holm = 1,0000. OE.3: U ∈ {49,0; 44,0; 35,0}, "
-        "p-Holm = 1,0000. GLOBAL: MAAC–MASAC U = 393,0, p-Holm = 0,6294, δ = 0,1627; "
-        "MAAC–MATD3 U = 325,5, p-Holm = 0,8251, δ = −0,0370; MASAC–MATD3 U = 269,0, "
-        "p-Holm = 0,6191, δ = −0,2041. Ningún par significativo tras Holm."
+        "Mann–Whitney U exploratorio (U, p-Holm, Cliff's δ), par MAAC–MATD3. OE.1: U = 67,5, "
+        "p-Holm = 0,8498, δ = −0,0625. OE.2 y OE.3: p-Holm = 1,0000. GLOBAL: U = 325,5, "
+        "p-Holm = 0,8251, δ = −0,0370. Ningún par significativo tras Holm."
     ),
     (
-        "Wilcoxon signed-rank pareado (W, p-Holm). OE.1: W ∈ {7,0; 17,0; 14,0}, p-Holm ∈ {0,1100; 0,5143; 0,3376}. "
-        "OE.2: W = 0,0, p-Holm = 0,3074 (tres pares). OE.3: W ∈ {6,0; 13,0; 11,0}, "
-        "p-Holm ∈ {0,5266; 1,0000; 1,0000}. GLOBAL: MAAC–MASAC W = 31,0, p-Holm = 0,0172 "
-        "(único significativo); MAAC–MATD3 W = 69,0, p-Holm = 0,2953; MASAC–MATD3 W = 54,0, "
-        "p-Holm = 0,1137."
+        "Wilcoxon signed-rank pareado (W, p-Holm), par MAAC–MATD3. OE.2: W = 0,0, p-Holm = 0,3074. "
+        "GLOBAL: W = 69,0, p-Holm = 0,2953 (no significativo). Los valores por eje de los pares "
+        "con el algoritmo retirado se omiten (D-M3-26)."
     ),
     (
         "Decisión HG/HE1/HE2/HE3. HG (H0G/H1G): se rechaza H0G y se respalda H1G "
@@ -680,7 +681,7 @@ def _hyp_general_block(doc, p, heading, add_table) -> None:
                 "H0G",
                 "Se rechaza",
                 "Friedman χ² = 9,2911, p = 0,0096, Kendall's W = 0,1787; impacto GLOBAL vs baseline "
-                "Holm (MAAC/MASAC/MATD3); KW GLOBAL H = 1,8108, p = 0,4044",
+                "Holm (MAAC/MATD3); KW GLOBAL H = 1,8108, p = 0,4044",
             ],
             [
                 "H1G",
@@ -761,7 +762,7 @@ def add_chapter_5_structured(doc, p, heading, add_table, status_note) -> None:
     heading(doc, "Capitulo 5. Resultados, contrastacion de hipotesis y discusion", 1)
     p(
         doc,
-        f"Este capitulo determina el efecto de HAPPO, MASAC, MATD3 y MAAC e identifica el "
+        f"Este capitulo determina el efecto de HAPPO, MATD3 y MAAC e identifica el "
         f"algoritmo de mejor desempeno para el OG y OE.1–OE.3 sobre la corrida canonica "
         f"({RUN_ID}). Estructura por objetivos: §5.1 marco y C1–C5; §5.2 OE.1; §5.3 OE.2; "
         "§5.4 OE.3; §5.5 OG (Pareto/TOPSIS complementario); §5.6 contrastacion consolidada "
@@ -816,7 +817,7 @@ def add_chapter_5_structured(doc, p, heading, add_table, status_note) -> None:
         [
             ["MATD3", "50", "50", "50", "Si", "Descriptivo + inferencial canonico"],
             ["MAAC", "50", "50", "50", "Si", "Descriptivo + inferencial canonico"],
-            ["MASAC", "50", "50", "50", "Si", "Descriptivo + inferencial canonico"],
+            ["50", "50", "50", "Si", "Descriptivo + inferencial canonico"],
             ["HAPPO", "49", "49", "49", "No comparables", "Solo descriptivo 4/4; excluido de HE"],
         ],
         caption="Tabla 5.2. Cobertura de episodios y uso inferencial (seed = 0).",
@@ -903,7 +904,7 @@ def add_chapter_5_structured(doc, p, heading, add_table, status_note) -> None:
     p(
         doc,
         "Trade-off: MATD3 lidera flex fisica y CO2; MAAC lidera costos, evaluate_v2 4/4 "
-        "(score 0,9538) y TOPSIS (C* = 0,9827). Frente de Pareto = {MAAC, MASAC, MATD3}. "
+        "(score 0,9538) y TOPSIS (C* = 0,9827). Frente de Pareto = {MAAC, MATD3}. "
         "TOPSIS es herramienta multicriterio complementaria y no sustituye la contrastacion "
         "estadistica. Sin dominador Pareto unico ni superioridad estadistica global de un "
         "unico MADRL.",

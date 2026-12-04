@@ -1,17 +1,26 @@
-"""Seed-level statistics of the fresh campaign (design section 8).
+"""Seed-level statistics of the fresh campaign (design section 8; SPEC-015 D-M3-28).
 
 The replication unit is one independent training per seed: hours, buildings,
 episodes or different KPI never add replicas. Endpoints are the axis gains of
 their own scenario (flexibility in E1, CO2 in E2, cost in E3). Families are
-fixed in advance: 3 Friedman omnibus tests, 18 paired Wilcoxon post hoc
-comparisons (6 pairs x 3 axes) and 12 one-sample contrasts against the fresh
-RBC baseline (4 algorithms x 3 axes), each with its own Holm correction.
+fixed in advance for the k algorithms of the campaign
+(``FrozenProtocol.for_algorithms``), each with its own Holm correction:
+3 Friedman omnibus tests (p by within-block permutation), C(k,2) x 3 paired
+Wilcoxon post hoc comparisons, k x 3 one-sample contrasts of the gain against
+the fresh RBC of the same episode (reference ``rbc``) and k x 3 one-sample
+contrasts of the gain against the no-control reference of the same episode
+(reference ``no_storage_reference``: same EV services and machines as the RBC,
+battery never dispatched). With k = 3 (factura_v21: HAPPO, MATD3 and MAAC,
+SPEC-015 D-M3-26) they are 3, 9, 9 and 9. Effect sizes are positive when the
+first group of a pair (or the algorithm against its reference) is better; the
+paired rank-biserial decides the direction, Cliff's delta is descriptive only.
 A complete study with no detected difference is scientifically complete.
 """
 from __future__ import annotations
 
 import itertools
 import math
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -20,13 +29,16 @@ import numpy as np
 ROW_KEYS = {'campaign_id', 'algorithm', 'scenario', 'seed', 'split', 'endpoint', 'value', 'kpi_report_sha256'}
 HV_REFERENCE = (-1.0, -1.0, -1.0)
 AXES = ('flexibility', 'co2_emissions', 'energy_cost')
+# SPEC-015 D-M3-28 (I5): the second confirmatory reference, the no-control trace of the same episode.
+NO_CONTROL_REFERENCE = 'no_storage_reference'
+REFERENCE_SUFFIX = '_vs_' + NO_CONTROL_REFERENCE
 
 
 OBJECTIVE_OF_AXIS = {'flexibility': 'OE1', 'co2_emissions': 'OE2', 'energy_cost': 'OE3'}
 
 
 def comparable_kpis() -> Dict[str, Tuple[str, Tuple[str, ...]]]:
-    """axis -> (scenario, KPI names with a comparable baseline): 12/5/9 = 26 for CityLearn v3.
+    """axis -> (scenario, KPI names with a comparable baseline): 12/5/9 = 26 for CityLearn v3 (owner 2026-12-04).
 
     The single derivation is kpi_contract.comparable_kpi_names (catalog copy of
     citylearn/v3/objectives.py, fixed against CityLearn by test_kpi_catalog_complete).
@@ -36,7 +48,8 @@ def comparable_kpis() -> Dict[str, Tuple[str, Tuple[str, ...]]]:
 
 
 def rows_from_kpi_report(report: Mapping[str, object], *, report_sha256: str) -> List[Dict[str, object]]:
-    """Seed rows of one fresh KPI report: the axis gain and every comparable KPI gain of the
+    """Seed rows of one fresh KPI report: the axis gain against the RBC, the axis gain against the
+    no-control reference (``<axis>_vs_no_storage_reference``) and every comparable KPI gain of the
     objective formulated for the report's scenario (OE1/E1, OE2/E2, OE3/E3)."""
     context = report['context']
     base = {'campaign_id': context['campaign_id'], 'algorithm': context['algorithm'],
@@ -48,6 +61,8 @@ def rows_from_kpi_report(report: Mapping[str, object], *, report_sha256: str) ->
         if scenario != context['scenario']:
             continue
         rows.append(dict(base, endpoint=axis, value=(report.get('axis_gains') or {}).get(axis)))
+        reference = ((report.get('axis_gains_by_reference') or {}).get(NO_CONTROL_REFERENCE) or {})
+        rows.append(dict(base, endpoint=axis + REFERENCE_SUFFIX, value=reference.get(axis)))
         for kpi in kpis:
             item = gains.get(kpi) or {}
             rows.append(dict(base, endpoint=kpi, value=item.get('gain') if item.get('available') else None))
@@ -103,38 +118,69 @@ def iqm(values: Sequence[float]) -> float:
     return sum(w*x for w, x in zip(weights, data))/sum(weights)
 
 
-def _statistic(name):
-    return {'mean': np.mean, 'median': np.median, 'iqm': iqm}[name]
+def _vectorized_statistic(name):
+    """Seed statistic along an axis, as scipy.stats.bootstrap(vectorized=True) calls it."""
+    if name == 'mean':
+        return lambda x, axis=-1: np.mean(x, axis=axis)
+    if name == 'median':
+        return lambda x, axis=-1: np.median(x, axis=axis)
+
+    def interquartile_mean(x, axis=-1):
+        data = np.sort(np.moveaxis(np.asarray(x, dtype=float), axis, -1), axis=-1)
+        n = data.shape[-1]
+        indices = np.arange(n, dtype=float)
+        weights = np.maximum(0.0, np.minimum(indices + 1, n - 0.25*n) - np.maximum(indices, 0.25*n))
+        return np.sum(data*weights, axis=-1)/weights.sum()
+    return interquartile_mean
 
 
-def bootstrap_ci(values: Sequence[float], *, statistic='mean', resamples=10000, seed=7001, level=0.95):
-    """Percentile CI resampling whole seeds (blocks), never hours or episodes."""
+def bootstrap_interval(values: Sequence[float], *, statistic='mean', resamples=10000, seed=7001,
+                       level=0.95) -> Dict[str, object]:
+    """BCa bootstrap interval of a seed statistic, resampling whole seeds (SPEC-015 D-M3-28, m1).
+
+    scipy.stats.bootstrap(method='BCa') with a fixed seed; a constant vector has the degenerate
+    interval [v, v]. Should BCa be undefined (NaN acceleration on near-constant data) the
+    percentile interval of the same resamples is returned and named in ``method``.
+    """
+    from scipy import stats
     data = np.asarray(values, dtype=float)
     if (data.ndim != 1 or not data.size or not np.all(np.isfinite(data))
             or type(resamples) is not int or resamples <= 0
             or isinstance(level, bool) or not isinstance(level, (int, float)) or not 0 < level < 1
             or statistic not in ('mean', 'median', 'iqm')):
         raise ValueError('invalid finite seed vector or confidence protocol')
-    rng = np.random.default_rng(seed)
-    # Same seed draws and percentile rule as the scalar reference; bounded
-    # batches avoid 10,000 Python/NumPy calls for every endpoint/algorithm.
-    draws = np.empty(resamples, dtype=float)
-    batch = max(1, min(resamples, 1_000_000//data.size))
-    n = data.size
-    indices = np.arange(n, dtype=float)
-    cut = 0.25*n
-    weights = np.maximum(0.0, np.minimum(indices+1, n-cut)-np.maximum(indices, cut))
-    for start in range(0, resamples, batch):
-        stop = min(resamples, start+batch)
-        samples = data[rng.integers(0, n, size=(stop-start, n))]
-        if statistic == 'mean':
-            draws[start:stop] = np.mean(samples, axis=1)
-        elif statistic == 'median':
-            draws[start:stop] = np.median(samples, axis=1)
-        else:
-            draws[start:stop] = np.sum(np.sort(samples, axis=1)*weights, axis=1)/weights.sum()
-    alpha = (1 - level)/2
-    return float(np.quantile(draws, alpha)), float(np.quantile(draws, 1 - alpha))
+    if np.all(data == data[0]):     # includes a single seed: no spread to resample
+        return {'low': float(data[0]), 'high': float(data[0]), 'method': 'degenerate_constant'}
+    import warnings
+    function = _vectorized_statistic(statistic)
+    for method in ('BCa', 'percentile'):
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            result = stats.bootstrap((data,), function, vectorized=True, method=method, n_resamples=resamples,
+                                     confidence_level=level, random_state=seed)
+        low, high = float(result.confidence_interval.low), float(result.confidence_interval.high)
+        if math.isfinite(low) and math.isfinite(high):
+            return {'low': low, 'high': high, 'method': method}
+    raise ValueError('bootstrap interval undefined for this seed vector')
+
+
+def bootstrap_ci(values: Sequence[float], *, statistic='mean', resamples=10000, seed=7001, level=0.95):
+    """(low, high) of ``bootstrap_interval``: BCa over whole seeds, never hours or episodes."""
+    interval = bootstrap_interval(values, statistic=statistic, resamples=resamples, seed=seed, level=level)
+    return interval['low'], interval['high']
+
+
+def t_interval(values: Sequence[float], level=0.95) -> Tuple[float, float]:
+    """Student t interval of the seed mean, reported next to the bootstrap one (SPEC-015 D-M3-28, m1)."""
+    from scipy import stats
+    data = np.asarray(values, dtype=float)
+    if data.ndim != 1 or data.size < 2 or not np.all(np.isfinite(data)):
+        raise ValueError('a t interval needs at least two finite seed values')
+    mean = float(np.mean(data))
+    if np.all(data == data[0]):
+        return mean, mean
+    low, high = stats.t.interval(level, data.size - 1, loc=mean, scale=stats.sem(data))
+    return float(low), float(high)
 
 
 def holm(p_values: Sequence[Optional[float]]) -> List[Optional[float]]:
@@ -176,18 +222,40 @@ class FrozenProtocol:
     resamples: int
     bootstrap_seed: int
     topsis_weights: Tuple[float, float, float]
-    # The confirmatory families of the plan (3 omnibus, 18 pairs, 12 versus RBC) use the axis
+    # The confirmatory families of the plan (3 omnibus, C(k,2) x 3 pairs, k x 3 versus RBC and k x 3 versus the
+    # no-control reference for the k algorithms kept by for_algorithms; 9, 9 and 9 with k = 3) use the axis
     # endpoints; every comparable KPI is analysed in its own per-objective families.
     confirmatory_endpoints: Tuple[Tuple[str, str], ...] = (('E1', 'flexibility'), ('E2', 'co2_emissions'),
                                                            ('E3', 'energy_cost'))
     not_applicable_endpoints: Tuple[Tuple[str, str], ...] = ()
+    # SPEC-015 D-M3-28 (I5): the axis gains against the no-control reference, one-sample family of their own.
+    reference_endpoints: Tuple[Tuple[str, str], ...] = tuple(
+        (scenario, axis + REFERENCE_SUFFIX) for scenario, axis in (('E1', 'flexibility'), ('E2', 'co2_emissions'),
+                                                                   ('E3', 'energy_cost')))
+    # SPEC-015 D-M3-28 (m3): within-block permutations of the confirmatory Friedman test.
+    permutations: int = 20000
+    permutation_seed: int = 7002
 
     @classmethod
     def default(cls) -> 'FrozenProtocol':
         kpi_endpoints = tuple((scenario, kpi) for scenario, kpis in comparable_kpis().values() for kpi in kpis)
         axes = (('E1', 'flexibility'), ('E2', 'co2_emissions'), ('E3', 'energy_cost'))
-        return cls(('HAPPO', 'MASAC', 'MATD3', 'MAAC'), tuple(range(1001, 1013)), axes + kpi_endpoints,
+        references = tuple((scenario, axis + REFERENCE_SUFFIX) for scenario, axis in axes)
+        # The three MADRL of the thesis in canonical order (SPEC-015 D-M3-26); a campaign restricts it with
+        # for_algorithms.
+        return cls(('HAPPO', 'MATD3', 'MAAC'), tuple(range(1001, 1013)), axes + references + kpi_endpoints,
                    'validation_2024', 0.05, 10000, 7001, (1/3, 1/3, 1/3), axes)
+
+    @classmethod
+    def for_algorithms(cls, algorithms: Iterable[str], **changes) -> 'FrozenProtocol':
+        """The default protocol restricted to a campaign's algorithms, in the canonical order (SPEC-015 D-M3-26:
+        the thesis compares HAPPO, MATD3 and MAAC)."""
+        default = cls.default()
+        chosen = set(algorithms)
+        unknown = chosen - set(default.algorithms)
+        if unknown or len(chosen) < 2:
+            raise ValueError(f'a campaign compares at least two known algorithms, got {sorted(chosen)}')
+        return dataclasses.replace(default, algorithms=tuple(a for a in default.algorithms if a in chosen), **changes)
 
 
 @dataclass
@@ -271,18 +339,25 @@ def normality(values) -> Dict[str, object]:
 
 def nonparametric_battery(matrix, algorithms, seeds, *, alpha: float) -> Dict[str, object]:
     """The project's full non-parametric battery (uc3m.multicriteria.stats_tests), one canonical
-    implementation: independent-sample view and paired seed-block view of the same values."""
+    implementation: independent-sample view and paired seed-block view of the same values.
+
+    Complementary and exploratory: decisions use the confirmatory families of ``analyze_campaign``.
+    The Kruskal-Wallis/Dunn leader of the independent view is ``exploratory_leader`` (D-M3-28, m7);
+    the paired Wilcoxon aligns by seed id and carries Holm (m6).
+    """
     from uc3m.multicriteria import stats_tests as st
     groups = {a: [float(v) for v in matrix[:, i]] for i, a in enumerate(algorithms)}
+    by_seed = {a: {int(s): float(matrix[r, i]) for r, s in enumerate(seeds)} for i, a in enumerate(algorithms)}
     blocks = {f'seed_{s}': {a: float(matrix[r, i]) for i, a in enumerate(algorithms)} for r, s in enumerate(seeds)}
     independent = st.run_oe_battery(groups, higher_is_better=True, alpha=alpha, complementary=True,
-                                    expected_n_seeds=len(seeds))
+                                    expected_n_seeds=len(seeds), paired_by_seed=by_seed)
+    independent['exploratory_leader'] = independent.pop('winner')
     paired = {'friedman': st.friedman_test(blocks, alpha=alpha, higher_is_better=True),
               'nemenyi': st.nemenyi_posthoc(blocks, alpha=alpha, higher_is_better=True),
               'quade': st.quade_test(blocks, alpha=alpha, higher_is_better=True),
-              'wilcoxon_pairs': st.pairwise_wilcoxon(groups, alpha=alpha)}
+              'wilcoxon_pairs': st.pairwise_wilcoxon(by_seed, alpha=alpha)}
     return {'independent_view': independent, 'paired_seed_blocks': paired,
-            'note': 'gains are oriented (higher favours the MADRL); seeds are the replicas; '
+            'note': 'gains are oriented (higher favours the MADRL); seeds are the replicas; exploratory: '
                     'decisions use the paired Friedman/Wilcoxon families with Holm'}
 
 
@@ -291,22 +366,41 @@ def _degenerate(test, *args) -> bool:
     data = [np.asarray(a, dtype=float) for a in args]
     if test == 'friedmanchisquare':   # all algorithm columns identical: every seed block is a tie
         return all(np.array_equal(data[0], column) for column in data[1:])
-    if test == 'wilcoxon':
-        differences = data[0] - data[1] if len(data) == 2 else data[0]
-        return bool(np.all(differences == 0.0))
     return False
 
 
-def _p_or_none(test, *args):
-    """p-value of a SciPy test; p = 1 only for the identified degenerate case, checked on the data."""
+def _significant(p_value: Optional[float], alpha: float) -> bool:
+    """A p-value that is not estimable (None, one seed) never counts as a detection."""
+    return p_value is not None and p_value < alpha
+
+
+def _friedman(matrix, protocol) -> Dict[str, object]:
+    """Confirmatory Friedman row: permutation p (the decision) and the asymptotic p (information)."""
     from scipy import stats
-    if _degenerate(test, *args):
-        return 1.0     # every compared value is equal: no evidence of a difference
-    result = getattr(stats, test)(*args)   # any other SciPy error propagates
-    p = float(result.pvalue)
-    if math.isnan(p):
-        raise ValueError(f'{test} returned a NaN p-value on data with real differences')
-    return p
+    from uc3m.multicriteria.stats_tests import friedman_permutation_p
+    if matrix.shape[0] < 2:     # one seed (pilot): no within-block variation to permute; the report refuses later
+        return {'p_value': None, 'p_value_asymptotic': None, 'p_method': 'not_estimable_single_seed',
+                'permutations': 0}
+    if _degenerate('friedmanchisquare', *matrix.T):
+        return {'p_value': 1.0, 'p_value_asymptotic': 1.0, 'p_method': 'degenerate_all_equal',
+                'permutations': protocol.permutations}
+    asymptotic = float(stats.friedmanchisquare(*matrix.T).pvalue)
+    if math.isnan(asymptotic):
+        raise ValueError('friedmanchisquare returned a NaN p-value on data with real differences')
+    return {'p_value': friedman_permutation_p(matrix, permutations=protocol.permutations,
+                                              seed=protocol.permutation_seed),
+            'p_value_asymptotic': asymptotic, 'p_method': 'within_block_permutation',
+            'permutations': protocol.permutations}
+
+
+def _paired(first, second) -> Dict[str, object]:
+    """Wilcoxon of first - second (exact sign-flip with ties or zeros), paired rank-biserial and median."""
+    from uc3m.multicriteria.stats_tests import wilcoxon_signed_rank
+    result = wilcoxon_signed_rank(first, second)
+    if result.get('status') not in ('ok', 'identical_samples'):
+        raise ValueError(f"Wilcoxon failed on data with real differences: {result.get('status')}")
+    return {'p_value': result['p_value'], 'p_method': result['p_method'], 'rank_biserial': result['rank_biserial'],
+            'median_difference': result['median_difference']}
 
 
 def _check_protocol(table: SeedTable, protocol: FrozenProtocol) -> None:
@@ -315,6 +409,8 @@ def _check_protocol(table: SeedTable, protocol: FrozenProtocol) -> None:
     if (not structural_na <= {('E3', 'price_signal_deviation')}
             or not structural_na <= endpoints or structural_na & set(protocol.confirmatory_endpoints)):
         raise ValueError('invalid structural endpoint inapplicability')
+    if not set(protocol.reference_endpoints) <= endpoints or set(protocol.reference_endpoints) & structural_na:
+        raise ValueError('the no-control reference endpoints must be analysed endpoints of the protocol')
     for row in table.rows:
         problems = []
         if row['algorithm'] not in protocol.algorithms:
@@ -342,37 +438,53 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
                 'replication_unit': 'independent training seed',
                 'not_applicable_endpoints': [list(e) for e in protocol.not_applicable_endpoints]}
     report = ScientificReport(coverage, limitations=[
-        'n=12 seeds per cell: limited power; absence of significance is not evidence of equivalence.',
+        'n=12 seeds per cell: limited power (paired Wilcoxon, two-sided: power about 0.67 for dz = 0.8 at '
+        'alpha = 0.05 and 0.28 at alpha/9); absence of significance is not evidence of equivalence.',
         'One district and modeled climate/loads: no external geographic validation.'])
     if missing:
         report.decisions = {'scientifically_complete': False, 'algorithm_difference': 'not_evaluated',
                             'reason': 'missing treatments block acceptance'}
         return report
     from uc3m.multicriteria.stats_tests import cliffs_delta
-    families = {}            # family -> {'omnibus': [...], 'pairwise': [...], 'versus_baseline': [...]}
+    empty = {'omnibus': [], 'pairwise': [], 'versus_baseline': [], 'versus_no_storage_reference': []}
+    families = {}            # family -> {'omnibus': [...], 'pairwise': [...], 'versus_baseline': [...], ...}
     confirmatory = set(protocol.confirmatory_endpoints)
+    references = {(scenario, endpoint): endpoint[:-len(REFERENCE_SUFFIX)]
+                  for scenario, endpoint in protocol.reference_endpoints}
     kpi_family = {kpi: OBJECTIVE_OF_AXIS[axis] for axis, (_, kpis) in comparable_kpis().items() for kpi in kpis}
     batteries = []
     for scenario, endpoint in applicable:
-        name = 'confirmatory' if (scenario, endpoint) in confirmatory else f'kpi_{kpi_family.get(endpoint, "other")}'
-        family = families.setdefault(name, {'omnibus': [], 'pairwise': [], 'versus_baseline': []})
+        reference_axis = references.get((scenario, endpoint))
+        name = ('confirmatory' if (scenario, endpoint) in confirmatory or reference_axis
+                else f'kpi_{kpi_family.get(endpoint, "other")}')
+        family = families.setdefault(name, {key: [] for key in empty})
         matrix = np.array([[table.values(a, scenario, endpoint, protocol.split)[seed] for a in protocol.algorithms]
                            for seed in protocol.seeds], dtype=float)
         for index, algorithm in enumerate(protocol.algorithms):
             column = matrix[:, index]
+            interval = bootstrap_interval(column, statistic='mean', resamples=protocol.resamples,
+                                          seed=protocol.bootstrap_seed)
             report.seed_statistics.append({
                 'family': name, 'algorithm': algorithm, 'scenario': scenario, 'endpoint': endpoint,
                 **describe(column), 'normality': normality(column),
-                'ci95_mean': bootstrap_ci(column, statistic='mean', resamples=protocol.resamples,
-                                          seed=protocol.bootstrap_seed)})
-            family['versus_baseline'].append({'algorithm': algorithm, 'scenario': scenario, 'endpoint': endpoint,
-                                              'p_value': _p_or_none('wilcoxon', column)})
+                'ci95_mean': [interval['low'], interval['high']], 'ci95_mean_method': interval['method'],
+                'ci95_mean_t': list(t_interval(column)) if column.size >= 2 else None})   # undefined for one seed
+            contrast = {'algorithm': algorithm, 'scenario': scenario, 'endpoint': endpoint,
+                        **_paired(column, np.zeros_like(column))}
+            if reference_axis:
+                family['versus_no_storage_reference'].append(dict(contrast, axis=reference_axis,
+                                                                  reference=NO_CONTROL_REFERENCE))
+            else:
+                family['versus_baseline'].append(dict(contrast, reference='rbc'))
+        if reference_axis:     # one-sample family only: algorithms are compared on the RBC-gain endpoint
+            continue
         family['omnibus'].append({'scenario': scenario, 'endpoint': endpoint, 'kendall_w': kendall_w(matrix),
-                                  'p_value': _p_or_none('friedmanchisquare', *matrix.T)})
+                                  **_friedman(matrix, protocol)})
         for (i, a), (j, b) in itertools.combinations(enumerate(protocol.algorithms), 2):
             family['pairwise'].append({'pair': f'{a}-{b}', 'scenario': scenario, 'endpoint': endpoint,
-                                       'cliffs_delta': cliffs_delta(matrix[:, i], matrix[:, j]),
-                                       'p_value': _p_or_none('wilcoxon', matrix[:, i], matrix[:, j])})
+                                       **_paired(matrix[:, i], matrix[:, j]),
+                                       'effect_direction': f'positive favours {a} (paired {a} - {b})',
+                                       'cliffs_delta': cliffs_delta(matrix[:, i], matrix[:, j])})
         if not np.all(matrix == matrix.flat[0]):
             batteries.append({'family': name, 'scenario': scenario, 'endpoint': endpoint,
                               **nonparametric_battery(matrix, protocol.algorithms, protocol.seeds,
@@ -383,17 +495,19 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
                 row['p_holm'] = adjusted
         omnibus_by_endpoint = {(r['scenario'], r['endpoint']): r['p_holm'] for r in family['omnibus']}
         for row in family['pairwise']:      # confirmatory only when its omnibus is significant after Holm
-            row['confirmatory'] = (row['p_holm'] < protocol.alpha
-                                   and omnibus_by_endpoint[(row['scenario'], row['endpoint'])] < protocol.alpha)
-    main = families.get('confirmatory', {'omnibus': [], 'pairwise': [], 'versus_baseline': []})
+            row['confirmatory'] = (_significant(row['p_holm'], protocol.alpha)
+                                   and _significant(omnibus_by_endpoint[(row['scenario'], row['endpoint'])],
+                                                    protocol.alpha))
+    main = families.get('confirmatory', {key: [] for key in empty})
     report.test_families = main
-    report.kpi_families = {k: v for k, v in families.items() if k != 'confirmatory'}
+    report.kpi_families = {k: {key: rows for key, rows in v.items() if key != 'versus_no_storage_reference'}
+                           for k, v in families.items() if k != 'confirmatory'}
     report.battery = batteries
-    detected = any(r['p_holm'] < protocol.alpha for r in main['omnibus'])
+    detected = any(_significant(r['p_holm'], protocol.alpha) for r in main['omnibus'])
     report.decisions = {'scientifically_complete': True,
                         'algorithm_difference': 'detected' if detected else 'not_detected',
                         'kpi_differences_detected': sorted(
                             f"{r['scenario']}/{r['endpoint']}" for name, fam in families.items()
-                            if name != 'confirmatory' for r in fam['omnibus'] if r['p_holm'] < protocol.alpha),
+                            if name != 'confirmatory' for r in fam['omnibus'] if _significant(r['p_holm'], protocol.alpha)),
                         'winner_forced': False}
     return report

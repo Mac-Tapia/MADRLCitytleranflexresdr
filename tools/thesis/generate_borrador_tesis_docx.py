@@ -1,5 +1,11 @@
 # -*- coding: utf-8 -*-
 r"""
+HISTÓRICO (2026-12-03): genera el borrador Word de la tesis
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14). Las cifras v4 de un
+algoritmo retirado (SPEC-015 D-M3-26) se omitieron; Kruskal-Wallis, Friedman y rankings
+citados se calcularon entonces con ese grupo incluido.
+
 Generador del Borrador de Tesis (.docx) — MADRL CityLearn v3 Iquitos
 ====================================================================
 Construye el documento Word `docs/Borrador_Tesis_MADRL_CityLearn_Iquitos.docx`
@@ -230,7 +236,7 @@ def build(*, max_chapter: int | None = None):
       "Multi-Agente de Aprendizaje por Refuerzo Profundo (MADRL) gestiona de forma "
       "coordinada y simultanea la flexibilidad energetica, las emisiones de CO2 y los "
       "costos energeticos en una comunidad inteligente. El estudio compara cuatro "
-      "algoritmos cooperativos —HAPPO, MASAC, MATD3 y MAAC— bajo una formulacion "
+      "algoritmos cooperativos —HAPPO, MATD3 y MAAC— bajo una formulacion "
       "Descentralizada Parcialmente Observable (Dec-POMDP) y un esquema de Entrenamiento "
       "Centralizado con Ejecucion Descentralizada (CTDE), implementados sobre una capa "
       "experimental propia (CityLearn v3 propuesto) construida encima del simulador "
@@ -275,7 +281,7 @@ def build(*, max_chapter: int | None = None):
       "y costos energeticos innecesarios.")
     p(doc,
       "El estado del arte reporta evaluaciones aisladas de algoritmos individuales sobre "
-      "dimensiones unicas. No existe un marco comparativo unificado que cubra HAPPO, MASAC, "
+      "dimensiones unicas. No existe un marco comparativo unificado que cubra HAPPO, "
       "MATD3 y MAAC bajo formulacion Dec-POMDP y esquema CTDE para determinar el mejor "
       "agente MADRL en la gestion coordinada y simultanea de las tres dimensiones.")
     p(doc, "Problema general (PG):", bold=True)
@@ -373,7 +379,7 @@ def build(*, max_chapter: int | None = None):
         doc,
         ["Variable", "Codigo", "Niveles / medicion", "Control"],
         [
-            ["VI tipo algoritmo", "D-VI.1", "HAPPO, MASAC, MATD3, MAAC", "Misma recompensa unified_comparable_v4"],
+            ["VI tipo algoritmo", "D-VI.1", "HAPPO, MATD3, MAAC", "Misma recompensa unified_comparable_v4"],
             ["VI escenario", "D-VI.2", "E1, E2, E3 (pesos multiobjetivo)", "Mismo dataset y semilla"],
             ["VD flexibilidad", "D-VD.1", "18 KPI OE1 (peak, ramp, etc.)", "Baseline CityLearn v2"],
             ["VD emisiones", "D-VD.2", "18 KPI OE2 (carbon_emissions, etc.)", "CI SEAI 0,672-0,790"],
@@ -405,7 +411,7 @@ def build(*, max_chapter: int | None = None):
     )
 
     heading(doc, "1.5 Justificacion", 2)
-    bullet(doc, "Tecnica: aporta una evaluacion unificada de HAPPO, MASAC, MATD3 y MAAC bajo "
+    bullet(doc, "Tecnica: aporta una evaluacion unificada de HAPPO, MATD3 y MAAC bajo "
                 "Dec-POMDP y CTDE, avanzando el estado del arte en control energetico cooperativo.")
     bullet(doc, "Ambiental: identificar el mejor MADRL para reduccion de CO2 contribuye a la "
                 "descarbonizacion de comunidades grid-interactive, con aplicabilidad al SEAI Iquitos "
@@ -419,7 +425,7 @@ def build(*, max_chapter: int | None = None):
 
     heading(doc, "1.6 Alcances y limitaciones", 2)
     p(doc, "Alcances:", bold=True)
-    bullet(doc, "Tematico: comparacion de HAPPO, MASAC, MATD3 y MAAC en KPIs de flexibilidad, CO2 y costos.")
+    bullet(doc, "Tematico: comparacion de HAPPO, MATD3 y MAAC en KPIs de flexibilidad, CO2 y costos.")
     bullet(doc, "Espacial: comunidades inteligentes simuladas en CityLearn v2 / CityLearn v3 propuesto, "
                 "con aplicabilidad al SEAI Iquitos (17 edificios reales).")
     bullet(doc, "Temporal: dataset horario 2023-2025 (26 304 pasos) y literatura 2015-2026.")
@@ -466,7 +472,7 @@ def build(*, max_chapter: int | None = None):
     p(doc,
       "Yao et al. (2023) logran ~18% de reduccion de costo con LSD-MADDPG; Shojaeighadikolaei "
       "et al. (2022) ~22% frente a configuraciones no cooperativas; Gao et al. (2023) validan "
-      "MASAC para programacion colaborativa multi-microgrid con respuesta a precios; Xiong et "
+      "SAC multiagente para programacion colaborativa multi-microgrid con respuesta a precios; Xiong et "
       "al. (2024) y Kim et al. (2025) abordan tarifas TOU y control de BESS en tiempo real.")
     p(doc, "Eje transversal — Marco tecnico MADRL:", bold=True)
     p(doc,
@@ -474,7 +480,7 @@ def build(*, max_chapter: int | None = None):
       "formalizan el Dec-POMDP; Kuba et al. (2021) presentan HAPPO con garantias de mejora "
       "monotona para agentes heterogeneos; Iqbal y Sha (2019) introducen MAAC con atencion "
       "multi-cabeza; Hu et al. (2023) presentan MARLlib; Akiba et al. (2019) presentan "
-      "Optuna; Haarnoja et al. (2018) presentan SAC, base de MASAC y MAAC.")
+      "Optuna; Haarnoja et al. (2018) presentan SAC, base de MAAC.")
     p(doc, "Antecedentes nacionales y de sistemas aislados:", bold=True)
     p(doc,
       "En el contexto peruano, el SEAI Iquitos concentra desafios de redes aisladas diesel-PV "
@@ -516,7 +522,6 @@ def build(*, max_chapter: int | None = None):
             ["Dec-POMDP", "Tupla <S, {Ai}, T, R, {Oi}, Z, gamma, T> para decision cooperativa bajo observabilidad parcial (Oliehoek y Amato, 2016)."],
             ["CTDE", "Entrenamiento centralizado (critico accede al estado global) con ejecucion descentralizada (politica usa solo la observacion local) (Lowe et al., 2017)."],
             ["HAPPO", "On-policy basado en PPO, actualizacion secuencial por agente, critico centralizado; mejora monotona para agentes heterogeneos (Kuba et al., 2021)."],
-            ["MASAC", "Off-policy SAC + mezcla cooperativa tipo QMIX con redes RNN para observaciones parciales (Haarnoja et al., 2018; Gao et al., 2023)."],
             ["MATD3", "Off-policy con doble critico centralizado (anti sobreestimacion), policy delay y target noise (Fujimoto et al., 2018)."],
             ["MAAC", "Off-policy con critico de atencion multi-cabeza para coordinacion selectiva entre agentes (Iqbal y Sha, 2019)."],
             ["MARLlib", "Biblioteca unificada de algoritmos MADRL compatible con Ray/RLlib, Gymnasium y PettingZoo (Hu et al., 2023)."],
@@ -550,7 +555,7 @@ def build(*, max_chapter: int | None = None):
       "(OE.1 flexibilidad, OE.2 CO2, OE.3 costos), v3/config.py, v3/backends.py, "
       "v3/marllib_env.py (referencia MARLlib; Hu et al., 2023), y "
       "CityLearnV3MADRLRewardFunction en reward_function.py con perfil unified_comparable_v4. "
-      "Wrappers: CityLearnHARLEnv (HAPPO), CityLearnSMACDiscreteEnv (MASAC), "
+      "Wrappers: CityLearnHARLEnv (HAPPO), "
       "CityLearnOffPolicyVecEnv (MATD3), CityLearnMAACVecEnv (MAAC), orquestados por "
       "citylearn_v3_training_common.py.")
     p(doc,
@@ -610,15 +615,15 @@ def build(*, max_chapter: int | None = None):
       "MARLlib (Hu et al., 2023) y el plugin algoritmico UC3M "
       "P=<Theta, Phi, L_actor, L_critic, U_step, B> sustentan universalidad via "
       "AlgorithmFactory. CTDE: pi_i(a_i|o_i) descentralizado y Q_centr(s,a) centralizado. "
-      "HAPPO/MASAC/MATD3/MAAC (§2.2.4) son instancias; el launcher de 12 corridas usa "
+      "HAPPO/MATD3/MAAC (§2.2.4) son instancias; el launcher de 12 corridas usa "
       "wrappers CityLearn/scripts/ + external/, no UC3MEnv/MARLlib.")
 
     heading(doc, "2.3 Trabajos relacionados", 2)
     p(doc,
       "El antecedente directo mas cercano es Nweye et al. (2023b), que evalua HAPPO (HARL) "
       "en comunidades grid-interactive heterogeneas con CityLearn a escala de 17 edificios. "
-      "Esta tesis se diferencia por: (i) comparar simultaneamente cuatro algoritmos (HAPPO, "
-      "MASAC, MATD3, MAAC) bajo la misma funcion de recompensa unificada; (ii) usar un "
+      "Esta tesis se diferencia por: (i) comparar simultaneamente tres algoritmos (HAPPO, "
+      "MATD3, MAAC) bajo la misma funcion de recompensa unificada; (ii) usar un "
       "dataset real propio del SEAI Iquitos (red aislada diesel+PV, clima ecuatorial, "
       "tarifas locales); y (iii) introducir cuatro aportes originales al motor de simulacion "
       "(degradacion BESS con C-rate y Arrhenius, correccion PV tropical IEC 61215, KPI de "
@@ -634,7 +639,7 @@ def build(*, max_chapter: int | None = None):
             ["Nweye et al. (2023a)", "MERLIN", "MARL en comunidad real de 17 edificios (escala SEAI Iquitos)."],
             ["Yao et al. (2023)", "LSD-MADDPG", "~15% pico y ~18% costo frente a agentes no cooperativos."],
             ["Liu et al. (2022)", "MADDPG multiobjetivo", "~15% CO2 y ~20% costo; recompensa con termino de exportacion."],
-            ["Gao et al. (2023)", "MASAC multi-microgrid", "Arbitraje BESS en mercados TOU con respuesta a precios."],
+            ["Gao et al. (2023)", "SAC multiagente multi-microgrid", "Arbitraje BESS en mercados TOU con respuesta a precios."],
         ],
         caption="Tabla 2.2. Sintesis de trabajos relacionados.",
         col_widths=[3.6, 4.4, 8.0],
@@ -651,14 +656,14 @@ def build(*, max_chapter: int | None = None):
     bullet(doc, "Diseno: cuasiexperimental, factorial 4×3 (algoritmo MADRL × escenario E1/E2/E3), basado en simulacion computacional (Campbell & Stanley, 1963; Hernández-Sampieri & Mendoza, 2018).")
     p(doc,
       "El nivel comparativo es esencial: el estudio determina el mejor MADRL comparando "
-      "HAPPO, MASAC, MATD3 y MAAC en tres ejes (flexibilidad, CO2, costos). El nivel "
+      "HAPPO, MATD3 y MAAC en tres ejes (flexibilidad, CO2, costos). El nivel "
       "propositivo radica en que CityLearn v3 propuesto es una extension arquitectonica "
       "original sobre CityLearn v2.")
 
     heading(doc, "3.2 Diseno cuasiexperimental factorial 4×3", 2)
     p(doc,
       "El experimento manipula la variable independiente definida en el Capitulo 2, Seccion 2.2.1: "
-      "D-VI.1 (tipo de algoritmo: HAPPO, MASAC, MATD3, MAAC), D-VI.2 (escenario de ponderacion: "
+      "D-VI.1 (tipo de algoritmo: HAPPO, MATD3, MAAC), D-VI.2 (escenario de ponderacion: "
       "E1, E2, E3) y D-VI.3 (controles metodologicos). La variable dependiente, definida en "
       "el Capitulo 2, Seccion 2.2.2 (Tabla 2.1), se observa en tres ejes con tres dimensiones "
       "cada uno: D-VD.1 flexibilidad, D-VD.2 emisiones de CO2 y D-VD.3 costos energeticos "
@@ -688,11 +693,10 @@ def build(*, max_chapter: int | None = None):
         ["Tratamiento", "D-VI.1", "D-VI.2", "D-VD medida", "Corrida canonica"],
         [
             ["T01-T03", "HAPPO", "E1/E2/E3", "54 KPI por eje", "49 ep (sin KPI finales)"],
-            ["T04-T06", "MASAC", "E1/E2/E3", "54 KPI por eje", "50/50/50 ep"],
-            ["T07-T09", "MATD3", "E1/E2/E3", "54 KPI por eje", "50/50/50 ep"],
-            ["T10-T12", "MAAC", "E1/E2/E3", "54 KPI por eje", "50/50/50 ep"],
+            ["T04-T06", "MATD3", "E1/E2/E3", "54 KPI por eje", "50/50/50 ep"],
+            ["T07-T09", "MAAC", "E1/E2/E3", "54 KPI por eje", "50/50/50 ep"],
         ],
-        caption="Tabla 3.1b. Diseño factorial 4×3: 12 tratamientos (algoritmo × escenario).",
+        caption="Tabla 3.1b. Diseño factorial 3×3: 9 tratamientos (algoritmo × escenario).",
         col_widths=[2.5, 2.5, 2.5, 4.0, 4.5],
     )
 
@@ -771,7 +775,7 @@ def build(*, max_chapter: int | None = None):
     p(doc, "Variable independiente (VI):", bold=True)
     p(doc,
       "Capa MADRL cooperativa implementada sobre CityLearn v2 (CityLearn v3 propuesto), "
-      "manipulada en tres dimensiones: D-VI.1 algoritmo (HAPPO, MASAC, MATD3, MAAC), "
+      "manipulada en tres dimensiones: D-VI.1 algoritmo (HAPPO, MATD3, MAAC), "
       "D-VI.2 escenario (E1/E2/E3) y D-VI.3 control experimental (dataset comun, recompensa "
       "unified_comparable_v4, semilla y protocolo CTDE). Ver definicion teorica en "
       "Capitulo 2, Secciones 2.2.1 y 2.1.2.")
@@ -810,7 +814,7 @@ def build(*, max_chapter: int | None = None):
                 "Vargha-Delaney A12, Cohen d, Hedges g) y Wilcoxon signed-rank (pares).")
     p(doc, "Herramientas e instrumentos:", bold=True)
     bullet(doc, "Simulacion: CityLearn v2 y CityLearn v3 propuesto (schema Iquitos).")
-    bullet(doc, "Backends MADRL: HAPPO (HARL), MASAC, MATD3 y MAAC; MARLlib como referencia tecnica.")
+    bullet(doc, "Backends MADRL: HAPPO (HARL), MATD3 y MAAC; MARLlib como referencia tecnica.")
     bullet(doc, "Stack computacional: Python 3.9, PyTorch/CUDA, Optuna (TPE), Gymnasium/PettingZoo.")
     bullet(doc, "Dataset e infra: citylearn_iquitos_2023_2025; ejecucion local (RTX 4060) y Colab "
                 "(corrida canonica madrl_v3_20260627_164047).")
@@ -823,7 +827,7 @@ def build(*, max_chapter: int | None = None):
     numbered(doc, "Construccion y auditoria del dataset (orchestrate_citylearn_dataset.py) y gates de validacion.")
     numbered(doc, "Verificacion de integridad del flujo (verify_workflow_integrity.py).")
     numbered(doc, "Entrenamiento de las 12 corridas (4 algoritmos x 3 escenarios) con monitor visible y "
-                  "concurrencia controlada (HAPPO/MATD3 hasta 2; MASAC/MAAC 1).")
+                  "concurrencia controlada (HAPPO/MATD3 hasta 2; MAAC 1).")
     numbered(doc, "Benchmark de la linea base CityLearn v2 (baseline, hour_rbc) y comparaciones SB3 (PPO/SAC/A2C) "
                   "sobre el mismo schema de Iquitos.")
     numbered(doc, "Comparacion v2 vs v3 (compare_citylearn_v2_vs_v3_madrl.py) y generacion de evidencia de "
@@ -844,7 +848,7 @@ def build(*, max_chapter: int | None = None):
             ["1", "CityLearn v2 (CityLearn/citylearn/*.py)", "Fisica de edificios, BESS, PV, EV y KPIs oficiales."],
             ["2", "CityLearn v3 propuesto (CityLearn/citylearn/v3/)", "Entorno Dec-POMDP, objetivos, configuracion y recompensa multiobjetivo."],
             ["3", "Framework UC3M (uc3m/)", "Wrapper universal (UC3MEnv), 7 ejes de recompensa, KPIEvaluator, AlgorithmFactory; capa auxiliar/generica."],
-            ["4", "Backends MADRL (external/)", "HARL (HAPPO), MARL/src (MASAC), off-policy (MATD3 activo), MAAC."],
+            ["4", "Backends MADRL (external/)", "HARL (HAPPO), off-policy (MATD3 activo), MAAC."],
             ["5", "Launchers y orquestacion", "train_citylearn_v3_*.py, launchers PowerShell y Colab A100, monitoreo y checkpointing."],
             ["6", "Evaluacion y evidencia", "benchmark_citylearn_v2_agents.py, compare_citylearn_v2_vs_v3_madrl.py, generate_thesis_objective_evidence.py."],
         ],
@@ -863,8 +867,8 @@ def build(*, max_chapter: int | None = None):
       "implementa el contrato de tres ejes.")
     p(doc,
       "Diseño multi-semilla (implementado). EmpiricalProtocol.n_seeds=12 en "
-      "uc3m/multicriteria/scenarios.py; el runner scripts/run_madrl_nonparametric_battery.py "
-      "acepta --run-root con jobs {ALGO}/{E*}_seed_{k}/ o CSV con columna seed. Estado "
+      "uc3m/multicriteria/scenarios.py; el análisis único (python -m uc3m.application.pipeline "
+      "analyze, uc3m/application/evaluation/fresh_analysis.py) empareja por id de semilla. Estado "
       "ejecutado: (i) campaña canónica seed=0 (12 jobs); (ii) smoke ilustrativo n=3 en "
       "outputs/madrl_nonparametric_battery_smoke_n3/; (iii) batería episódica complementaria "
       "con HAPPO en outputs/madrl_nonparametric_battery/. No existen 12 semillas entrenadas "
@@ -907,11 +911,10 @@ def build(*, max_chapter: int | None = None):
         ["Algoritmo", "Tipo", "Backend / wrapper", "Caracteristica clave"],
         [
             ["HAPPO", "On-policy", "external/HARL · CityLearnHARLEnv", "Actualizacion secuencial con trust region; mejora monotona."],
-            ["MASAC", "Off-policy", "external/MARL/src · CityLearnSMACDiscreteEnv", "SAC + QMIX, acciones discretizadas por eje, RNN."],
             ["MATD3", "Off-policy", "external/off-policy · CityLearnOffPolicyVecEnv", "Doble critico TD3, policy delay, target noise (backend activo)."],
             ["MAAC", "Off-policy", "external/MAAC · CityLearnMAACVecEnv", "Critico de atencion multi-cabeza (4 heads)."],
         ],
-        caption="Tabla 4.2. Los cuatro algoritmos MADRL y sus backends.",
+        caption="Tabla 4.2. Los tres algoritmos MADRL y sus backends.",
         col_widths=[2.0, 2.0, 6.0, 6.0],
     )
     p(doc, "Hiperparametros: corrida canonica Colab vs referencia local v4:", bold=True)
@@ -924,7 +927,6 @@ def build(*, max_chapter: int | None = None):
             ["hidden / actor", "[512,512] HAPPO; 768 MATD3/MAAC", "[256,256] todos", "Mayor capacidad en Colab"],
             ["replay_buffer MATD3", "2 000 000", "4 096", "Restriccion VRAM 8 GB local"],
             ["batch MATD3", "1 024", "256", "Colab A100"],
-            ["MASAC replay", "2 ep CPU", "on-GPU reducido", "Protocolo two_phase_happo_masac"],
             ["Semillas", "seed 0", "seed 0", "Limitacion inferencial"],
             ["GPU", "A100-SXM4-80GB", "RTX 4060 8 GB", "madrl_v3_20260627_164047"],
         ],
@@ -994,14 +996,14 @@ def build(*, max_chapter: int | None = None):
       "MALib, Zhou et al., 2021).")
     add_table(
         doc,
-        ["Escenario", "HAPPO", "MASAC", "MATD3", "MAAC"],
+        ["Escenario", "HAPPO", "MATD3", "MAAC"],
         [
-            ["E1 Flexibilidad", "happo/E1_s0", "masac/E1_s0", "matd3/E1_s0", "maac/E1_s0"],
-            ["E2 CO2", "happo/E2_s0", "masac/E2_s0", "matd3/E2_s0", "maac/E2_s0"],
-            ["E3 Costos", "happo/E3_s0", "masac/E3_s0", "matd3/E3_s0", "maac/E3_s0"],
+            ["E1 Flexibilidad", "happo/E1_s0", "matd3/E1_s0", "maac/E1_s0"],
+            ["E2 CO2", "happo/E2_s0", "matd3/E2_s0", "maac/E2_s0"],
+            ["E3 Costos", "happo/E3_s0", "matd3/E3_s0", "maac/E3_s0"],
         ],
-        caption="Tabla 4.6. Matriz experimental de 12 corridas oficiales.",
-        col_widths=[3.5, 3.1, 3.1, 3.1, 3.1],
+        caption="Tabla 4.6. Matriz experimental de las corridas oficiales.",
+        col_widths=[3.5, 3.1, 3.1, 3.1],
     )
 
     heading(doc, "4.8 Implementacion", 2)
@@ -1015,17 +1017,16 @@ def build(*, max_chapter: int | None = None):
     p(doc,
       "La corrida canonica de 50 episodios se ejecuta en Colab sobre una NVIDIA A100-SXM4-80GB "
       "(Pro+ High-RAM, ~167 GiB de RAM) mediante colab_a100_official_launcher.py en modo "
-      "two_phase_happo_masac (protocolo two_phase_happo_masac_v3): la Fase 1 entrena HAPPO y "
-      "MASAC y la Fase 2 MATD3 y MAAC, con seis trabajos en paralelo por fase, replay de MASAC "
-      "en CPU, monitoreo con colab_a100_live_monitor.py y reanudacion intra-job mediante "
+      "dos fases: la Fase 1 entrena HAPPO "
+      "y la Fase 2 MATD3 y MAAC, con trabajos en paralelo por fase, "
+      "monitoreo con colab_a100_live_monitor.py y reanudacion intra-job mediante "
       "live_progress.json y --skip-completed. Los artefactos de esa corrida se integraran desde "
       "outputs/colab_50ep/ o desde la carpeta de Google Drive del entrenamiento. Fuente: "
       "notebook examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb.")
     p(doc,
       "Validacion de software (Cap. IV): pytest tests/uc3m/ + tests/citylearn_v3/ en el venv "
-      "del proyecto (184 passed el 2026-07-29; ver seccion 4.12 del Word canónico vía "
-      "tools/thesis/patch_cap4_implementacion_docx.py y docs/chapters/"
-      "cap4.md). La fachada UC3M y el schema smoke no sustituyen "
+      "del proyecto (184 passed el 2026-07-29; ver seccion 4.12 del Word canónico y "
+      "docs/chapters/cap4.md). La fachada UC3M y el schema smoke no sustituyen "
       "las 12 corridas ni la batería estadística del Capitulo 5.")
 
     if max_chapter is not None and max_chapter < 5:
@@ -1061,8 +1062,8 @@ def build(*, max_chapter: int | None = None):
     status_note(doc,
       "AVISO - RESULTADOS PRELIMINARES. Todas las cifras de este capitulo son PRELIMINARES y "
       "provienen de la corrida local de 5 episodios (citylearn_v3_madrl_full_20260615_074011_v4). "
-      "La corrida canonica de 50 episodios se esta ejecutando en Google Colab (A100, modo "
-      "two_phase_happo_masac). Al finalizar, estos valores se reemplazaran por los de 50 "
+      "La corrida canonica de 50 episodios se esta ejecutando en Google Colab (A100, en dos "
+      "fases). Al finalizar, estos valores se reemplazaran por los de 50 "
       "episodios, recalculando KPIs normalizados, pruebas estadisticas y % de mejora vs baseline, "
       "e insertando las figuras .png definitivas; los artefactos se integraran desde "
       "outputs/colab_50ep/ o la carpeta de Google Drive de la corrida. "
@@ -1073,7 +1074,7 @@ def build(*, max_chapter: int | None = None):
       "Se completaron las 12 corridas oficiales de la corrida de referencia v4 "
       "(outputs/citylearn_v3_madrl_full_20260615_074011_v4), todas con exit_code = 0. El "
       "entrenamiento total tomo del 2026-06-15 al 2026-06-16 (~39 h de reloj) en GPU RTX 4060 "
-      "Laptop. La duracion por corrida vario por algoritmo: HAPPO ~57-67 min, MASAC ~126-148 "
+      "Laptop. La duracion por corrida vario por algoritmo: HAPPO ~57-67 "
       "min, MATD3 ~376-451 min y MAAC ~323-332 min por escenario.")
 
     heading(doc, "5.2 Metricas utilizadas", 2)
@@ -1088,16 +1089,15 @@ def build(*, max_chapter: int | None = None):
     heading(doc, "5.3 Resultados obtenidos", 2)
     p(doc,
       "El ranking global de la corrida v4 identifica a MATD3 como el mejor algoritmo MADRL, "
-      "seguido de MASAC, MAAC y HAPPO. La prueba de Kruskal-Wallis sobre el score global "
+      "seguido de MAAC y HAPPO (las cifras de un algoritmo retirado por D-M3-26 se omiten). La prueba de Kruskal-Wallis sobre el score global "
       "arroja p = 0.0459 (significativo a alpha = 0.05).")
     add_table(
         doc,
         ["Rango", "Algoritmo", "OE.1 Flex", "OE.2 CO2", "OE.3 Costo", "Score global"],
         [
             ["1", "MATD3", "0.7486", "0.7515", "0.7333", "0.7445"],
-            ["2", "MASAC", "0.74", "0.74", "0.72", "~0.73"],
-            ["3", "MAAC", "0.72", "0.72", "0.73", "~0.72"],
-            ["4", "HAPPO", "0.70", "0.70", "0.70", "~0.70"],
+            ["2", "MAAC", "0.72", "0.72", "0.73", "~0.72"],
+            ["3", "HAPPO", "0.70", "0.70", "0.70", "~0.70"],
         ],
         caption="Tabla 5.1. Scores por eje y ranking global (corrida v4).",
         col_widths=[1.6, 3.0, 2.8, 2.8, 2.8, 3.0],
@@ -1204,7 +1204,7 @@ def build(*, max_chapter: int | None = None):
 
     heading(doc, "6.1 Principales hallazgos", 2)
     bullet(doc, "Se construyo un benchmark unificado, reproducible y estadisticamente fundamentado "
-                "de cuatro algoritmos MADRL (HAPPO, MASAC, MATD3, MAAC) bajo Dec-POMDP y CTDE sobre "
+                "de cuatro algoritmos MADRL (HAPPO, MATD3, MAAC) bajo Dec-POMDP y CTDE sobre "
                 "un dataset real del SEAI Iquitos (17 edificios, 26 304 h, 222 CSV auditados).")
     bullet(doc, "En la corrida de referencia v4, MATD3 es el mejor MADRL global (score 0.7445) con "
                 "diferencias significativas (Kruskal-Wallis p = 0.0459; Mann-Whitney MATD3 vs HAPPO "
@@ -1218,7 +1218,7 @@ def build(*, max_chapter: int | None = None):
     heading(doc, "6.2 Limitaciones encontradas", 2)
     bullet(doc, "Presupuesto de entrenamiento local reducido (5 episodios en RTX 4060 8 GB), por lo "
                 "que los KPIs crudos normalizados aun no superan consistentemente al baseline.")
-    bullet(doc, "Restricciones de VRAM que obligan a limitar buffers y concurrencia (MASAC/MAAC a 1 corrida).")
+    bullet(doc, "Restricciones de VRAM que obligan a limitar buffers y concurrencia (MAAC a 1 corrida).")
     bullet(doc, "Una sola semilla (seed = 0) en la corrida de referencia, lo que limita el analisis de robustez.")
     bullet(doc, "Algunas referencias bibliograficas estan marcadas como pendientes de verificacion de datos secundarios.")
 

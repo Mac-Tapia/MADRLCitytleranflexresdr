@@ -13,21 +13,24 @@ promovido ese bucle como entrenador válido.
 ## Preparar y ejecutar
 
 ```powershell
-& '.venv39-citylearn-v3/Scripts/python.exe' -m uc3m.application.training.cli --algorithm HAPPO --scenario E1 --schema CityLearn/data/datasets/citylearn_iquitos_2023_2025/schema.json --episodes 50 --seed 0
+& '.venv39-citylearn-v3/Scripts/python.exe' -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage pilot
 ```
 
 Por defecto solo escribe un plan; no consume entrenamiento. Añadir `--execute`
-para lanzar el backend nativo. Añadir `--resume` para una identidad ya existente.
+y `--owner-authorized` para lanzar la etapa. Un intento cortado continúa desde su
+último episodio completo (SPEC-015 D-M3-14). La campaña vigente es `factura_v21`
+(dataset `data/campaigns/iquitos_v6_trial14`, 14 edificios); ver `docs/architecture/runbook.md`.
 Cada combinación de algoritmo, escenario, semilla, horizonte, dataset, commits
 y código local tiene carpeta propia. No reutilizar corridas históricas por nombre.
 
-Los cuatro algoritmos admitidos son HAPPO, MASAC, MATD3 y MAAC. E1–E3 usan el
+En `factura_v21` compiten los 3 MADRL de la tesis: HAPPO, MATD3 y MAAC (SPEC-015
+D-M3-26). E1–E3 usan el
 catálogo canónico con tarifa constante; los lanzadores antiguos sin la variable
 UC3M_SCENARIO_CATALOG conservan las tarifas compuestas históricas. Tratamientos
 de pesos alternativos y restricciones deshabilitadas son rechazados por el
 adaptador hasta verificar su semántica nativa.
 
-Un smoke usa `--episodes 1 --episode-time-steps 8` y una raíz separada. MATD3
+Un smoke de un lanzador nativo usa `--episodes 1 --episode-time-steps 8` y una raíz separada. MATD3
 llena primero su búfer: puede ejecutar numerosos episodios de calentamiento.
 MAAC puede no alcanzar su umbral de actualización con un episodio corto. Un
 smoke prueba construcción, recorrido y artefactos; no demuestra aprendizaje.
@@ -57,7 +60,9 @@ al histórico. Optimizarla sin perder filas requiere un corte posterior.
 Ejecutar `scripts/quality/run_orchestration_gates.ps1` para las pruebas y la
 auditoría de smoke. Estado verified significa integridad técnica de corrida,
 no superioridad científica. El ganador requiere campaña multisemilla,
-evaluación independiente, baselines, Pareto y pruebas estadísticas.
+evaluación independiente, baselines, Pareto y pruebas estadísticas. La campaña
+nombra un solo `winner` (SPEC-015 D-M3-24): el inferencial o, si las pruebas no
+lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`).
 
 ## Sustento y alcance
 

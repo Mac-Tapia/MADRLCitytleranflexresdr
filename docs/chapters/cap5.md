@@ -1,5 +1,7 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
+> **Situación vigente (2026-12-03).** Los resultados de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v21`. En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial14`; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`).
+
 # Capítulo 5. Resultados, Efectos Diferenciales y Desempeño Algorítmico
 
 > **Documento de tesis — resultados.** Corrida canónica Colab/Drive `madrl_v3_20260627_164047` (espejo local `outputs/madrl_v3_20260627_164047/` + `outputs/_drive_madrl/kpi_recalc_20260728/`). **Fuente única de contrastación HE/H0G (Capa A):** `outputs/madrl_v3_20260627_164047/resumen_comparativo/estadistica/problemas_objetivos_hipotesis/`. Protocolo Cap. III: Shapiro–Wilk → **Friedman pareado + Kendall W + Wilcoxon/Holm** (principal); Kruskal–Wallis / Mann–Whitney U exploratorio. α = 0,05. Semilla de campaña = 0. HAPPO excluido de la contrastación HE por ausencia de KPI-gains finales comparables. **No** se inventan p-valores; **no** se cita la Capa B (p = 0,0333) como veredicto Holm; **no** se usa reward como KPI físico. Auditoría de capas: `docs/AUDITORIA_CAP5_CONTRADICCIONES_STATS_2026-08-06.md`.
@@ -76,9 +78,9 @@ El liderazgo descriptivo **no** sustituye la decisión inferencial. TOPSIS y eva
 
 ## 5.3 OE.1 — Flexibilidad energética (E1)
 
-**PE.1.** ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC producen efectos diferenciales sobre la flexibilidad energética (eje E1) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
+**PE.1.** ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC producen efectos diferenciales sobre la flexibilidad energética (eje E1) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
 
-**OE.1.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MASAC, MATD3 y MAAC sobre la flexibilidad energética (eje E1) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
+**OE.1.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MATD3 y MAAC sobre la flexibilidad energética (eje E1) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
 
 **HE10 / HE11** (etiquetas Cap. 1 / Capa A). HE10: no hay efectos diferenciales estadísticamente significativos sobre la flexibilidad en E1. HE11: al menos un algoritmo produce efecto diferencial estadísticamente significativo sobre la flexibilidad en E1.
 
@@ -192,9 +194,9 @@ Mayor actuación BESS (HAPPO) no coincide con mejor `flex_composite` ni con KPI-
 
 ## 5.4 OE.2 — Emisiones de CO₂ (E2)
 
-**PE.2.** ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC producen efectos diferenciales sobre las emisiones de CO₂ (eje E2) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
+**PE.2.** ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC producen efectos diferenciales sobre las emisiones de CO₂ (eje E2) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
 
-**OE.2.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MASAC, MATD3 y MAAC sobre las emisiones de CO₂ (eje E2) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
+**OE.2.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MATD3 y MAAC sobre las emisiones de CO₂ (eje E2) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
 
 **HE20 / HE21.** HE20: no hay efectos diferenciales estadísticamente significativos sobre CO₂ en E2. HE21: al menos un algoritmo produce efecto diferencial estadísticamente significativo sobre CO₂ en E2.
 
@@ -272,9 +274,9 @@ Throughput BESS E2 (orden de magnitud desde ranking distrital): HAPPO maximiza a
 
 ## 5.5 OE.3 — Costos energéticos (E3)
 
-**PE.3.** ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC producen efectos diferenciales sobre los costos energéticos (eje E3) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
+**PE.3.** ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC producen efectos diferenciales sobre los costos energéticos (eje E3) y cuál presenta el mejor desempeño en la comunidad inteligente heterogénea de Iquitos?
 
-**OE.3.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MASAC, MATD3 y MAAC sobre los costos energéticos (eje E3) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
+**OE.3.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MATD3 y MAAC sobre los costos energéticos (eje E3) e identificar el algoritmo de mejor desempeño en la comunidad inteligente heterogénea de Iquitos.
 
 **HE30 / HE31.** HE30: no hay efectos diferenciales estadísticamente significativos sobre costos en E3. HE31: al menos un algoritmo produce efecto diferencial estadísticamente significativo sobre costos en E3.
 
@@ -350,9 +352,9 @@ Fuentes: `district_ranking_by_scenario.csv` (MAAC primero en E3) y `building_kpi
 
 ## 5.6 OG — Coordinación energética multiobjetivo
 
-**PG.** ¿En qué medida los algoritmos HAPPO, MASAC, MATD3 y MAAC producen efectos diferenciales en la coordinación energética multiobjetivo de una comunidad inteligente heterogénea de Iquitos, considerando la flexibilidad energética, las emisiones de CO₂ y los costos energéticos, y cuál presenta el mejor desempeño global?
+**PG.** ¿En qué medida los algoritmos HAPPO, MATD3 y MAAC producen efectos diferenciales en la coordinación energética multiobjetivo de una comunidad inteligente heterogénea de Iquitos, considerando la flexibilidad energética, las emisiones de CO₂ y los costos energéticos, y cuál presenta el mejor desempeño global?
 
-**OG.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MASAC, MATD3 y MAAC en la coordinación energética multiobjetivo de una comunidad inteligente heterogénea de Iquitos, considerando la flexibilidad energética, las emisiones de CO₂ y los costos energéticos, e identificar el algoritmo de mejor desempeño global.
+**OG.** Determinar y cuantificar los efectos diferenciales de los algoritmos HAPPO, MATD3 y MAAC en la coordinación energética multiobjetivo de una comunidad inteligente heterogénea de Iquitos, considerando la flexibilidad energética, las emisiones de CO₂ y los costos energéticos, e identificar el algoritmo de mejor desempeño global.
 
 **H0G / H1G** (etiquetas Cap. 1 / Capa A). H0G: no hay efectos diferenciales estadísticamente significativos en la coordinación multiobjetivo ni diferencias globales entre algoritmos. H1G: hay impacto diferenciado y el desempeño global difiere entre algoritmos.
 

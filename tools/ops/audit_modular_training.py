@@ -1,6 +1,9 @@
 """Phase 2 training evidence of the configured fresh campaign, without implying a best model.
 
-The four-algorithm evidence comes from the accepted pilot attempts of the campaign
+The pilot evidence of the campaign's algorithms (factura_v21: HAPPO, MATD3 and MAAC,
+SPEC-015 D-M3-26; the campaign report names them ``campaign_algorithms_pilot_verified`` and
+``pilot_campaign_algorithms`` since schema 3; the tracked historical smoke record of 2026-11 keeps its own
+key) comes from the accepted pilot attempts of the campaign
 named in ``configs/experiments/iquitos.yaml`` (the single trust rule of
 ``results_catalog.discover_attempts``). The retired ``outputs/modular_smoke`` runs
 are not read. The pending list is computed from the campaign stages and the
@@ -21,15 +24,23 @@ from uc3m.application.training.persistence import write_json_atomic
 from uc3m.application.training.runner import read_manifest
 from uc3m.application.training.layout import iter_evidence_paths, normalize_scenario_dir
 from uc3m.adapters.algorithms.evidence import checkpoint_bundle, finite_kpis
+from uc3m.domain.campaigns import ALGORITHMS as THESIS_ALGORITHMS
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = Path('configs/experiments/iquitos.yaml')
-ALGORITHMS = frozenset({'HAPPO', 'MASAC', 'MATD3', 'MAAC'})
+# The three MADRL of the thesis (SPEC-015 D-M3-26): the set the native smoke audit expects and the default of a
+# manifest that does not declare its algorithms; the configured campaign uses its own (optimizer_owners).
+ALGORITHMS = frozenset(THESIS_ALGORITHMS)
 LATER_STAGES = ('hpo_screen', 'hpo', 'confirm', 'sensitivity')   # SPEC-015 D-M3-12: hpo_screen precedes hpo
 
 
 def audit(output_root):
-    """Native-smoke evidence of a runner output root (kept for the runner integration test)."""
+    """Native-smoke evidence of a runner output root (kept for the runner integration test).
+
+    HISTORICAL (2026-12-03): the native smoke ran on the inherited 17-building dataset
+    citylearn_iquitos_2023_2025, hence ``checkpoint_bundle(..., 17)``; the configured campaign is audited by
+    ``audit_campaign`` (factura_v21: 3 algorithms, 14 buildings in iquitos_v6_trial14).
+    """
     rows = []
     for path in sorted(iter_evidence_paths(output_root)):
         known_run_id = path.parent.name
@@ -39,7 +50,7 @@ def audit(output_root):
             spec = json.loads((path.parent/'experiment.json').read_text(encoding='utf-8'))
             algorithm = spec['algorithm']
             native = path.parent/normalize_scenario_dir(spec['scenario_id'], spec['seed'])
-            # Smoke uses canonical 17-building dataset, not a universal agent count.
+            # Historical smoke on the inherited 17-building dataset, not a universal agent count.
             checkpoints = checkpoint_bundle(native/'checkpoints', algorithm, 17)
             result = json.loads((native/'results.json').read_text(encoding='utf-8'))
             valid = (manifest.status.value == 'verified' and manifest.verify_files(path.parent)
@@ -52,8 +63,8 @@ def audit(output_root):
         except (OSError, ValueError, TypeError, KeyError):
             rows.append({'run_id': known_run_id, 'status': 'incomplete_or_invalid'})
     algorithms = {row.get('algorithm') for row in rows if row['status'] == 'verified_smoke'}
-    return {'schema_version': 1, 'runs': rows,
-            'four_algorithm_smoke_verified': algorithms >= ALGORITHMS}
+    return {'schema_version': 2, 'runs': rows,
+            'algorithms_smoke_verified': algorithms >= ALGORITHMS}
 
 
 def campaign_manifest_path(project_root: Path, config_path: Path) -> Path:
@@ -75,11 +86,11 @@ def audit_campaign(manifest_path: Path, *, project_root: Path = ROOT) -> dict:
     if not _foundation_ready(project_root):
         pending.append('open_source_provenance_gate')
     if not manifest_path.is_file():
-        return {'schema_version': 2, 'campaign_id': None, 'manifest': str(manifest_path),
+        return {'schema_version': 3, 'campaign_id': None, 'manifest': str(manifest_path),
                 'status': 'campaign_not_prepared', 'runs': [], 'stages': {},
-                'four_algorithm_smoke_verified': False, 'scientific_acceptance': False,
+                'campaign_algorithms_pilot_verified': False, 'scientific_acceptance': False,
                 'full_plan_complete': False,
-                'pending': ['campaign_prepare', 'pilot_four_algorithms', *pending,
+                'pending': ['campaign_prepare', 'pilot_campaign_algorithms', *pending,
                             *(f'stage_{stage}' for stage in LATER_STAGES), 'scientific_acceptance']}
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     attempts = discover_attempts(manifest_path, accepted_only=False)
@@ -97,9 +108,12 @@ def audit_campaign(manifest_path: Path, *, project_root: Path = ROOT) -> dict:
              'reasons': list(a.reasons)}
             for a in attempts if a.stage == 'pilot']
     pilot_algorithms = {row['algorithm'] for row in runs if row['status'] == 'accepted'}
-    four = pilot_algorithms >= ALGORITHMS
-    if not four:
-        pending.insert(0, 'pilot_four_algorithms')
+    # SPEC-015 D-M3-26: the pilot covers the campaign's own algorithms (factura_v21: HAPPO, MATD3, MAAC).
+    # ALGORITHMS stays the default of a manifest that does not declare them.
+    campaign_algorithms = frozenset(manifest.get('optimizer_owners') or ALGORITHMS)
+    pilot_ok = pilot_algorithms >= campaign_algorithms
+    if not pilot_ok:
+        pending.insert(0, 'pilot_campaign_algorithms')
     # The stages the campaign declares (a campaign without a screening stage has no hpo_screen to wait for).
     for stage in [name for name in LATER_STAGES if name in planned] or list(LATER_STAGES):
         info = stages.get(stage)
@@ -108,12 +122,12 @@ def audit_campaign(manifest_path: Path, *, project_root: Path = ROOT) -> dict:
     # Scientific acceptance is verified only by fresh_acceptance with the clean gate
     # report and the analysis manifest; this audit never asserts it.
     pending.append('scientific_acceptance')
-    return {'schema_version': 2, 'campaign_id': manifest.get('campaign_id'),
+    return {'schema_version': 3, 'campaign_id': manifest.get('campaign_id'),
             'manifest': manifest_path.relative_to(project_root).as_posix()
             if manifest_path.is_relative_to(project_root) else str(manifest_path),
-            'status': 'pilot_verified' if four else 'pilot_pending',
+            'status': 'pilot_verified' if pilot_ok else 'pilot_pending',
             'runs': runs, 'stages': stages,
-            'four_algorithm_smoke_verified': four,
+            'campaign_algorithms_pilot_verified': pilot_ok,
             'scientific_acceptance': False, 'full_plan_complete': False,
             'pending': pending}
 
@@ -132,7 +146,7 @@ def main(argv=None):
     output = args.output or ROOT/'outputs/quality_reports'/f'modular_training_{stamp}.json'
     write_json_atomic(output, report)
     print(json.dumps(report))
-    return 0 if report['four_algorithm_smoke_verified'] else 1
+    return 0 if report['campaign_algorithms_pilot_verified'] else 1
 
 
 if __name__ == '__main__':

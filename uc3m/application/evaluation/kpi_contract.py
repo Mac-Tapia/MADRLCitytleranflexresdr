@@ -4,7 +4,8 @@ The trace (per step, per building) is the only source: aggregated scalars of
 native reports and the estimated UC3M evaluator are not inputs. Missing data is
 reported as unavailable with its cause, never as zero. Deltas are
 ``control - baseline``; gains of minimized quantities are
-``(baseline - control) / |baseline|`` and are undefined for a zero baseline.
+``(baseline - control) / |baseline|`` (of maximized ones ``(control - baseline) / |baseline|``),
+positive when the policy improves for any baseline sign, and undefined for a zero baseline.
 
 Conventions (project derivations, not standards):
 - district power is the coincident sum of building net power before any peak;
@@ -17,7 +18,13 @@ Conventions (project derivations, not standards):
   the same convention as citylearn.v3.reward (fresh_kpi_aligned_v6_net_billing);
 - the cost axis is the bill with capacity charge (owner decision D02, 2026-11-04),
   uc3m.application.evaluation.bill_cost; energy_cost_total stays as a diagnostic;
-- throughput and export are exposures, without a gain.
+  its gain is taken on the controllable part, energy + demand charges: the fixed
+  monthly charge is reported apart and left out of the denominator (SPEC-015 D-M3-28, m16);
+- throughput and export are exposures, without a gain;
+- the 26 comparable CityLearn v3 KPIs (12/5/9) stay comparable (owner decision 2026-12-04). A *_delta
+  KPI (baseline 0) and a ratio to the baseline take their gain from their own control and baseline
+  totals, (baseline - control)/|baseline|, so the gain is defined and keeps its orientation for any
+  baseline sign (SPEC-015 D-M3-28, I3/I4 as amended).
 """
 from __future__ import annotations
 
@@ -217,19 +224,34 @@ def _paired_baseline_name(name: str) -> Optional[str]:
     return None
 
 
+# SPEC-015 D-M3-28 (I4, amended by the owner 2026-12-04): the ratio control/baseline flips its orientation when
+# the baseline is negative (net exporter, net billing). The ratio KPI stays among the 26 comparable KPIs, and its
+# gain is taken from the control and baseline totals of its twin, with |baseline| in the denominator.
+RATIO_TWINS = {'grid_import': 'grid_import_control', 'zero_net_energy': 'net_exchange_control',
+               'grid_export_ratio': 'grid_export_control', 'carbon_emissions': 'carbon_emissions_control',
+               'electricity_cost': 'electricity_cost_control'}
+
+
+def _catalog_rows(catalog_path: Path):
+    payload = yaml.safe_load(Path(catalog_path).read_text(encoding='utf-8'))
+    return payload, tuple(payload.get('citylearn_v3_kpis') or ())
+
+
 def comparable_kpi_names(catalog_path: Path = DEFAULT_CATALOG) -> Dict[str, Tuple[str, Tuple[str, ...]]]:
     """axis -> (scenario, names) of the structurally comparable CityLearn v3 KPIs.
 
     Read from the catalog (citylearn_v3_kpis, objective_scenarios), which copies
-    citylearn/v3/objectives.py 1:1; the rule mirrors objectives._baseline_for and
-    tests/fresh_training/test_kpi_catalog_complete.py fixes both against CityLearn:
-    a *_control twin with its *_baseline, a *_delta (baseline 0), a ratio to the
-    baseline (baseline 1) or price_signal_deviation (its baseline); *_baseline excluded.
+    citylearn/v3/objectives.py 1:1; the rule mirrors objectives._baseline_for: a *_control twin
+    with its *_baseline, a *_delta (baseline 0), a ratio to the baseline (baseline 1) or
+    price_signal_deviation (its baseline); *_baseline (the reference itself) excluded: 12/5/9 = 26.
+    The gain of a *_delta or ratio KPI comes from its control and baseline totals (gain_source).
     """
-    payload = yaml.safe_load(Path(catalog_path).read_text(encoding='utf-8'))
-    rows = payload.get('citylearn_v3_kpis') or ()
+    payload, rows = _catalog_rows(catalog_path)
     scenarios = payload['objective_scenarios']
     names = {row['name'] for row in rows} | {'price_signal_deviation_baseline'}
+    for ratio, control in RATIO_TWINS.items():
+        if ratio not in names or control not in names:
+            raise ValueError(f'ratio twin {ratio}/{control} is not in the KPI catalog')
     out = {}
     for objective, axis in AXIS_OF_OBJECTIVE.items():
         kept = []
@@ -245,20 +267,46 @@ def comparable_kpi_names(catalog_path: Path = DEFAULT_CATALOG) -> Dict[str, Tupl
     return out
 
 
+def gain_source(name: str, catalog_names) -> Optional[Tuple[str, str]]:
+    """(control, baseline) totals whose oriented gain is the gain of a *_delta or ratio KPI, else None.
+
+    A *_delta KPI has baseline 0 and a ratio KPI baseline 1, so neither has a relative gain of its own;
+    both describe control against baseline, whose gain (baseline - control)/|baseline| is defined and
+    oriented for any baseline sign (SPEC-015 D-M3-28, I3/I4 as amended by the owner 2026-12-04).
+    """
+    if name.endswith('_delta'):
+        stem = name[:-len('_delta')]
+        pair = (stem + '_control', stem + '_baseline')
+    elif name in RATIO_TWINS:
+        pair = (RATIO_TWINS[name], _paired_baseline_name(RATIO_TWINS[name]))
+    else:
+        return None
+    if not set(pair) <= set(catalog_names):
+        raise ValueError(f'{name}: its control and baseline totals {pair} are not in the KPI catalog')
+    return pair
+
+
 def lower_is_better(name: str, catalog_path: Path = DEFAULT_CATALOG) -> bool:
     payload = yaml.safe_load(Path(catalog_path).read_text(encoding='utf-8'))
     sense = {row['name']: row.get('sense') for row in payload.get('citylearn_v3_kpis') or ()}
     return sense.get(name) != 'maximize'
 
 
-def oriented_gain(value, baseline, lower_is_better):
-    """tools/eval/objective_analysis.py objective_kpi_rows: KPI-gain orientado (positive favours the policy)."""
+ZERO_BASELINE = 1.0e-12
+
+
+def oriented_gain(value, baseline, lower_is_better) -> Optional[float]:
+    """Oriented relative gain: positive when the policy improves on the baseline, for any baseline sign.
+
+    (baseline - value)/|baseline| for a minimized KPI and (value - baseline)/|baseline| for a
+    maximized one (SPEC-015 D-M3-28, I4: with b = -100 and c = -150 a minimized KPI gains +0.5).
+    A baseline with |b| < 1e-12 has no relative gain: None (undefined), never a substitute scale.
+    """
+    if abs(baseline) < ZERO_BASELINE:
+        return None
     delta = value - baseline
     signed = -delta if lower_is_better else delta
-    denominator = abs(baseline)
-    if denominator < 1.0e-12:
-        denominator = max(abs(value), 1.0)
-    return signed/denominator
+    return signed/abs(baseline)
 
 
 def comparable_kpi_gain_rows(objectives_report: Optional[Mapping[str, object]],
@@ -272,20 +320,33 @@ def comparable_kpi_gain_rows(objectives_report: Optional[Mapping[str, object]],
     axis_code = {axis: objective for objective, axis in AXIS_OF_OBJECTIVE.items()}
     axes = (objectives_report or {}).get('axes') or {}
     directions = {row['name']: row['sense'] != 'maximize' for row in load_citylearn_v3_kpis(catalog_path)}
+    catalog_names = set(directions)
+
+    def finite(*values):
+        return all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) for v in values)
+
     rows = []
     for axis, (_, names) in comparable_kpi_names(catalog_path).items():
+        kpis = (axes.get(axis_code[axis]) or {}).get('kpis') or {}
         for name in names:
-            item = ((axes.get(axis_code[axis]) or {}).get('kpis') or {}).get(name) or {}
+            item = kpis.get(name) or {}
             comparison = item.get('comparison') or {}
             value, baseline = item.get('value'), comparison.get('baseline')
-            finite = all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-                         for v in (value, baseline))
-            available = bool(comparison.get('available')) and finite
+            own = finite(value, baseline)
             lower = directions[name]
-            rows.append({'name': name, 'axis': axis, 'value': value if finite else None,
-                         'baseline': baseline if finite else None, 'lower_is_better': lower,
-                         'gain': oriented_gain(float(value), float(baseline), lower) if available else None,
-                         'available': available})
+            source = gain_source(name, catalog_names)
+            if source is None:
+                gain = oriented_gain(float(value), float(baseline), lower) if own else None
+                basis = 'value_vs_baseline'
+            else:
+                control_value, baseline_value = ((kpis.get(n) or {}).get('value') for n in source)
+                gain = (oriented_gain(float(control_value), float(baseline_value), lower)
+                        if own and finite(control_value, baseline_value) else None)
+                basis = f'{source[0]}_vs_{source[1]}'
+            available = bool(comparison.get('available')) and own and gain is not None
+            rows.append({'name': name, 'axis': axis, 'value': value if own else None,
+                         'baseline': baseline if own else None, 'lower_is_better': lower,
+                         'gain': gain if available else None, 'available': available, 'gain_basis': basis})
     return rows
 
 
@@ -293,8 +354,9 @@ def _finite_kpi(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
-def _citylearn_kpi_rows(report, definitions, unavailable):
+def _citylearn_kpi_rows(report, definitions, unavailable, catalog_path: Path = DEFAULT_CATALOG):
     axes = (report or {}).get('axes') or {}
+    comparable = {n for _, names in comparable_kpi_names(catalog_path).values() for n in names}
     rows = []
     for definition in definitions:
         name = definition['name']
@@ -313,7 +375,9 @@ def _citylearn_kpi_rows(report, definitions, unavailable):
         rows.append({'name': name, 'objective': definition['objective'], 'axis': definition['axis'],
                      'sense': definition['sense'], 'source': definition.get('source'),
                      'value': value if available else None, 'baseline': baseline if _finite_kpi(baseline) else None,
-                     'available': available, 'availability': status, 'cause': cause})
+                     'available': available, 'availability': status, 'cause': cause,
+                     'role': ('comparable_gain' if name in comparable
+                              else 'baseline_reference' if name.endswith('_baseline') else 'descriptive')})
     return tuple(rows)
 
 
@@ -471,6 +535,11 @@ def _energy_balance(trace: PhysicalTrace, catalog: KpiCatalog):
     return {'import_minus_export_kwh': imported - exported, 'net_kwh': net, 'passed': passed}
 
 
+# SPEC-015 D-M3-28 (m16): quantity -> the extra measure of its fixed, non-controllable part. The value stays the
+# full quantity; the gain is (baseline - value)/|baseline - fixed|, the fixed part reported apart.
+FIXED_PART_OF = {'bill_cost': 'bill_fixed_charge'}
+
+
 def compute_fresh_kpis(trace: PhysicalTrace, baseline: PhysicalTrace, catalog: KpiCatalog,
                        context: Optional[Mapping[str, object]] = None, *,
                        thesis_indicators: Optional[Sequence[Mapping[str, object]]] = None,
@@ -509,12 +578,23 @@ def compute_fresh_kpis(trace: PhysicalTrace, baseline: PhysicalTrace, catalog: K
             entry.update(availability='undefined', cause=f'baseline_{base_cause}')
         else:
             entry['delta'] = value - base
+            denominator = abs(base)
+            fixed_name = FIXED_PART_OF.get(definition.quantity)
+            if fixed_name is not None and fixed_name in (extra_measures or {}):
+                fixed = (extra_measures[fixed_name](trace), extra_measures[fixed_name](baseline))
+                if any(f is None for f in fixed):
+                    entry.update(availability='undefined', cause=f'{fixed_name}_undefined')
+                    values[definition.name] = entry
+                    continue
+                entry['fixed_charge'] = {'value': float(fixed[0]), 'baseline': float(fixed[1])}
+                entry['gain_basis'] = 'controllable_energy_plus_demand'
+                denominator = abs(base - float(fixed[1]))
             if definition.sense != 'exposure':
-                if base == 0:
+                if denominator < ZERO_BASELINE:
                     entry.update(availability='undefined', cause='baseline_zero')
                 else:
                     sign = 1.0 if definition.sense == 'minimize' else -1.0
-                    entry['gain'] = sign*(base - value)/abs(base)
+                    entry['gain'] = sign*(base - value)/denominator
         values[definition.name] = entry
     axis_gains = {}
     for axis, members in catalog.axes.items():
@@ -527,7 +607,8 @@ def compute_fresh_kpis(trace: PhysicalTrace, baseline: PhysicalTrace, catalog: K
                      {'energy': _energy_balance(trace, catalog),
                       'baseline_energy': _energy_balance(baseline, catalog)}, axis_gains,
                      indicators, tuple(comparable_kpi_gain_rows(citylearn_v3_report, citylearn_v3_catalog_path)),
-                     _citylearn_kpi_rows(citylearn_v3_report, citylearn_definitions, citylearn_v3_unavailable or {}))
+                     _citylearn_kpi_rows(citylearn_v3_report, citylearn_definitions, citylearn_v3_unavailable or {},
+                                         citylearn_v3_catalog_path))
 
 
 def validate_kpi_report(report: KpiReport, catalog: KpiCatalog) -> ValidationResult:

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Remisión Dec-POMDP dims en Cap. VI de los 2 Word canónicos.
+"""HISTÓRICO (2026-12-03): parchea el Cap. VI (Dec-POMDP) de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Remisión Dec-POMDP dims en Cap. VI de los 2 Word canónicos.
 
 Añade frase con d_s / d_oi / d_ai / r_team + Caps. 2 y 4 (Tabla 2.A).
 Idempotente.

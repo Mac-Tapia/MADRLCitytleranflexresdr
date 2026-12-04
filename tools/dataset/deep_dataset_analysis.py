@@ -336,7 +336,7 @@ print(f"  schema.json SHA256: {schema_sha}")
 print("  Building SHA256 muestra:")
 for bid in [1, 6, 11, 17]:
     print(f"    Building_{bid}.csv: {shas.get(bid,'?')}")
-print("  -> Los 4 algoritmos (HAPPO/MASAC/MATD3/MAAC) usaran el MISMO schema.json")
+print("  -> Los 3 algoritmos (HAPPO/MATD3/MAAC) usaran el MISMO schema.json")
 print("     y los MISMOS archivos CSV. El dataset es IDENTICO para todos.")
 
 # 4. Carga en CityLearn v3

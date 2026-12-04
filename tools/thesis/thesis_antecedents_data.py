@@ -83,7 +83,7 @@ ANTECEDENTES_INTERNACIONALES: list[Antecedent] = [
         ),
         "aporte_tesis": (
             "Antecedente directo del backend HAPPO a escala multiedificio; precedente mas "
-            "cercano antes de comparar HAPPO, MASAC, MATD3 y MAAC bajo recompensa unificada."
+            "cercano antes de comparar HAPPO, MATD3 y MAAC bajo recompensa unificada."
         ),
         "doi": "10.1145/3600100.3626276",
         "variables_vi_vd": "VI HAPPO; CityLearn; D-VD.1 flexibilidad; CTDE; Dec-POMDP",

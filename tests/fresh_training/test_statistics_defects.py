@@ -21,9 +21,9 @@ def test_iqm_of_three_seeds_uses_fractional_weights_not_the_median():
 
 
 def test_no_winner_without_a_significant_omnibus():
-    ranks = {'HAPPO': 3.0, 'MASAC': 2.0, 'MATD3': 1.0}
-    groups = {'HAPPO': [3.0, 3.1, 2.9], 'MASAC': [2.0, 2.1, 1.9], 'MATD3': [1.0, 1.1, 0.9]}
-    pairs = [{'a': 'HAPPO', 'b': 'MASAC', 'p_adj': 0.001, 'significant': True}]
+    ranks = {'HAPPO': 3.0, 'MAAC': 2.0, 'MATD3': 1.0}
+    groups = {'HAPPO': [3.0, 3.1, 2.9], 'MAAC': [2.0, 2.1, 1.9], 'MATD3': [1.0, 1.1, 0.9]}
+    pairs = [{'a': 'HAPPO', 'b': 'MAAC', 'p_adj': 0.001, 'significant': True}]
     for omnibus in (0.2, None):
         decision = decide_oe_winner(ranks, pairs, groups, omnibus_p=omnibus)
         assert decision['inferential_winner'] is None and decision['winners'] == []
@@ -31,8 +31,8 @@ def test_no_winner_without_a_significant_omnibus():
 
 
 def _evaluation(**extra):
-    algorithms = {name: {'mean_hypervolume': hv, 'variance_hypervolume': 0.1, 'n_seeds': 3}
-                  for name, hv in (('HAPPO', 0.9), ('MASAC', 0.8), ('MATD3', 0.7), ('MAAC', 0.6))}
+    algorithms = {name: {'hypervolume_of_means': hv, 'hypervolume_bootstrap_se': 0.1, 'n_seeds': 3}
+                  for name, hv in (('HAPPO', 0.9), ('MATD3', 0.7), ('MAAC', 0.6))}
     return {'campaign_complete': True, 'algorithms': algorithms, **extra}
 
 

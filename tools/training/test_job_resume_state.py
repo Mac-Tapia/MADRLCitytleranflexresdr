@@ -486,49 +486,6 @@ def test_happo_fifty_episodes_at_all_done_boundary(tmp_path: Path):
     assert "COMPLETO" in dec["status_line"]
 
 
-def test_masac_salvage_fifty_episodes_at_all_done_boundary(tmp_path: Path):
-    """MASAC salvage path must also recognize 50/50 at the global_step tail (no 49/50)."""
-    data = tmp_path / "data"
-    models = tmp_path / "checkpoints" / "models"
-    data.mkdir(parents=True)
-    models.mkdir(parents=True)
-    (models / "100_rnn_net_params.pkl").write_bytes(b"x")
-    (models / "100_qmix_net_params.pkl").write_bytes(b"x")
-    episode_time_steps = 8760
-    target = 50
-    max_gs = (target * episode_time_steps) - 1
-    import csv
-
-    rows = [
-        {
-            "episode": str(target - 1),
-            "episode_step": str(episode_time_steps - 1),
-            "global_step": str(max_gs),
-            "all_done": "False",
-        },
-    ]
-    with (data / "timeseries.csv").open("w", encoding="utf-8", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=rows[0].keys())
-        writer.writeheader()
-        writer.writerows(rows)
-    (data / "results.json").write_text(
-        json.dumps(
-            {
-                "algorithm": "MASAC",
-                "status": "completed_with_salvage",
-                "episodes_recorded": 49,
-                "hyperparameters": {
-                    "target_episodes": 50,
-                    "episodes": 50,
-                    "run_completed_with_salvage": True,
-                },
-            }
-        ),
-        encoding="utf-8",
-    )
-    assert job_counts_as_launcher_complete(tmp_path, target_episodes=50) is True
-
-
 def test_happo_inflated_csv_resumes_from_global_step(tmp_path: Path):
     """CSV episode-index can claim 50 ep while global_step proves only 4 (rollout_threads=12)."""
     data = tmp_path / "data"
@@ -576,13 +533,13 @@ def test_happo_inflated_csv_resumes_from_global_step(tmp_path: Path):
     assert plan["note"] == "resume_from_checkpoint"
 
 
-def test_preview_matches_skip_for_complete_masac(tmp_path: Path):
+def test_preview_matches_skip_for_complete_maac(tmp_path: Path):
     data = tmp_path / "data"
     data.mkdir(parents=True)
     (data / "results.json").write_text(
         json.dumps(
             {
-                "algorithm": "MASAC",
+                "algorithm": "MAAC",
                 "episodes_recorded": 50,
                 "citylearn_v3_report": {"all_values": {"cost": 1.0}},
                 "artifact_audit": {"episode_summaries": [{}] * 50},
@@ -592,7 +549,7 @@ def test_preview_matches_skip_for_complete_masac(tmp_path: Path):
         encoding="utf-8",
     )
     dec = preview_job_launcher_decision(
-        tmp_path, algorithm="masac", target_episodes=50, episode_time_steps=8760
+        tmp_path, algorithm="maac", target_episodes=50, episode_time_steps=8760
     )
     assert dec["skip"] is True
     assert dec["action"] == "skip"
@@ -827,7 +784,7 @@ def test_kpi_audited_results_skip_without_checkpoints(tmp_path: Path):
     (data / "results.json").write_text(
         json.dumps(
             {
-                "algorithm": "MASAC",
+                "algorithm": "MAAC",
                 "episodes_recorded": 50,
                 "citylearn_v3_report": {"all_values": {"cost": 1.0}},
                 "artifact_audit": {"episode_summaries": [{}] * 50},
@@ -838,7 +795,7 @@ def test_kpi_audited_results_skip_without_checkpoints(tmp_path: Path):
     )
     assert job_counts_as_launcher_complete(tmp_path, target_episodes=50) is True
     dec = preview_job_launcher_decision(
-        tmp_path, algorithm="masac", target_episodes=50, episode_time_steps=8760
+        tmp_path, algorithm="maac", target_episodes=50, episode_time_steps=8760
     )
     assert dec["skip"] is True
     assert dec["action"] == "skip"
@@ -878,13 +835,13 @@ def test_launcher_run_dir_finds_legacy_not_empty_canonical(tmp_path: Path):
     import colab_a100_official_launcher as launcher
 
     run_root = tmp_path / "madrl_v3_20260627_164047"
-    (run_root / "MASAC" / "E1").mkdir(parents=True)
-    legacy = run_root / "masac" / "E1_seed_0" / "data"
+    (run_root / "MAAC" / "E1").mkdir(parents=True)
+    legacy = run_root / "maac" / "E1_seed_0" / "data"
     legacy.mkdir(parents=True)
     (legacy / "results.json").write_text(
         json.dumps(
             {
-                "algorithm": "MASAC",
+                "algorithm": "MAAC",
                 "episodes_recorded": 50,
                 "hyperparameters": {"target_episodes": 50, "episodes": 50},
             }
@@ -892,21 +849,21 @@ def test_launcher_run_dir_finds_legacy_not_empty_canonical(tmp_path: Path):
         encoding="utf-8",
     )
 
-    path = launcher.run_dir(run_root, "masac", "E1", 0)
+    path = launcher.run_dir(run_root, "maac", "E1", 0)
     assert path.name == "E1_seed_0" or "E1_seed_0" in str(path)
 
 
 def test_build_jobs_resume_report_counts(tmp_path: Path):
-    """build_jobs_resume_report aggregates skip/resume/pending across the 12 jobs."""
+    """build_jobs_resume_report aggregates skip/resume/pending across the 9 jobs (SPEC-015 D-M3-26)."""
     import csv
 
-    # MASAC/E1 complete (50/50) -> skip.
-    masac = resolve_job_run_dir(tmp_path, "masac", "E1", 0)
-    (masac / "data").mkdir(parents=True, exist_ok=True)
-    (masac / "data" / "results.json").write_text(
+    # MAAC/E1 complete (50/50) -> skip.
+    maac = resolve_job_run_dir(tmp_path, "maac", "E1", 0)
+    (maac / "data").mkdir(parents=True, exist_ok=True)
+    (maac / "data" / "results.json").write_text(
         json.dumps(
             {
-                "algorithm": "MASAC",
+                "algorithm": "MAAC",
                 "episodes_recorded": 50,
                 "citylearn_v3_report": {"all_values": {"cost": 1.0}},
                 "artifact_audit": {"episode_summaries": [{}] * 50},
@@ -943,12 +900,12 @@ def test_build_jobs_resume_report_counts(tmp_path: Path):
     report = build_jobs_resume_report(
         tmp_path, target_episodes=50, episode_time_steps=8760, happo_rollout_threads=12
     )
-    assert len(report["jobs"]) == 12
+    assert len(report["jobs"]) == 9
     assert report["completed"] == 1
     assert report["resumable"] == 1
-    assert report["pending"] == 10
+    assert report["pending"] == 7
     assert report["episodes_done"] == 50 + 4
-    assert report["episodes_target"] == 12 * 50
+    assert report["episodes_target"] == 9 * 50
 
 
 def test_select_best_resume_prefers_artifacts_over_empty_newer_run(tmp_path: Path):
@@ -993,12 +950,12 @@ def test_plan_duplicate_run_cleanup_keeps_active_and_best(tmp_path: Path):
     empty = parent / "madrl_v3_20260704_232255"
     empty.mkdir(parents=True)
     (empty / "run_context_manifest.json").write_text("{}", encoding="utf-8")
-    masac = resolve_job_run_dir(best, "masac", "E1", 0)
-    (masac / "data").mkdir(parents=True, exist_ok=True)
-    (masac / "data" / "results.json").write_text(
+    maac = resolve_job_run_dir(best, "maac", "E1", 0)
+    (maac / "data").mkdir(parents=True, exist_ok=True)
+    (maac / "data" / "results.json").write_text(
         json.dumps(
             {
-                "algorithm": "MASAC",
+                "algorithm": "MAAC",
                 "episodes_recorded": 50,
                 "citylearn_v3_report": {"all_values": {"cost": 1.0}},
                 "artifact_audit": {"episode_summaries": [{}] * 50},
@@ -1107,7 +1064,7 @@ def test_validate_canonical_skip_plan_from_drive_kpis(tmp_path: Path):
         return
     run_root = tmp_path / "madrl_v3_20260627_164047"
     copied = 0
-    for algo in ("happo", "masac", "matd3", "maac"):
+    for algo in ("happo", "matd3", "maac"):
         for scen in ("E1", "E2", "E3"):
             src = kpi_dir / f"{algo}_{scen}_results.json"
             if not src.is_file():
@@ -1121,7 +1078,7 @@ def test_validate_canonical_skip_plan_from_drive_kpis(tmp_path: Path):
                 ckpt.mkdir(parents=True, exist_ok=True)
                 (ckpt / "actor_agent0.pt").write_bytes(b"x")
                 (ckpt / "critic_agent.pt").write_bytes(b"x")
-    assert copied >= 12
+    assert copied >= 9
 
     from citylearn_v3_training_common import (
         assert_canonical_colab_skip_plan,
@@ -1132,7 +1089,7 @@ def test_validate_canonical_skip_plan_from_drive_kpis(tmp_path: Path):
     report = build_jobs_resume_report(run_root, target_episodes=50, happo_rollout_threads=2)
     validation = validate_canonical_colab_skip_plan(report)
     assert validation["ok"] is True
-    assert validation["completed"] == 9
+    assert validation["completed"] == 6
     assert validation["resumable"] == 3
     assert_canonical_colab_skip_plan(report)
 
@@ -1249,7 +1206,7 @@ def test_colab_training_globals_defaults_shape(tmp_path: Path):
     argv = colab_official_launcher_argv(cfg)
     assert "--skip-completed" not in argv
     assert "--execution-mode" in argv
-    assert "two_phase_happo_masac" in argv
+    assert "two_phase_happo" in argv
 
 
 def test_flush_skips_os_sync_on_colab_mydrive():
@@ -1322,15 +1279,12 @@ def test_validate_canonical_accepts_happo_salvage_kpi_action():
     from citylearn_v3_training_common import validate_canonical_colab_skip_plan
 
     report = {
-        "completed": 9,
+        "completed": 6,
         "resumable": 3,
         "jobs": [
             {"algorithm": "happo", "scenario": "E1", "action": "happo_salvage_kpi", "status_line": ""},
             {"algorithm": "happo", "scenario": "E2", "action": "happo_salvage_kpi", "status_line": ""},
             {"algorithm": "happo", "scenario": "E3", "action": "happo_salvage_kpi", "status_line": ""},
-            {"algorithm": "masac", "scenario": "E1", "action": "skip", "status_line": ""},
-            {"algorithm": "masac", "scenario": "E2", "action": "skip", "status_line": ""},
-            {"algorithm": "masac", "scenario": "E3", "action": "skip", "status_line": ""},
             {"algorithm": "matd3", "scenario": "E1", "action": "skip", "status_line": ""},
             {"algorithm": "matd3", "scenario": "E2", "action": "skip", "status_line": ""},
             {"algorithm": "matd3", "scenario": "E3", "action": "skip", "status_line": ""},
@@ -1447,7 +1401,7 @@ def test_is_happo_salvage_only_plan_requires_other_algos_complete(tmp_path: Path
 
     jobs = [
         {"name": "happo", "scenario": "E1"},
-        {"name": "masac", "scenario": "E1"},
+        {"name": "maac", "scenario": "E1"},
     ]
     kwargs = dict(
         root=tmp_path,
@@ -1464,12 +1418,12 @@ def test_is_happo_salvage_only_plan_requires_other_algos_complete(tmp_path: Path
     ):
         assert _is_happo_salvage_only_plan(**kwargs)
 
-    def _masac_incomplete(output_dir, **kw):
-        return "masac" not in str(output_dir).lower()
+    def _maac_incomplete(output_dir, **kw):
+        return "maac" not in str(output_dir).lower()
 
     with patch(
         "citylearn_v3_training_common.job_counts_as_launcher_complete",
-        side_effect=_masac_incomplete,
+        side_effect=_maac_incomplete,
     ):
         assert not _is_happo_salvage_only_plan(**kwargs)
 
@@ -1490,7 +1444,7 @@ def test_build_official_launcher_argv_includes_skip_completed_flags():
     )
     argv = mod.build_official_launcher_argv(cfg)
     assert "--execution-mode" in argv
-    assert "two_phase_happo_masac" in argv
+    assert "two_phase_happo" in argv
     assert "--happo-n-rollout-threads" in argv
 
 
@@ -1522,11 +1476,9 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as td:
         test_happo_fifty_episodes_at_all_done_boundary(Path(td))
     with tempfile.TemporaryDirectory() as td:
-        test_masac_salvage_fifty_episodes_at_all_done_boundary(Path(td))
-    with tempfile.TemporaryDirectory() as td:
         test_happo_inflated_csv_resumes_from_global_step(Path(td))
     with tempfile.TemporaryDirectory() as td:
-        test_preview_matches_skip_for_complete_masac(Path(td))
+        test_preview_matches_skip_for_complete_maac(Path(td))
     with tempfile.TemporaryDirectory() as td:
         test_preview_happo_salvage_resumes_not_complete(Path(td))
     with tempfile.TemporaryDirectory() as td:

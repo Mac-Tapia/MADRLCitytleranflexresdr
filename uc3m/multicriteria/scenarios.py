@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Mapping, Sequence, Tuple
 
+from uc3m.multicriteria.campaign_algorithms import configured_algorithms
+
 
 @dataclass(frozen=True)
 class ScenarioConfig:
@@ -34,7 +36,8 @@ BASE_SCENARIO = ScenarioConfig(
         "violation_rate_pct",
         "mean_violation_severity",
     ),
-    notes="CityLearn Iquitos district uses 17 buildings in production runs; "
+    notes="CityLearn Iquitos district uses the buildings of the configured site (14 in iquitos_v6_trial14, "
+    "D-V6-62; 17 until trial13); "
     "methodology example uses N=10 as the nominal reference.",
 )
 
@@ -48,7 +51,7 @@ SCALABILITY_SCENARIO = ScenarioConfig(
         "training_time_growth_slope",
     ),
     notes="N=50 requires a synthetic/upsampled district schema; not runnable on "
-    "the default 17-building Iquitos dataset without data expansion.",
+    "the configured Iquitos dataset (14 buildings in iquitos_v6_trial14) without data expansion.",
 )
 
 ROBUSTNESS_SCENARIO = ScenarioConfig(
@@ -81,7 +84,8 @@ SCENARIO_CATALOG: Mapping[str, ScenarioConfig] = {
 class EmpiricalProtocol:
     """Shared experimental budget for fair algorithm comparison."""
 
-    algorithms: Tuple[str, ...] = ("HAPPO", "MAAC", "MASAC", "MATD3")
+    # The configured campaign's algorithms (SPEC-015 D-M3-26; read, not typed, D-M3-28 m9).
+    algorithms: Tuple[str, ...] = field(default_factory=configured_algorithms)
     n_seeds: int = 3
     equal_step_budget: bool = True
     step_budget: int | None = None

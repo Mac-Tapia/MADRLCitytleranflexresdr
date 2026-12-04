@@ -4,6 +4,8 @@
 **Implementacion de referencia:** `CityLearn/citylearn/reward_function.py`, clase `CityLearnV3MADRLRewardFunction` (lineas 526-779)
 **Codigo fuente de pesos:** `CITYLEARN_V3_AXIS_REWARD_WEIGHTS` (linea 526) y `CITYLEARN_V3_MADRL_REWARD_PROFILES` (linea 533)
 
+> **Situación vigente (2026-12-03).** La recompensa vigente es el perfil `thesis_indicators_v8` de `CityLearn/citylearn/v3/reward.py` (SPEC-015 D-M3-25), común a los tres MADRL de `factura_v21` (HAPPO, MATD3 y MAAC; MASAC se retiró, D-M3-26). Cada término y cada eje se dividen por su magnitud media en la corrida sin control (`set_baseline_series`), así que sin control cada eje aporta exactamente su peso de la matriz. Antes, con referencias fijas (`peak_reference_kw` 25, `ramp_reference_kw` 15), la flexibilidad era ~94 % de la parte ponderada. Medición vigente (SPEC-015 D-M3-25): sobre `iquitos_v6_trial14`, split `train_2023` completo (8 760 pasos, con la facturación de demanda), la corrida sin control da en E1, E2 y E3 una magnitud media de cada eje ponderado igual a su peso, exactamente 0,60/0,25/0,15 en el orden de prioridad de cada escenario, y el término `daily_peak` satura en el 11 % de los pasos-edificio. Esto incluye las dos correcciones de la auditoría integral: (A1) la referencia de costo incluye la facturación de punta (`cost_peak_billing`) y (A6) `carbon_ci_import` tiene referencia propia. Antes de esas correcciones, dos semanas con acciones nulas daban en `iquitos_v6_trial13` E1 0,59/0,27/0,14 (flex/coste/CO2), E2 0,57/0,26/0,17 (CO2/flex/coste) y E3 0,64/0,22/0,14 (coste/CO2/flex); es una medición histórica, no vigente. El pago es común (`team_mean`, juego de interés idéntico): todos los agentes reciben la misma recompensa. El sitio vigente tiene 14 edificios (`iquitos_v6_trial14`, SPEC-016 D-V6-62). Las secciones 1 y 3 a 6 describen el perfil `unified_comparable_v3` de junio de 2026 (mezcla 0,30/0,70, divisores fijos, 17 edificios) y se conservan como registro del diseño anterior.
+
 ---
 
 ## 1. Reconciliacion: Plan de Tesis vs Implementacion Vigente
@@ -26,17 +28,19 @@ El Plan de Tesis (§4.11.3) documento originalmente perfiles de recompensa difer
 
 ### 2.1 Valores implementados
 
-Fuente: `CITYLEARN_V3_AXIS_REWARD_WEIGHTS`, `reward_function.py:526-530`.
+Fuente vigente: `configs/objective_policies.yaml` (matriz sin cambios en D-M3-25). Hasta junio de 2026 la fuente era `CITYLEARN_V3_AXIS_REWARD_WEIGHTS`, `reward_function.py:526-530`, con E1 (0.70, 0.15, 0.15), E2 (0.15, 0.70, 0.15) y E3 (0.25, 0.15, 0.60).
 
 | Escenario | w_flex | w_carbon | w_cost | Objetivo principal | Objetivo residual |
 |---|:---:|:---:|:---:|---|---|
-| **E1** | **0.70** | 0.15 | 0.15 | OE.1 Flexibilidad energetica | 15% CO2 + 15% costo como incentivo residual |
-| **E2** | 0.15 | **0.70** | 0.15 | OE.2 Reduccion de emisiones CO2 | 15% flex + 15% costo |
-| **E3** | 0.25 | 0.15 | **0.60** | OE.3 Minimizacion de costos energeticos | 25% flex + 15% CO2 |
+| **E1** | **0.60** | 0.15 | 0.25 | OE.1 Flexibilidad energetica | 25% costo + 15% CO2 |
+| **E2** | 0.25 | **0.60** | 0.15 | OE.2 Reduccion de emisiones CO2 | 25% flex + 15% costo |
+| **E3** | 0.15 | 0.25 | **0.60** | OE.3 Minimizacion de costos energeticos | 25% CO2 + 15% flex |
 
 Los pesos suman 1.0 (simplex) y se normalizan internamente si se aplican multiplicadores de perfil (`_build_axis_weights`, linea 648).
 
 ### 2.2 Sustento de investigacion
+
+> Los párrafos siguientes justificaban la matriz anterior (0,70/0,15/0,15 y E3 con flex 0,25). Se conservan como registro; la matriz vigente es la de la tabla 2.1.
 
 **Valor dominante 0.70 / residual 0.15:**
 - Vazquez-Canteli & Nagy (2019a) demuestran que la optimizacion de un solo KPI principal con incentivos residuales en los demas objetivos produce politicas mas robustas que la optimizacion pura de un solo eje. La proporcion 0.70/0.15/0.15 permite que el agente priorice claramente sin ignorar completamente los efectos laterales.
@@ -186,6 +190,8 @@ ev_i(t) = ev_weight × clip(tanh(ev_raw / 10.0) + ev_service_constraint, -1, 1)
 ---
 
 ### 3.5 Cooperacion — `team_reward_ratio`
+
+> Diseño anterior. En el perfil vigente `thesis_indicators_v8` el pago es común (`team_mean`): todos los agentes reciben la media del equipo, sin mezcla 0,30/0,70, y el sitio tiene 14 edificios.
 
 **Formula implementada** (`reward_function.py:767-768`):
 

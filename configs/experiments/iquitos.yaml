@@ -1,8 +1,20 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-11: no training until every module is closed; authorized_stages stays empty and each stage is launched
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
+#   D-M3-24: learning fixes of MATD3 and HAPPO, screen on E1 x 1 seed, learning gate of the pilot (factura_v21)
+#   D-V6-62: B01, B06 and B11 out of the site (dataset iquitos_v6_trial14)
+#   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
+#   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 schema_version: 1
-# Tarifas registradas. Cada intento empieza desde cero con el dataset verificado.
+# Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
+# un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v21 (propietario, 2026-12-03): el cribado de factura_v20 se detuvo porque no aprendía (HAPPO con 5 pasos de
+# gradiente por año). SPEC-015 D-M3-24: MATD3 actualiza en cada paso, con ruido de medio nivel de la rejilla y 3 episodios de calentamiento; HAPPO usa 4
+# minilotes; MAAC no cambia. El cribado entrena cada candidato una vez en E1 con la semilla 901 (24 intentos) y el
+# piloto exige que cada algoritmo mejore su recompensa entre el primer y el último episodio. SPEC-016 D-V6-62: B01
+# sale del sitio (su factura era sintética), y también B06 y B11, que tenían meses modelados; quedan 14 edificios con facturas medidas en todo el periodo (iquitos_v6_trial14).
+# SPEC-015 D-M3-26 (propietario, 2026-12-03): la tesis compara exactamente HAPPO, MATD3 y MAAC (justificación
+# en la spec); la campaña termina con un solo ganador.
 # factura_v20 (propietario, 2026-12-02): auditoría de raíz de toda la cadena tras el cribado de factura_v19, que dejó
 # la H100 sin actividad. SPEC-015 D-M3-22/D-M3-23: la cola no se para por un fallo ni por una copia a medias de Drive,
 # un candidato del ajuste rechazado por criterio científico queda infactible y la cadena sigue, Drive no reutiliza
@@ -11,7 +23,7 @@ schema_version: 1
 # referencias por edificio y la misma línea base sin control que los KPI, y la HPO exige confort y servicio VE no
 # peores que la RBC. El dataset, los algoritmos, la rejilla, las semillas y las etapas no cambian respecto de v19.
 # factura_v19 (propietario, 2026-12-01): el cribado de factura_v18 se cortó por falta de RAM, no por la sesión. El
-# kernel mató tres intentos (MASAC 23 y 26 GiB, HAPPO 33 GiB) en los episodios 4-6 de 7: el adaptador de CityLearn v3
+# kernel mató tres intentos (de 23 a 33 GiB) en los episodios 4-6 de 7: el adaptador de CityLearn v3
 # guardaba en memoria cada fila del trace (una por agente y paso, hasta 579 columnas; ~6 GiB más por episodio) y la
 # reanudación lo recargaba entero; además el piloto medía solo el proceso, no el hijo del entorno de HAPPO. Ahora el
 # trace queda en disco y se libera cada 10000 filas (SPEC-015 D-M3-20), el pico se mide en todo el árbol de procesos,
@@ -22,28 +34,23 @@ schema_version: 1
 # factura_v18 (propietario, 2026-11-30): el cribado entrena 7 episodios y HPO, confirmación y sensibilidad 20, el
 # presupuesto máximo R de la HPO por successive halving con eta 3 (techo(20/3) = 7; SPEC-015 D-M3-17; Li et al. 2018,
 # Hyperband): la configuración se confirma con el presupuesto con el que fue elegida, y R deja margen para que las
-# curvas se estabilicen sin repetir la campaña. La memoria de experiencias de MASAC se guarda en float32 y uint8, idéntica bit a
-# bit para el aprendiz (D-M3-15), MASAC hace 52 actualizaciones por episodio, la razón de repetición de su autor
-# (D-M3-18; la v17 hacía 1), y cada algoritmo reserva su pico medido en la v17 x 1,10 (D-M3-16). factura_v17 se
-# lanzó y se detuvo en el cribado: sus reservas de RAM estaban por debajo de los picos medidos (MASAC 16,0 y MATD3
-# 15,5 GiB frente a 8) y la confirmación de 50 episodios dejaba solo 3 MASAC por GPU.
+# curvas se estabilicen sin repetir la campaña, y cada algoritmo reserva su pico medido en la v17 x 1,10 (D-M3-16).
+# factura_v17 se lanzó y se detuvo en el cribado: sus reservas de RAM estaban por debajo de los picos medidos (MATD3
+# 15,5 GiB frente a 8).
 # factura_v17 (propietario, 2026-11-29): un intento cortado por el fin de una sesión de Colab continúa exactamente
 # desde su último episodio completo (SPEC-015 D-M3-14): cada episodio guarda pesos, optimizadores, generadores
 # aleatorios, contadores, el estado del observador y del supervisor, y la memoria de experiencias nueva, con sha256.
 # Un intento ya no depende de que la sesión dure más que él. factura_v16 no se lanzó.
-# factura_v16 (propietario, 2026-11-29): MASAC entrena con ventanas de sus episodios (replay de secuencias de R2D2,
-# SPEC-015 D-M3-11), porque sobre episodios completos de 8760 pasos su actualización necesitaba ~80 GiB de VRAM en la
-# HPO y ~258 GiB en la confirmación (medido); con ventanas necesita 8-11 GiB y vuelve a buscar en la rejilla completa.
-# La HPO se hace por successive halving (hpo_screen y la promoción de hpo, D-M3-12) y cada intento reserva lo que su
+# factura_v16 (propietario, 2026-11-29): la HPO se hace por successive halving (hpo_screen y la promoción de hpo, D-M3-12) y cada intento reserva lo que su
 # corrida necesita, con el contexto CUDA de cada proceso (D-M3-13). factura_v15 se detuvo a los 30 minutos del piloto.
 # factura_v15 (propietario, 2026-11-29): corrige el reparto de VRAM del pool de la v14 (auditoría F1). El pool
 # retiene el techo concedido a cada intento, la fracción de CUDA se calcula sobre la VRAM total del dispositivo
 # y, en el pool, el hijo comprueba sus requisitos contra su techo y no contra la memoria libre del instante.
-# factura_v14 nunca se lanzó: un MAAC que entraba junto a un MASAC ya crecido podía ser rechazado.
+# factura_v14 nunca se lanzó: un intento que entraba junto a otro ya crecido podía ser rechazado.
 # factura_v14 (propietario, 2026-11-29): un solo pool por etapa. Cada intento reserva la RAM y la VRAM de su
-# algoritmo; la fase 1 entra primero (MASAC antes que HAPPO, que entrena a su lado) y cada intento que termina
+# algoritmo; la fase 1 entra primero, el más pesado antes, y cada intento que termina
 # cede su lugar a uno de la fase 1 que quepa o, si no, al más liviano de la fase 2
-# (uc3m/application/training/phases.py). factura_v13 dejaba a HAPPO y MASAC en serie y a la fase 2 esperando.
+# (uc3m/application/training/phases.py). factura_v13 dejaba la fase 1 en serie y a la fase 2 esperando.
 # factura_v13 (propietario, 2026-11-29): MATD3 conserva el calentamiento de su autor (num_random_episodes 5,
 # 6 episodios aleatorios por intento fuera del presupuesto de entrenamiento); queda declarado en
 # configs/algorithms/native.yaml y el presupuesto lo cuenta (warmup_episodes, simulated_env_steps).
@@ -51,24 +58,26 @@ schema_version: 1
 # factura_v12 (propietario, 2026-11-29): HAPPO mantiene la razón conjunta de sus autores (prod) solo sobre
 # los equipos reales: las salidas de relleno D03 quedan fuera (external/HARL happo.py log_ratio). Con prod
 # sobre las 44 salidas, 7 de 17 actores dejaban de aprender; factura_v11 nunca se lanzó.
-# factura_v11 (propietario, 2026-11-29): los 4 MADRL usan las reglas de actualización de sus autores
+# factura_v11 (propietario, 2026-11-29): los MADRL usan las reglas de actualización de sus autores
 # (configs/algorithms/native.yaml, tests/fresh_training/test_author_capacity.py). En factura_v10 los
 # lanzadores usaban valores por defecto propios que el plan no pasaba: MATD3 actualizaba en cada paso
-# (autores: cada 100), recorte de gradiente 1 (autores: 10) en HAPPO, MASAC y MATD3, HAPPO agregaba las
+# (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
-# normalizada). Su piloto (HAPPO, MASAC y MAAC terminados) no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261202_factura_v20
-storage_alias: iquitos_factura_v20
-dataset_root: data/campaigns/iquitos_v6_trial13   # SPEC-016 with bill tariffs (D-V6-50), bill corrections (D-V6-57, D-V6-58), the weather of Iquitos (D-V6-59) and temperature by building function (D-V6-60, D-V6-61), 13/13 gates 2026-11-08
+# normalizada). Su piloto no es comparable y queda retirado.
+campaign_id: fresh_iquitos_20261203_factura_v21
+storage_alias: iquitos_factura_v21
+dataset_root: data/campaigns/iquitos_v6_trial14   # SPEC-016 trial13 without B01, B06 and B11 (D-V6-62): 14 buildings with measured bills over the whole period
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml
 bill_tariffs: data/tariffs/osinergmin/bill_tariffs.csv
-algorithms: [HAPPO, MASAC, MATD3, MAAC]
+algorithms: [HAPPO, MATD3, MAAC]   # SPEC-015 D-M3-26: the three MADRL of the thesis
 # Owner decision 2026-11-01: every stage trains by phases. Owner decision 2026-11-29: the phases order
 # who enters one pool of the stage (phase 1 first); they are no longer a barrier. Each attempt reserves
 # its algorithm's runtime_requirements in native.yaml (uc3m/application/training/phases.py).
-training_phases: [[HAPPO, MASAC], [MATD3, MAAC]]
+# SPEC-015 D-M3-27 (owner, 2026-12-03): one phase. The three fit together; with two phases and few
+# CPUs HAPPO entered first and MATD3, the slowest (64.8 min in the factura_v20 pilot), last.
+training_phases: [[HAPPO, MATD3, MAAC]]
 scenarios: [E1, E2, E3]
 seeds:
   development: [901, 902, 903]
@@ -77,7 +86,7 @@ splits: [train_2023, validation_2024, test_2025]
 stages:
   pilot:
     # Owner decision 2026-11-01: 3 full years per algorithm to measure real RAM/VRAM
-    # (MASAC depends on T) and wall time before the long campaign; not confirmatory.
+    # (the replay memory of MATD3 and MAAC depends on T) and wall time before the long campaign; not confirmatory.
     episodes: 3
     episode_time_steps: 8760
     seeds: [901]
@@ -86,10 +95,14 @@ stages:
   # 2018, Hyperband; Li et al. 2020, ASHA). hpo_screen trains every grid candidate ceil(R/eta) = 7 episodes (3 until v17); on validation_2024
   # the selection score ranks them and the best ceil(n/3) of each algorithm train the full hpo stage (R = 20
   # episodes, from zero), where the configuration is selected as before (uc3m/application/training/fresh_tuning.py).
+  # SPEC-015 D-M3-24, factura_v21 (owner 2026-12-03): the screen trains each candidate once, on E1 and the first
+  # development seed (24 attempts instead of 216), a low-fidelity rung (Li et al. 2018, Hyperband); the promoted
+  # third trains hpo on the 3 scenarios and 3 seeds.
   hpo_screen:
     episodes: 7
     episode_time_steps: 8760
-    seeds: development
+    seeds: [901]
+    scenarios: [E1]
     grid: true
   hpo:
     episodes: 20

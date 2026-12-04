@@ -1,10 +1,11 @@
-"""Smoke tests for the CityLearn v3 Iquitos dataset schema.
+"""Smoke tests for the inherited 17-building CityLearn v3 Iquitos dataset schema.
 
-These tests validate structural integrity of the canonical dataset
-(`CityLearn/data/datasets/citylearn_iquitos_2023_2025/schema.json`) without
-depending on a CityLearn v3 runtime install. They complement the
-`uc3m` test suite (which covers the UC3M framework layer) by covering the
-CityLearn v3 dataset/schema layer referenced in `docs/workflow_manifest.json`.
+HISTORICAL (2026-12-03): these tests validate the structural integrity of the inherited
+dataset `CityLearn/data/datasets/citylearn_iquitos_2023_2025/schema.json` (17 buildings,
+canal v4) without depending on a CityLearn v3 runtime install. It is not the current
+campaign dataset: factura_v21 trains on the `dataset_root` of
+`configs/experiments/iquitos.yaml` (iquitos_v6_trial14, 14 buildings, SPEC-016 D-V6-62),
+whose agent count is checked by tools/ops/fresh_workflow.py.
 """
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ def test_schema_file_exists(schema_path: Path) -> None:
 def test_schema_has_buildings(schema: dict) -> None:
     buildings = schema.get("buildings")
     assert isinstance(buildings, dict)
-    assert len(buildings) == 17, "Expected 17 buildings per workflow_manifest.json"
+    assert len(buildings) == 17, "Expected the 17 buildings of the inherited dataset citylearn_iquitos_2023_2025"
 
 
 def test_schema_building_csvs_exist(schema: dict, dataset_dir: Path) -> None:

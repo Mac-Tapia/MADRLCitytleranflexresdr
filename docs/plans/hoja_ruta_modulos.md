@@ -9,6 +9,8 @@ Los módulos se implementan y cierran uno por uno. **No se entrena hasta que el 
 
 **Estado al 2026-11-08:** la regla sigue vigente y no se cumple todavía, porque los módulos 3b, 5, 6 y 7 tienen trabajo abierto. Ninguna etapa está autorizada. Los estados de abajo incluyen trabajo escrito sin commit, y se indica cuando es así.
 
+**Situación 2026-12-03:** el propietario autorizó de forma permanente, en el chat del 3 de diciembre de 2026, pilot, hpo_screen y hpo de `factura_v21`, encadenados sin corte (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`); confirm y sensitivity exigen una autorización aparte. La tesis tiene 3 MADRL (HAPPO, MATD3 y MAAC, SPEC-015 D-M3-26); las filas de módulos cerrados que nombran 4 MADRL o MASAC son registro de esas fechas. La campaña vigente los entrena en una sola fase en una H100 (D-M3-27) sobre `iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62). La guía de la campaña es `docs/architecture/runbook.md`; el plan del módulo 8 (`modulo8_campana.md`) es histórico hasta `factura_v20`.
+
 Un módulo se cierra con spec, pruebas en rojo y luego en verde, puerta `-Scope Repository` aprobada sobre su commit, CI en verde, registros actualizados y publicación.
 
 ## Módulos

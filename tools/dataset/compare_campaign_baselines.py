@@ -51,6 +51,11 @@ def load_rates():
     return load_bill_tariffs(BILL_TARIFFS)
 
 
+def modeled_in(trace):
+    """The modeled buildings this trace contains; SPEC-016 D-V6-62 took B01 out of the site (iquitos_v6_trial14)."""
+    return tuple(b for b in MODELED_BUILDINGS if b in trace.building_ids)
+
+
 def without_buildings(trace, names):
     """The same episode summarized without some buildings: the policy still ran on all of them."""
     unknown = set(names) - set(trace.building_ids)
@@ -124,13 +129,13 @@ def _run_campaign(name: str, split: str, seed: int, log) -> dict:
                              'split_sha256': run.contract['split_sha256'],
                              'exogenous_hash': run.trace.exogenous_hash,
                              'seconds': time.time() - started}
-        measured_only[policy_name] = summarize_trace(without_buildings(run.trace, MODELED_BUILDINGS))
+        measured_only[policy_name] = summarize_trace(without_buildings(run.trace, modeled_in(run.trace)))
         log(f'{name} {policy_name}: {runs[policy_name]}')
     manifest = (root/'split_manifest.json').read_bytes()
     return {'split_manifest_sha256': hashlib.sha256(manifest).hexdigest(), 'runs': runs,
             'rbc_vs_no_storage': paired_delta(runs['rbc'], runs['no_storage_reference']),
             'sensitivity_without_modeled': {
-                'excluded': list(MODELED_BUILDINGS), 'runs': measured_only,
+                'excluded': list(modeled_in(run.trace)), 'runs': measured_only,
                 'rbc_vs_no_storage': paired_delta(measured_only['rbc'], measured_only['no_storage_reference'])}}
 
 

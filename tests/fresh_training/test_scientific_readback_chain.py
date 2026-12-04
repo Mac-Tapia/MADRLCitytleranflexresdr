@@ -13,7 +13,7 @@ import uuid
 from pathlib import Path
 import yaml
 
-from tests.fresh_training.test_attempt_acceptance import _stage_learner
+from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from tests.fresh_training.test_pipeline import synthetic_evaluate
 from tools.eval import build_campaign_statistical_report as report_tool
 from uc3m.application import pipeline
@@ -30,7 +30,13 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
     folder = Path(attempt_root)/'evaluation'/split_id
     report.update(trace_hash='a'*64, baseline_trace_hash='b'*64,
                   balance_checks={'energy': {'passed': True}},
-                  service_gate={'reference': 'rbc', 'checks': {}, 'passed': True})   # D-M3-23
+                  service_gate={'reference': 'rbc', 'checks': {}, 'passed': True},   # D-M3-23
+                  reference_trace_hashes={'no_storage_reference': 'c'*64})
+    # SPEC-015 D-M3-28 (I5): the axis gains against the second, no-control reference of the same episode.
+    report['axis_gains_by_reference'] = {
+        'rbc': dict(report['axis_gains']),
+        'no_storage_reference': {axis: (None if gain is None else gain + 0.05)
+                                 for axis, gain in report['axis_gains'].items()}}
     scenario = report['context']['scenario']
     report['comparable_kpi_gains'] = [{'name': name, 'gain': None if name == 'price_signal_deviation' else 0.1,
                                       'available': name != 'price_signal_deviation'}
@@ -39,7 +45,7 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
     (folder/'kpi_report.json').write_text(json.dumps(report), encoding='utf-8')
     rows = {'validation_2024': 8784, 'test_2025': 8760}[split_id]
     runs = {name: {'split': split_id, 'trace_hash': digest*64, 'completed_steps': rows,
-                   'training_updates': 0} for name, digest in [('control', 'a'), ('baseline', 'b')]}
+                   'training_updates': 0} for name, digest in [('control', 'a'), ('baseline', 'b'), ('no_control', 'c')]}
     (folder/'frozen_runs.json').write_text(json.dumps(runs), encoding='utf-8')
     (folder/'evaluation_manifest.json').write_text(json.dumps({'schema_version': 2, 'split': split_id,
         'expected_full_split_rows': rows, 'files': {name: hashlib.sha256((folder/name).read_bytes()).hexdigest()
@@ -57,6 +63,11 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     algorithms = yaml.safe_load((REPO/config['algorithm_config']).read_text(encoding='utf-8'))
     algorithms['hyperparameter_grid'] = {'learning_rate': [0.0001], 'hidden_dimension': [128],
                                         'gamma': [0.99, 0.9999]}
+    # SPEC-015 D-M3-24: the per-algorithm learning rates of the campaign are a subset of its own grid; this bounded
+    # grid replaces it, so every algorithm searches the same two configurations here.
+    for row in algorithms['algorithms'].values():
+        row.pop('hyperparameter_grid_override', None)
+    n = len(config['algorithms'])       # SPEC-015 D-M3-26 (factura_v21): HAPPO, MATD3 and MAAC
     algorithm_path = owned/'algorithms.yaml'
     algorithm_path.write_text(yaml.safe_dump(algorithms), encoding='utf-8')
     config['algorithm_config'] = algorithm_path.relative_to(REPO).as_posix()
@@ -64,22 +75,23 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
     fc.prepare_campaign(config_path, REPO, artifact_root=tmp_path/'campaign')
     manifest = tmp_path/'campaign/campaign_manifest.json'
-    learner = _stage_learner(fc.load_algorithm_config(algorithm_path), 17)
+    learner = _stage_learner(fc.load_algorithm_config(algorithm_path), CAMPAIGN_AGENTS)
     # SPEC-015 D-M3-12: the screening trains every candidate; hpo refuses to train before the promotion.
     assert fc.run_stage(manifest, 'hpo_screen', learner, REPO, authorized=True)['status'] == 'training_complete'
     with pytest.raises(PermissionError, match='promotion'):
         fc.run_stage(manifest, 'hpo', learner, REPO, authorized=True)
     assert pipeline.freeze_hpo(manifest, config_path)['reason'] == 'hpo_promotion_missing'
     promoted = pipeline.promote_hpo(manifest, config_path, REPO, evaluate=_physical_contract_evaluate)
-    # Two configurations per algorithm in this bounded fixture: ceil(2/3) = 1 promoted each.
-    assert promoted['status'] == 'ok' and promoted['evaluated'] == 24
+    # Two configurations per algorithm in this bounded fixture: ceil(2/3) = 1 promoted each. The screen trains
+    # each configuration once, on E1 and the first development seed (D-M3-24).
+    assert promoted['status'] == 'ok' and promoted['evaluated'] == n*2
     assert {len(labels) for labels in promoted['promoted'].values()} == {1}
     assert pipeline.promote_hpo(manifest, config_path, REPO)['reused'] is True       # published once
     assert fc.run_stage(manifest, 'hpo', learner, REPO, authorized=True)['status'] == 'training_complete'
     evaluated = pipeline.evaluate_stage(manifest, stage='hpo', split='validation_2024',
                                         evaluate=_physical_contract_evaluate)
-    # Only the promoted candidates train and are evaluated: 4 algorithms x 1 candidate x 3 scenarios x 1 seed.
-    assert len(evaluated['evaluated']) == 12 and not evaluated['failed']
+    # Only the promoted candidates train and are evaluated: 3 algorithms x 1 candidate x 3 scenarios x 1 seed.
+    assert len(evaluated['evaluated']) == n*3 and not evaluated['failed']
     selected = pipeline.freeze_hpo(manifest, config_path)
     frozen = json.loads((manifest.parent/fc.FREEZES_FILE).read_text(encoding='utf-8'))['freezes']
     for algorithm, labels in promoted['promoted'].items():
@@ -90,20 +102,24 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     assert pipeline.main(['evaluate', '--manifest', str(manifest), '--split', 'test_2025']) == 2
     evaluated = pipeline.evaluate_stage(manifest, stage='confirm', split='validation_2024',
                                         evaluate=_physical_contract_evaluate)
-    assert len(evaluated['evaluated']) == 144 and not evaluated['failed']
+    assert len(evaluated['evaluated']) == n*3*12 == 108 and not evaluated['failed']
     pipeline.analyze_stage(manifest, stage='confirm', split='validation_2024')
     assert pipeline.select_model(manifest, stage='confirm', split='validation_2024')
     evaluated = pipeline.evaluate_stage(manifest, stage='confirm', split='test_2025',
                                         evaluate=_physical_contract_evaluate)
-    assert len(evaluated['evaluated']) == 144 and not evaluated['failed']
+    assert len(evaluated['evaluated']) == n*3*12 and not evaluated['failed']
     folder = pipeline.analyze_stage(manifest, stage='confirm', split='test_2025')
     assert verify_scientific_analysis(manifest, analysis_manifest=folder/'analysis_manifest.json')
-    # D6: the single report tool reads this same analysis, with the 144 confirmatory attempts.
+    # D6: the single report tool reads this same analysis, with the 108 confirmatory attempts.
     arguments = ['--manifest', str(manifest), '--stage', 'confirm', '--split', 'test_2025']
     assert report_tool.main(arguments + ['--output-dir', str(tmp_path/'report')]) == 0
     written = json.loads((tmp_path/'report'/report_tool.REPORT_JSON).read_text(encoding='utf-8'))
     assert written['status'] == 'scientifically_complete' and written['scientific_acceptance'] is False
-    assert written['excluded_attempts'] == [] and len(written['treatments']) == 4*len(written['comparisons'])
+    # Every compared endpoint has n treatment rows, plus the 3 axes against the no-control reference (SPEC-015
+    # D-M3-28, I5): a one-sample family per algorithm, with no between-algorithm comparison of its own.
+    references = [t for t in written['treatments'] if t['endpoint'].endswith(fa.REFERENCE_SUFFIX)]
+    assert len(references) == n*3
+    assert written['excluded_attempts'] == [] and len(written['treatments']) == n*len(written['comparisons']) + n*3
     assert pipeline.main(['select', *arguments]) == 2      # the candidate is never chosen on the test split
     changed = next(manifest.parent.glob('confirm/**/evaluation/test_2025/frozen_runs.json'))
     changed.write_text('{}', encoding='utf-8')

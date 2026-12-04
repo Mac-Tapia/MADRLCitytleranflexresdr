@@ -15,8 +15,6 @@ SCAN_EXTENSIONS = {'.py', '.yaml', '.yml', '.json', '.toml', '.cfg', '.ini'}
 EXCLUDED_DIRS = {'tests', '.superpowers', '.specify', 'external', '__pycache__', 'outputs', 'agent-skills'}
 GENERATOR_ALLOWLIST = {
     'tools/figures/generate_architecture_pngs.py',
-    'tools/thesis/_patch_notebook_hypothesis_demo.py',
-    'tools/thesis/_patch_notebook_hypothesis_pipeline.py',
     'tools/thesis/generate_borrador_tesis_docx.py',
 }
 MAX_FILE_SIZE = 512_000

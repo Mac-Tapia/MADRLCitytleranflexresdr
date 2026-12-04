@@ -1,4 +1,8 @@
-"""PDF resumen multiobjetivo Colab/Drive para tesis (Pillow, sin pandoc)."""
+"""HISTÓRICO (2026-12-03): genera el resumen multiobjetivo PDF del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+PDF resumen multiobjetivo Colab/Drive para tesis (Pillow, sin pandoc)."""
 
 from __future__ import annotations
 
@@ -73,7 +77,7 @@ def make_cover() -> Image.Image:
     )
     d.text(
         (w // 2, 370),
-        "17 edificios · 185 cargadores EV · MASAC / MATD3 / MAAC",
+        "17 edificios · 185 cargadores EV · MATD3 / MAAC",
         fill=(71, 85, 105),
         font=try_font(32),
         anchor="mm",

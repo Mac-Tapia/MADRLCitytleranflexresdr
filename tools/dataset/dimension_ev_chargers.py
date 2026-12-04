@@ -759,9 +759,13 @@ def build_legacy_scenario_charger_config(return_summary=False):
     return config
 
 # ══════════════════════════════════════════════════════════════════════════════
-# SECCIÓN 6b — Diseño realista vigente (campaña iquitos_v2): piloto B01
-# Iquitos no tiene estaciones de carga ni flota EV masiva: cero EV y cero tomas en
-# todos los edificios salvo un piloto en B01 (configs/dataset/ev_pilot.yaml).
+# SECCIÓN 6b — Diseño v5 (campaña iquitos_v2): piloto B01
+# Sustituido en v6 (iquitos_v6) por la flota de colas de SPEC-016 D-V6-27..35
+# (configs/dataset/ev_v6.yaml, tools/dataset/write_ev_v6.py), escrita por
+# build_fresh_campaign_dataset.write_v6_fleet_and_bills; v6 no usa esta sección.
+# En v5, Iquitos no tiene estaciones de carga ni flota EV masiva: cero EV y cero
+# tomas en todos los edificios salvo un piloto en B01 (configs/dataset/ev_pilot.yaml).
+# D-V6-34 hereda de ese piloto la batería y el cargador de las tres clases v6.
 # ══════════════════════════════════════════════════════════════════════════════
 
 PILOT_CONFIG_PATH = ROOT / "configs" / "dataset" / "ev_pilot.yaml"

@@ -8,7 +8,10 @@ Nothing is looked up by name or date: every input is an explicit path of the
 campaign. A file that names a retired historical root stops the delivery. The
 state is one of rejected, implementation_ready_for_training,
 trained_not_scientifically_complete or new_campaign_scientifically_complete; a
-prepared campaign is never reported as trained and no single winner is required.
+prepared campaign is never reported as trained. The model selection names one
+winner and its basis (SPEC-015 D-M3-24): inferential when the tests detect it,
+descriptive (highest validation hypervolume of the axis means, no superiority claim,
+D-M3-28) otherwise. Statistics are delivered only from the registered analysis.
 """
 from __future__ import annotations
 
@@ -22,7 +25,6 @@ from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
 from uc3m.application.dataset.provenance import contained_path
-from uc3m.application.evaluation.fresh_analysis import FrozenProtocol, SeedTable, analyze_campaign
 from uc3m.application.training.fresh_acceptance import verify_fresh_acceptance
 from uc3m.domain.campaigns import canonical_hash
 
@@ -121,12 +123,11 @@ def build_fresh_delivery(manifest_path: Path, destination: Path, *, gate_report:
         report_payload = json.loads((analysis_manifest.parent/'scientific_report.json').read_text(encoding='utf-8'))
         if seed_rows is not None and canonical_hash(list(seed_rows)) != canonical_hash(table_payload.get('rows')):
             raise ValueError('delivery seed rows differ from the registered analysis')
-    elif seed_rows is not None:
-        table = SeedTable.from_rows(seed_rows)
-        if {r['campaign_id'] for r in table.rows} - {campaign_id}:
-            raise ValueError('seed rows belong to another campaign')
-        table_payload = {'campaign_id': campaign_id, 'rows': [dict(r) for r in table.rows]}
-        report_payload = {'campaign_id': campaign_id, **analyze_campaign(table, FrozenProtocol.default()).as_dict()}
+    elif seed_rows:
+        # SPEC-015 D-M3-28 (m13): statistics come only from the registered analysis and its protocol; seed rows
+        # are never analysed again with a default protocol here.
+        raise ValueError('seed rows need the registered analysis of the campaign (pipeline analyze); '
+                         'a delivery never analyses them with a default protocol')
     staging = destination.with_name(destination.name + '.partial_' + uuid.uuid4().hex)
     staging.mkdir(parents=True)
     for source in sources:

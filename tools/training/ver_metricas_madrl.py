@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT_DIR = str(Path(__file__).resolve().parents[2])
 OUTPUTS_DIR = os.path.join(ROOT_DIR, "outputs")
 LATEST_RUN_FILE = os.path.join(OUTPUTS_DIR, "latest_visible_training_output_root.txt")
-ALGOS = ["happo", "masac", "matd3", "maac"]
+ALGOS = ["happo", "matd3", "maac"]   # SPEC-015 D-M3-26
 SCENARIOS = ["E1", "E2", "E3"]
 SCENARIO_NAMES = {
     "E1": "Flexibilidad (OE.1)",

@@ -88,13 +88,27 @@ def test_gym_stays_out_of_the_lock_so_it_cannot_pin_a_version_the_project_does_n
 def test_launch_tutorial_can_prepare_a_colab_runtime_with_insufficient_vram(capsys):
     tutorial = json.loads(builder.TUTORIAL.read_text(encoding='utf-8'))
     source = next(_source(cell) for cell in tutorial['cells'] if _source(cell).startswith('# 1.1 '))
-    # factura_v16: MASAC's reference is 11 GiB of VRAM (D-M3-11); below it the cell warns and still prepares.
-    namespace = {'IN_COLAB': True, 'RAM_FREE_GIB': 80.56, 'VRAM_FREE_GIB': 9.49}
+    # The reference is the largest requirement of the campaign's algorithms (configs/algorithms/native.yaml). With the
+    # factura_v21 algorithms (SPEC-015 D-M3-26) and reservations (D-M3-27) it is MATD3's 10 GiB of RAM and MAAC's
+    # 4 GiB of VRAM.
+    # Below it the cell warns with the measured figures and still prepares.
+    config = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
+    native = yaml.safe_load((REPO/config['algorithm_config']).read_text(encoding='utf-8'))['algorithms']
+    ram_ref = max(native[name]['runtime_requirements']['min_ram_gib'] for name in config['algorithms'])
+    vram_ref = max(native[name]['runtime_requirements']['min_vram_gib'] for name in config['algorithms'])
+    assert (ram_ref, vram_ref) == (10, 4)
+    short = round(vram_ref - 0.51, 2)
+    namespace = {'IN_COLAB': True, 'RAM_FREE_GIB': 80.56, 'VRAM_FREE_GIB': short}
 
     exec(compile(source, 'tutorial-1.1', 'exec'), namespace)
 
     assert namespace['COLAB_READY'] is True
-    assert '9.49' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert str(short) in out and f'{ram_ref} GiB de RAM y {vram_ref} GiB de VRAM' in out
+    # At the reference the cell does not warn.
+    namespace = {'IN_COLAB': True, 'RAM_FREE_GIB': float(ram_ref), 'VRAM_FREE_GIB': float(vram_ref)}
+    exec(compile(source, 'tutorial-1.1', 'exec'), namespace)
+    assert namespace['COLAB_READY'] is True and 'dentro de la referencia' in capsys.readouterr().out
 
 
 def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp_path):
@@ -104,8 +118,8 @@ def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp
     source = next(_source(cell) for cell in tutorial['cells'] if _source(cell).startswith('# 7.2 '))
     source = source.replace('EXECUTE_STAGE = False', 'EXECUTE_STAGE = True').replace(
         "OWNER_DECISION = ''", "OWNER_DECISION = 'decision registrada'")
-    phase = {'algorithms': ['HAPPO', 'MASAC'], 'workers': 0,
-             'reasons': ['insufficient_resources:MASAC:vram']}
+    phase = {'algorithms': ['HAPPO', 'MATD3', 'MAAC'], 'workers': 0,           # SPEC-015 D-M3-27: one phase
+             'reasons': ['insufficient_resources:MAAC:vram']}
 
     def refuse_dispatch(*args, **kwargs):
         pytest.fail('A stage with zero workers must not dispatch')
@@ -119,7 +133,7 @@ def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp
     exec(compile(source, 'tutorial-7.2', 'exec'), namespace)
 
     assert namespace['STAGE_TRAINING_COMPLETE'] is False
-    assert 'insufficient_resources:MASAC:vram' in capsys.readouterr().out
+    assert 'insufficient_resources:MAAC:vram' in capsys.readouterr().out
 
 
 def test_launch_tutorial_contains_guarded_post_training_workflow():

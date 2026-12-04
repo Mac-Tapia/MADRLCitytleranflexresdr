@@ -134,7 +134,7 @@ def test_topsis_vector_normalization_and_illustrative_ranking():
     ranking = [row["algorithm"] for row in result["ranking"]]
     # Exact TOPSIS on the methodology section 3.2 matrix (the printed
     # ranking table in the text was approximate; this is the computed order).
-    assert ranking == ["MASAC", "HAPPO", "MATD3", "MAAC"]
+    assert ranking == ["HAPPO", "MATD3", "MAAC"]   # SPEC-015 D-M3-26: the thesis's three MADRL
     assert result["ranking"][0]["closeness"] > result["ranking"][-1]["closeness"]
     for row in result["ranking"]:
         assert 0.0 <= row["closeness"] <= 1.0
@@ -147,7 +147,7 @@ def test_ahp_only_ranking_runs():
         criteria_kind=kinds,
         criteria_pairwise=DEFAULT_AHP_PAIRWISE,
     )
-    assert len(result["ranking"]) == 4
+    assert len(result["ranking"]) == len(ILLUSTRATIVE_DECISION_MATRIX) == 3
     assert math.isclose(sum(result["scores"].values()), 1.0, rel_tol=1e-5)
 
 
@@ -173,16 +173,23 @@ def test_wilcoxon_and_kruskal_small_fixtures():
     assert kw["status"] == "ok"
     assert kw["p_value"] < 0.05
 
+    # SPEC-015 D-M3-28 (m6): the gate pairs by seed id; values without seed ids are never paired by position.
+    def by_seed(values):
+        return {seed: v for seed, v in enumerate(values)}
+
     gate = significance_gate_top_metrics(
         {
-            "C1": {"MATD3": a, "HAPPO": b},
-            "C2": {"MATD3": b, "HAPPO": a},
+            "C1": {"MATD3": by_seed(a), "HAPPO": by_seed(b)},
+            "C2": {"MATD3": by_seed(b), "HAPPO": by_seed(a)},
         },
         first="MATD3",
         second="HAPPO",
     )
     assert "details" in gate
     assert gate["any_significant"] is True
+    unpaired = significance_gate_top_metrics({"C1": {"MATD3": a, "HAPPO": b}}, top_criteria=("C1",),
+                                             first="MATD3", second="HAPPO")
+    assert unpaired["details"]["C1"]["status"] == "not_paired" and unpaired["any_significant"] is False
 
 
 def test_pipeline_illustrative_end_to_end(tmp_path):
@@ -195,7 +202,7 @@ def test_pipeline_illustrative_end_to_end(tmp_path):
     )
     assert result["source"] == "illustrative"
     assert result["ahp"]["consistent"] is True
-    assert result["topsis"]["ranking"][0]["algorithm"] == "MASAC"
+    assert result["topsis"]["ranking"][0]["algorithm"] == "HAPPO"
     assert (tmp_path / "selection_report.json").is_file()
     assert (tmp_path / "topsis_ranking.csv").is_file()
     assert result["ranking_consistency"]["topsis_on_pareto_front"] in {True, False}
@@ -218,14 +225,14 @@ def test_merge_skips_algorithms_without_real_technical_kpis():
     from uc3m.multicriteria.artifacts import merge_with_illustrative
 
     partial = {
-        "MASAC": {"C1": 100.0, "C2": 10.0, "C3": 1.0},
+        "HAPPO": {"C1": 100.0, "C2": 10.0, "C3": 1.0},
         "MATD3": {"C1": 90.0, "C2": 12.0, "C3": 1.1},
-        # HAPPO / MAAC intentionally missing real C1–C3
+        # MAAC intentionally missing real C1–C3
     }
     matrix, prov = merge_with_illustrative(partial, require_real_technical=True)
-    assert set(matrix) == {"MASAC", "MATD3"}
-    assert matrix["MASAC"]["C1"] == 100.0
-    assert prov["MASAC"]["C4"].startswith("illustrative")
+    assert set(matrix) == {"HAPPO", "MATD3"}
+    assert matrix["HAPPO"]["C1"] == 100.0
+    assert prov["HAPPO"]["C4"].startswith("illustrative")
 
 
 def test_oe_battery_minimum_keys_and_cost_orientation():
@@ -233,7 +240,6 @@ def test_oe_battery_minimum_keys_and_cost_orientation():
     groups = {
         "HAPPO": list(rng.normal(400, 10, 3)),
         "MAAC": list(rng.normal(320, 10, 3)),
-        "MASAC": list(rng.normal(480, 10, 3)),
         "MATD3": list(rng.normal(360, 10, 3)),
     }
     result = run_oe_battery(
@@ -245,14 +251,14 @@ def test_oe_battery_minimum_keys_and_cost_orientation():
     )
     assert result["kruskal_wallis"]["status"] == "ok"
     assert result["epsilon_squared"] is not None
-    assert len(result["dunn_holm"]) == 6
+    assert len(result["dunn_holm"]) == 3   # C(3, 2) pairs of the three MADRL
     assert result["winner"]["winners"]
     assert result["sample_coverage"]["complete"] is True
     assert result["sample_coverage"]["expected_n_seeds"] == 3
     # Lower cost → better after orientation: MAAC should have highest mean rank.
     ranks = result["kruskal_wallis"]["mean_ranks"]
     assert ranks["MAAC"] == max(ranks.values())
-    delta = cliffs_delta(groups["MAAC"], groups["MASAC"])
+    delta = cliffs_delta(groups["MAAC"], groups["HAPPO"])
     assert cliffs_delta_magnitude(delta) in {"negligible", "small", "medium", "large"}
 
 
@@ -262,19 +268,16 @@ def test_full_methodology_battery_smoke():
         "OE.1": {
             "HAPPO": list(rng.normal(-0.5, 0.05, 3)),
             "MAAC": list(rng.normal(-0.6, 0.05, 3)),
-            "MASAC": list(rng.normal(-0.7, 0.05, 3)),
             "MATD3": list(rng.normal(-0.65, 0.05, 3)),
         },
         "OE.2": {
             "HAPPO": list(rng.normal(900, 30, 3)),
             "MAAC": list(rng.normal(850, 30, 3)),
-            "MASAC": list(rng.normal(980, 30, 3)),
             "MATD3": list(rng.normal(820, 30, 3)),
         },
         "OE.3": {
             "HAPPO": list(rng.normal(400, 20, 3)),
             "MAAC": list(rng.normal(320, 20, 3)),
-            "MASAC": list(rng.normal(480, 20, 3)),
             "MATD3": list(rng.normal(360, 20, 3)),
         },
     }
@@ -282,7 +285,7 @@ def test_full_methodology_battery_smoke():
         oe,
         oe_higher_is_better={"OE.1": True, "OE.2": False, "OE.3": False},
         complementary=True,
-        page_order=["MASAC", "HAPPO", "MATD3", "MAAC"],
+        page_order=["HAPPO", "MATD3", "MAAC"],
         expected_n_seeds=3,
     )
     assert set(battery["oe"]) == {"OE.1", "OE.2", "OE.3"}

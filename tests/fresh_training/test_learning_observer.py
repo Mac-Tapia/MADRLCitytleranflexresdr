@@ -1,7 +1,7 @@
 """T5 (unit part): learning is observed at real optimizer steps, not inferred.
 
 Uses a real small torch optimizer behind the native finite-gradient guard; no
-mock learner. The native micro-training of the four backends lives in
+mock learner. The native micro-training of the three backends lives in
 test_real_learning.py and needs the fresh campaign splits.
 """
 import json
@@ -118,7 +118,7 @@ def test_placeholder_training_rejected():
     with pytest.raises(ValueError):
         ne.native_arguments(['--resume'])  # every fresh attempt starts from zero
     assert '--no-resume' in ne.native_arguments(['--episodes', '2'])
-    for algorithm in ('HAPPO', 'MASAC', 'MATD3', 'MAAC'):
+    for algorithm in ('HAPPO', 'MATD3', 'MAAC'):
         assert ne.trainer_script(REPO, algorithm).is_file()
 
 
@@ -220,7 +220,7 @@ def test_supervision_decomposes_the_reward_by_building_and_reconciles_it(monkeyp
     report = supervisor.report()['supervision']
     episode = report['episodes_detail'][0]
     terms = episode['building_reward_terms']
-    assert len(terms) == 17 and all(set(REWARD_TERMS) == set(row) for row in terms.values())
+    assert len(terms) == 14 and all(set(REWARD_TERMS) == set(row) for row in terms.values())
     for row in terms.values():
         parts = sum(row[name] for name in REWARD_TERMS if name != 'total')
         assert row['total'] == pytest.approx(parts, abs=1e-9)
@@ -272,11 +272,14 @@ def test_supervision_records_every_kpi_layer_per_episode(monkeypatch):
     for episode in report['episodes_detail']:
         indicators = episode['thesis_indicators']
         assert set(nine) <= set(indicators['district'])
-        assert len(indicators['buildings']) == 17
+        assert len(indicators['buildings']) == 14          # the 14 buildings of the site (SPEC-016 D-V6-62)
         assert all(set(nine) <= set(b) for b in indicators['buildings'].values())
         assert indicators['district']['peak_billing'] is None and 'peak_billing' in indicators['pending']
         layer_b = episode['citylearn_v3']
         assert layer_b['error'] is None, layer_b['error']
-        assert len(layer_b['gains']) == 26 and layer_b['building_objective_kpis']
+        # the 26 comparable KPIs of the catalog (12/5/9, official CityLearn and v3; owner 2026-12-04)
+        from uc3m.application.evaluation.kpi_contract import comparable_kpi_names
+        comparable = sum(len(names) for _, names in comparable_kpi_names().values())
+        assert comparable == 26 and len(layer_b['gains']) == comparable and layer_b['building_objective_kpis']
     trend = report['kpi_trend']
     assert set(nine) <= set(trend) and any(k.startswith('citylearn_v3:') for k in trend)

@@ -9,7 +9,7 @@ def test_backend_namespace_is_scoped_to_consumer_and_import_context(tmp_path):
     (tmp_path/'pyproject.toml').write_text(
         '[project]\nname="fixture"\ndependencies=[]\n'
         '[tool.uc3m.backend-namespaces]\n'
-        f'common={{root="external/MARL/src", consumers=["{relative}"]}}\n', encoding='utf-8')
+        f'common={{root="external/MAAC", consumers=["{relative}"]}}\n', encoding='utf-8')
     target.write_text('import common\n', encoding='utf-8')
     assert undeclared_runtime_imports(tmp_path) == {'common': relative}
     target.write_text('with _backend_import_scope(root, names):\n    import common\n', encoding='utf-8')

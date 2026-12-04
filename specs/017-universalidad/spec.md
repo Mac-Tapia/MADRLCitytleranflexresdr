@@ -18,7 +18,7 @@ Que `iquitos_v6` sea una instancia de un proyecto general y no el proyecto mismo
   - el bloque de potencia de 18:00 a 23:00 es una constante (`uc3m/application/dataset/construction.py`, `PEAK_HOURS`);
   - el mapa de tipos de vehículo es un diccionario en el código (`ev_sizing.TOKEN_CLASS`);
   - los nombres y docstrings de los módulos nuevos dicen `iquitos_v6`.
-- **Backends cerrados:** los 4 MADRL (HAPPO, MASAC, MATD3 y MAAC) entran por adaptadores escritos para cada uno (`CityLearn/scripts/citylearn_v3_training_common.py`). No hay un contrato declarado que un quinto backend pueda cumplir.
+- **Backends cerrados:** los MADRL (hoy HAPPO, MATD3 y MAAC, SPEC-015 D-M3-26) entran por adaptadores escritos para cada uno (`CityLearn/scripts/citylearn_v3_training_common.py`). No hay un contrato declarado que un quinto backend pueda cumplir.
 - **Sin puerta de operatividad:** un dataset se acepta con sus puertas de datos (`dataset_acceptance.json`), sin comprobar que el entorno v3 lo carga y que los MADRL dan pasos con él.
 
 ## Requisitos funcionales
@@ -35,7 +35,7 @@ Que `iquitos_v6` sea una instancia de un proyecto general y no el proyecto mismo
 - **FR-017.2 — Cualquier edificio.** El constructor acepta de 1 a N edificios de cualquier tipo declarado en la configuración. Un tipo sin norma o sin horario se rechaza con su nombre, nunca se rellena.
 - **FR-017.3 — Contrato universal de backend en v3.**
   - **Contrato:** la capa v3 (`CityLearn/citylearn/dec_pomdp.py`, `CityLearn/citylearn/v3/`) declara un contrato de backend MADRL, con espacios por agente, observación local y estado global, acciones continuas o discretas con máscara, recompensa por agente o de equipo, estado de entrenamiento y mapa acción → equipo.
-  - **Sobre los backends actuales:** HAPPO, MASAC, MATD3 y MAAC lo cumplen sin perder su capacidad nativa (SPEC-015 D-M3-5). La interfaz MARLlib (`marllib_env.py`) es una vía más de ese contrato.
+  - **Sobre los backends actuales:** HAPPO, MATD3 y MAAC lo cumplen sin perder su capacidad nativa (SPEC-015 D-M3-5). La interfaz MARLlib (`marllib_env.py`) es una vía más de ese contrato.
   - **Backend nuevo:** se registra sin editar la capa, y una prueba lo demuestra con un backend mínimo de referencia.
 - **FR-017.4 — Puerta de operatividad del dataset.** Cada construcción termina con una puerta que:
   - carga el dataset en el entorno v3;
@@ -52,7 +52,7 @@ Que `iquitos_v6` sea una instancia de un proyecto general y no el proyecto mismo
 
 | ID | Regla | Dónde está |
 |---|---|---|
-| P-017-1 | Declaración de los backends incorporados: HAPPO y MATD3 con acciones continuas; MASAC y MAAC con acciones discretas con máscara; MASAC con recompensa de equipo (su backend SMAC/QMIX devuelve una sola) y los demás con recompensa por agente; los 4 usan el estado global (CTDE) | `CityLearn/citylearn/v3/backend_contract.py` |
+| P-017-1 | Declaración de los backends incorporados: HAPPO y MATD3 con acciones continuas; MAAC con acciones discretas con máscara; los 3 con recompensa por agente y estado global (CTDE). Hasta SPEC-015 D-M3-26 (2026-12-03) se declaraba también MASAC, con acciones discretas con máscara y recompensa de equipo | `CityLearn/citylearn/v3/backend_contract.py` |
 | P-017-2 | El bloque de 18:00 a 23:00 de Iquitos tiene origen `assumption`, porque no está impreso en los pliegos de Osinergmin; se verifica contra la resolución tarifaria | `configs/sites/iquitos.yaml` |
 | P-017-3 | La temperatura exterior de referencia de 28 °C del COP se fijó en `7a73c299` sin fuente registrada; queda como `implementation_rule` | `configs/dataset/building_types.yaml` |
 | P-017-4 | La sensibilidad de ±30 % del capex y el umbral de 10 % de cambio material se fijaron en `7a73c299` sin fuente registrada; quedan como `implementation_rule` | `configs/dataset/der_economics.yaml` |

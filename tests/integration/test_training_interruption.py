@@ -183,7 +183,7 @@ def test_an_interrupt_in_the_scope_ends_the_children_before_it_propagates(tmp_pa
 
 
 def test_a_cancelled_stage_starts_no_replacement_and_a_relaunch_starts_from_zero(tmp_path):
-    from tests.fresh_training.test_attempt_acceptance import _stage_learner
+    from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
     from uc3m.application.training import fresh_campaign as fc
     fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
     manifest_path = tmp_path/'campaign/campaign_manifest.json'
@@ -196,7 +196,8 @@ def test_a_cancelled_stage_starts_no_replacement_and_a_relaunch_starts_from_zero
     interrupted = fc.run_stage(manifest_path, 'pilot', cancelled, REPO, authorized=True)
     assert interrupted['status'] == 'incomplete' and interrupted['completed_treatments'] == 0
     assert len(calls) == len(set(calls)), 'a cancelled attempt was replaced within the interrupted run'
-    good = _stage_learner(fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml'), 17)
+    # The agents of the configured dataset (14 in iquitos_v6_trial14, SPEC-016 D-V6-62), not a fixed count.
+    good = _stage_learner(fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml'), CAMPAIGN_AGENTS)
     relaunched = fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True)
     assert relaunched['status'] == 'training_complete'
     for treatment in relaunched['treatments']:

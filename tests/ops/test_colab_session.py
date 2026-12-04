@@ -190,12 +190,13 @@ def test_drive_root_includes_campaign_id():
     assert cs.drive_root(Path('/d'), 'iquitos_v2', 'fresh_x_v1') == Path('/d/iquitos_v2/fresh_x_v1/outputs')
 
 
-PREPARE = {'status': 'prepared_not_executed', 'budget': {}, 'training_phases': [['MASAC'], ['HAPPO', 'MATD3', 'MAAC']],
+# A synthetic two-phase plan of the thesis's three MADRL (the campaign itself has one phase, SPEC-015 D-M3-27).
+PREPARE = {'status': 'prepared_not_executed', 'budget': {}, 'training_phases': [['MATD3'], ['HAPPO', 'MAAC']],
            'measured_resources': {'ram_gib': 83.5, 'vram_gib': 74.5, 'cpu_count': 12},
            'phase_plan': {'pilot': [
-               {'algorithms': ['MASAC'], 'treatments': 1, 'episode_time_steps': 8760, 'workers': 0,
-                'reasons': ['insufficient_resources:MASAC:vram'], 'bounds': {'cpu': 11, 'ram': 1, 'vram': 0}},
-               {'algorithms': ['HAPPO', 'MATD3', 'MAAC'], 'treatments': 3, 'episode_time_steps': 8760, 'workers': 2,
+               {'algorithms': ['MATD3'], 'treatments': 1, 'episode_time_steps': 8760, 'workers': 0,
+                'reasons': ['insufficient_resources:MATD3:vram'], 'bounds': {'cpu': 11, 'ram': 1, 'vram': 0}},
+               {'algorithms': ['HAPPO', 'MAAC'], 'treatments': 2, 'episode_time_steps': 8760, 'workers': 2,
                 'reasons': [], 'bounds': {'cpu': 11, 'ram': 2, 'vram': 18}}]}}
 
 
@@ -203,9 +204,9 @@ def test_phase_plan_lines_show_resources_table_and_zero_worker_reasons():
     lines = cs.phase_plan_lines(PREPARE, 'pilot')
     text = '\n'.join(lines)
     assert 'ram_gib=83.5' in text and 'vram_gib=74.5' in text and 'cpu_count=12' in text
-    assert "[['MASAC'], ['HAPPO', 'MATD3', 'MAAC']]" in text
-    assert any('MASAC' in line and 'workers=0' in line and 'insufficient_resources:MASAC:vram' in line for line in lines)
-    assert any('HAPPO' in line and 'treatments=3' in line and 'workers=2' in line for line in lines)
+    assert "[['MATD3'], ['HAPPO', 'MAAC']]" in text
+    assert any('MATD3' in line and 'workers=0' in line and 'insufficient_resources:MATD3:vram' in line for line in lines)
+    assert any('HAPPO' in line and 'treatments=2' in line and 'workers=2' in line for line in lines)
     assert any('NO correrá' in line for line in lines)
     assert cs.phase_plan_lines({'status': 'prepared_not_executed'}, 'pilot') == [
         'El JSON de prepare no trae phase_plan para pilot']
@@ -213,19 +214,19 @@ def test_phase_plan_lines_show_resources_table_and_zero_worker_reasons():
 
 def test_stage_result_lines_show_phases_stop_and_errored_treatments():
     final = {'stage': 'pilot', 'status': 'insufficient_resources', 'stopped_at_phase': 0,
-             'phases': [{'algorithms': ['MASAC'], 'workers': 0, 'failed': 0}], 'phase_plan': PREPARE['phase_plan']['pilot']}
-    stage_result = {'treatments': [{'treatment_id': 'pilot/masac/e1/seed_901', 'error': 'KeyError: x'},
+             'phases': [{'algorithms': ['MATD3'], 'workers': 0, 'failed': 0}], 'phase_plan': PREPARE['phase_plan']['pilot']}
+    stage_result = {'treatments': [{'treatment_id': 'pilot/matd3/e1/seed_901', 'error': 'KeyError: x'},
                                    {'treatment_id': 'pilot/happo/e1/seed_901', 'training_complete': True}]}
     text = '\n'.join(cs.stage_result_lines(final, stage_result))
-    assert "se detuvo en la fase ['MASAC']" in text and 'workers=0' in text
-    assert 'pilot/masac/e1/seed_901' in text and 'KeyError: x' in text
+    assert "se detuvo en la fase ['MATD3']" in text and 'workers=0' in text
+    assert 'pilot/matd3/e1/seed_901' in text and 'KeyError: x' in text
     assert 'pilot/happo/e1/seed_901' not in text
 
 
 def test_phases_are_labelled_by_algorithms_when_the_first_phase_is_empty():
-    # sensitivity has only MATD3: the campaign phase 1 (MASAC) is empty and run_stage skips it, so
+    # sensitivity has only MATD3: the synthetic phase 1 (HAPPO) is empty and run_stage skips it, so
     # stopped_at_phase=0 indexes the non-empty phases and must not read as "phase 1".
-    plan = {'measured_resources': {'ram_gib': 30.0}, 'training_phases': [['MASAC'], ['HAPPO', 'MATD3', 'MAAC']],
+    plan = {'measured_resources': {'ram_gib': 30.0}, 'training_phases': [['HAPPO'], ['MATD3', 'MAAC']],
             'phase_plan': {'sensitivity': [
                 {'algorithms': ['MATD3'], 'treatments': 6, 'episode_time_steps': 8760, 'workers': 0,
                  'reasons': ['insufficient_resources:MATD3:ram'], 'bounds': {'ram': 0}}]}}
@@ -244,8 +245,8 @@ def test_phase_plan_lines_show_the_stage_pool_and_each_reservation():
     # Owner 2026-11-29: one pool per stage; cell 7.2 shows how many attempts may run and what each reserves.
     plan = dict(PREPARE, pool_plan={'pilot': {'workers': 4, 'capacity': {'vram_gib': 78.8},
                                               'reservations': {'HAPPO': {'ram_gib': 8.0, 'vram_gib': 4.0},
-                                                               'MASAC': {'ram_gib': 50.0, 'vram_gib': 74.0}}}})
+                                                               'MATD3': {'ram_gib': 50.0, 'vram_gib': 74.0}}}})
     text = '\n'.join(cs.phase_plan_lines(plan, 'pilot'))
     assert 'hasta 4 intentos a la vez' in text and 'la más liviana primero' in text
-    assert 'MASAC: RAM 50.0 GiB, VRAM 74.0 GiB' in text and 'HAPPO: RAM 8.0 GiB, VRAM 4.0 GiB' in text
+    assert 'MATD3: RAM 50.0 GiB, VRAM 74.0 GiB' in text and 'HAPPO: RAM 8.0 GiB, VRAM 4.0 GiB' in text
     assert 'Pool' not in '\n'.join(cs.phase_plan_lines(PREPARE, 'pilot'))

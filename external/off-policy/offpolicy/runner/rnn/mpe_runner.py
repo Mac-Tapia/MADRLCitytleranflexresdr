@@ -173,17 +173,11 @@ class MPERunner(RecRunner):
                                                         rnn_states[agent_id])
                 else:
                     # get actions with exploration noise (eps-greedy/Gaussian)
-                    if self.algorithm_name == "rmasac":
-                        act, rnn_state, _ = policy.get_actions(agent_obs,
-                                                                last_acts[p_id],
-                                                                rnn_states[agent_id],
-                                                                sample=explore)
-                    else:
-                        act, rnn_state, _ = policy.get_actions(agent_obs,
-                                                                last_acts[p_id].squeeze(axis=0),
-                                                                rnn_states[agent_id],
-                                                                t_env=self.total_env_steps,
-                                                                explore=explore)
+                    act, rnn_state, _ = policy.get_actions(agent_obs,
+                                                            last_acts[p_id].squeeze(axis=0),
+                                                            rnn_states[agent_id],
+                                                            t_env=self.total_env_steps,
+                                                            explore=explore)
                 # update rnn hidden state
                 rnn_states[agent_id] = rnn_state if isinstance(rnn_state, np.ndarray) else rnn_state.cpu().detach().numpy()
                 last_acts[p_id] = np.expand_dims(act, axis=1) if isinstance(act, np.ndarray) else np.expand_dims(act.cpu().detach().numpy(), axis=1)

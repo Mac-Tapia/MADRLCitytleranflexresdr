@@ -188,14 +188,60 @@ def main(argv=None):
         return 2
     except KeyboardInterrupt as stopped:
         print(json.dumps({'status': 'cancelled', 'stage': args.stage, 'reason': str(stopped),
-                          'action': 'relaunch the stage: verified attempts are reused, the rest start from zero'}))
+                          'action': 'relaunch the stage: verified attempts are reused, a cut attempt continues '
+                                    'from its last verified episode checkpoint (SPEC-015 D-M3-14), the rest start '
+                                    'from zero'}))
         return 130
     print(json.dumps({**{key: result[key] for key in ('stage', 'planned_treatments', 'completed_treatments',
                                                        'settled_treatments', 'failed_attempts', 'phases',
                                                        'stopped_at_phase', 'status', 'budget_sha256')},
                       'phase_plan': budget['phases'], 'adjustments': budget['adjustments']}))
+    if args.stage == 'pilot' and result['status'] == 'training_complete':
+        # SPEC-015 D-M3-24 (factura_v21): the factura_v20 screen ran 7 years per attempt that did not learn. The
+        # chain goes on only when every algorithm's pilot improves its mean reward from the first episode.
+        gate = pilot_learning_gate(artifacts, config['algorithms'])
+        gate_path = artifacts/'stages'/'pilot_learning_gate.json'
+        gate_path.parent.mkdir(parents=True, exist_ok=True)
+        gate_path.write_bytes(json.dumps(gate, indent=2).encode('utf-8'))   # LF on every platform (hashed files)
+        print(json.dumps({'pilot_learning_gate': gate}))
+        if not gate['passed']:
+            return 3
     # D-M3-23: a tuning stage whose remaining treatments were settled as infeasible is done; the chain goes on.
     return 0 if result['status'] in ('training_complete', 'training_settled') else 1
+
+
+def pilot_learning_gate(artifacts: Path, algorithms) -> dict:
+    """SPEC-015 D-M3-24: each algorithm's verified pilot must raise its mean team reward (reward_terms_mean.total of
+    learning_evidence.json supervision.episode_kpis) from its first to its last episode.
+
+    A flat or falling reward over the pilot means the learner does not move with the campaign's reward; the
+    campaign stops before the screen instead of training it for weeks (factura_v20: a learner stayed flat over 7 years).
+    """
+    pilot = Path(artifacts)/'pilot'
+    rows = {}
+    for completion in sorted(pilot.glob('*/*/seed_*/try_*/completion.json')):
+        attempt = completion.parent
+        if not attempt.name[4:].isdigit():
+            continue
+        try:
+            decision = json.loads(completion.read_text(encoding='utf-8'))
+            evidence = json.loads((attempt/'learning_evidence.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        if decision.get('training_complete') is not True:
+            continue
+        algorithm = attempt.relative_to(pilot).parts[0].upper()
+        totals = [(e.get('reward_terms_mean') or {}).get('total')
+                  for e in (evidence.get('supervision') or {}).get('episode_kpis') or []]
+        totals = [float(t) for t in totals if t is not None]
+        rows[algorithm] = {'attempt': attempt.relative_to(Path(artifacts)).as_posix(), 'episode_rewards': totals,
+                           'improvement': (totals[-1] - totals[0]) if len(totals) >= 2 else None}
+        rows[algorithm]['passed'] = rows[algorithm]['improvement'] is not None and rows[algorithm]['improvement'] > 0
+    for name in algorithms:
+        rows.setdefault(name, {'attempt': None, 'episode_rewards': [], 'improvement': None, 'passed': False})
+    return {'rule': 'last pilot episode mean reward > first (SPEC-015 D-M3-24)',
+            'passed': all(rows[name]['passed'] for name in algorithms),
+            'algorithms': {name: rows[name] for name in algorithms}}
 
 
 def with_system_reserve(measured, config):
@@ -216,7 +262,7 @@ def _measured_resources():
     """Measured RAM/VRAM (native entrypoint) plus the CPUs this process may use.
 
     Measured in a child that ends: a CUDA context held here for the whole stage would take VRAM from the trainers,
-    and MASAC fits an 80 GB GPU with about 0.5 GiB to spare.
+    and a heavy attempt may fit its GPU with little to spare.
     """
     measured = _probe_resources()
     affinity = getattr(os, 'sched_getaffinity', None)
@@ -360,7 +406,7 @@ def pilot_ram_floors(artifacts: Path, algorithms, stage_episodes) -> dict:
 
     ceil(1.10 x (peak + growth x (stage episodes - pilot episodes))): ``peak`` is the attempt's ram_peak_gib
     (its whole process tree since D-M3-20) and ``growth`` the declared ``ram_growth_gib_per_episode`` of an
-    algorithm whose replay grows with the episodes (MASAC, MAAC). factura_v18 reserved figures measured on the
+    algorithm whose replay grows with the episodes (MAAC). factura_v18 reserved figures measured on the
     process alone; HAPPO's environment child was not in them.
     """
     import math

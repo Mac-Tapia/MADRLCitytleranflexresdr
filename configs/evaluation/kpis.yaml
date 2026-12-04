@@ -21,7 +21,7 @@ schema_version: 1
 #   (USD for Iquitos); they are not renamed.
 # Layer C (reward_terms): one dense reward term per Layer A indicator
 #   (CityLearn/citylearn/v3/reward.py CITYLEARN_V3_REWARD_TERMS, profile
-#   thesis_indicators_v7); pending terms carry weight 0.
+#   thesis_indicators_v8, D-M3-25); pending terms carry weight 0.
 #
 # Conventions (owner decision 2026-11-01, net billing): flexibility on the
 # bidirectional district net power |P|; cost = net consumption x price (p_exp = p_imp);

@@ -1,5 +1,10 @@
 """Verify that the Iquitos dataset, training and evidence workflow is wired.
 
+HISTORICAL (2026-12-03): the validators of this module (schema 2: 17 buildings, 222 CSV, 185 chargers of the
+inherited dataset citylearn_iquitos_2023_2025, old launchers and output pointers) describe the retired v4 workflow
+and are kept as diagnostics only. ``main`` runs the current readback, tools/ops/fresh_workflow.py, against
+configs/experiments/iquitos.yaml (factura_v21: HAPPO, MATD3 and MAAC on iquitos_v6_trial14, 14 buildings).
+
 This check is static plus lightweight JSON/schema inspection. It does not start
 training and it does not create training artifacts; it fails when a canonical
 path in the root workflow is missing, stale or disconnected.
@@ -119,7 +124,7 @@ def validate_workflow_manifest(errors: list[str]) -> dict[str, Any]:
     require(training.get("launcher") == "uc3m/application/training/cli.py", "Training launcher is not the campaign CLI", errors)
     require("wrapper" not in training and "active_output_pointer" not in training,
             "Training stage still declares a retired wrapper or a latest-output pointer", errors)
-    require(training.get("algorithms") == ["happo", "masac", "matd3", "maac"], "Training algorithms are not HAPPO/MASAC/MATD3/MAAC", errors)
+    require(training.get("algorithms") == ["happo", "matd3", "maac"], "Training algorithms are not HAPPO/MATD3/MAAC", errors)
     require(training.get("scenarios") == ["E1", "E2", "E3"], "Training scenarios are not E1/E2/E3", errors)
     require(training.get("episodes") == 50, "Training episodes must be 50", errors)
     require(training.get("episode_time_steps") == 8760, "Training episode_time_steps must be 8760", errors)
@@ -243,7 +248,7 @@ def validate_training_scripts(errors: list[str]) -> None:
         return
 
     text = launch.read_text(encoding="utf-8")
-    for algorithm in ("happo", "masac", "matd3", "maac"):
+    for algorithm in ("happo", "matd3", "maac"):
         script = ROOT / "CityLearn" / "scripts" / f"train_citylearn_v3_{algorithm}.py"
         require(script.is_file(), f"Missing training script {rel(script)}", errors)
         require(f"train_citylearn_v3_{algorithm}.py" in text, f"Launcher does not reference train_citylearn_v3_{algorithm}.py", errors)

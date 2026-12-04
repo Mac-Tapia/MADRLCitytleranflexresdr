@@ -72,7 +72,7 @@ def load_algorithm_config(path: Path) -> Mapping[str, object]:
         raise ValueError('runtime_flags admits only --cuda')
     _strict(payload['hyperparameter_grid'], HYPERPARAMETERS, 'hyperparameter_grid')
     if set(payload['algorithms']) != set(ALGORITHMS):
-        raise ValueError('algorithm config must cover exactly HAPPO, MASAC, MATD3 and MAAC')
+        raise ValueError(f'algorithm config must cover exactly {", ".join(ALGORITHMS)}')
     for name, row in payload['algorithms'].items():
         _strict(row, ALGORITHM_KEYS, name)
         if set(row['mapping']) != set(HYPERPARAMETERS):
@@ -97,13 +97,21 @@ def load_algorithm_config(path: Path) -> Mapping[str, object]:
     return payload
 
 
-def _check_promotion(stages: Mapping[str, Mapping[str, object]]) -> None:
+def _check_promotion(stages: Mapping[str, Mapping[str, object]], seeds: Mapping[str, Sequence[int]] = None,
+                     scenarios: Sequence[str] = None) -> None:
     """SPEC-015 D-M3-12 (factura_v16): a grid stage may train only the candidates an earlier, shorter grid stage promotes.
 
     Successive halving (Jamieson and Talwalkar 2016; Li et al. 2018, Hyperband; Li et al. 2020, ASHA) with
-    one rung: ``from`` names the screening stage (same seeds and scenarios, fewer episodes) and ``eta`` the
-    reduction factor; the best ceil(n/eta) candidates of each algorithm go on.
+    one rung: ``from`` names the screening stage (fewer episodes, same horizon) and ``eta`` the reduction
+    factor; the best ceil(n/eta) candidates of each algorithm go on. SPEC-015 D-M3-24 (factura_v21, owner
+    2026-12-03): the screen may train a subset of the seeds and scenarios of the promoted stage (low-fidelity
+    screening, Li et al. 2018); the promoted stage keeps every seed and scenario.
     """
+    def resolved(stage, key):
+        value = stage.get(key)
+        if key == 'seeds' and isinstance(value, str):
+            return set((seeds or {}).get(value) or [value])
+        return set(value if value is not None else (scenarios or []) if key == 'scenarios' else [])
     for name, stage in stages.items():
         promotion = stage.get('promotion')
         if promotion is None:
@@ -118,11 +126,12 @@ def _check_promotion(stages: Mapping[str, Mapping[str, object]]) -> None:
         if isinstance(eta, bool) or not isinstance(eta, int) or eta < 2:
             raise ValueError(f'stages.{name}.promotion.eta must be an integer >= 2')
         first, second = stages[source], stage
-        if (first.get('seeds') != second.get('seeds') or first.get('scenarios') != second.get('scenarios')
+        if (not resolved(first, 'seeds') or not resolved(first, 'seeds') <= resolved(second, 'seeds')
+                or not resolved(first, 'scenarios') <= resolved(second, 'scenarios')
                 or int(first['episode_time_steps']) != int(second['episode_time_steps'])
                 or int(first['episodes']) >= int(second['episodes'])):
-            raise ValueError(f'stages.{name}.promotion: {source} needs the same seeds, scenarios and horizon '
-                             f'and fewer episodes')
+            raise ValueError(f'stages.{name}.promotion: {source} needs a subset of the seeds and scenarios, the '
+                             f'same horizon and fewer episodes')
     if sum(1 for stage in stages.values() if stage.get('promotion')) > 1:
         raise ValueError('one promotion per campaign')
 
@@ -138,7 +147,7 @@ def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]
         _strict(stage, STAGE_KEYS, f'stages.{name}')
         if not isinstance(stage.get('retain_final_checkpoint', False), bool):
             raise ValueError(f'stages.{name}.retain_final_checkpoint must be true or false')
-    _check_promotion(payload['stages'])
+    _check_promotion(payload['stages'], payload.get('seeds') or {}, payload.get('scenarios') or [])
     if set(payload['algorithms']) - set(ALGORITHMS) or set(payload['scenarios']) - set(SCENARIOS):
         raise ValueError('unknown algorithm or scenario')
     supervision = payload.get('supervision')
@@ -309,19 +318,15 @@ def algorithm_candidates(algorithm, candidates, algorithm_config):
 
 
 def single_candidate_arguments(algorithm, algorithm_config) -> List[str]:
-    """The network width of a pilot attempt whose requirement is declared per candidate.
+    """The network width of a pilot attempt of an algorithm that searches a single width (SPEC-015 D-M3-8).
 
-    The pilot has no grid values, but MASAC's guard refuses an attempt without its candidate. An algorithm
-    that searches a single width runs with it (SPEC-015 D-M3-8); otherwise (factura_v16) the pilot runs the
-    heaviest declared candidate, so it measures the most any attempt of the grid will need.
+    The pilot has no grid values; an algorithm whose override narrows hidden_dimension to one value runs
+    with it, every other one runs with its native default (no current backend narrows it).
     """
     row = algorithm_config['algorithms'][algorithm]
     values = (row.get('hyperparameter_grid_override') or {}).get('hidden_dimension') or ()
     if len(values) != 1:
-        by_candidate = (row.get('runtime_requirements') or {}).get('min_vram_gib_by_rnn_hidden_dim') or {}
-        if not by_candidate:
-            return []
-        values = [max(int(width) for width in by_candidate)]
+        return []
     return [token for flag in row['mapping']['hidden_dimension'] for token in (flag, str(values[0]))]
 
 

@@ -29,9 +29,9 @@ class TestEpisodeKPIs:
 
     def test_to_dict_has_metadata(self):
         """to_dict() incluye campos de metadatos."""
-        k = EpisodeKPIs(algorithm="MASAC", n_agents=17, episode=5)
+        k = EpisodeKPIs(algorithm="MAAC", n_agents=17, episode=5)
         d = k.to_dict()
-        assert d["algorithm"] == "MASAC"
+        assert d["algorithm"] == "MAAC"
         assert d["n_agents"] == 17.0
         assert d["episode"] == 5.0
 
@@ -106,13 +106,13 @@ class TestKPIEvaluator:
         """compare() ordena resultados por nombre de algoritmo."""
         kpis = [
             EpisodeKPIs(algorithm="HAPPO", hphi=0.7),
-            EpisodeKPIs(algorithm="MASAC", hphi=0.65),
+            EpisodeKPIs(algorithm="MAAC", hphi=0.65),
             EpisodeKPIs(algorithm="MATD3", hphi=0.68),
         ]
         result = KPIEvaluator.compare(kpis)
         assert len(result) == 3
         assert "HAPPO" in result
-        assert "MASAC" in result
+        assert "MAAC" in result
         assert "MATD3" in result
 
     def test_episode_kpis_all_fields_present(self):

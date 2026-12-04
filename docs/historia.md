@@ -235,7 +235,7 @@ Todas las herramientas en `tools/` son creadas desde cero para el proyecto.
 | `verify_artifact_layout.py` | Verifica la estructura de artefactos de salida por corrida. |
 | `verify_ev_sessions.py` | Verifica consistencia de sesiones EV en charger CSV. |
 | `verify_solar.py` | Verifica datos de generación solar y corrección pvlib. |
-| `verify_training_optimization.py` | Verifica configuraciones de optimización de entrenamiento. |
+| `verify_training_optimization.py` | Verifica configuraciones de optimización de entrenamiento (retirado el 2026-12-03, D-M3-26). |
 | `verify_workflow_integrity.py` | Verifica integridad del flujo completo dataset → entrenamiento. |
 | `audit_training_dataset_provenance.py` | Auditoría de procedencia de datos del dataset de entrenamiento. |
 | `clean_dataset_orphans.py` | Limpieza de archivos CSV huérfanos sin referencia en schema.json. |

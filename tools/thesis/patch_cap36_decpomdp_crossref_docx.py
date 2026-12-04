@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Remisiones ligeras Dec-POMDP Cap.3/Cap.6 en los 2 Word canónicos.
+"""HISTÓRICO (2026-12-03): parchea las remisiones Dec-POMDP de los Cap. 3 y 6 de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Remisiones ligeras Dec-POMDP Cap.3/Cap.6 en los 2 Word canónicos.
 
 No re-axiomatiza Cap.1/5. Idempotente.
 """

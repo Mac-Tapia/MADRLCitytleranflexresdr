@@ -7,6 +7,7 @@
   ],
   "config": "configs/experiments/objective_weight_sensitivity.yaml",
   "estimated_environment_steps": 18720000000,
+  "historical_note": "HISTÓRICO (2026-12-03): manifiesto de planificación de la sensibilidad de pesos del canal v4 (4 MADRL, 12 semillas, configs/experiments/objective_weight_sensitivity.yaml); nunca autorizado ni lanzado. La sensibilidad vigente es la etapa sensitivity de configs/experiments/iquitos.yaml (factura_v21: HAPPO, MATD3 y MAAC).",
   "launch_authorized": false,
   "run_count": 3744,
   "schema_version": "1.0",

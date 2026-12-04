@@ -1,5 +1,11 @@
 """Final gate for the raw Iquitos CityLearn training dataset.
 
+HISTÓRICO (2026-12-03): valida el dataset retirado del paquete CityLearn
+(`CityLearn/data/datasets/citylearn_iquitos_2023_2025`, 17 edificios, EXPECTED_BUILDINGS = 17). El dataset
+vigente es `data/campaigns/iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62) y su puerta es
+`dataset_acceptance.json`, escrito por `tools/dataset/build_fresh_campaign_dataset.py` (dataset_verified=true)
+y leído por `fresh_campaign.build_dag`. Este script no forma parte de la cadena vigente.
+
 This check runs before MADRL backends normalize observations. It verifies that
 the real/supplied raw layers, generated CityLearn files, DER audits and
 CityLearnEnv loading all agree on the same dataset.

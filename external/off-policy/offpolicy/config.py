@@ -7,7 +7,7 @@ def get_config():
 
     # prepare parameters
     parser.add_argument("--algorithm_name", type=str, default="rmatd3", choices=[
-                        "rmatd3", "rmaddpg", "rmasac", "qmix", "vdn", "matd3", "maddpg", "masac", "mqmix", "mvdn"])
+                        "rmatd3", "rmaddpg", "qmix", "vdn", "matd3", "maddpg", "mqmix", "mvdn"])
     parser.add_argument("--experiment_name", type=str, default="check")
     parser.add_argument("--seed", type=int, default=1,
                         help="Random seed for numpy/torch")
@@ -133,7 +133,7 @@ def get_config():
                         help="After how many timesteps the lagging target should be updated")
     # rmatd3 parameters
     parser.add_argument("--target_action_noise_std", default=0.2, help="Target action smoothing noise for matd3")
-    # rmasac parameters
+    # entropy temperature parameters (kept for argument compatibility; no algorithm in this copy uses them)
     parser.add_argument('--alpha', type=float, default=1.0,
                         help="Initial temperature")
     parser.add_argument('--target_entropy_coef', type=float,

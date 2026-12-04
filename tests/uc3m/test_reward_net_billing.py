@@ -52,7 +52,7 @@ def test_single_implementation_and_canonical_paths():
     assert CityLearnV3ExperimentConfig().reward_function == NEW_PATH
     environment = (CITYLEARN/'citylearn/v3/environment.py').read_text(encoding='utf-8')
     assert NEW_PATH in environment and OLD_PATH not in environment
-    for algorithm in ('happo', 'masac', 'matd3', 'maac'):
+    for algorithm in ('happo', 'matd3', 'maac'):
         script = (CITYLEARN/'scripts'/f'train_citylearn_v3_{algorithm}.py').read_text(encoding='utf-8')
         assert OLD_PATH not in script
 

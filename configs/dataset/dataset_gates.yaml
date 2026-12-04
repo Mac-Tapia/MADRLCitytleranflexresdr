@@ -17,4 +17,4 @@ indoor_temperature:
   off_hours_excess_c:
     value: 8.0
     origin: implementation_rule
-    note: "D-V6-61: with the equipment off, no hotter than the outdoor air plus this margin; a detector of a sealed-box model (trial11 reached about 30 C over outdoors), not a literature value. The largest excess of the built data is B01 at 6.9 C, whose base load stays inside its zone."
+    note: "D-V6-61: with the equipment off, no hotter than the outdoor air plus this margin; a detector of a sealed-box model (trial11 reached about 30 C over outdoors), not a literature value. Measured on iquitos_v6_trial13 (17 buildings): the largest excess was B01 at 6.9 C, whose base load stays inside its zone; B01 left the site with D-V6-62 (iquitos_v6_trial14)."

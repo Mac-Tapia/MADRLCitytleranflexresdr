@@ -1,0 +1,367 @@
+path,lote,veredicto,severidad,lineas,motivo,estado_correccion
+CityLearn/CITYLEARN_V3_MADRL.md,1,DESACTUALIZADO,,"76, 88-89, 99-105, 158, 270, 287, 301","Da `citylearn_iquitos_2023_2025` (17 edificios) como ""active thesis dataset"" y habla de la ""cadena oficial de 12 trabajos""",corregido (verificado 2026-12-03)
+CityLearn/README.md,1,DESACTUALIZADO,,"6, 10-22, 24","""active thesis workflow"" con 17 edificios, cuatro backends y un lanzador .ps1 ya retirado",corregido (verificado 2026-12-03)
+CityLearn/citylearn/agents/__init__.py,1,ACTUALIZADO,,20,MASAC figura solo en la lista de nombres que lanzan ImportError,n/a
+CityLearn/citylearn/end_use_load_profiles/lstm_model/preprocessing.py,1,ACTUALIZADO,,21,`Building_1` es la plantilla original de CityLearn (falso positivo),n/a
+CityLearn/citylearn/end_use_load_profiles/neighborhood.py,1,ACTUALIZADO,,401,Plantilla original (falso positivo),n/a
+CityLearn/citylearn/misc/settings.yaml,1,ACTUALIZADO,,269-309,Plantilla original (falso positivo),n/a
+CityLearn/citylearn/official_madrl.py,1,ACTUALIZADO,,67-76,"Registro del backend MASAC, que se conserva",n/a
+CityLearn/citylearn/scenario_manager.py,1,DESACTUALIZADO,,404-418,"`ExperimentalDesign` dice ""per thesis specifications 4×3×12""",corregido (verificado 2026-12-03)
+CityLearn/citylearn/v3/action_grid.py,1,ACTUALIZADO,,"1, 5, 16",Rejilla común de los backends; D-M3-10 citada como antecedente,n/a
+CityLearn/citylearn/v3/backend_contract.py,1,ACTUALIZADO,,"11, 232",Contrato del backend MASAC conservado,n/a
+CityLearn/citylearn/v3/charger_aggregate.py,1,ACTUALIZADO,,"3, 94",Motivo histórico y medición pasada,n/a
+CityLearn/citylearn/v3/config.py,1,REVISAR,,"9, 20-27",Valor por defecto de la librería con el esquema de 17 edificios y 4 algoritmos; no lo usa uc3m,corregido (verificado 2026-12-03)
+CityLearn/citylearn/v3/reward.py,1,ACTUALIZADO,,"147, 177, 193, 216","Versión vigente v8 (L152); v7 es historial; nota menor en L177 (""the 4 MADRL"")",n/a
+CityLearn/citylearn/v3/thermal.py,1,ACTUALIZADO,,"335, 374, 404",Sondeos fechados sobre trial13,n/a
+CityLearn/configs/citylearn_v3_madrl_training.json,1,HISTORICO,,67-497,Configuración del lanzador v4 retirado,n/a
+CityLearn/configs/citylearn_v3_madrl_training.yaml,1,HISTORICO,,60-271,Ídem,n/a
+CityLearn/data/datasets/baeda_3dem/schema.json,1,ACTUALIZADO,,249-314,Dataset original de CityLearn (falso positivo),n/a
+CityLearn/data/datasets/citylearn_challenge_2020_climate_zone_1/schema.json,1,ACTUALIZADO,,203-695,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2020_climate_zone_2/schema.json,1,ACTUALIZADO,,203-695,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2020_climate_zone_3/schema.json,1,ACTUALIZADO,,203-695,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2020_climate_zone_4/schema.json,1,ACTUALIZADO,,203-695,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2021/schema.json,1,ACTUALIZADO,,203-695,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2022_phase_1/schema.json,1,ACTUALIZADO,,203-205,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2022_phase_2/schema.json,1,ACTUALIZADO,,203-205,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2022_phase_3/schema.json,1,ACTUALIZADO,,203-205,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2022_phase_all/schema.json,1,ACTUALIZADO,,203-475,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2022_phase_all_plus_evs/schema.json,1,ACTUALIZADO,,339-698,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_1/schema.json,1,ACTUALIZADO,,269-373,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_1/weather.csv,1,ACTUALIZADO,,33-600,"""288"" es un valor meteorológico (falso positivo)",n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_2_local_evaluation/schema.json,1,ACTUALIZADO,,269-373,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_2_local_evaluation/weather.csv,1,ACTUALIZADO,,33-600,Falso positivo numérico,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_2_online_evaluation_1/schema.json,1,ACTUALIZADO,,269-373,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_2_online_evaluation_2/schema.json,1,ACTUALIZADO,,269-373,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_2_online_evaluation_3/schema.json,1,ACTUALIZADO,,269-373,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_3_1/schema.json,1,ACTUALIZADO,,269-1138,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_3_2/schema.json,1,ACTUALIZADO,,269-1138,Original,n/a
+CityLearn/data/datasets/citylearn_challenge_2023_phase_3_3/schema.json,1,ACTUALIZADO,,269-1138,Original,n/a
+CityLearn/data/datasets/citylearn_iquitos_2023_2025/building_metadata.json,1,HISTORICO,,5,"Dataset antiguo, prohibido como entrada",n/a
+CityLearn/data/datasets/citylearn_iquitos_2023_2025/schema.json,1,HISTORICO,,27997-33172,Ídem,n/a
+CityLearn/data/datasets/citylearn_iquitos_2023_2025/solar_fix_log.json,1,HISTORICO,,13-203,Ídem,n/a
+CityLearn/data/datasets/citylearn_three_phase_electrical_service_demo/schema.json,1,ACTUALIZADO,,347-706,Demo original,n/a
+CityLearn/docs/KPI_V2_TREE.md,1,ACTUALIZADO,,175,Nombre genérico `Building_n`,n/a
+CityLearn/docs/source/overview/dataset.rst,1,ACTUALIZADO,,21,Documentación original,n/a
+CityLearn/scripts/citylearn_v3_training_common.py,1,ACTUALIZADO,,32-9016,Adaptadores del backend MASAC conservado; L1253 y L1260 son mediciones pasadas; nota menor en L1925 (ayuda del lanzador A100 retirado),n/a
+CityLearn/scripts/colab_a100_live_monitor.py,1,HISTORICO,,416-881,Retirado (`colab_a100_`),n/a
+CityLearn/scripts/colab_a100_official_launcher.py,1,HISTORICO,,33-2582,Retirado (incluye el esquema `two_phase_happo_masac`),n/a
+CityLearn/scripts/colab_protocol_guard.py,1,HISTORICO,,150-187,Retirado,n/a
+CityLearn/scripts/colab_rescue_happo_checkpoints.py,1,HISTORICO,,"3, 278",Retirado (`scripts/colab_`),n/a
+CityLearn/scripts/compare_citylearn_v2_vs_v3_madrl.py,1,HISTORICO,,43,Retirado,n/a
+CityLearn/scripts/episode_resume.py,1,ACTUALIZADO,,3,factura_v17 es el origen de D-M3-14,n/a
+CityLearn/scripts/generate_thesis_objective_evidence.py,1,HISTORICO,,991-1955,Retirado,n/a
+CityLearn/scripts/happo_exact_resume.py,1,ACTUALIZADO,,"3, 6",Origen de la decisión,n/a
+CityLearn/scripts/launch_citylearn_v3_iquitos_training.ps1,1,HISTORICO,,102-413,Lanzador retirado,n/a
+CityLearn/scripts/launch_citylearn_v3_multiseed_campaign.py,1,HISTORICO,,5-188,Retirado,n/a
+CityLearn/scripts/launch_citylearn_v3_official_training.ps1,1,HISTORICO,,143-1167,Retirado,n/a
+CityLearn/scripts/maac_exact_resume.py,1,ACTUALIZADO,,3,Origen de la decisión,n/a
+CityLearn/scripts/masac_runtime_optimizations.py,1,ACTUALIZADO,,1-559,Backend conservado; trial13 y v16-v18 son mediciones con fecha,n/a
+CityLearn/scripts/matd3_exact_resume.py,1,ACTUALIZADO,,3,Origen de la decisión,n/a
+CityLearn/scripts/monitor_citylearn_v3_official_training.ps1,1,HISTORICO,,642,Retirado,n/a
+CityLearn/scripts/train_citylearn_v3_mappo.py,1,HISTORICO,,3,MAPPO no está en native.yaml; nombre retirado,n/a
+CityLearn/scripts/train_citylearn_v3_masac.py,1,ACTUALIZADO,,1-885,Lanzador del backend conservado,n/a
+CityLearn/scripts/train_citylearn_v3_matd3.py,1,DESACTUALIZADO,,213,"""total across 17 policies"" en un lanzador vigente",corregido (verificado 2026-12-03)
+CityLearn/scripts/validate_citylearn_v3_cooperative_ctde.py,1,ACTUALIZADO,,15,Valida los 4 backends conservados,n/a
+CityLearn/scripts/validate_citylearn_v3_objectives.py,1,ACTUALIZADO,,"20, 31",Ídem,n/a
+CityLearn/scripts/validate_citylearn_v3_reward_profiles.py,1,ACTUALIZADO,,65-83,Los perfiles MASAC existen (reward.py:216),n/a
+CityLearn/tests/data/minute_ev_demo/schema.json,1,ACTUALIZADO,,70-72,Fixture sintético,n/a
+CityLearn/tests/test_building_objective_kpis.py,1,ACTUALIZADO,,22-49,Nombres sintéticos,n/a
+CityLearn/tests/test_citylearn_v3.py,1,ACTUALIZADO,,24-225,Prueba el valor por defecto de la librería (depende de la fila 12),n/a
+CityLearn/tests/test_citylearn_v3_reward_hierarchy.py,1,DESACTUALIZADO,,50,Espera `thesis_indicators_v7`; el código genera v8,corregido (verificado 2026-12-03)
+CityLearn/tests/test_citylearn_v3_training_artifacts.py,1,ACTUALIZADO,,49-382,Sintético,n/a
+CityLearn/tests/test_dynamic_backfill_scheduler.py,1,HISTORICO,,4,Prueba el lanzador A100 retirado,n/a
+CityLearn/tests/test_electrical_service_and_market.py,1,ACTUALIZADO,,231-382,Esquema original,n/a
+CityLearn/tests/test_incremental_resume_persistence.py,1,ACTUALIZADO,,"262, 266",Backend conservado,n/a
+CityLearn/tests/test_kpi_v2.py,1,ACTUALIZADO,,250-367,Sintético,n/a
+CityLearn/tests/test_madrl_dec_pomdp.py,1,ACTUALIZADO,,102-271,Esquema por defecto de la librería,n/a
+CityLearn/tests/test_thesis_statistical_evidence.py,1,HISTORICO,,38,Prueba un generador retirado,n/a
+README.md,1,ACTUALIZADO,,"3, 24",MASAC retirado; 14 edificios,n/a
+configs/algorithms/native.yaml,1,DESACTUALIZADO,,"68, 70, 135, 181, 185, 216, 217 (y 58-59)","""the 4 MADRL"", ""17-building district"" y ""17 Iquitos buildings"" en limitaciones vigentes",corregido (verificado 2026-12-03)
+configs/dataset/b01_synthetic_bill.yaml,1,DESACTUALIZADO,,1-3,No indica que B01 salió del sitio (D-V6-62),corregido (verificado 2026-12-03)
+configs/dataset/building_types.yaml,1,ACTUALIZADO,,523-527,Registra D-V6-62,n/a
+configs/dataset/dataset_gates.yaml,1,DESACTUALIZADO,,20,"""largest excess … is B01 at 6.9 C""",corregido (verificado 2026-12-03)
+configs/dataset/ev_pilot.yaml,1,DESACTUALIZADO,,"1-3, 41",Se presenta como el diseño de VE vigente con piloto en B01,corregido (verificado 2026-12-03)
+configs/dataset/ev_v6.yaml,1,ACTUALIZADO,,"90, 104",Procedencia de los parámetros heredados (D-V6-34),n/a
+configs/experiments/full_campaign_4x3x3.yaml,1,REVISAR,,"2, 7-8",Configuración antigua de 4×3×3 con raíz prohibida; `tests/contract/test_campaign_manifest.py` la exige,corregido (verificado 2026-12-03)
+configs/experiments/iquitos.yaml,1,DESACTUALIZADO,,"98, 108","""(MASAC depends on T)""; ""(32 attempts instead of 288)""",corregido (verificado 2026-12-03)
+configs/experiments/objective_weight_sensitivity.yaml,1,REVISAR,,6-12,"Plan en seco con 4 MADRL y semillas 0-11, distinto de la etapa `sensitivity`",corregido (verificado 2026-12-03)
+data/audits/modular_training_acceptance.json,1,HISTORICO,,27,Registro de smoke histórico declarado (tools/ops/audit_modular_training.py:10),n/a
+data/audits/repository_hygiene_manifest.json,1,HISTORICO,,"295, 325","Entradas fechadas (en su fecha, trial13 era el activo)",n/a
+data/audits/weight_sensitivity.json,1,REVISAR,,4,Salida de la fila 86; sigue su destino,corregido (verificado 2026-12-03)
+data/campaigns/iquitos_v6_trial14/dataset_acceptance.json,1,DESACTUALIZADO,,27-29,Limitaciones de B01 en un dataset sin B01,corregido (verificado 2026-12-03)
+data/campaigns/iquitos_v6_trial14/dataset_build_manifest.json,1,DESACTUALIZADO,,13809-13810,Ídem,corregido (verificado 2026-12-03)
+data/campaigns/iquitos_v6_trial14/provenance.json,1,DESACTUALIZADO,,"896-897, 1683, 3084-3207",Ídem; además ACS de B11 y supuestos con `scope: B01`,corregido (verificado 2026-12-03)
+docs/architecture/AGENT_HARNESS.md,1,ACTUALIZADO,,45,"""cuatro skills"" (falso positivo)",n/a
+docs/architecture/colab.md,1,DESACTUALIZADO,,"47-51, 56-57, 60, 77-81","Cuatro algoritmos, fases HAPPO+MASAC / MATD3+MAAC, MASAC 50/74 GiB",corregido (verificado 2026-12-03)
+docs/architecture/control.svg,1,DESACTUALIZADO,,"29, 54, 287 (49 y 320 son coordenadas)","N=17, ""edificio i = B01"", s=[o₁…o₁₇]∈ℝ¹⁸⁵⁶",corregido (verificado 2026-12-03)
+docs/architecture/coordinacion.md,1,DESACTUALIZADO,,"93, 157, 162, 166","Subíndices ₁₇ en el crítico vigente; L3 solo cubre ""/17"" y 0,30/0,70",corregido (verificado 2026-12-03)
+docs/architecture/defensa.md,1,DESACTUALIZADO,,"51, 66, 267","Diagrama 1 (vigente) con dos fases y un generador retirado; L267 con fases `[[HAPPO],[MATD3,MAAC]]`",corregido (verificado 2026-12-03)
+docs/architecture/flujo.md,1,DESACTUALIZADO,,"7, 35, 91-96","§0 (vigente): dos fases, puntero `latest_*` prohibido, monitor, benchmark y comparador retirados",corregido (verificado 2026-12-03)
+docs/architecture/local.md,1,ACTUALIZADO,,26,MASAC retirado,n/a
+docs/architecture/runbook.md,1,ACTUALIZADO,,"4, 57, 81, 107, 109",Coherente con D-M3-24..27 y D-V6-62,n/a
+docs/audits/auditoria_entrenamiento.md,1,HISTORICO,,32-45,Traspaso fechado el 2026-11-01,n/a
+docs/audits/creacion_dataset.md,1,HISTORICO,,65-133,Fechado el 2026-06-12 (dataset antiguo),n/a
+docs/audits/dataset.md,1,DESACTUALIZADO,,"3, 11-52","Sin fecha; ""usado para entrenamiento MADRL"" con el dataset antiguo",corregido (verificado 2026-12-03)
+docs/audits/der.md,1,DESACTUALIZADO,,"9, 51-83","Sin fecha; ""dataset vigente"" con B01, B06 y B11",corregido (verificado 2026-12-03)
+docs/audits/destilacion.md,1,DESACTUALIZADO,,"15, 77, 83","Sin fecha; ""flujo validado"", ""17 agentes activos""",corregido (verificado 2026-12-03)
+docs/audits/edificios.md,1,DESACTUALIZADO,,"1-7, 26-46","Título ""Informe Vigente"" sobre el dataset antiguo",corregido (verificado 2026-12-03)
+docs/audits/historicos.md,1,HISTORICO,,27,Fechado el 2026-11-01,n/a
+docs/audits/jurado.md,1,HISTORICO,,34,Fechado el 2026-10-31,n/a
+docs/audits/mediciones_factura_v17.json,1,HISTORICO,,2-173,Medición de v17,n/a
+docs/audits/mediciones_factura_v20.json,1,ACTUALIZADO,,2-56,Fuente vigente de D-M3-27; declara trial13 y el retiro de MASAC,n/a
+docs/audits/recompensas.md,1,HISTORICO,,10-203,Fechado el 2026-06-13,n/a
+docs/audits/retiro_masac_literatura_20261203.md,1,ACTUALIZADO,,1-58,Sustento de D-M3-26,n/a
+docs/audits/tecnica.md,1,DESACTUALIZADO,,"1-6, 17-38","Título ""Auditoria Tecnica Vigente"" (junio de 2026)",corregido (verificado 2026-12-03)
+docs/audits/topsis.md,1,HISTORICO,,14-119,Fechado el 2026-07-29,n/a
+docs/audits/trazabilidad.md,2,HISTORICO,,"L3-4, L11",Informe del 2026-06-17 sobre la corrida v4,n/a
+docs/audits/vehiculos.md,2,DESACTUALIZADO,,"L5-13, L79, L84, L89, L97-111","Sin fecha; describe `citylearn_iquitos_2023_2025` (17 edificios) en presente, con ""Antes de entrenar debe verificarse…""",corregido (verificado 2026-12-03)
+docs/audits/vram.md,2,HISTORICO,,"L3, L22, L29",Fechado 2026-06-12; RTX 4060 local,n/a
+docs/audits/word/cap2_adecuaciones.json,2,HISTORICO,,L2-3,Registro de parche del DOCX del 2026-07-29,n/a
+docs/audits/word/cap2_control.json,2,HISTORICO,,"L2, L11, L21",Registro del 2026-07-29,n/a
+docs/audits/word/cap5_rankings.json,2,HISTORICO,,"L2-3, L16, L43",Sello 20260729; `run_id` de la corrida retirada,n/a
+docs/audits/word/cierre.json,2,HISTORICO,,"L2-4, L9, L42",Sello 20260729; corrida retirada,n/a
+docs/audits/word/comparacion.json,2,HISTORICO,,"L2, L12, L30",Sello 20260729,n/a
+docs/audits/word/topsis.json,2,HISTORICO,,L2-3 y todas las marcas,Registro del 2026-07-29 (vistas previas antes/después del DOCX),n/a
+docs/chapters/auditoria.md,2,HISTORICO,,"L3, L76, L121, L141…",Auditoría fechada el 2026-06-25,n/a
+docs/chapters/auditoria_final.md,2,HISTORICO,,"L1, L5-6, L19",Aviso de resultados retirados; fechada el 2026-08-07,n/a
+docs/chapters/cap1.md,2,DESACTUALIZADO,,"L13, L19, L31, L93, L162","El aviso de L3 está bien, pero el cuerpo sigue con 17 edificios, ""cuatro algoritmos"" y diseño 4×3",corregido (verificado 2026-12-03)
+docs/chapters/cap1_objetivos.md,2,ACTUALIZADO,,"L3, L6, L14-54",PG/PE/OG/OE/H con los 3 MADRL; 14 edificios; D-V6-62,n/a
+docs/chapters/cap2.md,2,DESACTUALIZADO,,"L9, L14, L81, L83, L105, L126, L128, L139, L147, L166, L170, L180-183, L185-206, L214-216, L411, L416","El contrato vigente sigue en 17 edificios, 4×3, `unified_comparable_v4`, mezcla 0,70 y gamma 0,9999. La teoría de MASAC (L90, L97, L124, L135, L381) y la literatura (L29, L37, L49, L323, L404, L409) sí son correctas por L94",corregido (verificado 2026-12-03)
+docs/chapters/cap3.md,2,DESACTUALIZADO,,"L7, L14, L31, L38-39, L41-80, L109, L139, L149, L155","El aviso de L5 y L29 dicen 3×3, pero L7 y L14 siguen declarando 4 algoritmos y 4×3 como diseño de la tesis",corregido (verificado 2026-12-03)
+docs/chapters/cap4.md,2,DESACTUALIZADO,,"L365 (y L49, L371)","El aviso de L5 cubre las tablas, pero L365 enuncia el mecanismo del título con MASAC",corregido (verificado 2026-12-03)
+docs/chapters/cap5.md,2,HISTORICO,,"L1, L3, L7 y todas las cifras",Avisos de resultados retirados y de situación vigente,n/a
+docs/chapters/cap6.md,2,HISTORICO,,"L1, L3",Ídem,n/a
+docs/chapters/cap7.md,2,DESACTUALIZADO,,"L3, L21, L44",Sin aviso de retiro; las recomendaciones se basan en la corrida retirada y tratan a MASAC como vigente,corregido (verificado 2026-12-03)
+docs/chapters/indice.md,2,DESACTUALIZADO,,"L19, L32, L36, L49, L54 (menor: L18, L31)","L5-6 están al día, pero el resto sigue con 4×3, ""12 corridas"" y los resultados retirados como ""Completo""",corregido (verificado 2026-12-03)
+docs/contributions/CityLearn/CHANGES.md,2,ACTUALIZADO,,"L80, L102, L135, L150, L170, L179, L226",Registro de cambios fechado; L179-180 y L226 ya anotan el retiro de MASAC,n/a
+docs/decisions/contrato_v1_pt.md,2,DESACTUALIZADO,,"L22, L51","El resto (L7, L9, L15, L28, L42) está al día; L22 y L51 siguen citando MASAC como vigente",corregido (verificado 2026-12-03)
+docs/decisions/escenarios.md,2,HISTORICO,,"L3-4, L7, L120-164","Fechado 2026-06-12 con aviso vigente (L7). Menor: L136 y L168 dicen ""12 corridas"" junto a una matriz ya de 3×3",n/a
+docs/decisions/organizacion.md,2,HISTORICO,,"L3, L5, L7",Notas históricas; 2026-06-13,n/a
+docs/decisions/paralelismo.md,2,HISTORICO,,"L3, L25-64",Fechado 2026-06-13; lanzador local,n/a
+docs/decisions/recompensas.md,2,HISTORICO,,"L3, L7, resto","El aviso de L7 (v8, `team_mean`) acota las secciones 1 y 3-6 como diseño de junio",n/a
+docs/design/entrenamiento.md,2,HISTORICO,,"L1-14, L30, L51, L79, L95-97",El aviso de L7-14 enumera los cambios vigentes,n/a
+docs/design/modernizacion.md,2,HISTORICO,,"L3-4, L76, L246",Propuesta del 2026-10-31,n/a
+docs/historia.md,2,HISTORICO,,"L8, L14 y otras",Historia de commits del 2026-05-03 al 2026-06-15,n/a
+docs/instalacion.md,2,ACTUALIZADO,,"L7, L35, L130",MASAC aparece como backend conservado. Observación en §2,n/a
+docs/plans/correcciones.md,2,HISTORICO,,"L5, L272, L409, L589",Plan sobre la auditoría del 2026-10-31 (`full_4x3x3_v1`),n/a
+docs/plans/cuaderno_colab.md,2,HISTORICO,,"L3, L200","Aviso ""Retirado (2026-11-28)""",n/a
+docs/plans/encargo.md,2,HISTORICO,,"L3, L102",Fechado 2026-11-01,n/a
+docs/plans/entrenamiento.md,2,DESACTUALIZADO,,"L7, L31-33, L143-160","Sin fecha ni aviso, a diferencia de su spec `docs/design/entrenamiento.md`",corregido (verificado 2026-12-03)
+docs/plans/hoja_ruta_modulos.md,2,HISTORICO,,"L4, L10, L20-21, L92","""Revisión: 2026-11-08 / Estado al 2026-11-08""",n/a
+docs/plans/implementacion_completa.md,2,DESACTUALIZADO,,"L269 (y L17, L19)",El plan sigue vivo (modulo8 L442) y presenta la tarea 8.3 con 17 edificios e incluye B01,corregido (verificado 2026-12-03)
+docs/plans/modernizacion.md,2,HISTORICO,,"L25, L37",Revisión 2026-10-31,n/a
+docs/plans/modulo3b_iquitos_v6.md,2,HISTORICO,,"L4, L35, L73, L102, L105",Fechado 2026-11-07,n/a
+docs/plans/modulo8_campana.md,2,DESACTUALIZADO,,"L10, L19, L23-33, L45, L55-89, L113, L117, L173, L298-323, L356, L363-388, L409, L422","Mantenido hasta v19/2026-11-29 y declarado ""la guía vigente"" (L409), pero con 4 algoritmos, `trial13`, 2 fases, presupuesto 288/108/144/72 y autorización de v16",corregido (verificado 2026-12-03)
+docs/plans/objetivos.md,2,HISTORICO,,"L15-21, L327",Conciliación del 2026-10-31,n/a
+docs/plans/orquestacion.md,2,HISTORICO,,"L15-24, L295",Conciliación del 2026-10-31,n/a
+docs/plans/remediacion_auditoria.md,2,HISTORICO,,"L13, L45-323",Fechado 2026-11-01. Menor: L204 (decisión D7) quedó superada por D-V6-62 sin anotarlo,n/a
+docs/plans/remediacion_integrada.json,2,HISTORICO,,L3 y las marcas,`created_at_utc` 2026-11-02,n/a
+docs/plans/remediacion_integrada.md,2,HISTORICO,,"L13, L74-841",Integración del 2026-11-01,n/a
+docs/plans/renombrar_rutas.md,2,HISTORICO,,"L11, L217, L248, L312","Plan T14, fuentes del 2026-11-01",n/a
+docs/plans/traspaso_sesiones.md,2,ACTUALIZADO,,L189-197 (L185 superada de forma explícita en L192),Registro fechado con la entrada del 2026-12-03. Menor: L50,n/a
+docs/research/license_requests.md,2,ACTUALIZADO,,"L3, L22",Texto publicado el 2026-11-08; el backend MASAC se conserva,n/a
+docs/thesis/aportes.md,2,HISTORICO,,"L6, L51, L138","Fechado 2026-06-13. Menor: L51 y L138 dan por hecho lo que aprenden las políticas ""HAPPO/MASAC""",n/a
+examples_madrl_v3/load_environment.ipynb,2,DESACTUALIZADO,,"L16, L62-94, L140, L233-234, L340",Carga `citylearn_iquitos_2023_2025` (17 edificios) y el perfil de MASAC como si fuera el proyecto vigente,corregido (verificado 2026-12-03)
+examples_madrl_v3/madrl_citylearn_v3_cli.ipynb,2,DESACTUALIZADO,,"L17, L82, L123, L126, L156, L198, L225-232, L262, L337","`trial13`, 4 algoritmos, rutas de artefactos incorrectas y vía Colab retirada",corregido (verificado 2026-12-03)
+examples_madrl_v3/madrl_citylearn_v3_quickstart.ipynb,3,DESACTUALIZADO,,"17, 19, 119, 122, 185, 334, 382-395, 483, 538, 550, 584","Presenta como vigentes 17 edificios, trial13, 4 MADRL con celda MASAC, 50 episodios y etapas sin `hpo_screen`",corregido (verificado 2026-12-03)
+examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb,3,DESACTUALIZADO,,"109, 1881, 2608, 2702 (el resto está bien)","Quedan restos de 2 fases, 288/108 y «cuatro intentos»",corregido (verificado 2026-12-03)
+external/README.md,3,ACTUALIZADO,,18,"Repositorio del backend MASAC, que se conserva",n/a
+external/backends.lock.json,3,ACTUALIZADO,,28,Bloqueo del backend conservado,n/a
+external/off-policy/offpolicy/runner/mlp/base_runner.py,3,ACTUALIZADO,,106,Código externo de terceros,n/a
+governance/decision_traceability.yaml,3,ACTUALIZADO,,"35, 107","Son motivos de decisiones marcadas `superseded` (D-M3-8, P-M3-1)",n/a
+governance/dependency_roles.yaml,3,ACTUALIZADO,,25,Rol del backend conservado,n/a
+governance/open_source_policy.yaml,3,ACTUALIZADO,,48,Licencia del backend MARL; cita v4 como origen,n/a
+outputs/README.md,3,HISTORICO,,20,Dice explícitamente «queda como corte anterior»,n/a
+requirements.txt,3,ACTUALIZADO,,2,"Dependencias de los 4 backends instalables, MASAC incluido",n/a
+scripts/run_madrl_nonparametric_battery.py,3,DESACTUALIZADO,,"56, 345, 427 (97-104 son ilustrativas, bien)",Los algoritmos confirmatorios y por defecto incluyen MASAC,corregido (verificado 2026-12-03)
+specs/001-provenance/tasks.md,3,ACTUALIZADO,,13,Licencias de backends,n/a
+specs/002-objectives/tasks.md,3,DESACTUALIZADO,,"14, 20 (19 está bien)","«términos … de los 17 edificios», «438 000 × 17 filas»",corregido (verificado 2026-12-03)
+specs/003-orchestration/spec.md,3,ACTUALIZADO,,"10, 24","Lanzadores de los 4 backends, que se conservan; revisión fechada 2026-10-31",n/a
+specs/003-orchestration/tasks.md,3,DESACTUALIZADO,,27 (22 es histórico fechado),«La puerta pasa cuando el piloto tiene los 4 algoritmos aceptados»,corregido (verificado 2026-12-03)
+specs/004-manifests/spec.md,3,ACTUALIZADO,,22,Continuidad de los 4 backends; existen las pruebas de reanudación exacta de los 4,n/a
+specs/007-agents/tasks.md,3,ACTUALIZADO,,12,Falso positivo: son «cuatro skills»,n/a
+specs/014-modulo2-dataset/spec.md,3,HISTORICO,,"17, 22, 31, 53, 72, 79","Módulo `iquitos_v5`, revisión fechada 2026-11-05",n/a
+specs/015-modulo3-algoritmos/spec.md,3,DESACTUALIZADO,,"3, 6, 10, 105, 118, 132-139 (D-M3-1..27 son registro fechado, bien)","La cabecera, el propósito y FR-015.5/7 no reflejan D-M3-14, D-M3-26 ni D-V6-62",corregido (verificado 2026-12-03)
+specs/016-iquitos-v6/spec.md,3,DESACTUALIZADO,,"6, 10, 146, 165, 178 (154-160 y 182: backends conservados)","Propósito, FR y criterios siguen en 17 edificios pese a D-V6-62",corregido (verificado 2026-12-03)
+specs/017-universalidad/spec.md,3,ACTUALIZADO,,"21, 38, 55, 71-74",Contrato de backends (MASAC sigue registrado); estado fechado 2026-11-07,n/a
+specs/STATUS.md,3,DESACTUALIZADO,,"13, 118 (3, 5 y 7 bien; 41-89 corte de 2026-11-01)",La fila de SPEC-016 da trial13 como «Dataset activo»; L13 llama «vigente» a un DAG antiguo,corregido (verificado 2026-12-03)
+tests/acceptance/test_model_selection.py,3,ACTUALIZADO,,38-62,Datos sintéticos declarados; la regla es genérica,n/a
+tests/acceptance/test_pipeline_smoke.py,3,ACTUALIZADO,,15-35,`Building_1` de fixture,n/a
+tests/citylearn_v3/test_schema_smoke.py,3,DESACTUALIZADO,,"3-7, 21","Llama «canonical dataset» a `citylearn_iquitos_2023_2025` (17 edificios, heredado)",corregido (verificado 2026-12-03)
+tests/contract/test_campaign_manifest.py,3,REVISAR,,"1, 18, 23","Valida `configs/experiments/full_campaign_4x3x3.yaml` (4 algoritmos, 50 episodios, semillas 42/123/456), una configuración heredada sin marca histórica; decide el propietario",corregido (verificado 2026-12-03)
+tests/contract/test_episode_resume.py,3,ACTUALIZADO,,"50, 53, 78","Sintético; 17 son pasos, no edificios",n/a
+tests/contract/test_exact_resume_entrypoint.py,3,DESACTUALIZADO,,"6, 18, 23, 38",La reanudación por el entrypoint (D-M3-14) solo se prueba con MASAC y trial13,corregido (verificado 2026-12-03)
+tests/contract/test_exact_resume_happo.py,3,DESACTUALIZADO,,"26, 28-29",trial13; los «Campaign HAPPO fixed flags» omiten `--num-mini-batch 4` (D-M3-24),corregido (verificado 2026-12-03)
+tests/contract/test_exact_resume_maac.py,3,DESACTUALIZADO,,26,"Esquema trial13, no el dataset activo",corregido (verificado 2026-12-03)
+tests/contract/test_exact_resume_masac.py,3,ACTUALIZADO,,1-116,Backend conservado sobre el dataset de sus campañas (trial13),n/a
+tests/contract/test_exact_resume_matd3.py,3,DESACTUALIZADO,,"26, 29","trial13; `--train-interval 10` frente al 1 vigente, sin declararlo como escala",corregido (verificado 2026-12-03)
+tests/contract/test_jury_observations.py,3,ACTUALIZADO,,"15, 17",Falso positivo: J-01..J-17,n/a
+tests/contract/training/test_backend_contract.py,3,ACTUALIZADO,,9,Comando de los 4 backends conservados,n/a
+tests/contract/training/test_real_simulator_matrix.py,3,REVISAR,,"1, 10, 22, 26, 28",«Real 17-building simulator contract» sobre el dataset heredado; decide el propietario si pasa al activo (14) o se marca heredado,corregido (verificado 2026-12-03)
+tests/fresh_training/conftest.py,3,ACTUALIZADO,,"72, 74","Fixture sintética de 4 backends, declarada",n/a
+tests/fresh_training/factories.py,3,ACTUALIZADO,,8,Constructor sintético,n/a
+tests/fresh_training/test_action_masks.py,3,ACTUALIZADO,,"33, 110, 148-150",Afirma 14 agentes (D-V6-62),n/a
+tests/fresh_training/test_algorithm_grid_override.py,3,DESACTUALIZADO,,1-3 (20-51 bien),El docstring dice que la campaña busca toda la rejilla; con D-M3-24 cada algoritmo usa override,corregido (verificado 2026-12-03)
+tests/fresh_training/test_any_building.py,3,ACTUALIZADO,,"35, 59","L59 prohíbe el literal `range(1, 18)` en el constructor",n/a
+tests/fresh_training/test_attempt_acceptance.py,3,ACTUALIZADO,,203-371,Campaña sintética de 2 fases declarada; `n_agents=17` es entrada de una función pura,n/a
+tests/fresh_training/test_author_capacity.py,3,DESACTUALIZADO,,"21, 122 (1 histórico D-M3-5)",El comentario dice 10 episodios (son 20); `num_agents=17` frente a 14,corregido (verificado 2026-12-03)
+tests/fresh_training/test_b01_synthetic_bill.py,3,ACTUALIZADO,,1-103,Afirma que B01 está fuera (D-V6-62),n/a
+tests/fresh_training/test_bill_cost.py,3,ACTUALIZADO,,"32, 71, 133-134",La tabla fuente de tarifas cubre las 17 facturas; el constructor filtra,n/a
+tests/fresh_training/test_bill_tariff_dataset.py,3,ACTUALIZADO,,72-73,Escritura sobre las filas de la tabla fuente,n/a
+tests/fresh_training/test_builder_v6_mode.py,3,ACTUALIZADO,,41-42,Fixture,n/a
+tests/fresh_training/test_campaign_contract.py,3,ACTUALIZADO,,"26-46, 106, 175, 426-437",108/24/81(216)/54/3 coinciden con el estado vigente,n/a
+tests/fresh_training/test_campaign_integrity.py,3,ACTUALIZADO,,42-252,Fixture,n/a
+tests/fresh_training/test_d_m3_24_learning_fixes.py,3,ACTUALIZADO,,1-163,Pruebas sintéticas de funciones genéricas; L120-121 usan 3×8,n/a
+tests/fresh_training/test_d_m3_25_axis_references.py,3,ACTUALIZADO,,3,Evidencia de la v20 citada como origen,n/a
+tests/fresh_training/test_d_m3_26_masac_retired.py,3,ACTUALIZADO,,1-24,Prueba del retiro,n/a
+tests/fresh_training/test_dataset_bess_rule.py,3,ACTUALIZADO,,20,14 edificios,n/a
+tests/fresh_training/test_dataset_physical_bounds.py,3,ACTUALIZADO,,100-112,Fixture,n/a
+tests/fresh_training/test_dataset_provenance.py,3,ACTUALIZADO,,101-221,Métodos de procedencia de datos fuente (B01/B06/B11),n/a
+tests/fresh_training/test_dataset_realism.py,3,ACTUALIZADO,,"5, 12, 32",L12 marca lo sustituido; L32 D-V6-62,n/a
+tests/fresh_training/test_dataset_tariff.py,3,ACTUALIZADO,,"23, 126, 141",D-V6-62,n/a
+tests/fresh_training/test_delivery_contract.py,3,ACTUALIZADO,,10,"Filas sintéticas; el protocolo sale de las filas (`FrozenProtocol.for_algorithms`, fresh_delivery.py:131)",n/a
+tests/fresh_training/test_der_sizing_inputs.py,3,HISTORICO,,1-6,Docstring fechado 2026-11-01 (iquitos_v2),n/a
+tests/fresh_training/test_distill_physical.py,3,ACTUALIZADO,,24,D-V6-62,n/a
+tests/fresh_training/test_drive_sync.py,3,ACTUALIZADO,,27-312,"Disposición sintética de la v20, declarada",n/a
+tests/fresh_training/test_drive_sync_recovery.py,3,ACTUALIZADO,,167,D-M3-26,n/a
+tests/fresh_training/test_duplicate_consolidation.py,3,ACTUALIZADO,,233-241,Fixture,n/a
+tests/fresh_training/test_ev_drift_speed.py,3,ACTUALIZADO,,87,D-V6-62,n/a
+tests/fresh_training/test_ev_queue_v6.py,3,ACTUALIZADO,,"29, 99-263",L29: 17 es la hora; el resto es D-V6-62,n/a
+tests/fresh_training/test_ev_sizing_v6.py,3,ACTUALIZADO,,"99, 186-187",17 es el inventario fuente sin filtrar; L186 auditoría fechada,n/a
+tests/fresh_training/test_evidence_promotion.py,3,ACTUALIZADO,,69-109,Estadística sintética genérica,n/a
+tests/fresh_training/test_frozen_evaluation.py,3,ACTUALIZADO,,24-336,Inferencia de los 4 backends conservados,n/a
+tests/fresh_training/test_frozen_evaluation_writer.py,3,ACTUALIZADO,,90-114,Fixture,n/a
+tests/fresh_training/test_historical_retirement.py,3,ACTUALIZADO,,83,Fixture,n/a
+tests/fresh_training/test_hpo_successive_halving.py,3,ACTUALIZADO,,1-240,L58/63 coinciden con 3×8 y 216/81; la parte MASAC es sintética o de backend,n/a
+tests/fresh_training/test_hvac_capacity.py,3,ACTUALIZADO,,97-104,Inventario fuente de 17,n/a
+tests/fresh_training/test_iquitos_climate_and_schedule.py,3,ACTUALIZADO,,"66, 85-244",288 = 12×24 celdas; `Building_1` de fixture,n/a
+tests/fresh_training/test_kpi_physical_contract.py,3,ACTUALIZADO,,172-173,Fixture,n/a
+tests/fresh_training/test_learning_observer.py,3,ACTUALIZADO,,"4, 121",Existen los 4 scripts de backend,n/a
+tests/fresh_training/test_masac_branching.py,3,ACTUALIZADO,,1,Backend conservado,n/a
+tests/fresh_training/test_masac_compact_replay.py,3,ACTUALIZADO,,1,Backend; fechado factura_v18,n/a
+tests/fresh_training/test_masac_sequence_replay.py,3,ACTUALIZADO,,1-117,Backend; medición de trial13 fechada,n/a
+tests/fresh_training/test_native_capacity.py,3,ACTUALIZADO,,34-161,L117-120 usan los agentes de la campaña (613200),n/a
+tests/fresh_training/test_oom_interruption.py,3,ACTUALIZADO,,3-203,El piloto sale de la configuración; L203: 17 = 20−3 episodios,n/a
+tests/fresh_training/test_peak_contrast.py,3,ACTUALIZADO,,4,El mecanismo para meses sintéticos sigue; B01 es el ejemplo,n/a
+tests/fresh_training/test_pilot_launchable.py,3,ACTUALIZADO,,3-139,`masac_pilot` sintético declarado,n/a
+tests/fresh_training/test_real_learning.py,3,ACTUALIZADO,,"1, 18, 21, 32, 66",`N_AGENTS=14`; los 4 backends vía `native_attempts`,n/a
+tests/fresh_training/test_retained_checkpoints.py,3,ACTUALIZADO,,"1, 69, 87",MASAC como etiqueta en una mecánica genérica,n/a
+tests/fresh_training/test_runtime_requirements.py,3,ACTUALIZADO,,5-225,Mediciones históricas legítimas de MASAC/trial13 (17 agentes),n/a
+tests/fresh_training/test_seed_statistics.py,3,ACTUALIZADO,,13,"Prueba `FrozenProtocol.default()`, que tiene 4 algoritmos; la campaña usa `for_algorithms`",n/a
+tests/fresh_training/test_stage_phases.py,3,ACTUALIZADO,,8-420,"Una fase vigente (L184-198: 3 tratamientos, 108); 2 fases solo en sintéticos",n/a
+tests/fresh_training/test_statistics_defects.py,4,ACTUALIZADO,,24-35,Grupos sintéticos para `decide_oe_winner`,n/a
+tests/fresh_training/test_temporal_contract.py,4,ACTUALIZADO,,29-122,`Building_1` es un fixture sintético en tmp,n/a
+tests/fresh_training/test_three_level_game.py,4,ACTUALIZADO,,"1,75-100",Prueba los 4 backends v3 conservados,n/a
+tests/fresh_training/test_trace_memory.py,4,ACTUALIZADO,,"3,32",factura_v18 como antecedente; MASAC en el adaptador,n/a
+tests/fresh_training/test_training_phases.py,4,DESACTUALIZADO,menor,1-6,"El docstring presenta {HAPPO,MASAC}→{MATD3,MAAC} y una barrera entre fases como vigentes; el cuerpo es sintético (L237)",corregido (verificado 2026-12-03)
+tests/fresh_training/test_tuning_protocol.py,4,ACTUALIZADO,,94-97,"Grid de 216 planificado, solo entrenan los promovidos: coincide con hpo 81 (grid 216)",n/a
+tests/fresh_training/test_tutorial_notebooks.py,4,DESACTUALIZADO,importante,"800,837,843,848","Fija las figuras del tutorial a 4 algoritmos y 17 edificios (L403-730 son correctas, L727-730 cubren D-M3-26)",corregido (verificado 2026-12-03)
+tests/fresh_training/test_v3_action_grid.py,4,ACTUALIZADO,,"1,3",Capa v3 para los 4 backends,n/a
+tests/fresh_training/test_v3_backend_contract.py,4,ACTUALIZADO,,"19,31-75",N_AGENTS=14; los 4 backends están registrados,n/a
+tests/fresh_training/test_v3_bill_reward.py,4,ACTUALIZADO,,"28,173",Cita D-V6-62; esquema sintético,n/a
+tests/fresh_training/test_v3_charger_observation.py,4,ACTUALIZADO,,"5,18,89",Backends; B06 se cita como retirado,n/a
+tests/fresh_training/test_v3_grid_adapter.py,4,ACTUALIZADO,,"1,3,28",Adaptador MASAC conservado,n/a
+tests/fresh_training/test_v3_thermal_and_reward_scales.py,4,ACTUALIZADO,,3-7,Sondas fechadas el 2026-12-02; L7 explica D-V6-62,n/a
+tests/fresh_training/test_v3_thermal_building.py,4,ACTUALIZADO,,51,Usa B04; B06 se cita como retirado,n/a
+tests/fresh_training/test_v6_loads.py,4,ACTUALIZADO,,"76,198-205",B12 sustituye a B11 (D-V6-62); `Building_1` en tmp,n/a
+tests/ops/test_audit_modular_training.py,4,ACTUALIZADO,,55,Intentos sintéticos,n/a
+tests/ops/test_colab_notebook_cells.py,4,ACTUALIZADO,,92,Antecedente fechado (factura_v20) y MASAC retirado,n/a
+tests/ops/test_colab_session.py,4,ACTUALIZADO,,193-250,Fixtures sintéticos de la pantalla; el comentario de L226 alude a una configuración antigua (cosmético),n/a
+tests/remediation/test_d01_baseline_compare.py,4,ACTUALIZADO,,114-125,Cubre que trial14 no tiene `Building_1`,n/a
+tests/remediation/test_i13_l2_maintenance.py,4,HISTORICO,,106-178,Prueba `close_multicriteria.py` y Word v4 (retirados),n/a
+tests/remediation/test_i13_l2_pairing.py,4,HISTORICO,,"17,169-175",Prueba `run_madrl_nonparametric_battery.py` (v4),n/a
+tests/remediation/test_i13_stats_contracts.py,4,ACTUALIZADO,,96-306,Etiquetas sintéticas en la batería y TOPSIS,n/a
+tests/remediation/test_s8_building_prices.py,4,DESACTUALIZADO,bloqueante,"3,38","Lee el dataset vigente (trial14), que no tiene `Building_1`, así que L38 da `KeyError`",corregido (verificado 2026-12-03)
+tests/uc3m/test_algorithm_factory.py,4,ACTUALIZADO,,23-131,Catálogo de backends,n/a
+tests/uc3m/test_calibration.py,4,ACTUALIZADO,,189-309,Inventario bruto de los 17 edificios reales; la integración se salta sin el dataset heredado,n/a
+tests/uc3m/test_data_adapters_remote.py,4,ACTUALIZADO,,60-177,Archivos sintéticos,n/a
+tests/uc3m/test_data_ingestion.py,4,ACTUALIZADO,,"28,94",Valor arbitrario de manifest,n/a
+tests/uc3m/test_kpi_evaluator.py,4,ACTUALIZADO,,32-177,`n_agents` es un parámetro de prueba,n/a
+tests/uc3m/test_madrl_multicriteria.py,4,ACTUALIZADO,,137-285,Matriz ilustrativa sintética,n/a
+tests/uc3m/test_uc3m_env.py,4,HISTORICO,,52-165,`UC3MEnv` y dataset heredado `citylearn_iquitos_2023_2025` (conftest L15-16),n/a
+tests/uc3m/test_universality.py,4,ACTUALIZADO,,5,"Dice ""no limitado a 17"", lo cual es correcto",n/a
+tests/unit/application/test_campaign_statistical_report.py,4,ACTUALIZADO,,22-139,Configuración sintética explícita de 4 backends,n/a
+tests/unit/application/test_dataset_gate.py,4,ACTUALIZADO,,15-41,tmp sintético,n/a
+tests/unit/application/test_model_selection.py,4,ACTUALIZADO,,"9,29",Entrada sintética,n/a
+tests/unit/application/test_results_catalog.py,4,ACTUALIZADO,,"33,38",Sintético,n/a
+tests/unit/application/test_sensitivity.py,4,ACTUALIZADO,,36,Sintético,n/a
+tests/unit/application/training/test_layout.py,4,ACTUALIZADO,,32,Ruta genérica,n/a
+tests/unit/domain/test_experiments.py,4,ACTUALIZADO,,16,Sintético,n/a
+tests/unit/evaluation/test_tools_use_results_catalog.py,4,HISTORICO,,"22,32,148,315",Prueba herramientas `tools/eval` del v4,n/a
+tools/dataset/audit_training_dataset_provenance.py,4,HISTORICO,,390-438,"Dataset heredado (L35, L430)",n/a
+tools/dataset/build_fresh_campaign_dataset.py,4,DESACTUALIZADO,importante,"842,1413-1427,1442,1555",Constructor vigente: escribe el piloto EV de B01 en la procedencia de v6 sin B01,corregido (verificado 2026-12-03)
+tools/dataset/buildingcsv_inputs.py,4,ACTUALIZADO,,26,Inventario bruto de 17 edificios; el sitio filtra,n/a
+tools/dataset/check_training_dataset_ready.py,4,HISTORICO,,"146,429,563 (y 26,32)",Compuerta del dataset heredado; la CLI no la llama,n/a
+tools/dataset/compare_campaign_baselines.py,4,ACTUALIZADO,,23-55,Contempla D-V6-62,n/a
+tools/dataset/deep_dataset_analysis.py,4,HISTORICO,,8-339,Dataset heredado (L20),n/a
+tools/dataset/dimension_ev_chargers.py,4,DESACTUALIZADO,menor,762-764,"Llama ""vigente"" al piloto B01 de iquitos_v2",corregido (verificado 2026-12-03)
+tools/dataset/distill_building_loads.py,4,ACTUALIZADO,,12-1120,Hechos de los datos brutos; v6 filtra por sitio,n/a
+tools/dataset/evaluate_dataset.py,4,HISTORICO,,"304,385",Dataset heredado (L13),n/a
+tools/dataset/fix_solar_pvlib.py,4,ACTUALIZADO,,"18,637",El constructor solo usa `select_sandia_module` (L942); el rango por defecto es el heredado,n/a
+tools/dataset/generate_b01_billing.py,4,ACTUALIZADO,,29,Método B01 conservado; solo aplica con B01 en el sitio,n/a
+tools/dataset/generate_iquitos_dataset.py,4,ACTUALIZADO,,4-1835,Tablas por tipo; el constructor filtra el sitio (build_fresh L718-720),n/a
+tools/dataset/orchestrate_citylearn_dataset.py,4,HISTORICO,,253,"Fija el dataset heredado (L22, L266-268)",n/a
+tools/dataset/write_b01_synthetic_bill.py,4,ACTUALIZADO,,"1,40",Sujeto a D-V6-62 (build_fresh L897),n/a
+tools/eval/aggregate_colab_drive_kpis.py,4,HISTORICO,,239,Análisis v4,n/a
+tools/eval/aggregate_multiseed_seed_kpis.py,4,HISTORICO,,64,Estructura v4 `{ALGO}/{E}_sk`,n/a
+tools/eval/building_analysis.py,4,HISTORICO,,1-663,Análisis v4,n/a
+tools/eval/hypothesis.py,4,HISTORICO,,31-681,No lo importa el flujo vigente (kept_by_owner),n/a
+tools/eval/objective_analysis.py,4,HISTORICO,,10-1237,Análisis v4; `kpis.yaml` solo lo cita como fuente de fórmula,n/a
+tools/eval/performance_figures.py,4,HISTORICO,,47-358,Análisis v4,n/a
+tools/figures/building_control.py,4,DESACTUALIZADO,importante,"23,98,247,287-289,331-332","Sobrescribe `docs/architecture/control.svg`/`.png`, que son vigentes, con N=17, MASAC y `unified_comparable_v4`",corregido (verificado 2026-12-03)
+tools/figures/generate_architecture_pngs.py,4,HISTORICO,,104-503,Fechado 2026-06-15; `flujo.md:538-539` lo describe como estado v4,n/a
+tools/ops/audit_modular_training.py,4,ACTUALIZADO,,27,`ALGORITHMS` es solo el valor por defecto; usa `optimizer_owners` (L100-103),n/a
+tools/ops/verify_workflow_integrity.py,4,HISTORICO,,98-191,Flujo del lanzador heredado (L20-38); ninguna compuerta lo invoca,n/a
+tools/skills/README.md,4,ACTUALIZADO,,13,"Falso positivo (""cuatro skills legados"")",n/a
+tools/skills/notebooklm-mcp/bootstrap.py,4,HISTORICO,,22,Conector heredado (README L13),n/a
+tools/thesis/build_defensa_pdf_pillow.py,4,HISTORICO,,68-198,Redacción v4,n/a
+tools/thesis/build_multiobjective_thesis_docx.py,4,HISTORICO,,102-204,v4 (kept_by_owner),n/a
+tools/thesis/build_multiobjective_thesis_pdf.py,4,HISTORICO,,76,v4,n/a
+tools/thesis/fix_informe_impact_cap5_sync.py,4,HISTORICO,,34,v4,n/a
+tools/thesis/generate_borrador_tesis_docx.py,4,HISTORICO,,207-989 y siguientes,"v4: `unified_comparable_v4`, 12 corridas",n/a
+tools/thesis/generate_tesis_doctoral_final_docx.py,4,HISTORICO,,127,v4,n/a
+tools/thesis/madrl_algorithm_analysis.py,4,HISTORICO,,33-173,v4,n/a
+tools/thesis/patch_cap2_control.py,4,HISTORICO,,"41,50",Parche Word v4,n/a
+tools/thesis/patch_cap2_decpomdp.py,4,HISTORICO,,34-198,Parche Word v4,n/a
+tools/thesis/patch_cap2_madrl_adecuaciones_docx.py,4,HISTORICO,,3-212,Parche Word v4,n/a
+tools/thesis/patch_cap2_modelado_matematico_docx.py,4,HISTORICO,,112,Parche Word v4,n/a
+tools/thesis/patch_cap36_decpomdp_crossref_docx.py,4,HISTORICO,,39-84,Parche Word v4,n/a
+tools/thesis/patch_cap3_cuasiexperimental_docx.py,4,HISTORICO,,179-239,Parche Word v4,n/a
+tools/thesis/patch_cap4_decpomdp_impl_align_docx.py,4,HISTORICO,,"97,108",Parche Word v4,n/a
+tools/thesis/patch_cap4_implementacion_docx.py,4,HISTORICO,,304-305,Parche Word v4,n/a
+tools/thesis/patch_cap5_training_usd_apa_docx.py,4,HISTORICO,,42-357,Parche Word v4,n/a
+tools/thesis/patch_cap6_apa_canons_docx.py,4,HISTORICO,,84,Parche Word v4,n/a
+tools/thesis/patch_complete_figures_catalog_docx.py,4,HISTORICO,,8-261,Parche Word v4,n/a
+tools/thesis/patch_criteria.py,4,HISTORICO,,45,Parche Word v4,n/a
+tools/thesis/patch_performance_comparison_docx.py,4,HISTORICO,,2-49,Parche Word v4,n/a
+tools/thesis/thesis_antecedents_data.py,4,HISTORICO,,"57,86",v4,n/a
+tools/thesis/thesis_cap5_structured.py,4,HISTORICO,,168-906,Resultados v4,n/a
+tools/thesis/thesis_doctoral_sections.py,4,HISTORICO,,189-1826,Resultados v4 (RUN_ID v4),n/a
+tools/training/test_job_resume_state.py,4,HISTORICO,,490-1001,Lanzador heredado,n/a
+tools/training/validate_launch_config.py,4,HISTORICO,,6-169,Lanzador v4 con fase HAPPO+MASAC,n/a
+tools/training/verify_training_optimization.py,4,HISTORICO,,78-238,Lanzador local de 8 GB heredado,n/a
+uc3m/adapters/algorithms/evidence.py,4,ACTUALIZADO,,21,Backend MASAC conservado,n/a
+uc3m/adapters/algorithms/native.py,4,ACTUALIZADO,,"1,24",Conjunto de backends,n/a
+uc3m/adapters/algorithms/native_entrypoint.py,4,ACTUALIZADO,,2-586,Backend y antecedentes fechados,n/a
+uc3m/adapters/citylearn/policy_inference.py,4,ACTUALIZADO,,47-891,Inferencia de backends conservados,n/a
+uc3m/algorithms/factory.py,4,ACTUALIZADO,,10-333,Catálogo genérico,n/a
+uc3m/application/dataset/b01_synthetic.py,4,ACTUALIZADO,,"1,43",Sujeto a D-V6-62,n/a
+uc3m/application/dataset/peak_contrast.py,4,ACTUALIZADO,,5,Regla genérica,n/a
+uc3m/application/dataset/weather_correction.py,4,ACTUALIZADO,,30,Falso positivo: 288 = 12×24 celdas,n/a
+uc3m/application/evaluation/analysis_acceptance.py,4,ACTUALIZADO,,75,D-M3-26,n/a
+uc3m/application/evaluation/fresh_analysis.py,4,DESACTUALIZADO,importante,"6-8,180-181 (190 correcta)",Conteos de familias para 4 algoritmos,corregido (verificado 2026-12-03)
+uc3m/application/evaluation/test_access.py,4,ACTUALIZADO,,"35,58",D-M3-26,n/a
+uc3m/application/pipeline.py,4,ACTUALIZADO,,121,Antecedente fechado,n/a
+uc3m/application/training/cli.py,4,ACTUALIZADO,,70-407,Antecedentes fechados; L263 es una justificación sobre el backend (cosmético),n/a
+uc3m/application/training/drive_sync.py,4,ACTUALIZADO,,"46,154,623",Antecedentes fechados,n/a
+uc3m/application/training/fresh_campaign.py,4,ACTUALIZADO,,"75,323",`native.yaml` conserva las 4 filas; la campaña elige 3 (`iquitos.yaml:83`),n/a
+uc3m/application/training/fresh_policy.py,4,ACTUALIZADO,,199,Compatibilidad de nombres,n/a
+uc3m/application/training/fresh_tuning.py,4,ACTUALIZADO,,13,Antecedente fechado,n/a
+uc3m/application/training/phases.py,4,DESACTUALIZADO,importante,3-5 (el resto son ejemplos fechados),El docstring del módulo afirma dos fases vigentes,corregido (verificado 2026-12-03)
+uc3m/domain/campaigns.py,4,ACTUALIZADO,,"19,21",Universo de backends,n/a
+uc3m/kpis/evaluator.py,4,ACTUALIZADO,,118,Ejemplo con parámetro,n/a
+uc3m/multicriteria/__init__.py,4,DESACTUALIZADO,menor,"4-5,19",Lo carga el flujo vigente; el docstring y la exportación `ALGORITHMS` son los 4 del v4,corregido (verificado 2026-12-03)
+uc3m/multicriteria/artifacts.py,4,HISTORICO,,36-51,Canal de selección v4 (solo scripts y tests heredados),n/a
+uc3m/multicriteria/criteria.py,4,HISTORICO,,10,Canal v4 (no lo usa `stats_tests`),n/a
+uc3m/multicriteria/scenarios.py,4,HISTORICO,,"37,84",Canal v4,n/a
+uc3m/multicriteria/stats_tests.py,4,DESACTUALIZADO,menor,"3,1871",Lo usa la evaluación vigente; el docstring fija 4 algoritmos,corregido (verificado 2026-12-03)

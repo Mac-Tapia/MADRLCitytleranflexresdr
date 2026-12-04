@@ -1,4 +1,11 @@
-"""Final CityLearn v3 loading evaluation for the Iquitos dataset."""
+"""Final CityLearn v3 loading evaluation for the Iquitos dataset.
+
+HISTÓRICO (2026-12-03): evalúa el dataset retirado de 17 edificios del paquete CityLearn
+(`CityLearn/data/datasets/citylearn_iquitos_2023_2025`) y escribió el registro fechado
+`docs/audits/evaluacion_dataset.md`. El dataset vigente es `data/campaigns/iquitos_v6_trial14`, verificado por
+`tools/dataset/build_fresh_campaign_dataset.py` (`dataset_acceptance.json`). Para no sobrescribir el registro
+histórico, el script exige un `--report` explícito distinto de ese archivo.
+"""
 
 from __future__ import annotations
 
@@ -19,8 +26,9 @@ CITYLEARN_ROOT = ROOT / "CityLearn"
 DATASET_DIR = CITYLEARN_ROOT / "data" / "datasets" / "citylearn_iquitos_2023_2025"
 SCHEMA_PATH = DATASET_DIR / "schema.json"
 OUT_DIR = ROOT / "outputs" / "dataset_audit"
-REPORT_PATH = ROOT / "docs" / "evaluacion_dataset.md"
+REPORT_PATH = ROOT / "docs" / "audits" / "evaluacion_dataset.md"   # governance/naming.yaml
 MANIFEST_PATH = OUT_DIR / "dataset_evaluation.json"
+REPORT_PATH_OUT = REPORT_PATH   # set by main() from --report
 EXPECTED_ROWS = 26304
 SCENARIOS = ("E1", "E2", "E3")
 
@@ -343,10 +351,20 @@ def write_report(payload: dict[str, Any]) -> None:
         "- Compuertas previas: `outputs/dataset_audit/csv_integrity_manifest.json` y `outputs/dataset_audit/training_dataset_ready_manifest.json`.",
         "",
     ]
-    REPORT_PATH.write_text("\n".join(lines), encoding="utf-8")
+    REPORT_PATH_OUT.write_text("\n".join(lines), encoding="utf-8")
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+
+    global REPORT_PATH_OUT
+    parser = argparse.ArgumentParser(description="Historical CityLearn v3 evaluation of the retired Iquitos dataset")
+    parser.add_argument("--report", type=Path, required=True,
+                        help="Markdown report path; docs/audits/evaluacion_dataset.md is a historical record")
+    args = parser.parse_args(argv)
+    if args.report.resolve() == REPORT_PATH.resolve():
+        parser.error(f"{REPORT_PATH} is a historical record (2026-12-03); choose another --report path")
+    REPORT_PATH_OUT = args.report
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     schema = _read_schema()
     schema_eval = evaluate_schema(schema)

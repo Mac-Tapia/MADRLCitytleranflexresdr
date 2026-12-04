@@ -1,13 +1,13 @@
 # SPEC-016 — Dataset `iquitos_v6`: realista, por edificio y con datos reales
 
-**Estado:** `draft`, todas las decisiones del propietario cerradas
+**Estado:** `draft`, todas las decisiones del propietario cerradas; dataset activo `iquitos_v6_trial14` con 14 edificios (D-V6-62, 2026-12-03)
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`
 **Estado conciliado:** [STATUS](../STATUS.md) · **Hoja de ruta:** [hoja_ruta_modulos.md](../../docs/plans/hoja_ruta_modulos.md) (módulo 3b)
-**Revisión:** 2026-11-07 (D-V6-14 y D-V6-15)
+**Revisión:** 2026-12-03 (D-V6-62; antes 2026-11-07, D-V6-14 y D-V6-15)
 
 ## Propósito
 
-Construir el dataset con el que se entrenará, de modo que cada uno de los 17 edificios tenga sus propios datos, sus propios equipos y su propia factura, todo anclado a datos reales o a normas citadas, y que los agentes MADRL aprendan a controlar los recursos controlables de cada edificio. No entrena: el entrenamiento es el módulo 8.
+Construir el dataset con el que se entrenará, de modo que cada edificio del sitio (14 en `iquitos_v6_trial14`, D-V6-62; 17 hasta trial13) tenga sus propios datos, sus propios equipos y su propia factura, todo anclado a datos reales o a normas citadas, y que los agentes MADRL aprendan a controlar los recursos controlables de cada edificio. No entrena: el entrenamiento es el módulo 8.
 
 Cada valor del dataset lleva su origen: `measured` (facturas, inventario), `cited` (norma o fuente publicada, con artículo), `design_rule` (decisión del propietario) o `assumption` (sin fuente, declarado, reemplazable por el propietario). Ninguna cifra se inventa.
 
@@ -21,7 +21,7 @@ Cada valor del dataset lleva su origen: `measured` (facturas, inventario), `cite
 | Pliegos y PDF de Osinergmin | Tarifas de energía y de potencia | Por vigencia |
 | NASA POWER | Clima observado 2023-2025 | Horaria |
 
-No existe ningún perfil horario medido. B01 no tiene factura medida: `B_01.csv` es generado por el proyecto.
+No existe ningún perfil horario medido. B01 no tiene factura medida: `B_01.csv` es generado por el proyecto. Por eso B01, junto con B06 y B11 (meses modelados), sale del sitio desde D-V6-62 (2026-12-03).
 
 ## Decisiones del propietario (2026-11-06)
 
@@ -88,6 +88,7 @@ No existe ningún perfil horario medido. B01 no tiene factura medida: `B_01.csv`
 | D-V6-59 | **Clima del lugar** (propietario, 2026-11-08). NASA POWER coincide con la estación abierta del aeropuerto de Iquitos en la media (sesgo −0,09 °C, NOAA 84377099999, 22 608 horas de 2023 a agosto de 2025), pero aplana el día: máxima diaria media de 29,2 °C frente a 31,6 °C en 2024. Se corrige por mes y hora con la diferencia media de 2023, el año de entrenamiento, manteniendo el punto de rocío (`configs/dataset/weather_station_correction.yaml`). Fuera de muestra, el RMSE baja de 1,90 a 1,60 °C en 2024 y de 1,70 a 1,52 °C en 2025. No alcanza los extremos: en 2024 el percentil 99 queda en 32,5 °C frente a 34,5 °C. |
 | D-V6-60 | **Temperatura, horario y calendario por función del edificio** (propietario, 2026-11-08), sustituye en esto a D-V6-53 y D-V6-54. Como en `citylearn_challenge_2023_phase_1`, la temperatura sigue a la consigna porque el frío del CSV es la carga que la sostiene. Horas de operación y consigna vienen de la función (`building_types.yaml`), con consigna máxima de 25 °C; un día abre si conserva al menos la mitad de la actividad de un día laborable. La zona climatizada es el área que las facturas pagan: no más frío que el facturado en el año, ni que la electricidad de cualquier bloque de punta o fuera de punta de un mes, ni que el pico que la factura permite en una hora. La electricidad de cada hora se conserva: lo que el frío deja de usar pasa a la carga base de esa hora, y una falta se mueve dentro del mismo bloque del mismo mes. Resultado en `trial13`: el frío baja entre 4 % y 71 % según el edificio y esa energía pasa a la carga base, lo que reduce la carga controlable. Las zonas quedan entre el 8 % y el 100 % del área declarada aproximadamente, lo que sugiere facturas parciales o áreas declaradas mayores que las climatizadas: limitación declarada. Puerta nueva: de 18 a 25 °C en horas de operación y nunca bajo 18 °C. Fuera de horario el equipo está apagado y la temperatura flota. Feriados nacionales del Perú (`peru_holidays.yaml`) según la función: oficinas, escuelas, universidades, astillero, comercios y puerto los pasan como domingo de su horario, en edificio y en vehículos; hospital, laboratorio, hotel, aeropuerto y centro de emergencias no cambian. Los agentes ven ese tipo de día, y así la batería puede aprender a cargar más y recortar más pico en días no laborables, en punta o de noche; no se impone una regla. |
 | D-V6-61 | **Ventilación natural con el equipo apagado** (propietario, 2026-11-08). El 5R1C trataba el edificio apagado como una caja cerrada. En una hora sin frío sensible, si el aire está más caliente que afuera se abren las ventanas: 5 renovaciones por hora, supuesto dentro del rango de 0,7 a 8 citado para escuelas (Alibaba, 2018); no se encontró una medición de clima cálido-húmedo. Se aplica igual al construir el dataset y durante el entrenamiento. Baja poco el máximo: en la prueba sobre `trial12`, B7 y B13 quedaron en 37,6 °C, unos 4,8 °C sobre el exterior, porque el sol y la masa térmica siguen actuando; en `trial13` el máximo global fuera de horario es 34,5 °C. Puerta: con el equipo apagado, no más de 8 °C sobre el exterior (B1 llega a 6,9 °C por su carga base). Una hora sin más de 1 W de frío sensible cuenta como sin frío, porque menos es redondeo del CSV. Fuera de horario no se cumple 25 °C, ni se exige. |
+| D-V6-62 | **B01 sale del sitio** (propietario, 2026-12-03). B01 ELECTRO ORIENTE S.A. no tenía factura de la distribuidora: su factura era sintética (D-V6-36) y su año 2023 una retroproyección de 2024, con la fuga declarada. Era el único edificio sin factura medida. Su fila sale de `configs/dataset/building_types.yaml` y queda en el historial de Git. El constructor (`tools/dataset/build_fresh_campaign_dataset.py`) filtra el inventario, la retroproyección declarada, la factura sintética y la bandera `b01_tariff` a los edificios del registro. El mismo día el propietario retiró también B06 y B11, los otros dos edificios con meses modelados: B06 MALL AVENTURA (enero-agosto de 2023 escalados con su propia forma de octubre-diciembre de 2023, 8 meses) y B11 HOSPITAL REGIONAL DE LORETO (segundo suministro 0104007T proyectado con su razón medida 2,59, 27 meses). El constructor omite la proyección del segundo suministro de un edificio fuera del registro. El sitio conserva solo edificios con facturas medidas en todo el periodo: `iquitos_v6_trial14`, con 14 edificios. |
 
 ## Reglas propuestas por la implementación, pendientes de confirmar (2026-11-07)
 
@@ -142,7 +143,7 @@ Estas reglas las fijó la implementación, no el propietario. Están en el códi
 ## Requisitos funcionales
 
 - **FR-016.1** — Reparto refrigeración y carga base según D-V6-14, por edificio: refrigeración del modelo físico de FR-016.3 calibrado con las facturas (criterios de ASHRAE Guideline 14 para simulación calibrada) y carga base como resto. La suma de componentes reproduce cada factura mensual (punta + fuera de punta, D-V6-15). Los meses recortados se declaran sin bloquear (D-V6-19).
-- **FR-016.2** — Carga base mayor que 0 en todas las horas de los 17 edificios, con la forma horaria de D-V6-5.
+- **FR-016.2** — Carga base mayor que 0 en todas las horas de cada edificio del sitio (14 en `iquitos_v6_trial14`, D-V6-62; 17 hasta trial13), con la forma horaria de D-V6-5.
 - **FR-016.3** — Potencia del aire acondicionado desde el inventario y las normas de D-V6-3, contrastada con el rango de W/m² del tipo; deja de autodimensionarse desde la demanda modelada.
 - **FR-016.4** — Aire acondicionado controlable con límite de confort, con la dinámica térmica de cada edificio validada.
 - **FR-016.5** — Cargadores y vehículos según D-V6-6, con la potencia de carga por tipo de vehículo de una fuente citada y 220 V. La energía de los vehículos se declara como demanda nueva sumada a la factura.
@@ -150,7 +151,7 @@ Estas reglas las fijó la implementación, no el propietario. Están en el códi
 - **FR-016.7** — Tarifa de potencia por edificio y mes dentro del dataset, para que la recompensa de D-V6-8 no lea archivos del proyecto.
 - **FR-016.8** — Contraste de picos: por edificio y mes, el pico generado frente al pico medido por factor de carga y máxima demanda.
 - **FR-016.9** — Todas las puertas de `iquitos_v5` siguen vigentes, más las nuevas de FR-016.1 a FR-016.8.
-- **FR-016.10** — Adecuación a los 4 MADRL (HAPPO, MASAC, MATD3 y MAAC), decidida por el propietario el 2026-11-06 para cerrar este spec completo antes de entrenar:
+- **FR-016.10** — Adecuación a los 4 MADRL (HAPPO, MASAC, MATD3 y MAAC), decidida por el propietario el 2026-11-06 para cerrar este spec completo antes de entrenar (la campaña `factura_v21` entrena 3, sin MASAC, por SPEC-015 D-M3-26):
   - **Acciones:** cada agente controla su aire acondicionado, sus cargadores y su BESS. Los espacios de acción continuos (HAPPO, MATD3, MAAC) y discretos (MASAC por ejes) representan los mismos equipos, con la equivalencia declarada (D03).
   - **Observaciones:** incluyen lo que la recompensa necesita para ser markoviana con la factura: el pico del mes en el bloque de 18:00 a 23:00 hasta la hora actual, si la hora está en ese bloque y la tarifa de potencia del edificio, además de temperatura interior y confort para el aire acondicionado.
   - **Recompensa:** la misma para los 4 algoritmos y los 3 escenarios, con el costo de la factura (D-V6-8) y el CO2, de modo que E2 y E3 queden separados.
@@ -161,7 +162,7 @@ Estas reglas las fijó la implementación, no el propietario. Están en el códi
 
   | Elemento | En `iquitos_v6` |
   |---|---|
-  | `N` | 17 agentes, uno por edificio; los cargadores pertenecen al edificio, no son agentes |
+  | `N` | Un agente por edificio del sitio (14 en `iquitos_v6_trial14`, D-V6-62; 17 hasta trial13); los cargadores pertenecen al edificio, no son agentes |
   | `S` | Estado del simulador, incluido el pico del mes en el bloque de 18:00 a 23:00, que la recompensa con factura necesita |
   | `A_i` | Aire acondicionado, cargadores y BESS del edificio i, con el mapa de decodificación `D_i^(b)` de cada backend declarado |
   | `O_i`, `Z` | Observación local: incluye el pico del mes, la pertenencia al bloque, la tarifa de potencia, la temperatura interior y el confort; normalización declarada |
@@ -174,11 +175,11 @@ Estas reglas las fijó la implementación, no el propietario. Están en el códi
 
 ## Criterios de aceptación
 
-1. `dataset_verified=true` con todas las puertas, en los 17 edificios.
+1. `dataset_verified=true` con todas las puertas, en cada edificio del sitio (14 en `iquitos_v6_trial14`, D-V6-62; 17 hasta trial13).
 2. Ningún edificio con carga base 0 en ninguna hora.
 3. Para cada edificio, la suma de componentes reproduce cada factura mensual.
 4. Cada valor lleva origen `measured`, `cited`, `design_rule` o `assumption`, y cada `cited` nombra la norma y el artículo.
-5. Los 4 MADRL completan la prueba de humo de FR-016.10 sobre `iquitos_v6`.
+5. Los 4 MADRL completan la prueba de humo de FR-016.10 sobre `iquitos_v6`. Desde SPEC-015 D-M3-26 (2026-12-03) la tesis tiene 3 MADRL (HAPPO, MATD3 y MAAC); MASAC se retiró y su backend (`external/MARL`), su entrenador y su adaptador se eliminaron del repositorio el 2026-12-03.
 6. La prueba de contrato de FR-016.11 pasa: recompensa, ejes, KPI, acciones y observaciones corresponden a la tupla de v3.
 7. Puerta `-Scope Repository` aprobada, CI en verde.
 

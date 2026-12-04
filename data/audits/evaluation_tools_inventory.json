@@ -7,8 +7,8 @@
   "current_results_layout": "<results_root>/<run_id>/{evidence.json, experiment.json} and <results_root>/<run_id>/<E1|E1_s<seed>>/{data, figures, figures/tables, checkpoints}; resolved by uc3m/application/evaluation/results_catalog.py (argument, then MADRL_RESULTS_ROOT, then outputs/campaign); only status=verified runs count",
   "derived_outputs_convention": "<results_root>/resumen_comparativo/{estadistica/analisis_cuantitativo_completo_50_episodios, multiobjetivo, performance_comparison} (no evidence.json there, so the catalog ignores it)",
   "counts": {
-    "total": 18,
-    "adapted": 6,
+    "total": 17,
+    "adapted": 5,
     "obsolete_old_campaign": 0,
     "kept_by_owner": 11,
     "retirement_guard": 1
@@ -33,11 +33,6 @@
       "path": "tools/eval/performance_figures.py",
       "classification": "adapted",
       "locates_data_via": "--results-root/--seed -> campaign_layout(...) confirms one verified run per treatment and supplies run_id; reads derived tables from <root>/resumen_comparativo/{estadistica/analisis_cuantitativo_completo_50_episodios, multiobjetivo} (overridable); writes only under <root>/resumen_comparativo/performance_comparison (job figures in jobs/, verified run folders are not modified)"
-    },
-    {
-      "path": "scripts/run_madrl_nonparametric_battery.py",
-      "classification": "adapted",
-      "locates_data_via": "default source is --results-root (else MADRL_RESULTS_ROOT, else outputs/campaign) -> campaign_layout(root, seed=k)[(ALGO, E*)]/data/results.json for k in range(--n-seeds); --episodes-csv and legacy --run-root stay explicit; missing data exits 2 instead of silently falling back to illustrative values (illustrative only with --illustrative-only/--smoke)"
     },
     {
       "path": "uc3m/multicriteria/artifacts.py",
@@ -152,5 +147,12 @@
     ],
     "decision": "Owner decision 2026-11-08: no obsolete files; replaces the earlier decision to keep the 3 obsolete tools. The 2 extra paths only consumed the kpi_rankings_drive50 tables that kpi_rankings.py alone produced.",
     "evidence": "data/audits/repository_hygiene_manifest.json"
+  },
+  "retired_on_2026_12_03": {
+    "paths": [
+      "scripts/run_madrl_nonparametric_battery.py"
+    ],
+    "decision": "SPEC-015 D-M3-28 (m8): a second statistical truth beside fresh_analysis; the single engine is uc3m/application/evaluation/fresh_analysis.py through `python -m uc3m.application.pipeline analyze`.",
+    "evidence": "specs/015-modulo3-algoritmos/spec.md"
   }
 }

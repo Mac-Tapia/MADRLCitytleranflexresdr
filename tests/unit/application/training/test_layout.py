@@ -29,6 +29,6 @@ def test_legacy_training_facade_delegates_layout(tmp_path):
     common = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(common)
     from uc3m.application.training import layout
-    assert common.job_run_relative_parts('MASAC', 'E3', 2) == Path('MASAC/E3_s2')
+    assert common.job_run_relative_parts('MAAC', 'E3', 2) == Path('MAAC/E3_s2')
     assert common.ensure_artifact_layout(tmp_path)['tables'] == tmp_path / 'figures/tables'
     assert common.normalize_algorithm_dir is layout.normalize_algorithm_dir

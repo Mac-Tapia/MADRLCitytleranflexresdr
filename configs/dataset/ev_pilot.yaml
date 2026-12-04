@@ -1,4 +1,6 @@
-# EV design of the fresh Iquitos campaign. Iquitos has no public charging stations and
+# HISTÓRICO (2026-12-03): piloto de VE v5, sustituido por configs/dataset/ev_v6.yaml; se conserva como fuente de los
+# parámetros heredados por v6 (SPEC-016 D-V6-34). B01 está fuera del sitio desde D-V6-62 (iquitos_v6_trial14).
+# EV design of the fresh Iquitos campaign (v5). Iquitos has no public charging stations and
 # no mass EV fleet: every building has zero EVs and zero chargers except one declared
 # pilot at B01 Electro Oriente (owner decision 2026-11-01).
 schema_version: 1

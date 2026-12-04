@@ -19,7 +19,7 @@ parameters:
     value: "3m"
   algorithm_name:
     distribution: constant
-    value: "rmasac"
+    value: "rmatd3"
   experiment_name:
     distribution: constant
     value: "hyper_sweep"

@@ -520,36 +520,12 @@ schedules:
     assumption: true
     reason: no measured hourly occupancy or load shape is available; values copied from tools/dataset/generate_iquitos_dataset.py
       constants for key 'salud_24h'
+# SPEC-016 D-V6-62 (owner 2026-12-03): B01 ELECTRO ORIENTE S.A. is out of the site. It had no distributor bill: its
+# bill was synthetic (D-V6-36) and 2023 a backcast of 2024 (declared leakage). Its registry row stays in the Git history.
+# SPEC-016 D-V6-62 (owner 2026-12-03): B06 MALL AVENTURA S.A. (Jan-Aug 2023 modeled from its own Oct-Dec 2023 shape,
+# 8 months) and B11 HOSPITAL REGIONAL DE LORETO (second supply 0104007T projected by the measured ratio 2.59, 27 months)
+# are also out: the site keeps only buildings with measured bills over the whole period. 14 buildings remain.
 buildings:
-  1:
-    canonical_type: utility_office
-    schedule: office_daytime
-    peer_group: Office
-    justification: 'ELECTRO ORIENTE S.A. is the regional electricity distribution utility; 40 offices and a DataCenter Precision
-      AC in building.csv: daytime administrative office with a 24 h critical IT load (critical-load proxy in the distillation)'
-    cooling_cop_design:
-      value: 2.8
-      origin: assumption
-      assumption: true
-      reason: design COP at the 28 C reference outdoor temperature, carried from distill_building_loads.ETA_BY_USE for this
-        use class; no nameplate data
-    controlled_machine_cycle_kwh:
-      value: 14.8
-      origin: assumption
-      assumption: true
-      reason: daily energy of the controllable shiftable load carried from generate_iquitos_dataset.MADRL_BUILDING_CONSTANTS[shiftable];
-        no inventory of these machines exists; it is subtracted from the bill, not added on top
-    generator_cooling_peak_kw:
-      value: 175.0
-      origin: assumption
-      assumption: true
-      reason: initial hourly cooling shape amplitude (split units x 3.5 kW) from MADRL_BUILDING_CONSTANTS; monthly energy
-        is then closed to the bill
-    generator_non_shiftable_base_kw:
-      value: 17.7
-      origin: assumption
-      assumption: true
-      reason: initial base-load amplitude from MADRL_BUILDING_CONSTANTS; monthly energy is then closed to the bill
   2:
     canonical_type: municipal_office
     schedule: office_daytime
@@ -660,34 +636,6 @@ buildings:
         is then closed to the bill
     generator_non_shiftable_base_kw:
       value: 54.9
-      origin: assumption
-      assumption: true
-      reason: initial base-load amplitude from MADRL_BUILDING_CONSTANTS; monthly energy is then closed to the bill
-  6:
-    canonical_type: shopping_mall
-    schedule: retail_extended
-    peer_group: Commercial_Mall
-    justification: 'MALL AVENTURA S.A.: shopping mall with a multi-chiller plant; extended retail hours every day'
-    cooling_cop_design:
-      value: 3.0
-      origin: assumption
-      assumption: true
-      reason: design COP at the 28 C reference outdoor temperature, carried from distill_building_loads.ETA_BY_USE for this
-        use class; no nameplate data
-    controlled_machine_cycle_kwh:
-      value: 176.0
-      origin: assumption
-      assumption: true
-      reason: daily energy of the controllable shiftable load carried from generate_iquitos_dataset.MADRL_BUILDING_CONSTANTS[shiftable];
-        no inventory of these machines exists; it is subtracted from the bill, not added on top
-    generator_cooling_peak_kw:
-      value: 1800.0
-      origin: assumption
-      assumption: true
-      reason: initial hourly cooling shape amplitude (split units x 3.5 kW) from MADRL_BUILDING_CONSTANTS; monthly energy
-        is then closed to the bill
-    generator_non_shiftable_base_kw:
-      value: 691.2
       origin: assumption
       assumption: true
       reason: initial base-load amplitude from MADRL_BUILDING_CONSTANTS; monthly energy is then closed to the bill
@@ -802,35 +750,6 @@ buildings:
         is then closed to the bill
     generator_non_shiftable_base_kw:
       value: 70.8
-      origin: assumption
-      assumption: true
-      reason: initial base-load amplitude from MADRL_BUILDING_CONSTANTS; monthly energy is then closed to the bill
-  11:
-    canonical_type: hospital
-    schedule: healthcare_24h
-    peer_group: Healthcare_Hospital
-    justification: 'HOSPITAL REGIONAL DE LORETO: regional hospital with clinical chiller, HEPA and blood-bank cold room; 24
-      h'
-    cooling_cop_design:
-      value: 2.5
-      origin: assumption
-      assumption: true
-      reason: design COP at the 28 C reference outdoor temperature, carried from distill_building_loads.ETA_BY_USE for this
-        use class; no nameplate data
-    controlled_machine_cycle_kwh:
-      value: 73.0
-      origin: assumption
-      assumption: true
-      reason: daily energy of the controllable shiftable load carried from generate_iquitos_dataset.MADRL_BUILDING_CONSTANTS[shiftable];
-        no inventory of these machines exists; it is subtracted from the bill, not added on top
-    generator_cooling_peak_kw:
-      value: 1000.0
-      origin: assumption
-      assumption: true
-      reason: initial hourly cooling shape amplitude (split units x 3.5 kW) from MADRL_BUILDING_CONSTANTS; monthly energy
-        is then closed to the bill
-    generator_non_shiftable_base_kw:
-      value: 53.4
       origin: assumption
       assumption: true
       reason: initial base-load amplitude from MADRL_BUILDING_CONSTANTS; monthly energy is then closed to the bill

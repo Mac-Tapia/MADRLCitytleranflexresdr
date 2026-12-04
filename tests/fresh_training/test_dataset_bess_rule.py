@@ -17,6 +17,8 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 RULE_PATH = REPO/'configs/dataset/bess_design_rule.yaml'
+# SPEC-016 D-V6-62: the site is the building registry (14 buildings; B01, B06 and B11 are out)
+SITE = sorted(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))['buildings'])
 
 
 def _json(path):
@@ -78,7 +80,8 @@ def test_every_building_with_peak_import_has_its_rule_battery():
     schema = _json(CAMPAIGN/'dataset/schema.json')
     fleet = _json(CAMPAIGN/'audit/ev_fleet_v6.json')
     assert sizing['bess_sizing'] == 'peak_block_shaving'
-    for b in range(1, 18):
+    assert sorted(int(b) for b in sizing['buildings']) == SITE and len(SITE) == 14
+    for b in SITE:
         row = sizing['buildings'][str(b)]
         block = max(row['no_bess_monthly_peak_block_max_kw'].values())
         # D-V6-30: the rule applies to the peak-block import with the planned EV charging, which this no-EV
@@ -93,7 +96,7 @@ def test_every_building_with_peak_import_has_its_rule_battery():
 
 def test_rule_battery_lowers_the_peak_block_in_citylearn():
     shaving = _json(CAMPAIGN/'audit/bess_peak_shaving_check.json')
-    assert shaving['status'] == 'checked' and len(shaving['buildings']) == 17
+    assert shaving['status'] == 'checked' and sorted(int(b) for b in shaving['buildings']) == SITE
     for b, row in shaving['buildings'].items():
         for month, reduction in row['reduction_kw'].items():  # every month, as sized (BESS_RULE_MIN_DELIVERED)
             # A month whose whole peak-block import is below shaved_kw can only shave that import.

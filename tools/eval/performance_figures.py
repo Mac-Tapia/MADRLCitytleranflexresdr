@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Genera performance_comparison.png por MADRL (distrito + edificio, 50 episodios).
 
+HISTÓRICO (2026-12-03): figura del canal v4 (50 episodios, 17 edificios del dataset heredado). No es la
+evaluación de factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios; SPEC-015 D-M3-26,
+SPEC-016 D-V6-62), que está en uc3m/application/evaluation/ (fresh_analysis.py, fresh_delivery.py).
+
 Entradas (sin datos sintéticos), todas bajo la raíz de la campaña modular que
 resuelve ``uc3m.application.evaluation.results_catalog`` (``--results-root``,
 luego ``MADRL_RESULTS_ROOT``, luego ``outputs/campaign``):
@@ -44,7 +48,7 @@ SUMMARY = Path("resumen_comparativo")
 AQ_SUBDIR = SUMMARY / "estadistica" / "analisis_cuantitativo_completo_50_episodios"
 MO_SUBDIR = SUMMARY / "multiobjetivo"
 OUT_SUBDIR = SUMMARY / "performance_comparison"
-ALGOS = ("MATD3", "MAAC", "MASAC", "HAPPO")
+ALGOS = ("MATD3", "MAAC", "HAPPO")
 SCENARIOS = ("E1", "E2", "E3")
 OE_LABEL = {
     "E1": "OE.1 Flexibilidad (menor ratio = mejor)",
@@ -54,7 +58,6 @@ OE_LABEL = {
 COLORS = {
     "MATD3": "#1f77b4",
     "MAAC": "#2ca02c",
-    "MASAC": "#ff7f0e",
     "HAPPO": "#d62728",
 }
 

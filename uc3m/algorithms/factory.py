@@ -7,11 +7,13 @@ Soporta todos los algoritmos definidos en §4.4 del framework UC3M:
     HAPPO, HATRPO, HATD3, HASAC, MAA2C
 
   MARLlib (18+ algoritmos vía RLlib):
-    MAPPO, MADDPG, MATD3, MAAC, MASAC, QMIX, VDN, FACMAC, COMA,
+    MAPPO, MADDPG, MATD3, MAAC, QMIX, VDN, FACMAC, COMA,
     IPPO, IQL, MAT, VDPPO, VDAC, CDS, ...
 
   Off-policy (standalone):
-    MASAC, MATD3, MAAC (versiones standalone)
+    MATD3, MAAC (versiones standalone)
+
+  SPEC-015 D-M3-26 (2026-12-03): la tesis compara exactamente HAPPO, MATD3 y MAAC.
 
 Uso:
     algo = AlgorithmFactory.create("HAPPO", env, cfg)
@@ -46,13 +48,13 @@ _HARL_ALGOS = {
 }
 
 _MARLLIB_ALGOS = {
-    "MAPPO", "MADDPG", "MATD3_ML", "MAAC_ML", "MASAC_ML",
+    "MAPPO", "MADDPG", "MATD3_ML", "MAAC_ML",
     "QMIX", "VDN", "FACMAC", "COMA", "IPPO", "IQL", "MAT",
     "VDPPO", "VDAC", "CDS", "FAMA",
 }
 
 _OFFPOLICY_ALGOS = {
-    "MASAC", "MATD3", "MAAC",
+    "MATD3", "MAAC",
 }
 
 _ALL_ALGOS = _HARL_ALGOS | _MARLLIB_ALGOS | _OFFPOLICY_ALGOS
@@ -302,7 +304,7 @@ class _MARLlibAdapter(_BaseAdapter):
         super().__init__(name, env, cfg, checkpoint_dir)
         # Mapeo nombre UC3M → nombre MARLlib
         self._ml_name = {
-            "MATD3_ML": "matd3", "MAAC_ML": "maac", "MASAC_ML": "masac",
+            "MATD3_ML": "matd3", "MAAC_ML": "maac",
         }.get(name, name.lower())
         self._setup()
 
@@ -330,7 +332,7 @@ class _MARLlibAdapter(_BaseAdapter):
 
 class _OffPolicyAdapter(_BaseAdapter):
     """
-    Adaptador para MASAC, MATD3, MAAC standalone (external/off-policy).
+    Adaptador para MATD3, MAAC standalone (external/off-policy).
     """
 
     def __init__(self, name: str, env, cfg: dict, checkpoint_dir):

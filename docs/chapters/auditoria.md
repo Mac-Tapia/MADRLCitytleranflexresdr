@@ -1,3 +1,5 @@
+> **HISTÓRICO (2026-12-03):** auditoría del borrador del 2026-06-25, con los 4 MADRL, 17 edificios y los resultados de corridas retiradas el 2026-11-01. El estado vigente está en `docs/chapters/indice.md` y `configs/experiments/iquitos.yaml` (`factura_v21`: HAPPO, MATD3 y MAAC sobre 14 edificios).
+
 # Auditoría de Cumplimiento — Borrador de Tesis MADRL CityLearn Iquitos
 
 **Fecha de auditoría:** 2026-06-25  

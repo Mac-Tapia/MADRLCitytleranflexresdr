@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Auditoría profunda: Dec-POMDP dims/fórmulas en todos los capítulos de los 2 Word."""
+"""HISTÓRICO (2026-12-03): audita las dimensiones Dec-POMDP de los Word del borrador
+con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14).
+
+Auditoría profunda: Dec-POMDP dims/fórmulas en todos los capítulos de los 2 Word."""
 from __future__ import annotations
 
 import json

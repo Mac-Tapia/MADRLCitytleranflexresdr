@@ -93,9 +93,6 @@ offpolicy = "external/off-policy"
 
 # Generic names exist only inside the native adapter's scoped import context.
 [tool.uc3m.backend-namespaces]
-common = { root = "external/MARL/src", consumers = ["uc3m/adapters/citylearn/policy_inference.py"] }
-agent = { root = "external/MARL/src", consumers = ["uc3m/adapters/citylearn/policy_inference.py"] }
-ac_discrete = { root = "external/MARL/src", consumers = ["uc3m/adapters/citylearn/policy_inference.py"] }
 utils = { root = "external/MAAC", consumers = ["uc3m/adapters/citylearn/policy_inference.py"] }
 
 [tool.setuptools]

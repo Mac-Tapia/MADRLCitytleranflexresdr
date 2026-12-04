@@ -31,8 +31,10 @@ No contiene entornos virtuales, salidas de entrenamiento ni perfiles de navegado
    continúa con **1.2**, que verifica commit, submódulos y hash de cada archivo.
 3. Monta Drive en **1.5**, restaura los intentos en **2.1** y revisa los
    recursos en **7.1** y **7.2**. El entrenamiento está desactivado por defecto.
-4. Elige `RUN_STAGE` en **7.2** (por defecto `pilot`; después `hpo`, `confirm` o `sensitivity`) y revisa
-   el plan que imprime: presupuesto, recursos medidos y trabajadores por fase.
+4. Elige `RUN_STAGE` en **7.2** (por defecto `pilot`; después `hpo_screen`, `hpo`, `confirm` o
+   `sensitivity`) y revisa el plan que imprime: presupuesto, recursos medidos y trabajadores de la fase.
+   Con `CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')` el piloto encadena el cribado y la HPO sin corte,
+   como autorizó el propietario el 2026-12-03; `confirm` y `sensitivity` exigen una autorización aparte.
 5. Con la decisión escrita del propietario para esa etapa, pon `EXECUTE_STAGE = True`
    y escribe la referencia en `OWNER_DECISION`. Esto pasa `--owner-authorized` a la CLI.
    La ejecución normal de todas las celdas prepara, pero no lanza entrenamiento.
@@ -44,21 +46,24 @@ limpio. Cada corrida registra argumentos nativos, dataset y fuentes por hash.
 
 ## Recursos
 
-Episodios de 8760 pasos, cuatro algoritmos y los tratamientos de cada etapa
-(`configs/experiments/iquitos.yaml`). Se mantiene la agrupación por fases: HAPPO+MASAC
-y después MATD3+MAAC. `uc3m/application/training/phases.py` calcula los trabajos
-simultáneos con las CPU, la RAM y la VRAM medidas: cada trabajador reserva el mayor
-requisito de su fase, según `configs/algorithms/native.yaml`.
+Episodios de 8760 pasos, tres algoritmos (HAPPO, MATD3 y MAAC, SPEC-015
+D-M3-26) y los tratamientos de cada etapa (`configs/experiments/iquitos.yaml`). Hay una
+sola fase, `training_phases: [[HAPPO, MATD3, MAAC]]` (SPEC-015 D-M3-27), en una H100.
+`uc3m/application/training/phases.py` reparte los intentos con las CPU, la RAM y la VRAM
+medidas: cada intento reserva el `runtime_requirements` de su algoritmo en
+`configs/algorithms/native.yaml` (RAM/VRAM: HAPPO 4/1 GiB, MATD3 10/1 GiB y MAAC 5/4 GiB),
+con un piso de RAM de 4 GiB (`phases.RAM_FLOOR_GIB`), y al terminar un intento entra el
+siguiente pendiente que quepa en la memoria libre. Tras el piloto, cada algoritmo reserva
+su pico medido × 1,10 (D-M3-21).
 
 Ese reparto no recorta buffers ni capacidad. Si los recursos no alcanzan, la fase queda
 con 0 trabajadores y la etapa se detiene incompleta. Los requisitos son estimaciones y no
 prueban ausencia de OOM: CUDA, buffers en CPU y fragmentación deben validarse en el runtime
-real. La celda 7.2 guarda el pico de VRAM de la etapa, pero el piloto no alcanza el lote de 32
-episodios de MASAC. No mezclar estadísticas de tratamientos con hiperparámetros efectivos
-distintos.
+real. La celda 7.2 guarda el pico de RAM y VRAM de la etapa; las reservas vigentes salen
+del piloto de `factura_v20` (`docs/audits/mediciones_factura_v20.json`). No mezclar
+estadísticas de tratamientos con hiperparámetros efectivos distintos.
 
-MASAC pide 50 GiB de RAM y 74 GiB de VRAM, así que la campaña necesita una GPU que
-ofrezca esa memoria. El cuaderno indica Colab Pro con RAM alta. La disponibilidad, tipo de GPU y
+El cuaderno indica Colab Pro con RAM alta y una H100. La disponibilidad, tipo de GPU y
 tiempo de sesión no están garantizados por Colab:
 https://research.google.com/colaboratory/faq.html .
 
@@ -74,12 +79,14 @@ En desarrollo rige exclusivamente D:/MADRLCitytleranflexresdr. En Colab se
 autoriza exclusivamente /content/MADRLCitytleranflexresdr con el mismo origin;
 la entrada Linux no intenta ejecutar PowerShell. No se usa otro proyecto.
 
-Probado localmente: construcción de argumentos 4×3, presupuesto de recursos,
-identidad, compilación de todas las celdas, preservación de fuentes y smokes
-nativos de los cuatro algoritmos. NO ejecutado todavía en un runtime real de
-Colab: instalación de wheels, GPU/CUDA, bloqueo sobre Drive y reanudación tras
-desconexión real. Aquí «reanudación» significa repetir desde cero lo interrumpido y
-reutilizar los intentos verificados. La celda 2.1 comprueba campaña, dataset y fuentes antes de
+Probado localmente: construcción de argumentos de 3 algoritmos × 3 escenarios, presupuesto
+de recursos, identidad, compilación de todas las celdas, preservación de fuentes y smokes
+nativos de los backends de HAPPO, MATD3 y MAAC. El piloto de `factura_v20` corrió en una H100 de Colab
+(`docs/audits/mediciones_factura_v20.json`); no se ha comprobado en Colab el bloqueo sobre
+Drive ni una reanudación tras una desconexión real. «Reanudación» significa continuar el
+intento cortado desde su último episodio completo con un punto de control verificado
+(reanudación exacta, SPEC-015 D-M3-14); sin punto de control válido empieza en el episodio 0,
+y los intentos verificados se reutilizan. La celda 2.1 comprueba campaña, dataset y fuentes antes de
 lanzar. Ninguna celda del cuaderno prueba el bloqueo de Drive: la prueba es una celda
 temporal descrita en la sección 5.4 del plan del módulo 8.
 

@@ -12,11 +12,21 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.test_attempt_acceptance import two_phase_campaign
 from uc3m.application.training import drive_sync as ds
 from uc3m.application.training import fresh_campaign as fc
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
+# SPEC-015 D-M3-26 (factura_v21): one pilot attempt per algorithm of the campaign (HAPPO, MATD3, MAAC).
+PILOT = len(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+
+
+@pytest.fixture
+def two_phase_manifest(tmp_path):
+    """SPEC-015 D-M3-26/D-M3-27: a synthetic layout {HAPPO, MATD3} then {MAAC} in tmp_path/'campaign'."""
+    with two_phase_campaign(tmp_path/'campaign') as manifest_path:
+        yield manifest_path
 
 
 def _attempt(root, name, *, finished=True, complete=True):
@@ -115,34 +125,34 @@ def test_restore_then_relaunch_reuses_the_verified_attempt(tmp_path):
         calls.append(treatment['treatment_id'])
         return _learned(treatment, attempt_root)
     first = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
-    assert first['completed_treatments'] == 4 and len(calls) == 4
+    assert first['completed_treatments'] == PILOT == 3 and len(calls) == PILOT
     synced = ds.sync_finished_attempts(campaign, drive)
-    assert len(synced['copied']) == 4 and 'treatments.json' in synced['files']
+    assert len(synced['copied']) == PILOT and 'treatments.json' in synced['files']
     tries_before = sorted(p.parent.relative_to(campaign).as_posix() for p in campaign.rglob('attempt.json'))
 
     shutil.rmtree(campaign)                                       # the Colab session is lost
     manifest = json.loads((drive/'campaign_manifest.json').read_text(encoding='utf-8'))
     restored = ds.restore_finished_attempts(drive, campaign, manifest['campaign_id'])
-    assert len(restored['restored_complete']) == 4 and not restored['rejected']
+    assert len(restored['restored_complete']) == PILOT and not restored['rejected']
     calls.clear()
     second = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
-    assert calls == [] and second['completed_treatments'] == 4
+    assert calls == [] and second['completed_treatments'] == PILOT
     assert all(t['reused_verified_attempt'] for t in second['treatments'])
     tries_after = sorted(p.parent.relative_to(campaign).as_posix() for p in campaign.rglob('attempt.json'))
     assert tries_after == tries_before                             # no new attempt was created
 
 
-def test_interrupted_attempt_is_never_restored_as_complete(tmp_path):
+def test_interrupted_attempt_is_never_restored_as_complete(tmp_path, two_phase_manifest):
+    # Two phases (synthetic, D-M3-26/D-M3-27): a session cut in phase 1 leaves phase 2 never started.
     from tests.fresh_training.test_campaign_contract import _learned
     campaign, drive = tmp_path/'campaign', tmp_path/'drive'
-    fc.prepare_campaign(CONFIG, REPO, artifact_root=campaign)
-    manifest_path = campaign/'campaign_manifest.json'
+    manifest_path = two_phase_manifest
     interrupted = []
 
     def learner(treatment, attempt_root):
-        if treatment['algorithm'] == 'MASAC' and not interrupted:
+        if treatment['algorithm'] == 'MATD3' and not interrupted:
             interrupted.append(attempt_root)
-            ds.sync_finished_attempts(campaign, drive)            # sync while MASAC is still running
+            ds.sync_finished_attempts(campaign, drive)            # sync while MATD3 is still running
             raise KeyboardInterrupt
         return _learned(treatment, attempt_root)
     with pytest.raises(KeyboardInterrupt):
@@ -160,16 +170,16 @@ def test_interrupted_attempt_is_never_restored_as_complete(tmp_path):
         calls.append((treatment['algorithm'], attempt_root.name))
         return _learned(treatment, attempt_root)
     result = fc.run_stage(manifest_path, 'pilot', relaunch, REPO, authorized=True)
-    # HAPPO finished before the interruption and is reused; MASAC (interrupted) and the
-    # treatments that never started run from zero in new attempts.
-    assert [algorithm for algorithm, _ in calls] == ['MASAC', 'MATD3', 'MAAC']
-    assert result['completed_treatments'] == 4
-    masac = [t for t in result['treatments'] if '/masac/' in t['treatment_id']][0]
-    assert masac['reused_verified_attempt'] is False
+    # HAPPO finished before the interruption and is reused; MATD3 (interrupted) and the
+    # treatment that never started run from zero in new attempts.
+    assert [algorithm for algorithm, _ in calls] == ['MATD3', 'MAAC']
+    assert result['completed_treatments'] == 3
+    matd3 = [t for t in result['treatments'] if '/matd3/' in t['treatment_id']][0]
+    assert matd3['reused_verified_attempt'] is False
 
 
-def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_folder(tmp_path):
-    # SPEC-015 D-M3-14: a session that ends during MASAC leaves an episode checkpoint; Drive keeps the running
+def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_folder(tmp_path, two_phase_manifest):
+    # SPEC-015 D-M3-14: a session that ends during MATD3 leaves an episode checkpoint; Drive keeps the running
     # attempt, the new session restores it and the relaunch continues it (no new attempt, no episode zero).
     import sys
     sys.path.insert(0, str(REPO/'CityLearn/scripts'))
@@ -177,17 +187,16 @@ def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_f
     import episode_resume as er
     from tests.fresh_training.test_campaign_contract import _learned
     campaign, drive = tmp_path/'campaign', tmp_path/'drive'
-    fc.prepare_campaign(CONFIG, REPO, artifact_root=campaign)
-    manifest_path = campaign/'campaign_manifest.json'
+    manifest_path = two_phase_manifest
     cut = []
 
     def learner(treatment, attempt_root):
-        if treatment['algorithm'] == 'MASAC' and not cut:
+        if treatment['algorithm'] == 'MATD3' and not cut:
             cut.append(attempt_root)
             output = attempt_root/'native/E1_s901'
             (output/'data').mkdir(parents=True)
             (output/'data/timeseries.csv').write_text('ep1\nep2\n', encoding='utf-8')
-            er.save_episode_checkpoint(output, algorithm='MASAC', episode=2, modules={'net': torch.nn.Linear(2, 2)})
+            er.save_episode_checkpoint(output, algorithm='MATD3', episode=2, modules={'net': torch.nn.Linear(2, 2)})
             raise KeyboardInterrupt                                # the Colab session ends here
         return _learned(treatment, attempt_root)
     with pytest.raises(KeyboardInterrupt):
@@ -207,10 +216,10 @@ def test_an_attempt_cut_with_a_checkpoint_is_restored_and_continues_in_its_own_f
         calls.append((treatment['algorithm'], attempt_root.relative_to(campaign).as_posix()))
         return _learned(treatment, attempt_root)
     result = fc.run_stage(manifest_path, 'pilot', relaunch, REPO, authorized=True)
-    assert result['completed_treatments'] == 4
-    assert ('MASAC', relative) in calls                            # the same folder, try_01
-    masac = [t for t in result['treatments'] if '/masac/' in t['treatment_id']][0]
-    assert [a['path'] for a in masac['attempts']] == [relative]
+    assert result['completed_treatments'] == 3
+    assert ('MATD3', relative) in calls                            # the same folder, try_01
+    matd3 = [t for t in result['treatments'] if '/matd3/' in t['treatment_id']][0]
+    assert [a['path'] for a in matd3['attempts']] == [relative]
     # Once finished, its in-progress copy is released from Drive.
     released = ds.sync_finished_attempts(campaign, drive)
     assert released['inprogress_released'] == [relative] and not (drive/ds.INPROGRESS/relative).exists()
@@ -296,15 +305,15 @@ def test_an_unverified_checkpoint_in_drive_is_never_restored(tmp_path):
     import torch
     import episode_resume as er
     artifacts, drive = tmp_path/'campaign', tmp_path/'drive'
-    attempt = artifacts/'pilot/masac/e1/seed_901/try_01'
+    attempt = artifacts/'pilot/matd3/e1/seed_901/try_01'
     (attempt/'native/E1_s901').mkdir(parents=True)
     (attempt/'attempt.json').write_text('{}', encoding='utf-8')
-    er.save_episode_checkpoint(attempt/'native/E1_s901', algorithm='MASAC', episode=1,
+    er.save_episode_checkpoint(attempt/'native/E1_s901', algorithm='MATD3', episode=1,
                                modules={'net': torch.nn.Linear(2, 2)})
     (artifacts/'campaign_manifest.json').write_text(json.dumps({'campaign_id': 'c', 'spec_hash': 'h'}), encoding='utf-8')
     assert ds.sync_finished_attempts(artifacts, drive)['inprogress_copied']
     state = next((drive/ds.INPROGRESS).rglob('state_ep_*.pt'))
     state.write_bytes(b'tampered')
     restored = ds.restore_finished_attempts(drive, tmp_path/'fresh', 'c')
-    assert restored['rejected'] == {'pilot/masac/e1/seed_901/try_01': ['inprogress_checkpoint_unverified']}
+    assert restored['rejected'] == {'pilot/matd3/e1/seed_901/try_01': ['inprogress_checkpoint_unverified']}
     assert not (tmp_path/'fresh/pilot').exists()

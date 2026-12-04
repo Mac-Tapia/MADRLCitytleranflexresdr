@@ -1,10 +1,12 @@
-"""Stages train by phases: {HAPPO, MASAC} then {MATD3, MAAC} (owner, 2026-11-01).
+"""Stages train by phases (owner, 2026-11-01); factura_v21 has one phase {HAPPO, MATD3, MAAC} (SPEC-015 D-M3-27).
 
 Inside a phase treatments run in parallel up to a worker limit derived from measured
 GPU, RAM and CPU; the next phase starts only when every treatment of the previous one
 is training_complete. Phases are declared in the campaign YAML, validated, recorded in
 the manifest, and change nothing else: verified attempts are still reused and every
-new attempt still starts from episode zero.
+new attempt still starts from episode zero. The behaviour between phases is still the code's
+(the campaign has one phase of HAPPO, MATD3 and MAAC); those tests split the three into
+{HAPPO, MATD3} then {MAAC} in a synthetic campaign (tests/fresh_training/test_attempt_acceptance.py two_phase_campaign).
 """
 import json
 import threading
@@ -13,12 +15,21 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.fresh_training.test_attempt_acceptance import _stage_learner
+from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, TWO_PHASES, _stage_learner, two_phase_campaign
 from uc3m.application.training import fresh_campaign as fc
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
-PHASES = [['HAPPO', 'MASAC'], ['MATD3', 'MAAC']]
+# SPEC-015 D-M3-26/D-M3-27 (factura_v21): the thesis's three MADRL in one phase.
+PHASES = [['HAPPO', 'MATD3', 'MAAC']]
+NATIVE = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']
+
+
+@pytest.fixture
+def two_phase_manifest(tmp_path):
+    """A synthetic layout {HAPPO, MATD3} then {MAAC}, prepared in tmp_path/'campaign'."""
+    with two_phase_campaign(tmp_path/'campaign') as manifest_path:
+        yield manifest_path
 
 
 def _config_copy(tmp_path, phases):
@@ -29,13 +40,17 @@ def _config_copy(tmp_path, phases):
     return path
 
 
-def test_campaign_config_declares_the_two_phases():
+def test_campaign_config_declares_one_phase():
     config = fc.load_campaign_config(CONFIG, REPO)
     assert [list(p) for p in config['training_phases']] == PHASES
+    assert sorted(PHASES[0]) == sorted(config['algorithms'])
 
 
-@pytest.mark.parametrize('phases', [[['HAPPO'], ['MATD3', 'MAAC']], [['HAPPO', 'MASAC', 'HAPPO'], ['MATD3', 'MAAC']],
-                                    [[], ['HAPPO', 'MASAC', 'MATD3', 'MAAC']], []])
+# Phases must cover the campaign's algorithms exactly once: a missing or repeated algorithm, an empty phase, no
+# phase, or an algorithm outside the campaign are refused.
+@pytest.mark.parametrize('phases', [[['HAPPO'], ['MATD3']], [['HAPPO', 'MATD3', 'HAPPO'], ['MAAC']],
+                                    [[], ['HAPPO', 'MATD3', 'MAAC']], [],
+                                    [['HAPPO', 'QMIX'], ['MATD3', 'MAAC']]])
 def test_invalid_phases_are_refused(tmp_path, phases):
     with pytest.raises(ValueError):
         fc.load_campaign_config(_config_copy(tmp_path, phases), REPO)
@@ -51,26 +66,32 @@ def test_manifest_records_the_phases(tmp_path):
     assert manifest['training_phases'] == PHASES
 
 
-def test_second_phase_never_starts_after_a_failure(tmp_path):
-    manifest_path = _prepared(tmp_path)
+def test_a_two_phase_manifest_records_its_phases(two_phase_manifest):
+    manifest = json.loads(two_phase_manifest.read_text(encoding='utf-8'))
+    assert manifest['training_phases'] == TWO_PHASES
+
+
+def test_second_phase_never_starts_after_a_failure(two_phase_manifest):
+    # Two phases (synthetic, D-M3-27): the barrier between phases is still the code's.
+    manifest_path = two_phase_manifest
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    good = _stage_learner(algorithm_config, 17)
+    good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
     called = []
 
     def learner(treatment, attempt_root):
         called.append(treatment['algorithm'])
-        if treatment['algorithm'] == 'MASAC':
+        if treatment['algorithm'] == 'MATD3':
             raise RuntimeError('native launcher crashed')
         return good(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
-    assert sorted(called) == ['HAPPO', 'MASAC']
+    assert sorted(called) == ['HAPPO', 'MATD3']
     assert result['status'] == 'incomplete' and result['stopped_at_phase'] == 0
     by_algorithm = {t['treatment_id'].split('/')[1]: t for t in result['treatments']}
     assert by_algorithm['happo']['training_complete'] is True
-    assert by_algorithm['masac']['training_complete'] is False
-    assert by_algorithm['matd3']['attempts'] == [] and by_algorithm['maac']['attempts'] == []
-    assert [p['algorithms'] for p in result['phases']] == [['HAPPO', 'MASAC']]
+    assert by_algorithm['matd3']['training_complete'] is False
+    assert by_algorithm['maac']['attempts'] == []
+    assert [p['algorithms'] for p in result['phases']] == [['HAPPO', 'MATD3']]
 
 
 def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_the_stage_moves_on(tmp_path):
@@ -91,15 +112,15 @@ def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_
         calls.append(treatment['treatment_id'])
         mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
                   if treatment['treatment_id'] == dominated else None)
-        return _stage_learner(algorithm_config, 17, mutate)(treatment, attempt_root)
+        return _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate)(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2,
-                          workers=[4, 4])
+                          workers=[4])
     assert calls.count(dominated) == 1
     assert result['status'] == 'training_settled' and result['settled_treatments'] == 1
     assert result['completed_treatments'] == len(rows) - 1
     calls.clear()
-    again = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2, workers=[4, 4])
+    again = fc.run_stage(manifest_path, 'hpo_screen', learner, REPO, authorized=True, max_attempts=2, workers=[4])
     assert calls == [] and again['status'] == 'training_settled'
     evaluated = pipeline.evaluate_stage(manifest_path, project_root=REPO, stage='hpo_screen',
                                         split='validation_2024', evaluate=synthetic_evaluate, workers=1)
@@ -117,9 +138,9 @@ def test_outside_the_tuning_stages_a_scientific_refusal_is_retried_not_settled(t
         calls.append(treatment['algorithm'])
         mutate = (lambda e: e['supervision'].update(constraint_dominance_ratio=50.0)
                   if treatment['algorithm'] == 'MATD3' else None)
-        return _stage_learner(algorithm_config, 17, mutate)(treatment, attempt_root)
+        return _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate)(treatment, attempt_root)
 
-    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, max_attempts=2, workers=[2, 2])
+    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, max_attempts=2, workers=[2])
     assert calls.count('MATD3') == 2
     assert result['status'] == 'incomplete' and result['settled_treatments'] == 0
 
@@ -127,27 +148,27 @@ def test_outside_the_tuning_stages_a_scientific_refusal_is_retried_not_settled(t
 def test_treatments_of_a_phase_run_in_parallel_with_unique_attempts(tmp_path):
     manifest_path = _prepared(tmp_path)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    good = _stage_learner(algorithm_config, 17)
-    barrier = threading.Barrier(2, timeout=30)
+    good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
+    barrier = threading.Barrier(3, timeout=30)
 
     def learner(treatment, attempt_root):
-        barrier.wait()  # both treatments of the phase are inside the learner at once
+        barrier.wait()  # the three treatments of the phase are inside the learner at once (D-M3-27)
         return good(treatment, attempt_root)
 
-    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, workers=[2, 2])
-    assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
+    result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, workers=[3])
+    assert result['status'] == 'training_complete' and result['completed_treatments'] == 3
     roots = [t['attempts'][0]['path'] for t in result['treatments']]
-    assert len(set(roots)) == 4
-    assert [p['workers'] for p in result['phases']] == [2, 2]
+    assert len(set(roots)) == 3
+    assert [p['workers'] for p in result['phases']] == [3]
     registry = json.loads((manifest_path.parent/'treatments.json').read_text(encoding='utf-8'))
-    assert len(registry['treatments']) == 4
+    assert len(registry['treatments']) == 3
 
 
 def test_no_worker_fits_means_no_training(tmp_path):
     manifest_path = _prepared(tmp_path)
     called = []
     result = fc.run_stage(manifest_path, 'pilot', lambda t, r: called.append(t), REPO, authorized=True,
-                          workers=[0, 1])
+                          workers=[0])
     assert called == [] and result['status'] == 'insufficient_resources'
     assert result['completed_treatments'] == 0
 
@@ -161,44 +182,50 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     plan = report['phase_plan']
     pilot = plan['pilot']
     assert [p['algorithms'] for p in pilot] == PHASES
-    assert [p['treatments'] for p in pilot] == [2, 2]
-    # Owner 2026-11-29: each attempt reserves its own requirement. factura_v18 (D-M3-16): MASAC reserves its
-    # measured peak x 1.10 (19 GiB of RAM, 12 of VRAM with its heaviest candidate); with HAPPO (10 / 1 GiB) it
-    # fits on 100 / 100 GiB, and so do MATD3 and MAAC: two per phase.
-    assert [p['workers'] for p in pilot] == [2, 2]
-    assert pilot[0]['reservations']['MASAC'] == {'ram_gib': 19, 'vram_gib': 12, 'cpu_count': 4}
+    assert [p['treatments'] for p in pilot] == [3]
+    # Owner 2026-11-29: each attempt reserves its own requirement. SPEC-015 D-M3-27 (factura_v21): the measured
+    # peak x 1.10 of the factura_v20 pilot (HAPPO 4 / 1, MATD3 10 / 1, MAAC 5 / 4 GiB of RAM / VRAM); the three
+    # fit together on 100 / 100 GiB.
+    assert [p['workers'] for p in pilot] == [3]
+    for name in PHASES[0]:
+        declared = NATIVE[name]['runtime_requirements']
+        reserved = pilot[0]['reservations'][name]
+        assert (reserved['ram_gib'], reserved['vram_gib']) == (declared['min_ram_gib'], declared['min_vram_gib'])
+        assert reserved['cpu_count'] >= 1
     assert pilot[0]['capacity']['vram_gib'] == 100.0
     assert pilot[0]['episode_time_steps'] == 8760
     confirm = plan['confirm']
-    assert [p['treatments'] for p in confirm] == [72, 72]
+    assert [p['treatments'] for p in confirm] == [108]     # 3 algorithms x 3 scenarios x 12 confirmatory seeds
     assert confirm[0]['workers'] >= 1 and 'bounds' in confirm[0] and 'reasons' in confirm[0]
     assert report['measured_resources']['cpu_count'] == 8
 
 
-def test_pilot_on_an_80_gb_gpu_trains_masac_beside_happo_and_keeps_phase_two(tmp_path, monkeypatch, capsys):
-    # A100 80 GB exposes ~74.5 GiB. Until factura_v15 MASAC reserved 74 GiB and ran without HAPPO; with sequence
-    # replay (factura_v16) it needs 11 GiB and both train together. Phase 2 keeps the tuned Colab plan of two
-    # workers (owner 2026-11-06: not to be changed).
+def test_pilot_on_an_80_gb_gpu_trains_the_three_algorithms_together(tmp_path, monkeypatch, capsys):
+    # A100 80 GB exposes ~74.5 GiB. SPEC-015 D-M3-27: the three pilots of factura_v21 train at once in one phase.
     from uc3m.application.training import cli
     monkeypatch.setattr(cli, '_artifact_root', lambda root, cfg: tmp_path/'campaign')
     monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 74.5, 'cpu_count': 12})
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
     from uc3m.application.training.phases import device_vram
-    assert pilot[0]['reasons'] == [] and pilot[0]['workers'] == 2
+    assert len(pilot) == 1 and pilot[0]['reasons'] == [] and pilot[0]['workers'] == 3
     reserved = pilot[0]['reservations']
-    assert device_vram(reserved['MASAC']['vram_gib']) + device_vram(reserved['HAPPO']['vram_gib']) <= 74.5
-    assert pilot[1]['workers'] == 2
+    assert sum(device_vram(reserved[name]['vram_gib']) for name in PHASES[0]) <= 74.5
 
 
-def test_a_gpu_below_masacs_requirement_refuses_it_with_its_reason(tmp_path, monkeypatch, capsys):
-    # factura_v16: MASAC's heaviest candidate needs 11 GiB plus its CUDA context; 11 GiB refuse phase 1.
+def test_a_gpu_below_the_heaviest_vram_requirement_refuses_the_phase_with_its_reason(tmp_path, monkeypatch, capsys):
+    # factura_v21: MAAC has the largest VRAM requirement of the campaign (4 GiB, D-M3-27) plus its CUDA context;
+    # a device below it refuses the phase with MAAC's reason instead of training it out of memory.
     from uc3m.application.training import cli
+    from uc3m.application.training.phases import device_vram
+    heaviest = max(PHASES[0], key=lambda name: NATIVE[name]['runtime_requirements']['min_vram_gib'])
+    assert heaviest == 'MAAC'
+    short = device_vram(NATIVE[heaviest]['runtime_requirements']['min_vram_gib']) - 0.5
     monkeypatch.setattr(cli, '_artifact_root', lambda root, cfg: tmp_path/'campaign')
-    monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': 11.0, 'cpu_count': 12})
+    monkeypatch.setattr(cli, '_measured_resources', lambda: {'ram_gib': 83.0, 'vram_gib': short, 'cpu_count': 12})
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
-    assert pilot[0]['workers'] == 0 and 'insufficient_resources:MASAC:vram' in pilot[0]['reasons']
+    assert pilot[0]['workers'] == 0 and 'insufficient_resources:MAAC:vram' in pilot[0]['reasons']
 
 
 # --- Phase budget: buffers sized to the parallel share, frozen per stage ------------------------------
@@ -207,10 +234,14 @@ def test_a_gpu_below_masacs_requirement_refuses_it_with_its_reason(tmp_path, mon
 # whose native differs from the configuration is refused as phase_buffer_mismatch.
 MAAC_NATIVE = int(yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
                   ['algorithms']['MAAC']['fixed']['buffer_length'])
+# MATD3's native replay is the configured total of 5 episodes per policy (613200 = 5 x 8760 x 14 since D-V6-62);
+# its floor is one episode per policy. The RAM costs are synthetic (iquitos_v1 figures), only the rule is tested.
+MATD3_NATIVE = int(NATIVE['MATD3']['fixed']['buffer_size'])
+MATD3_FLOOR = MATD3_NATIVE//5
 MAAC_RULE = {'MAAC': {'key': 'buffer_length', 'flag': '--buffer-length', 'native': MAAC_NATIVE,
                       'ram_gib_per_unit': 2.2/43800, 'base_ram_gib': 5.8, 'min_value': 8760},
-             'MATD3': {'key': 'buffer_size', 'flag': '--buffer-size', 'native': 744600,
-                       'ram_gib_per_unit': 35.8/744600, 'base_ram_gib': 4.2, 'min_value': 148920}}
+             'MATD3': {'key': 'buffer_size', 'flag': '--buffer-size', 'native': MATD3_NATIVE,
+                       'ram_gib_per_unit': 35.8/744600, 'base_ram_gib': 4.2, 'min_value': MATD3_FLOOR}}
 
 
 def _stage_budget(tmp_path, monkeypatch, measured, rules=MAAC_RULE):
@@ -223,23 +254,22 @@ def _stage_budget(tmp_path, monkeypatch, measured, rules=MAAC_RULE):
 
 
 def test_first_execute_freezes_buffers_and_records_adjustments(tmp_path, monkeypatch):
-    # 26 GiB hold one phase-2 worker at MATD3's floor (below its 40 GiB reservation); its replay shrinks from
-    # 744 600 to what 26 GiB hold, never below one episode per policy, and the reduction is recorded. Phase 1
-    # needs MASAC's 25 GiB on iquitos_v6 (D-V6-49, D-M3-8; it was 9 GiB on iquitos_v5, so 20 GiB was enough).
+    # 26 GiB hold the phase with MATD3 at a share of the RAM; its replay shrinks from its native size to what the
+    # share holds, never below one episode per policy, and the reduction is recorded. 6 GiB refuse the phase
+    # with the figures (MATD3's floor alone is above them).
     cli, manifest_path, budget = _stage_budget(tmp_path, monkeypatch,
                                                {'ram_gib': 26.0, 'vram_gib': 100.0, 'cpu_count': 8})
     frozen = json.loads((manifest_path.parent/'stages/pilot_budget.json').read_text(encoding='utf-8'))
     matd3 = frozen['buffers']['MATD3']
-    assert matd3['native'] == 744600 and 148920 <= matd3['effective'] < 744600 and matd3['reduced'] is True
-    assert {'algorithm': 'MATD3', 'key': 'buffer_size', 'native': 744600,
+    assert matd3['native'] == MATD3_NATIVE and MATD3_FLOOR <= matd3['effective'] < MATD3_NATIVE
+    assert matd3['reduced'] is True
+    assert {'algorithm': 'MATD3', 'key': 'buffer_size', 'native': MATD3_NATIVE,
             'effective': matd3['effective']} in budget['adjustments']
-    # factura_v16: on the pilot MASAC reserves the RAM of its 3 episodes (8 GiB), so 26 GiB hold phase 1 too;
-    # 6 GiB refuse it with the figures.
-    assert budget['phases'][0]['workers'] == 2 and budget['phases'][1]['workers'] >= 1
+    assert len(budget['phases']) == 1 and budget['phases'][0]['workers'] == len(PHASES[0])
     _, _, tight = _stage_budget(tmp_path/'tight', monkeypatch, {'ram_gib': 6.0, 'vram_gib': 100.0, 'cpu_count': 8})
     assert tight['phases'][0]['workers'] == 0
     assert any(r.startswith('insufficient_resources') for r in tight['phases'][0]['reasons'])
-    assert 'HAPPO' not in frozen['buffers'] and 'MASAC' not in frozen['buffers']
+    assert 'HAPPO' not in frozen['buffers']
     execution = budget['execution']['MATD3']
     assert execution['torch_threads'] >= 1 and 0 < execution['cuda_memory_fraction'] <= 1
     assert execution['worker_ram_gib'] > 0
@@ -256,8 +286,8 @@ def test_relaunch_keeps_frozen_buffers_and_only_refits_workers(tmp_path, monkeyp
     assert more['buffers']['MATD3']['effective'] == frozen['buffers']['MATD3']['effective']  # never regrown
     tight = cli._stage_budget(manifest, manifest_path.parent, config,
                               {'ram_gib': 6.0, 'vram_gib': 100.0, 'cpu_count': 8}, 'pilot', buffer_rules=MAAC_RULE)
-    phase2 = tight['phases'][1]
-    assert phase2['workers'] == 0 and any(r.startswith('insufficient_resources') for r in phase2['reasons'])
+    phase = tight['phases'][0]
+    assert phase['workers'] == 0 and any(r.startswith('insufficient_resources') for r in phase['reasons'])
 
 
 def test_run_stage_applies_frozen_buffer_once_and_keeps_execution_out_of_identity(tmp_path):
@@ -266,7 +296,7 @@ def test_run_stage_applies_frozen_buffer_once_and_keeps_execution_out_of_identit
         {'stage': 'pilot', 'buffers': {'MAAC': {'key': 'buffer_length', 'flag': '--buffer-length', 'native': MAAC_NATIVE,
                                                 'effective': 8760, 'reduced': True}}}), encoding='utf-8')
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    good = _stage_learner(algorithm_config, 17)
+    good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
     seen = {}
 
     def learner(treatment, attempt_root):
@@ -274,7 +304,7 @@ def test_run_stage_applies_frozen_buffer_once_and_keeps_execution_out_of_identit
         return good(treatment, attempt_root)
 
     execution = {a: {'torch_threads': 4, 'cuda_memory_fraction': 0.5, 'worker_ram_gib': 10.0, 'worker_vram_gib': 40.0}
-                 for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')}
+                 for a in PHASES[0]}
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, execution=execution)
     assert result['status'] == 'training_complete' and result['budget_sha256']
     assert seen['MAAC']['torch_threads'] == 4
@@ -303,50 +333,91 @@ def test_stage_result_keeps_a_history_of_execution_per_launch(tmp_path):
     # every launch is recorded so that variation is visible in the stage result.
     manifest_path = _prepared(tmp_path)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    good = _stage_learner(algorithm_config, 17)
+    good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
     first = {a: {'torch_threads': 8, 'cuda_memory_fraction': 1.0, 'worker_ram_gib': 80.0, 'worker_vram_gib': 70.0}
-             for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')}
+             for a in PHASES[0]}
     second = {a: dict(v, torch_threads=4, cuda_memory_fraction=0.5) for a, v in first.items()}
-    fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True, workers=[1, 1], execution=first)
-    result = fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True, workers=[2, 2], execution=second)
+    fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True, workers=[1], execution=first)
+    result = fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True, workers=[2], execution=second)
     history = result['launch_history']
-    assert [launch['workers'] for launch in history] == [[1, 1], [2, 2]]
+    assert [launch['workers'] for launch in history] == [[1], [2]]
     assert [launch['execution']['MAAC']['torch_threads'] for launch in history] == [8, 4]
     assert result['execution_may_vary_between_launches'] is True
 
 
-def test_run_stage_trains_happo_beside_masac_in_one_pool_with_admission_ceilings(tmp_path, monkeypatch):
-    # Owner 2026-11-29: the CLI plans one pool for the stage on the figures Colab measured (80 GB GPU);
-    # MASAC and HAPPO of the pilot are inside the learner at the same time and each keeps its reservation.
+def _vram():
+    return {name: row['runtime_requirements']['min_vram_gib'] for name, row in NATIVE.items()
+            if 'min_vram_gib' in row['runtime_requirements']}
+
+
+def test_run_stage_trains_the_one_phase_in_one_pool_with_admission_ceilings(tmp_path):
+    # SPEC-015 D-M3-27 (factura_v21): on the figures Colab measured (80 GB GPU) the three pilots are inside the
+    # learner at once. The heaviest on the device (MAAC) enters first and holds what the two others (their VRAM
+    # + their CUDA context) leave, minus its own context; each later one keeps at least its reservation.
     from uc3m.application.training import cli
+    from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
     manifest_path = _prepared(tmp_path)
     config = fc.load_campaign_config(CONFIG, REPO)
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     measured = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
     budget = cli._stage_budget(manifest, manifest_path.parent, config, measured, 'pilot', freeze=False)
-    assert budget['pool']['workers'] == 4
+    assert budget['pool']['workers'] == 3
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    good = _stage_learner(algorithm_config, 17)
-    barrier, seen = threading.Barrier(2, timeout=30), {}
+    good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
+    barrier, seen = threading.Barrier(3, timeout=30), {}
 
     def learner(treatment, attempt_root):
         seen[treatment['algorithm']] = dict(treatment['execution'])
-        if treatment['algorithm'] in ('HAPPO', 'MASAC'):
-            barrier.wait()   # both phase-1 attempts are training at once
+        barrier.wait()   # the three attempts are training at once
         return good(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True,
                           workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
                           pool=budget['pool'])
-    assert result['status'] == 'training_complete' and result['completed_treatments'] == 4
-    # MASAC enters first and holds what the 3 other pilot attempts (their VRAM + 0.6 GiB of CUDA context each)
-    # leave, minus its own context; HAPPO gets what MATD3 and MAAC leave beside it (audit F1; factura_v16).
-    from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
-    vram = {name: row['runtime_requirements']['min_vram_gib'] for name, row in
-            yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms'].items()
-            if 'min_vram_gib' in row['runtime_requirements']}
-    others = sum(vram[name] + ctx for name in ('HAPPO', 'MATD3', 'MAAC'))
-    assert seen['MASAC']['worker_vram_gib'] == pytest.approx(78.83 - others - ctx)
-    assert seen['HAPPO']['worker_vram_gib'] >= vram['HAPPO'] - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
-    assert seen['HAPPO']['worker_vram_gib'] + seen['MASAC']['worker_vram_gib'] + 2*ctx <= 78.83 + 1e-9
-    assert seen['HAPPO']['torch_threads'] + seen['MASAC']['torch_threads'] <= 12
+    assert result['status'] == 'training_complete' and result['completed_treatments'] == 3
+    vram = _vram()
+    others = sum(vram[name] + ctx for name in ('HAPPO', 'MATD3'))
+    assert seen['MAAC']['worker_vram_gib'] == pytest.approx(78.83 - others - ctx)
+    for name in PHASES[0]:
+        assert seen[name]['worker_vram_gib'] >= vram[name] - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
+    assert sum(seen[name]['worker_vram_gib'] + ctx for name in PHASES[0]) <= 78.83 + 1e-9
+    assert sum(seen[name]['torch_threads'] for name in PHASES[0]) <= 12
+
+
+def test_run_stage_trains_the_first_phase_together_and_fills_the_pool_with_the_second(tmp_path):
+    # Owner 2026-11-29: the CLI plans one pool for the stage on the figures Colab measured (80 GB GPU); both
+    # phase-1 pilots (HAPPO and MATD3) are inside the learner at the same time and each keeps its reservation.
+    # Two phases (synthetic, D-M3-26/D-M3-27): phase 1 enters first, heaviest first, and phase 2 fills the pool.
+    from uc3m.application.training import cli
+    with two_phase_campaign(tmp_path/'campaign') as manifest_path:
+        manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+        config = fc.load_campaign_config(REPO/manifest['inputs']['config']['path'], REPO)
+        algorithms = [name for phase in TWO_PHASES for name in phase]
+        measured = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
+        budget = cli._stage_budget(manifest, manifest_path.parent, config, measured, 'pilot', freeze=False)
+        assert budget['pool']['workers'] == len(algorithms)
+        algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
+        good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
+        barrier, seen = threading.Barrier(len(TWO_PHASES[0]), timeout=30), {}
+
+        def learner(treatment, attempt_root):
+            seen[treatment['algorithm']] = dict(treatment['execution'])
+            if treatment['algorithm'] in TWO_PHASES[0]:
+                barrier.wait()   # both phase-1 attempts are training at once
+            return good(treatment, attempt_root)
+
+        result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True,
+                              workers=[p['workers'] for p in budget['phases']], execution=budget['execution'],
+                              pool=budget['pool'])
+        assert result['status'] == 'training_complete' and result['completed_treatments'] == len(algorithms)
+        # The first phase-1 attempt to enter holds what the other pilot attempts (their VRAM + their CUDA context)
+        # leave, minus its own context; every attempt keeps at least its reservation (audit F1; factura_v16).
+        from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
+        vram = _vram()
+        first = max(TWO_PHASES[0], key=lambda name: seen[name]['worker_vram_gib'])
+        others = sum(vram[name] + ctx for name in algorithms if name != first)
+        assert seen[first]['worker_vram_gib'] == pytest.approx(78.83 - others - ctx)
+        for name in algorithms:
+            assert seen[name]['worker_vram_gib'] >= vram[name] - 1e-6     # the child's RESOURCE_TOLERANCE_GIB
+        assert sum(seen[name]['worker_vram_gib'] + ctx for name in TWO_PHASES[0]) <= 78.83 + 1e-9
+        assert sum(seen[name]['torch_threads'] for name in TWO_PHASES[0]) <= 12

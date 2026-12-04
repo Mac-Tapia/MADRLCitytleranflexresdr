@@ -1,5 +1,10 @@
 """Análisis cuantitativo completo de la campaña MADRL modular (Colab, backend nativo).
 
+HISTÓRICO (2026-12-03): análisis del canal v4 (3 MADRL de la tesis; 50 episodios, 17 edificios del dataset
+heredado). No es la evaluación de factura_v21 (HAPPO, MATD3 y MAAC; iquitos_v6_trial14, 14 edificios; SPEC-015
+D-M3-26, SPEC-016 D-V6-62), que está en uc3m/application/evaluation/ (fresh_analysis.py, fresh_delivery.py).
+
+
 Fuente: el catálogo de resultados (``uc3m.application.evaluation.results_catalog``)
 resuelve ``(ALGORITMO, ESCENARIO) -> <results_root>/<run_id>/<E*>/`` a partir de
 ``evidence.json``/``experiment.json``; solo cuenta corridas ``verified``. La raíz
@@ -47,9 +52,12 @@ from uc3m.application.evaluation.results_catalog import (  # noqa: E402
     resolve_results_root,
 )
 
+from uc3m.multicriteria.campaign_algorithms import configured_algorithms  # noqa: E402
+
 ANALYSIS_SUBDIR = Path("resumen_comparativo") / "estadistica" / "analisis_cuantitativo_completo_50_episodios"
 
-ALGORITHMS = ["HAPPO", "MAAC", "MASAC", "MATD3"]
+# The configured campaign's algorithms (SPEC-015 D-M3-26; read, not typed, D-M3-28 m9).
+ALGORITHMS = list(configured_algorithms())
 SCENARIOS = ["E1", "E2", "E3"]
 ALPHA = 0.05
 
@@ -512,7 +520,7 @@ def audit_stored_deltas(district: pd.DataFrame) -> pd.DataFrame:
             "electricity_cost_baseline",
             "electricity_cost_control",
             "electricity_cost_delta",
-            "EUR",
+            "USD",   # schema price currency (configs/evaluation/kpis.yaml)
         ),
     ]
     for (algorithm, scenario), group in district.groupby(
@@ -747,7 +755,7 @@ def primary_objective_values(
         )
         for axis, scenario, prefix, unit in (
             ("OE2", "E2", "carbon_emissions", "kgCO2"),
-            ("OE3", "E3", "electricity_cost", "EUR"),
+            ("OE3", "E3", "electricity_cost", "USD"),
         ):
             baseline = lookup[(algorithm, scenario, f"{prefix}_baseline")]
             control = lookup[(algorithm, scenario, f"{prefix}_control")]

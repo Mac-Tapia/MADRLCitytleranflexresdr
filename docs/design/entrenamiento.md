@@ -4,6 +4,15 @@
 
 Fecha: 2026-11-01, America/Lima. Estado: diseño para implementación; no implementado ni entrenado.
 
+> **Situación vigente (2026-12-03).** Este documento conserva el diseño inicial del 2026-11-01. La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), con dataset `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Cambios frente a las tablas de abajo:
+>
+> - Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro (`docs/audits/retiro_masac_literatura_20261203.md`). Las filas de abajo que lo nombran son del diseño inicial.
+> - Recompensa `thesis_indicators_v8` (D-M3-25): cada término y cada eje se normalizan por su magnitud media en la corrida sin control. La matriz E1/E2/E3 y el pago común `team_mean` no cambian.
+> - Rejilla por algoritmo (D-M3-24): `learning_rate` HAPPO 5e-4/1e-3, MATD3 3e-4/5e-4, MAAC 5e-4/1e-3; `hidden_dimension` 128/256; `gamma` 0,99/0,999. El cribado entrena cada candidato una vez en E1 con la semilla 901 (24 intentos). El piloto tiene una compuerta de aprendizaje (`stages/pilot_learning_gate.json`; la CLI sale con 3 si no aprende).
+> - Un intento cortado continúa desde su último episodio completo (D-M3-14); ya no rige «Reanudación deshabilitada».
+> - La campaña nombra siempre un solo `winner` (D-M3-24): el inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado. Sustituye la regla de §8 de no promover un ganador cuando los resultados no se distinguen.
+> - El presupuesto vigente de las etapas está en `docs/architecture/runbook.md`; las cifras de pasos y entrenamientos de abajo son del diseño inicial.
+
 ## 1. Mandato y frontera
 
 Solicitud del usuario: preparar una implementación para un nuevo entrenamiento, sin usar datos del entrenamiento anterior ni resultados históricos, lista para otro agente.

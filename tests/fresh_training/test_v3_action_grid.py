@@ -1,7 +1,7 @@
-"""SPEC-015 D-M3-7, D-M3-9 and D-M3-10: one action grid of 5 levels per equipment for the 4 MADRL (v3 layer).
+"""SPEC-015 D-M3-7, D-M3-9 and D-M3-10: one action grid of 5 levels per equipment for the 3 MADRL (v3 layer).
 
-HAPPO and MATD3 keep their continuous output and the environment rounds it to the nearest level; MASAC and MAAC
-choose one level per equipment (multi-discrete, one branch per equipment). The levels span each action's range.
+HAPPO and MATD3 keep their continuous output and the environment rounds it to the nearest level; MAAC
+chooses one level per equipment (multi-discrete, one branch per equipment). The levels span each action's range.
 """
 import numpy as np
 import pytest

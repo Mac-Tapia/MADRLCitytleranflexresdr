@@ -382,4 +382,4 @@ for bid, char in CHARS.items():
 
 print()
 print("  Dataset listo para entrenamiento MADRL:")
-print("  HAPPO | MASAC | MATD3 | MAAC — 17 agentes, 26304 pasos, 3 anos Iquitos")
+print("  HAPPO | MATD3 | MAAC — 17 agentes, 26304 pasos, 3 anos Iquitos")

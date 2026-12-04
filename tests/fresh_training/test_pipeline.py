@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.fresh_training.test_attempt_acceptance import _stage_learner
+from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from uc3m.application import pipeline
 from uc3m.application.evaluation import fresh_analysis as fa
 from uc3m.application.training import fresh_campaign as fc
@@ -21,6 +21,9 @@ from uc3m.application.training import fresh_campaign as fc
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 SPLIT = 'validation_2024'
+# SPEC-015 D-M3-26 (factura_v21): one pilot treatment per algorithm of the campaign (HAPPO, MATD3, MAAC).
+ALGORITHMS = tuple(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+PILOT = len(ALGORITHMS)
 
 
 def synthetic_evaluate(attempt_root, split_id, campaign_root, **_):
@@ -58,7 +61,7 @@ def campaign(tmp_path):
     fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
     manifest_path = tmp_path/'campaign/campaign_manifest.json'
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    fc.run_stage(manifest_path, 'pilot', _stage_learner(algorithm_config, 17), REPO, authorized=True)
+    fc.run_stage(manifest_path, 'pilot', _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
     return manifest_path
 
 
@@ -66,7 +69,7 @@ def test_status_lists_reasons_after_cut(campaign):
     attempt = next(p for p in campaign.parent.rglob('model.pt'))
     attempt.write_bytes(b'corrupted after a session cut')
     rows = pipeline.stage_status(campaign)
-    assert len(rows) == 4
+    assert len(rows) == PILOT == 3
     refused = [r for r in rows if not r['accepted']]
     assert len(refused) == 1 and any('untrusted_checkpoint' in reason for reason in refused[0]['reasons'])
     assert all(r['accepted'] for r in rows if r is not refused[0])
@@ -78,13 +81,13 @@ def test_evaluate_refuses_to_report_success_before_stage_results(campaign, capsy
     assert pipeline.main(['evaluate', '--manifest', str(campaign), '--stage', 'pilot']) == 2
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert report['status'] == 'incomplete'
-    assert report['planned'] == 4 and len(report['failed']) == 4
+    assert report['planned'] == PILOT and len(report['failed']) == PILOT
     assert all(row['reason'] == 'training_result_not_available' for row in report['failed'])
 
 
 def test_evaluate_checks_written_evidence_before_reporting_success(campaign):
     result = pipeline.evaluate_stage(campaign, stage='pilot', evaluate=lambda *_: None)
-    assert len(result['failed']) == 4 and not result['evaluated']
+    assert len(result['failed']) == PILOT and not result['evaluated']
     assert all('evaluation artifact' in row['reason'] for row in result['failed'])
 
 
@@ -92,17 +95,17 @@ def test_evaluate_checks_written_evidence_before_reporting_success(campaign):
 def test_evaluate_skips_existing_and_reports(campaign, workers):
     first = pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split=SPLIT,
                                     evaluate=synthetic_evaluate, workers=workers)
-    assert len(first['evaluated']) == 4 and first['existing'] == [] and first['failed'] == []
+    assert len(first['evaluated']) == PILOT and first['existing'] == [] and first['failed'] == []
     second = pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split=SPLIT,
                                      evaluate=synthetic_evaluate, workers=workers)
-    assert second['evaluated'] == [] and len(second['existing']) == 4 and second['failed'] == []
+    assert second['evaluated'] == [] and len(second['existing']) == PILOT and second['failed'] == []
 
 
 def test_evaluate_reports_refusals_without_writing(campaign):
     # The real evaluator refuses these synthetic, unloadable models; the pipeline reports
     # each refusal as data and writes no evaluation.
     result = pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split='test_2025')
-    assert result['evaluated'] == [] and len(result['failed']) == 4
+    assert result['evaluated'] == [] and len(result['failed']) == PILOT
     assert all(item['reason'] for item in result['failed'])
     assert not any(campaign.parent.rglob('kpi_report.json'))
 
@@ -136,7 +139,7 @@ def test_pipeline_never_trains():
 def test_main_prints_json_and_exit_codes(campaign, tmp_path, capsys):
     assert pipeline.main(['status', '--manifest', str(campaign)]) == 0
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
-    assert report['status'] == 'ok' and len(report['treatments']) == 4
+    assert report['status'] == 'ok' and len(report['treatments']) == PILOT
     assert pipeline.main(['status', '--manifest', str(tmp_path/'missing.json')]) == 2
     refused = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert refused['status'] == 'refused' and refused['reason']
@@ -149,13 +152,17 @@ def test_freeze_without_hpo_results_is_blocked_not_hidden(campaign, capsys):
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert report['status'] == 'refused' and report['reason'] == 'hpo_promotion_missing'
     assert not (campaign.parent/fc.FREEZES_FILE).exists()
-    # With a promotion but no HPO results every algorithm is blocked, never a hidden choice.
-    entries = [{'algorithm': a, 'eta': 3, 'planned_candidates': [f'c{i}' for i in range(1, 9)], 'promoted': ['c1'],
+    # With a promotion but no HPO results every algorithm is blocked, never a hidden choice. The promotion covers
+    # every algorithm of the campaign with its own screened candidates (D-M3-24: a subset of the shared grid).
+    screen = json.loads((campaign.parent/'stages/hpo_screen.json').read_text(encoding='utf-8'))['treatments']
+    planned = {a: sorted({r['candidate'] for r in screen if r['algorithm'] == a}, key=lambda c: int(c[1:]))
+               for a in ALGORITHMS}
+    entries = [{'algorithm': a, 'eta': 3, 'planned_candidates': planned[a], 'promoted': planned[a][:1],
                 'ranking': [], 'infeasible': [], 'evaluation_manifest_sha256': ['e'*64]}
-               for a in ('HAPPO', 'MASAC', 'MATD3', 'MAAC')]
+               for a in ALGORITHMS]
     fc.write_hpo_promotion(campaign, entries)
     code = pipeline.main(['freeze', '--manifest', str(campaign), '--config', str(CONFIG)])
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert code == 2 and report['status'] == 'refused' and 'blocked' in report
-    assert set(report['blocked']) == {'HAPPO', 'MASAC', 'MATD3', 'MAAC'}
+    assert set(report['blocked']) == set(ALGORITHMS) == {'HAPPO', 'MATD3', 'MAAC'}
     assert not (campaign.parent/fc.FREEZES_FILE).exists()

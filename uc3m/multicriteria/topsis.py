@@ -24,9 +24,20 @@ def decision_matrix_to_frame(
 
 
 def vector_normalize(matrix: np.ndarray) -> np.ndarray:
-    """r_ij = x_ij / sqrt(sum_i x_ij^2)."""
+    """r_ij = x_ij / sqrt(sum_i x_ij^2), after min-max scaling of any column with negative values.
 
-    x = np.asarray(matrix, dtype=float)
+    Vector normalization assumes non-negative criteria: with mixed signs the norm mixes magnitudes of
+    opposite sign and the ideal points lose their meaning (SPEC-015 D-M3-28, m11). A column with a
+    negative value is first mapped to [0, 1] by min-max, a monotone transform that keeps the order
+    and the benefit/cost orientation; columns without negatives are unchanged.
+    """
+
+    x = np.array(matrix, dtype=float)
+    for j in range(x.shape[1] if x.ndim == 2 else 0):
+        column = x[:, j]
+        if np.any(column < 0):
+            span = float(np.max(column) - np.min(column))
+            x[:, j] = (column - np.min(column)) / span if span > 1e-12 else 0.0
     denom = np.sqrt(np.sum(np.square(x), axis=0))
     denom = np.where(denom < 1e-12, 1.0, denom)
     return x / denom

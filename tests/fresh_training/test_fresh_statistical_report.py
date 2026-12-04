@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from tests.fresh_training.test_attempt_acceptance import _stage_learner
+from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from tools.eval import build_campaign_statistical_report as tool
 from uc3m.adapters.local_artifacts import LocalArtifactStore
 from uc3m.application import pipeline
@@ -30,7 +30,10 @@ CONFIG = REPO/'configs/experiments/iquitos.yaml'
 SPLIT = 'validation_2024'
 STAGE = 'pilot'
 SEEDS = [901, 902, 903]
-LEVEL = {'HAPPO': 0.10, 'MASAC': 0.20, 'MATD3': 0.30, 'MAAC': 0.40}
+LEVEL = {'HAPPO': 0.10, 'MATD3': 0.30, 'MAAC': 0.40}
+# SPEC-015 D-M3-26 (factura_v21): the campaign's 3 algorithms x 3 scenarios x 3 seeds.
+ALGORITHMS = tuple(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+TREATMENTS = len(ALGORITHMS)*3*len(SEEDS)
 OFFSET = {901: 0.00, 902: 0.01, 903: 0.03}
 EXPECTED_ROWS = {'train_2023': 8760, 'validation_2024': 8784, 'test_2025': 8760}
 AXIS_OF = {'E1': 'flexibility', 'E2': 'co2_emissions', 'E3': 'energy_cost'}
@@ -57,6 +60,12 @@ def _write_evaluation(attempt_root, split_id, gain=None):
     report = {'context': {'campaign_id': evidence['campaign_id'], 'treatment_id': record['treatment_id'],
                           'algorithm': algorithm, 'scenario': scenario, 'seed': seed, 'split': split_id},
               'axis_gains': {'flexibility': value, 'co2_emissions': value, 'energy_cost': value},
+              # SPEC-015 D-M3-28 (I5/I7): the gain against the no-control reference and the service gate.
+              'axis_gains_by_reference': {
+                  'rbc': {'flexibility': value, 'co2_emissions': value, 'energy_cost': value},
+                  'no_storage_reference': {'flexibility': value + 0.05, 'co2_emissions': value + 0.05,
+                                           'energy_cost': value + 0.05}},
+              'service_gate': {'reference': 'rbc', 'checks': {}, 'passed': True},
               'trace_hash': 'a'*64, 'baseline_trace_hash': 'b'*64,
               'comparable_kpi_gains': [{'name': name, 'gain': None if name == 'price_signal_deviation' else value/2,
                                         'available': name != 'price_signal_deviation'}
@@ -77,7 +86,7 @@ def _evaluate(attempt_root, split_id, campaign_root, **_):
 
 @pytest.fixture(scope='module')
 def evaluated(tmp_path_factory):
-    """Trained and evaluated, not analyzed: 4 algorithms x 3 scenarios x 3 seeds."""
+    """Trained and evaluated, not analyzed: 3 algorithms x 3 scenarios x 3 seeds (D-M3-26)."""
     root = tmp_path_factory.mktemp('fresh_report')
     # Campaign inputs must resolve inside the project (integrity._relative), as in native_attempts.
     owned = REPO/'.superpowers/sdd/remediacion_integrada'/('report_' + uuid.uuid4().hex)
@@ -91,10 +100,10 @@ def evaluated(tmp_path_factory):
     fc.prepare_campaign(config_path, REPO, artifact_root=root/'campaign')
     manifest = root/'campaign/campaign_manifest.json'
     algorithm_config = fc.load_algorithm_config(REPO/config['algorithm_config'])
-    result = fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, 17), REPO, authorized=True)
-    assert result['status'] == 'training_complete' and result['completed_treatments'] == 36
+    result = fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
+    assert result['status'] == 'training_complete' and result['completed_treatments'] == TREATMENTS == 27
     done = pipeline.evaluate_stage(manifest, project_root=REPO, stage=STAGE, split=SPLIT, evaluate=_evaluate)
-    assert len(done['evaluated']) == 36 and not done['failed']
+    assert len(done['evaluated']) == TREATMENTS and not done['failed']
     shutil.rmtree(owned)
     return manifest
 
@@ -138,7 +147,7 @@ def _append_space(path):
 
 def test_the_fixture_has_the_real_layout_and_the_old_catalog_finds_nothing(evaluated):
     roots = [a.attempt_root for a in rc.discover_attempts(evaluated)]
-    assert len(roots) == 36
+    assert len(roots) == TREATMENTS
     for root in roots:
         for name in ('attempt.json', 'resolved_treatment.json', 'learning_evidence.json', 'completion.json'):
             assert (root/name).is_file()
@@ -164,7 +173,7 @@ def test_report_is_built_from_real_attempts_with_every_seed(analyzed, tmp_path):
         rows = list(csv.DictReader(handle))
     axis = {(r['algorithm'], r['scenario'], int(r['seed'])): float(r['value'])
             for r in rows if r['endpoint'] == AXIS_OF[r['scenario']]}
-    assert len(axis) == 36
+    assert len(axis) == TREATMENTS
     for (algorithm, _, seed), value in axis.items():
         assert value == pytest.approx(_gain(algorithm, seed))
     for row in rows:
@@ -263,7 +272,7 @@ def test_audit_lists_every_attempt_and_never_counts_an_unverified_one(evaluated,
     shutil.rmtree(removed.attempt_root/'evaluation')
     (untrusted.attempt_root/'native/checkpoints/model.pt').write_bytes(b'tampered')
     audit = {a.treatment_id: a for a in rc.audit_stage_evaluations(manifest, stage=STAGE, split=SPLIT)}
-    assert len(audit) == 36 and sum(a.included for a in audit.values()) == 33
+    assert len(audit) == TREATMENTS and sum(a.included for a in audit.values()) == TREATMENTS - 3
     assert audit[changed.treatment_id].evaluation_unverified
     assert any('sha256' in reason for reason in audit[changed.treatment_id].reasons)
     assert audit[removed.treatment_id].reasons == (f'evaluation_missing:{SPLIT}',)
@@ -316,8 +325,10 @@ def test_a_changed_analysis_file_is_detected(analyzed, tmp_path, capsys):
 # --- FR-005.6: selection command ---------------------------------------------------------------------
 
 
-def _hypervolume(algorithm, seed):
-    return fa.hypervolume([(_gain(algorithm, seed),)*3])
+def _hypervolume_of_means(algorithm):
+    """SPEC-015 D-M3-28 (I1): the hypervolume of the point of per-axis seed means."""
+    mean = sum(_gain(algorithm, seed) for seed in SEEDS)/len(SEEDS)
+    return fa.hypervolume([(mean,)*3])
 
 
 def test_select_reads_the_verified_analysis_and_never_names_a_winner_without_significance(analyzed, tmp_path, capsys):
@@ -333,10 +344,14 @@ def test_select_reads_the_verified_analysis_and_never_names_a_winner_without_sig
     registered = json.loads(manifest.read_text(encoding='utf-8'))['analyses'][f'{STAGE}:{SPLIT}']
     assert selection['analysis_manifest_sha256'] == registered['sha256']
     assert selection['ranking'][0]['algorithm'] == 'MAAC'
+    assert selection['winner'] == 'MAAC' and selection['superiority_claim'] is False
+    assert selection['claim'] == 'seleccionado para despliegue, sin superioridad estadística'
+    assert selection['service_gate_status'] == 'checked' and selection['excluded_by_service_gate'] == {}
     for row in selection['ranking']:
-        expected = [_hypervolume(row['algorithm'], seed) for seed in SEEDS]
-        assert row['n_seeds'] == 3 and row['mean_hypervolume'] == pytest.approx(sum(expected)/3)
-        assert [row['hypervolume_by_seed'][str(seed)] for seed in SEEDS] == pytest.approx(expected)
+        assert row['n_seeds'] == 3 and row['hypervolume_of_means'] == pytest.approx(
+            _hypervolume_of_means(row['algorithm']))
+        low, high = row['hypervolume_ci95']
+        assert low <= row['hypervolume_of_means'] <= high and 'hypervolume_by_seed' not in row
     assert pipeline.main(['select', '--manifest', str(manifest), '--stage', STAGE, '--split', SPLIT]) == 2
     assert 'overwritten' in json.loads(capsys.readouterr().out.strip().splitlines()[-1])['reason']
 
@@ -364,14 +379,34 @@ def test_select_refuses_a_changed_attempt(analyzed, tmp_path):
 
 def test_selection_reports_saturated_gains_and_keeps_the_originals(evaluated, tmp_path):
     manifest = _copy(evaluated, tmp_path)
-    attempt = next(a for a in rc.discover_attempts(manifest) if a.algorithm == 'HAPPO' and a.scenario == 'E1')
-    folder = attempt.attempt_root/'evaluation'/SPLIT
-    shutil.rmtree(folder)
-    _write_evaluation(attempt.attempt_root, SPLIT, gain=1.5)
+    for attempt in rc.discover_attempts(manifest):
+        if attempt.algorithm == 'HAPPO' and attempt.scenario == 'E1':
+            shutil.rmtree(attempt.attempt_root/'evaluation'/SPLIT)
+            _write_evaluation(attempt.attempt_root, SPLIT, gain=1.5)
     pipeline.analyze_stage(manifest, stage=STAGE, split=SPLIT)
     selection = pipeline.select_model(manifest, stage=STAGE, split=SPLIT)
     row = next(r for r in selection['ranking'] if r['algorithm'] == 'HAPPO')
-    assert row['saturated_axes'] == {str(attempt.seed): ['flexibility']}
+    # The mean of the E1 seeds is clipped for the hypervolume and kept unclipped in axis_means (D-M3-28 I1).
+    assert row['saturated_axes'] == ['flexibility'] and row['axis_means']['flexibility'] == pytest.approx(1.5)
+
+
+def test_selection_excludes_a_candidate_that_fails_the_service_gate(evaluated, tmp_path):
+    """SPEC-015 D-M3-28 (I7): a failed service gate removes the candidate before ranking and is recorded."""
+    manifest = _copy(evaluated, tmp_path)
+    attempt = next(a for a in rc.discover_attempts(manifest) if a.algorithm == 'MAAC' and a.scenario == 'E2')
+    report = _report_of(attempt)
+    payload = json.loads(report.read_text(encoding='utf-8'))
+    payload['service_gate']['passed'] = False
+    report.write_text(json.dumps(payload), encoding='utf-8')
+    folder = report.parent
+    manifest_file = folder/'evaluation_manifest.json'
+    evaluation = json.loads(manifest_file.read_text(encoding='utf-8'))
+    evaluation['files']['kpi_report.json'] = _sha(report)
+    manifest_file.write_text(json.dumps(evaluation), encoding='utf-8')
+    pipeline.analyze_stage(manifest, stage=STAGE, split=SPLIT)
+    selection = pipeline.select_model(manifest, stage=STAGE, split=SPLIT)
+    assert selection['excluded_by_service_gate'] == {'MAAC': [{'scenario': 'E2', 'seed': attempt.seed}]}
+    assert selection['winner'] == 'MATD3' and 'MAAC' not in {r['algorithm'] for r in selection['ranking']}
 
 
 # --- D5: FR-008.3 for fresh attempts ---------------------------------------------------------------
@@ -399,7 +434,7 @@ def test_drive_copy_restores_every_file_by_hash_and_the_report_runs_on_the_resto
     assert not ds.sync_finished_attempts(source, drive)['conflicts']
     report = ds.restore_finished_attempts(drive, restored, json.loads(
         (source/'campaign_manifest.json').read_text(encoding='utf-8'))['campaign_id'])
-    assert not report['conflicts'] and not report['rejected'] and len(report['restored_complete']) == 36
+    assert not report['conflicts'] and not report['rejected'] and len(report['restored_complete']) == TREATMENTS
     before, after = _snapshot(source), _snapshot(restored)
     kept = {k: v for k, v in before.items() if k.startswith(('analysis/', f'{STAGE}/', 'stages/'))
             or k == 'campaign_manifest.json'}
@@ -434,9 +469,9 @@ def test_the_one_seed_pilot_gives_no_inferential_report_and_no_selection(tmp_pat
     fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
     manifest = tmp_path/'campaign/campaign_manifest.json'
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, 17), REPO, authorized=True)
+    fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
     done = pipeline.evaluate_stage(manifest, project_root=REPO, stage=STAGE, split=SPLIT, evaluate=_evaluate)
-    assert len(done['evaluated']) == 4
+    assert len(done['evaluated']) == len(ALGORITHMS)
     pipeline.analyze_stage(manifest, stage=STAGE, split=SPLIT)
     assert 'at least 2 seeds' in _refused(manifest, tmp_path, capsys)
     with pytest.raises(ValueError, match='incomplete'):

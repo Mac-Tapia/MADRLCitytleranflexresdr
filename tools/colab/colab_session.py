@@ -376,6 +376,16 @@ def stopped_phase_label(report: Optional[dict]) -> Optional[str]:
 def stage_result_lines(report: Optional[dict], stage_result: Optional[dict] = None) -> List[str]:
     """Display of the final `--execute` JSON and the treatments of the stage result that hold an error."""
     report = report or {}
+    gate = report.get('pilot_learning_gate')
+    if gate is not None:
+        # SPEC-015 D-M3-24: the CLI exits 3 when a pilot algorithm does not improve its mean reward.
+        lines = [f"Compuerta de aprendizaje del piloto: {'superada' if gate.get('passed') else 'NO superada'} "
+                 f"({gate.get('rule')})"]
+        for name, row in (gate.get('algorithms') or {}).items():
+            rewards = ', '.join(f'{value:.4f}' for value in row.get('episode_rewards') or [])
+            lines.append(f"  {name}: {'aprende' if row.get('passed') else 'NO aprende'}; recompensa por episodio "
+                         f"[{rewards}]; mejora {row.get('improvement')}")
+        return lines
     stopped = stopped_phase_label(report)
     lines = [f"Estado={report.get('status')}" + (f'; se detuvo en la fase {stopped}' if stopped else '')]
     for phase in report.get('phases') or []:

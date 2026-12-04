@@ -1,7 +1,7 @@
 """Non-parametric significance tests for MADRL algorithm comparison.
 
-Implements the methodology battery comparing HAPPO, MAAC, MASAC and MATD3
-by scenario (OE.1/E1, OE.2/E2, OE.3/E3) and globally (OG):
+Implements the methodology battery comparing the algorithms it receives (the three MADRL of the
+thesis: HAPPO, MATD3 and MAAC) by scenario (OE.1/E1, OE.2/E2, OE.3/E3) and globally (OG):
 
 Minimum OE battery (section 6)
   Shapiro-Wilk → Fligner-Killeen → Kruskal-Wallis → ε² → Dunn-Holm → Cliff's δ
@@ -146,22 +146,80 @@ def kendalls_w_from_friedman(chi2: float, n_blocks: int, k_treatments: int) -> O
 
 
 def rank_biserial_from_mwu(U: float, n1: int, n2: int) -> Optional[float]:
-    """Glass rank-biserial correlation from Mann-Whitney U."""
+    """Glass rank-biserial from the Mann-Whitney U of the first sample: 2U/(n1 n2) - 1.
+
+    Project convention (SPEC-015 D-M3-28, m4): every effect size is positive when the first
+    group is better/greater. SciPy's ``mannwhitneyu(x, y).statistic`` is U of ``x`` (pairs with
+    x > y, ties counted 1/2), so this equals Cliff's delta of (x, y).
+    """
 
     if n1 < 1 or n2 < 1 or not np.isfinite(U):
         return None
-    return float(1.0 - (2.0 * U) / (n1 * n2))
+    return float((2.0 * U) / (n1 * n2) - 1.0)
 
 
-def rank_biserial_from_wilcoxon(W: float, n: int) -> Optional[float]:
-    """Matched-pairs rank-biserial from Wilcoxon W (sum of positive ranks)."""
+EXACT_SIGN_FLIP_MAX_N = 16
 
-    if n < 1 or not np.isfinite(W):
-        return None
-    total = n * (n + 1) / 2.0
-    if total <= 0:
-        return None
-    return float((2.0 * W) / total - 1.0)
+
+def wilcoxon_exact_p(differences: Sequence[float] | np.ndarray) -> float:
+    """Exact two-sided p of the Wilcoxon signed-rank statistic by sign-flip enumeration.
+
+    Zero differences are dropped (Wilcoxon's ``wilcox`` rule) and tied |d| take average ranks;
+    the p-value is the share of the 2^n sign assignments whose positive-rank sum is at least as
+    far from its null mean n(n+1)/4 as the observed one (the conditional exact distribution;
+    SPEC-015 D-M3-28, m2). Enumerated for n <= 16 (65 536 assignments).
+    """
+
+    _require_scipy()
+    d = np.asarray(differences, dtype=float)
+    d = d[d != 0.0]
+    n = int(d.size)
+    if n == 0:
+        return 1.0
+    if n > EXACT_SIGN_FLIP_MAX_N:
+        raise ValueError(f"exact sign-flip enumeration is limited to n <= {EXACT_SIGN_FLIP_MAX_N}, got {n}")
+    ranks = stats.rankdata(np.abs(d), method="average")
+    observed = float(np.sum(ranks[d > 0]))
+    centre = float(np.sum(ranks)) / 2.0
+    signs = ((np.arange(2 ** n)[:, None] >> np.arange(n)[None, :]) & 1).astype(float)
+    sums = signs @ ranks
+    extreme = np.abs(sums - centre) >= abs(observed - centre) - 1e-9
+    return float(np.count_nonzero(extreme)) / float(2 ** n)
+
+
+def friedman_permutation_p(matrix: Sequence[Sequence[float]] | np.ndarray, *, permutations: int = 20000,
+                           seed: int = 7002) -> float:
+    """Monte Carlo p of the Friedman statistic under within-block permutations (SPEC-015 D-M3-28, m3).
+
+    Each block (seed) permutes its treatment values; the within-block tie correction is invariant
+    under these permutations, so the statistic is ordered by sum_j (R_j - n(k+1)/2)^2 of the
+    rank sums. p = (1 + #{S* >= S}) / (1 + B) with a fixed generator seed.
+    """
+
+    _require_scipy()
+    data = np.asarray(matrix, dtype=float)
+    if data.ndim != 2 or data.shape[0] < 2 or data.shape[1] < 2 or not np.all(np.isfinite(data)):
+        raise ValueError("Friedman permutation needs a finite blocks x treatments matrix with at least 2 x 2")
+    if isinstance(permutations, bool) or not isinstance(permutations, int) or permutations < 1:
+        raise ValueError("permutations must be a positive integer")
+    if all(np.array_equal(data[:, 0], data[:, j]) for j in range(1, data.shape[1])):
+        return 1.0
+    n, k = data.shape
+    ranks = np.apply_along_axis(stats.rankdata, 1, data)
+    centre = n * (k + 1) / 2.0
+    observed = float(np.sum((ranks.sum(axis=0) - centre) ** 2))
+    rng = np.random.default_rng(seed)
+    hits = 0
+    batch = max(1, 200_000 // (n * k))
+    done = 0
+    while done < permutations:
+        size = min(batch, permutations - done)
+        order = np.argsort(rng.random((size, n, k)), axis=2)
+        permuted = np.take_along_axis(np.broadcast_to(ranks, (size, n, k)), order, axis=2)
+        spread = np.sum((permuted.sum(axis=1) - centre) ** 2, axis=1)
+        hits += int(np.count_nonzero(spread >= observed - 1e-9))
+        done += size
+    return float((1 + hits) / (1 + permutations))
 
 
 # ---------------------------------------------------------------------------
@@ -617,7 +675,7 @@ def mann_whitney_u(
     alpha: float = 0.05,
     alternative: str = "two-sided",
 ) -> Dict[str, Any]:
-    """Mann-Whitney U with Glass rank-biserial effect size."""
+    """Mann-Whitney U with the rank-biserial effect size (positive favours ``x``, as Cliff's delta)."""
 
     _require_scipy()
     a = _finite(x)
@@ -713,7 +771,14 @@ def wilcoxon_signed_rank(
     alpha: float = 0.05,
     alternative: str = "two-sided",
 ) -> Dict[str, Any]:
-    """Wilcoxon signed-rank test for paired algorithm comparisons."""
+    """Wilcoxon signed-rank test of paired values (x_i, y_i), the pairs given in the same seed order.
+
+    p-value (SPEC-015 D-M3-28, m2): with zero differences or tied |d| the exact sign-flip
+    distribution (``wilcoxon_exact_p``, n <= 16), otherwise SciPy's exact distribution (n <= 50)
+    or its normal approximation. ``rank_biserial`` is the matched-pairs rank-biserial
+    (W+ - W-)/(W+ + W-) and ``median_difference`` the median of x - y: both are positive when
+    ``x`` is greater (the project's single sign convention, m4).
+    """
 
     _require_scipy()
     a = np.asarray(x, dtype=float)
@@ -729,6 +794,7 @@ def wilcoxon_signed_rank(
             "p_value": None,
             "significant": False,
             "rank_biserial": None,
+            "median_difference": None,
             "n": 0,
             "status": "insufficient_data",
             "alpha": float(alpha),
@@ -740,26 +806,35 @@ def wilcoxon_signed_rank(
         return {
             "statistic": 0.0,
             "p_value": 1.0,
+            "p_method": "degenerate_all_zero",
             "significant": False,
             "rank_biserial": 0.0,
+            "median_difference": 0.0,
             "n": 0,
             "status": "identical_samples",
             "alpha": float(alpha),
         }
+    # Wilcox removes zero differences before ranking (including tied ranks).
+    ranks = stats.rankdata(np.abs(nonzero), method="average")
+    positive = float(np.sum(ranks[nonzero > 0]))
+    negative = float(np.sum(ranks[nonzero < 0]))
+    ties_or_zeros = n_effective < differences.size or np.unique(np.abs(nonzero)).size < n_effective
     try:
-        result = stats.wilcoxon(a, b, alternative=alternative, zero_method="wilcox")
-        p = float(result.pvalue)
-        W = float(result.statistic)
-        # Bilateral SciPy statistic is min(W+, W-), so it cannot encode direction.
-        # Wilcox removes zero differences before ranking (including tied ranks).
-        ranks = stats.rankdata(np.abs(nonzero), method="average")
-        positive = float(np.sum(ranks[nonzero > 0]))
-        negative = float(np.sum(ranks[nonzero < 0]))
+        if alternative == "two-sided" and ties_or_zeros and n_effective <= EXACT_SIGN_FLIP_MAX_N:
+            p, method = wilcoxon_exact_p(differences), "exact_sign_flip"
+        else:
+            method = "exact" if not ties_or_zeros and n_effective <= 50 else "approx"
+            result = stats.wilcoxon(a, b, alternative=alternative, zero_method="wilcox", method=method)
+            p = float(result.pvalue)
         return {
-            "statistic": W,
-            "p_value": p,
+            "statistic": float(min(positive, negative)),
+            "w_plus": positive,
+            "w_minus": negative,
+            "p_value": float(p),
+            "p_method": method,
             "significant": bool(p < alpha),
             "rank_biserial": (positive - negative) / (positive + negative),
+            "median_difference": float(np.median(differences)),
             "n": n_effective,
             "status": "ok",
             "alpha": float(alpha),
@@ -771,27 +846,51 @@ def wilcoxon_signed_rank(
             "p_value": None,
             "significant": False,
             "rank_biserial": None,
+            "median_difference": None,
             "n": int(a.size),
             "status": f"error:{exc}",
             "alpha": float(alpha),
         }
 
 
+def _with_holm(rows: List[Dict[str, Any]], alpha: float) -> List[Dict[str, Any]]:
+    """Holm inside one family of pairwise rows (rows without a p-value keep p_holm None)."""
+
+    adjusted = holm_correction([float(r["p_value"]) for r in rows if r.get("p_value") is not None])
+    values = iter(adjusted)
+    for row in rows:
+        row["p_holm"] = None if row.get("p_value") is None else float(next(values))
+        row["significant_holm"] = row["p_holm"] is not None and row["p_holm"] < alpha
+    return rows
+
+
 def pairwise_wilcoxon(
-    groups: Mapping[str, Sequence[float]],
+    groups: Mapping[str, Mapping[Any, float]],
     *,
     alpha: float = 0.05,
 ) -> List[Dict[str, Any]]:
-    """All pairwise Wilcoxon signed-rank comparisons."""
+    """All pairwise Wilcoxon signed-rank comparisons, paired by seed id and Holm-adjusted.
 
+    ``groups`` maps algorithm -> {seed: value}. Pairs are aligned on the seed id, never on the
+    position (SPEC-015 D-M3-28, m6); every algorithm must report the same seeds. ``p_holm`` is
+    the Holm adjustment over the C(k, 2) rows of this call.
+    """
+
+    seeds = None
+    for name, values in groups.items():
+        if not isinstance(values, Mapping):
+            raise TypeError(f"{name}: paired Wilcoxon needs {{seed: value}} so pairs align by seed id")
+        if seeds is None:
+            seeds = sorted(values)
+        elif sorted(values) != seeds:
+            raise ValueError(f"{name}: paired Wilcoxon needs the same seed ids in every group")
     rows: List[Dict[str, Any]] = []
     for a, b in combinations(list(groups.keys()), 2):
-        xa = np.asarray(groups[a], dtype=float)
-        xb = np.asarray(groups[b], dtype=float)
-        n = min(xa.size, xb.size)
-        result = wilcoxon_signed_rank(xa[:n], xb[:n], alpha=alpha)
-        rows.append({"algorithm_a": a, "algorithm_b": b, **result})
-    return rows
+        xa = np.asarray([groups[a][seed] for seed in seeds or ()], dtype=float)
+        xb = np.asarray([groups[b][seed] for seed in seeds or ()], dtype=float)
+        result = wilcoxon_signed_rank(xa, xb, alpha=alpha)
+        rows.append({"algorithm_a": a, "algorithm_b": b, "seeds": list(seeds or ()), **result})
+    return _with_holm(rows, alpha)
 
 
 def pairwise_mann_whitney(
@@ -812,7 +911,7 @@ def pairwise_mann_whitney(
                 "cliffs_delta_magnitude": cliffs_delta_magnitude(delta),
             }
         )
-    return rows
+    return _with_holm(rows, alpha)
 
 
 def pairwise_brunner_munzel(
@@ -824,7 +923,7 @@ def pairwise_brunner_munzel(
     for a, b in combinations(list(groups.keys()), 2):
         result = brunner_munzel(groups[a], groups[b], alpha=alpha)
         rows.append({"algorithm_a": a, "algorithm_b": b, **result})
-    return rows
+    return _with_holm(rows, alpha)
 
 
 # ---------------------------------------------------------------------------
@@ -1510,10 +1609,13 @@ def run_oe_battery(
     complementary: bool = False,
     expected_n_seeds: int = 3,
     sample_unit: str = "seed",
+    paired_by_seed: Optional[Mapping[str, Mapping[Any, float]]] = None,
 ) -> Dict[str, Any]:
     """Full per-objective non-parametric battery (sections 5–6 / 8).
 
-    ``groups`` must map algorithm → independent seed scores (canonical n=3).
+    ``groups`` must map algorithm → independent seed scores (canonical n=3). The complementary
+    pairwise tests are Holm-adjusted within each test (SPEC-015 D-M3-28, m6); the paired Wilcoxon
+    needs ``paired_by_seed`` ({algorithm: {seed: value}}) and is empty without it.
     """
 
     coverage = sample_coverage(
@@ -1571,7 +1673,8 @@ def run_oe_battery(
             ),
             "mann_whitney": pairwise_mann_whitney(groups, alpha=alpha),
             "brunner_munzel": pairwise_brunner_munzel(groups, alpha=alpha),
-            "wilcoxon_paired": pairwise_wilcoxon(groups, alpha=alpha),
+            "wilcoxon_paired": (pairwise_wilcoxon(paired_by_seed, alpha=alpha)
+                                if paired_by_seed is not None else []),
         }
     return result
 
@@ -1867,8 +1970,15 @@ def format_og_report(result: Mapping[str, Any]) -> str:
 
 
 def format_full_report(battery: Mapping[str, Any]) -> str:
+    # The header names the algorithms the battery received (SPEC-015 D-M3-26: factura_v21 compares HAPPO, MATD3
+    # and MAAC), read from the sample coverage of each objective.
+    received = sorted({
+        str(a)
+        for oe in cast(Mapping[str, Any], battery.get("oe") or {}).values()
+        for a in cast(Mapping[str, Any], cast(Mapping[str, Any], oe.get("sample_coverage") or {}).get("n_by_algorithm") or {})
+    })
     parts = [
-        "# Bateria no parametrica MADRL (HAPPO, MAAC, MASAC, MATD3)",
+        f"# Bateria no parametrica MADRL ({', '.join(received) if received else 'algoritmos recibidos'})",
         "",
         f"alpha={battery.get('alpha')}, complementary={battery.get('complementary')}",
         f"expected_n_seeds={battery.get('expected_n_seeds', 3)}, "
@@ -1886,7 +1996,7 @@ def format_full_report(battery: Mapping[str, Any]) -> str:
 
 
 def significance_gate_top_metrics(
-    per_seed_metrics: Mapping[str, Mapping[str, Sequence[float]]],
+    per_seed_metrics: Mapping[str, Mapping[str, Mapping[Any, float]]],
     *,
     top_criteria: Sequence[str] = ("C1", "C2"),
     first: str,
@@ -1895,7 +2005,9 @@ def significance_gate_top_metrics(
 ) -> Dict[str, Any]:
     """Check whether 1st vs 2nd differ significantly on the heaviest criteria.
 
-    ``per_seed_metrics`` maps criterion -> algorithm -> seed values.
+    ``per_seed_metrics`` maps criterion -> algorithm -> {seed: value}; the paired Wilcoxon aligns
+    the two algorithms on their common seed ids (SPEC-015 D-M3-28, m6). Values without seed ids
+    are not paired by position: the criterion is reported ``not_paired``.
     For cost criteria, lower is better; tests remain two-sided on raw values.
     """
 
@@ -1909,8 +2021,13 @@ def significance_gate_top_metrics(
         if first not in by_algo or second not in by_algo:
             details[cid] = {"status": "missing_algorithm"}
             continue
-        test = wilcoxon_signed_rank(by_algo[first], by_algo[second], alpha=alpha)
-        details[cid] = test
+        a, b = by_algo[first], by_algo[second]
+        if not isinstance(a, Mapping) or not isinstance(b, Mapping):
+            details[cid] = {"status": "not_paired", "reason": "values carry no seed ids; never paired by position"}
+            continue
+        seeds = sorted(set(a) & set(b))
+        test = wilcoxon_signed_rank([a[s] for s in seeds], [b[s] for s in seeds], alpha=alpha)
+        details[cid] = {**test, "seeds": seeds}
         any_significant = any_significant or bool(test.get("significant"))
     return {
         "first": first,

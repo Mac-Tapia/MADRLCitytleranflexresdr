@@ -191,6 +191,14 @@ def read_evaluation_report(attempt: FreshAttempt, split: str, *, require_full_sp
                 or control['completed_steps'] != baseline['completed_steps']
                 or control['training_updates'] != 0 or baseline['training_updates'] != 0):
             raise ValueError('physical frozen run differs from the KPI report')
+        # SPEC-015 D-M3-28 (I5): the no-control reference run, when recorded, must be the one of the report.
+        no_control = runs.get('no_control')
+        recorded = (report.get('reference_trace_hashes') or {}).get('no_storage_reference')
+        if (no_control is not None or recorded is not None) and (
+                no_control is None or no_control.get('trace_hash') != recorded or no_control.get('split') != split
+                or no_control.get('completed_steps') != control['completed_steps']
+                or no_control.get('training_updates') != 0):
+            raise ValueError('no-control reference run differs from the KPI report')
         if require_full_split and (type(control['completed_steps']) is not int
                                    or control['completed_steps'] != expected_rows):
             raise ValueError('scientific evaluation requires the full physical split horizon')

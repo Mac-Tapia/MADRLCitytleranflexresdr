@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate 12 MADRL jobs under OUTPUT_ROOT using KPI-grounded completion rules."""
+"""Validate the 9 MADRL jobs (HAPPO, MATD3, MAAC x E1-E3; SPEC-015 D-M3-26) under OUTPUT_ROOT with KPI-grounded completion rules."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from citylearn_v3_training_common import (  # noqa: E402
     resolve_existing_job_run_dir,
 )
 
-ALGOS = ("happo", "masac", "matd3", "maac")
+ALGOS = ("happo", "matd3", "maac")
 SCENS = ("E1", "E2", "E3")
 
 

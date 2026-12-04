@@ -4,6 +4,8 @@ Probes of 2026-12-02 on train_2023: full cooling drove the 5R1C air of Building_
 observed, and the comfort penalty priced, the uncontrolled data temperature (25.33 C whatever the action); and with
 one 20 kWh reference for the 17 buildings the carbon terms of B1, B6, B10, B11 and B12 sat at term_bound in 88-100 %
 of the hours. All of it lives in citylearn/v3 (thermal, reward) and the v3 Dec-POMDP, never in the v2 original.
+SPEC-016 D-V6-62 took B01, B06 and B11 out of the site: the probes use B02 (the office of B01's schedule) and the
+large loads B10 and B12 that saturated with them.
 """
 from pathlib import Path
 
@@ -65,7 +67,7 @@ def test_full_cooling_changes_what_the_agent_observes():
         core, actions = _cooling(env, level)
         for _ in range(14):
             observations, *_ = env.step(actions)
-        seen[level] = dict(zip(env.observation_names('Building_1'), observations['Building_1']))[
+        seen[level] = dict(zip(env.observation_names('Building_2'), observations['Building_2']))[
             'indoor_dry_bulb_temperature']
         env.close()
     assert seen[1.0] < seen[0.0] - 1.0
@@ -96,17 +98,39 @@ def test_the_reward_baseline_is_the_kpi_baseline_and_sees_the_air_conditioning()
     env.close()
 
 
-def test_each_building_reward_reference_follows_its_own_load_and_the_terms_stop_saturating():
+def _ci_import_run(action):
+    """Saturation share and mean normalized carbon_ci_import per building over a 48-step window."""
     env = make_citylearn_v3_env(schema_path=SCHEMA, scenario='E1', seed=0, episode_time_steps=48)
     env.reset()
     core = getattr(env.env, 'unwrapped', env.env)
     reward = core.reward_function
-    scales = dict(zip([b.name for b in core.buildings], reward.metadata['building_reference_scales']))
-    assert scales['Building_1'] > 10 and scales['Building_6'] > 10 and min(scales.values()) >= 1.0
-    half = {a: np.full(env.action_space(a).shape, 0.5, dtype=np.float32) for a in env.possible_agents}
-    saturated = np.zeros(len(core.buildings))
+    actions = {a: np.full(env.action_space(a).shape, action, dtype=np.float32) for a in env.possible_agents}
+    saturated, norms = np.zeros(len(core.buildings)), []
     for _ in range(47):
-        env.step(half)
-        saturated += [c['sat_carbon_ci_import'] for c in reward._last_component_breakdown['components']]
-    assert (saturated/47).max() < 0.25, dict(zip(scales, (saturated/47).round(2)))
+        env.step(actions)
+        components = reward._last_component_breakdown['components']
+        saturated += [c['sat_carbon_ci_import'] for c in components]
+        norms.append([c['norm_carbon_ci_import'] for c in components])
+    names = [b.name for b in core.buildings]
     env.close()
+    return names, reward, saturated/47, np.mean(norms, axis=0)
+
+
+def test_each_building_reward_reference_follows_its_own_load_and_the_terms_stop_saturating():
+    # SPEC-015 D-M3-25 (2026-12-03): each term is divided by its own mean magnitude without control, per building
+    # (carbon_import_term for carbon_ci_import), so without control it has mean magnitude about 1 and does not sit at
+    # term_bound (with one 20 kWh reference B1, B6, B10, B11 and B12 saturated in 88-100 % of the hours). A policy
+    # that imports much more than the uncontrolled run is clipped at term_bound = 4 x that mean by design: holding
+    # BESS, EV and cooling at 0.5 for 47 h imports 5-6 x more and saturates up to about half of the steps (measured
+    # on trial14 2026-12-03), so the D-M3-23 check "< 25 % at 0.5" no longer describes the reward.
+    names, reward, sat_idle, norm_idle = _ci_import_run(0.0)
+    scales = dict(zip(names, reward.metadata['building_reference_scales']))
+    assert scales['Building_10'] > 10 and scales['Building_12'] > 10 and min(scales.values()) >= 1.0
+    refs = np.asarray(reward._baseline_refs['carbon_import_term'], dtype=float)
+    assert reward._baseline_refs['method'] == 'uncontrolled_mean_magnitude'
+    assert refs.size == len(names) and (refs > 0).all() and refs.max() > 10*refs.min()   # each building its own
+    assert sat_idle.max() < 0.10, dict(zip(names, sat_idle.round(2)))
+    assert norm_idle.max() < 1.5, dict(zip(names, norm_idle.round(2)))
+    _, _, sat_half, norm_half = _ci_import_run(0.5)
+    assert (norm_half > norm_idle).all()          # the term sees the extra import of the control
+    assert sat_half.max() < 1.0, dict(zip(names, sat_half.round(2)))   # graded, never a constant penalty

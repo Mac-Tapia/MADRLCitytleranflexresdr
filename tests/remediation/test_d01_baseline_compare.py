@@ -119,6 +119,14 @@ def test_the_sensitivity_summary_leaves_out_the_modeled_building():
     assert tool.summarize_trace(trace)['net_mwh'] == pytest.approx(9.0/1000.0)
 
 
+def test_a_site_without_the_modeled_building_excludes_nothing():
+    # SPEC-016 D-V6-62: iquitos_v6_trial14 has no Building_1; the sensitivity summary is then the whole episode.
+    trace = _trace((1.0, 1.0, 1.0), (2.0, 2.0, 2.0))
+    trace = tool.without_buildings(trace, ('Building_1',))
+    assert tool.modeled_in(trace) == ()
+    assert tool.summarize_trace(tool.without_buildings(trace, tool.modeled_in(trace))) == tool.summarize_trace(trace)
+
+
 def test_the_sensitivity_refuses_an_unknown_building():
     with pytest.raises(ValueError):
         tool.without_buildings(_trace((1.0, 1.0, 1.0), (1.0, 1.0, 1.0)), ('Building_99',))

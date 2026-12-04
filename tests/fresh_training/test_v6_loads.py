@@ -48,8 +48,8 @@ def test_washing_machines_leave_schema_files_and_actions(dataset):
     schema = json.loads((dataset/'schema.json').read_text(encoding='utf-8'))
     _with_machines(dataset, schema)
     assert all('washing_machines' in b for b in schema['buildings'].values())
-    removed = v6.remove_washing_machines(dataset, schema)
-    assert len(removed) == 17 and not any('washing_machines' in b for b in schema['buildings'].values())
+    removed = v6.remove_washing_machines(dataset, schema)   # 14 buildings since SPEC-016 D-V6-62
+    assert len(removed) == 14 and not any('washing_machines' in b for b in schema['buildings'].values())
     assert 'washing_machine' not in schema['actions'] and 'washing_machine_load_profile' not in schema['observations']
     assert not list(dataset.glob('Washing_Machine_*.csv'))
     (dataset/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
@@ -72,14 +72,15 @@ def test_physical_distillation_fixes_the_cooling_power_and_declares_capped_block
     norms = hc.load_hvac_norms(REPO/'configs/dataset/hvac_norms.yaml')
     weather = pd.read_csv(dataset/'weather.csv')
     results = v6.distill_v6(dataset, schema, weather, norms=norms, measurements=dl._DEFAULT_MEASUREMENTS,
-                            buildings=(4, 11))
-    for b in (4, 11):
+                            buildings=(4, 12))
+    # B12 (healthcare_24h, capped in the active dataset's audit) stands for B11, which left the site (D-V6-62)
+    for b in (4, 12):
         cooling = schema['buildings'][f'Building_{b}']['cooling_device']
         assert cooling['autosize'] is False
         assert cooling['attributes']['nominal_power'] == pytest.approx(results[b].nominal_power_kw, rel=1e-6)
-    assert results[11].capped_blocks and not results[4].capped_blocks             # hospital capped, retail not
+    assert results[12].capped_blocks and not results[4].capped_blocks             # healthcare capped, retail not
     flags = v6.capped_block_flags(results)
-    assert {f['building_id'] for f in flags} == {11} and all(f['flag'] == 'cooling_capped_by_bill' for f in flags)
+    assert {f['building_id'] for f in flags} == {12} and all(f['flag'] == 'cooling_capped_by_bill' for f in flags)
 
 
 def test_the_report_carries_the_monthly_closure_against_the_bill(dataset):

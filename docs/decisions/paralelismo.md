@@ -1,5 +1,7 @@
 # Registro de cambios: reorganizacion del proyecto y politica de paralelismo MADRL
 
+> **HISTÓRICO (2026-12-03):** describe el paralelismo local de junio de 2026 en una RTX 4060 Laptop, con 12 jobs (4 algoritmos × 3 escenarios) y fases por algoritmo. El estado vigente es la campaña `factura_v21` de `configs/experiments/iquitos.yaml`: 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26) en una sola fase y un pool por memoria medida en una H100 de Colab (SPEC-015 D-M3-27), sobre `data/campaigns/iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62). Flujo vigente: `docs/architecture/runbook.md`.
+
 **Fecha:** 2026-06-13
 **Proyecto:** `MADRLCitytleranflexresdr`
 **Alcance:** Consolida (a) el resultado de la reorganizacion documental/estructural ejecutada en `docs/decisions/organizacion.md` (Fases 0-8, completas) y (b) el analisis de factibilidad de entrenamiento paralelo E1/E2/E3 por algoritmo realizado el 2026-06-13, junto con la decision tomada.

@@ -1,5 +1,7 @@
 # Informe de optimizacion CityLearn MADRL y seguridad VRAM
 
+> **HISTÓRICO (2026-12-03):** describe 12 entrenamientos locales de junio de 2026 (4 algoritmos × 3 escenarios) en una RTX 4060 Laptop de 8 GB, sobre el dataset retirado `citylearn_iquitos_2023_2025`. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26) en una sola fase en una H100 de Colab, con reservas del pico medido × 1,10 (D-M3-27), sobre `iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62).
+
 **Fecha:** 2026-06-12  
 **Proyecto:** `MADRLCitytleranflexresdr`  
 **Alcance:** CityLearn clonado, 12 entrenamientos MADRL, monitor visible, CUDA/VRAM local RTX 4060 Laptop 8 GB.
@@ -49,7 +51,7 @@ La campana oficial tiene 12 jobs: 4 algoritmos MADRL por 3 escenarios. No debe c
 - `docs/flujo.md`
 - `docs/workflow_manifest.json`
 - `tools/ops/verify_workflow_integrity.py`
-- `tools/training/verify_training_optimization.py`
+- `tools/training/verify_training_optimization.py` (retirado el 2026-12-03, D-M3-26)
 
 ## Politica vigente
 

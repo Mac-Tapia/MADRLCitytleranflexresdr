@@ -22,6 +22,10 @@ LAYOUT = yaml.safe_load((REPO/'governance/repository_layout.yaml').read_text(enc
 NOTEBOOKS = ('examples_madrl_v3/madrl_citylearn_v3_cli.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_quickstart.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb')
+# load_environment.ipynb does not train or call the CLI; it is checked for format, retired names and current text
+# (audit 2026-12-03: it loaded the forbidden 17-building dataset and the MASAC profile).
+LOAD_ENVIRONMENT = 'examples_madrl_v3/load_environment.ipynb'
+ALL_NOTEBOOKS = NOTEBOOKS + (LOAD_ENVIRONMENT,)
 CLI_MODULE = 'uc3m.application.training.cli'
 PIPELINE_MODULE = 'uc3m.application.pipeline'
 CAMPAIGN_CONFIG = 'configs/experiments/iquitos.yaml'
@@ -71,7 +75,7 @@ def _uncommented(source):
     return [line for line in source.splitlines() if not line.lstrip().startswith(('#', '!', '%'))]
 
 
-@pytest.mark.parametrize('relative', NOTEBOOKS)
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_valid_nbformat4_without_outputs(relative):
     raw = (REPO/relative).read_bytes()
     raw.decode('utf-8')
@@ -87,14 +91,14 @@ def test_valid_nbformat4_without_outputs(relative):
             assert cell.outputs == [] and cell.execution_count is None, relative
 
 
-@pytest.mark.parametrize('relative', NOTEBOOKS)
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_every_code_cell_compiles(relative):
     for index, source in enumerate(_code(_load(relative))):
         text = '\n'.join('' if line.lstrip().startswith(('!', '%')) else line for line in source.splitlines())
         compile(text, f'{relative}#code{index}', 'exec')
 
 
-@pytest.mark.parametrize('relative', NOTEBOOKS)
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_no_retired_launcher_root_or_resume_flag(relative):
     notebook = _load(relative)
     offenders = []
@@ -147,7 +151,7 @@ def _unguarded_execute(source):
             if isinstance(node, ast.Constant) and node.value == '--execute' and id(node) not in guarded]
 
 
-@pytest.mark.parametrize('relative', NOTEBOOKS)
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_referenced_repository_paths_exist(relative):
     missing = []
     for source in _code(_load(relative)):
@@ -160,7 +164,7 @@ def test_referenced_repository_paths_exist(relative):
     assert missing == []
 
 
-@pytest.mark.parametrize('relative', NOTEBOOKS)
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_markdown_states_the_fresh_campaign_design(relative):
     for cell in _load(relative)['cells']:
         if cell['cell_type'] != 'markdown':
@@ -238,13 +242,15 @@ def test_tutorial_first_drive_restore_creates_the_campaign_folder(tmp_path):
         exec(cell, dict(state))
 
 
-def test_tutorial_reports_free_memory_against_masac_before_colab_setup(capsys):
-    # Commit 97a849de: preparation continues below the MASAC reference; the CLI refuses
+def test_tutorial_reports_free_memory_against_the_campaign_reference_before_colab_setup(capsys):
+    # Commit 97a849de: preparation continues below the reference; the CLI refuses
     # per phase (insufficient_resources) before training. The cell reports the shortfall.
-    native = yaml.safe_load((REPO / 'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
-    masac = native['algorithms']['MASAC']['runtime_requirements']
-    ram = masac['min_ram_gib']
-    vram = max(masac['min_vram_gib_by_rnn_hidden_dim'].values())
+    # SPEC-015 D-M3-26/D-M3-27: the reference is the largest requirement among the campaign's algorithms.
+    native = yaml.safe_load((REPO / 'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']
+    campaign = yaml.safe_load((REPO / CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    requirements = [native[name]['runtime_requirements'] for name in campaign['algorithms']]
+    ram = max(r['min_ram_gib'] for r in requirements)
+    vram = max(r.get('min_vram_gib') or max(r['min_vram_gib_by_rnn_hidden_dim'].values()) for r in requirements)
     cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.1 '))
     for available_ram, available_vram in ((ram - 1, vram), (ram, vram - 1), (ram, None)):
         state = {'IN_COLAB': True, 'RAM_FREE_GIB': available_ram, 'VRAM_FREE_GIB': available_vram}
@@ -398,7 +404,7 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'ya está limpio' in out and 'GiB libres' in out and 'tras el piloto' in out
     # Finished pilot attempts in Drive give the per-algorithm size and the projection per stage.
     pilot = campaigns / alias / campaign_id / 'outputs/pilot'
-    for algorithm, size in (('HAPPO', 2**20), ('MASAC', 3 * 2**20)):
+    for algorithm, size in (('HAPPO', 2**20), ('MAAC', 3 * 2**20)):
         root = pilot / algorithm.lower()
         root.mkdir(parents=True)
         for name in ('attempt.json', 'completion.json'):
@@ -408,13 +414,13 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     project = tmp_path / 'project'
     stages = project / 'outputs/campaigns' / alias / 'stages'
     stages.mkdir(parents=True)
-    plan = {'pilot': ['HAPPO', 'MASAC'], 'hpo': ['HAPPO'] * 1024 + ['MASAC'] * 1024, 'confirm': ['MATD3']}
+    plan = {'pilot': ['HAPPO', 'MAAC'], 'hpo': ['HAPPO'] * 1024 + ['MAAC'] * 1024, 'confirm': ['MATD3']}
     for stage, algorithms in plan.items():
         (stages / f'{stage}.json').write_text(json.dumps(
             {'stage': stage, 'treatments': [{'algorithm': a} for a in algorithms]}), encoding='utf-8')
     exec(cell, {**state, 'PROJECT_DIR': str(project)})
     out = capsys.readouterr().out
-    assert 'HAPPO: 1 intentos' in out and 'MASAC: 1 intentos' in out
+    assert 'HAPPO: 1 intentos' in out and 'MAAC: 1 intentos' in out
     assert 'hpo: 4.0 GiB previstos' in out
     assert 'confirm: sin medida de todos sus algoritmos' in out
 
@@ -431,8 +437,8 @@ def test_tutorial_standing_authorization_covers_the_pilot_screen_and_hpo_of_this
 
     execute, decision = state('pilot', campaign, True)
     assert execute is True and 'Piloto' in decision and 'autorizado por el propietario' in decision
-    # Owner 2026-11-29: the screening and the HPO of this campaign are authorized too (they follow the pilot
-    # without a cut; successive halving, SPEC-015 D-M3-12).
+    # Owner 2026-12-03 (SPEC-015 D-M3-24): the screening and the HPO of this campaign follow a pilot that passes the
+    # learning gate, without a cut (successive halving, SPEC-015 D-M3-12).
     execute, decision = state('hpo_screen', campaign, True)
     assert execute is True and 'Cribado HPO' in decision and 'autorizado por el propietario' in decision
     execute, decision = state('hpo', campaign, True)
@@ -480,7 +486,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert 'monitor.set()' in stage[stage.index('cs.run_stage_with_sync('):]
     namespace = {'CAMPAIGN_ID': 'x', 'IN_COLAB': False}
     exec(stage[:stage.index('stage_command =')], namespace)
-    for algorithm, done, log in (('HAPPO', True, 'episode 3/3 reward -1.2\n'), ('MASAC', False, 'step 4000\nepisode 1/3\n\n')):
+    for algorithm, done, log in (('HAPPO', True, 'episode 3/3 reward -1.2\n'), ('MAAC', False, 'step 4000\nepisode 1/3\n\n')):
         attempt = tmp_path / 'pilot' / algorithm.lower() / 'try_01'
         attempt.mkdir(parents=True)
         (attempt / 'attempt.json').write_text('{}', encoding='utf-8')
@@ -507,7 +513,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     # A finished attempt is closed: it shows how long it ran, never minutes that keep growing.
     assert 'HAPPO' in rows[0] and ' terminado ' in rows[0] and 'cerrado, duró' in rows[0]
     assert 'última actividad' not in rows[0]
-    assert 'MASAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
+    assert 'MAAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
     assert rows[2].lstrip().startswith('MATD3') and ' sin actividad ' in rows[2] and 'hace 30.0 min' in rows[2]
     # MATD3 writes its steps only to live_progress.json: an advancing global_step is activity even with a
     # silent child.log, and a frozen one is not, however recently the heartbeat rewrote the file.
@@ -562,12 +568,12 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     # attempt.json keeps another id. Rows of one seed are told apart by config_NN, and the bar uses the episodes
     # every candidate of the algorithm shares (the row showed 'ep 4 hechos' without a bar or remaining time).
     (tmp_path / 'stages' / 'hpo_screen.json').write_text(json.dumps({'stage': 'hpo_screen', 'treatments': [
-        {'treatment_id': f'hpo_screen/masac/e1/c{i}/seed_902', 'algorithm': 'MASAC', 'episodes': 7,
+        {'treatment_id': f'hpo_screen/maac/e1/c{i}/seed_902', 'algorithm': 'MAAC', 'episodes': 7,
          'episode_time_steps': 8760} for i in (1, 2)]}), encoding='utf-8')
     for config in ('config_01', 'config_02'):
-        screen = tmp_path / 'hpo_screen' / 'masac' / 'e1' / config / 'seed_902' / 'try_01'
+        screen = tmp_path / 'hpo_screen' / 'maac' / 'e1' / config / 'seed_902' / 'try_01'
         (screen / 'outputs').mkdir(parents=True)
-        (screen / 'attempt.json').write_text(json.dumps({'treatment_id': 'masac-e1-s902-5d0e0bb5bad0'}),
+        (screen / 'attempt.json').write_text(json.dumps({'treatment_id': 'maac-e1-s902-5d0e0bb5bad0'}),
                                              encoding='utf-8')
         (screen / 'outputs' / 'live_progress.json').write_text(json.dumps(
             {'global_step': 39540, 'episode_step': 4500, 'episode_time_steps': 8760, 'completed_episode_count': 4,
@@ -594,7 +600,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert '0 fallidos' in out
     # D-M3-21: completion.json also closes a failed attempt (on 2026-12-01 three OOM-killed attempts showed as
     # 'terminado'); only a training_complete decision is 'terminado', any other is 'falló' with its reasons.
-    failed = tmp_path / 'hpo_screen' / 'masac' / 'e1' / 'config_02' / 'seed_902' / 'try_01'
+    failed = tmp_path / 'hpo_screen' / 'maac' / 'e1' / 'config_02' / 'seed_902' / 'try_01'
     (failed / 'completion.json').write_text('{"training_complete": false, "reasons": ["evidence_not_persisted"]}',
                                             encoding='utf-8')
     namespace['_STEP_SEEN'].clear()
@@ -717,13 +723,14 @@ def test_tutorial_markdown_matches_the_local_campaign_configuration():
         assert f"{spec['episodes']} x {spec['episode_time_steps']:,}".replace(',', ' ') in row, row
     assert 'Opcional' not in rows['`pilot`']
     grid = _markdown_cell('### 6.1 Fuente única de hiperparámetros')
-    masac = native['algorithms']['MASAC']
-    masac_row = next(line for line in grid.splitlines() if line.startswith('| **MASAC**'))
-    assert 'hyperparameter_grid_override' not in masac and 'rejilla completa' in masac_row   # D-M3-8 retired
-    widths = masac['runtime_requirements']['min_vram_gib_by_rnn_hidden_dim']
-    assert all(f'{vram} con {width}' in masac_row or f'{vram} GiB de VRAM con `rnn_hidden_dim` {width}' in masac_row
-               for width, vram in widths.items()), masac_row
-    assert f"{masac['fixed']['sequence_length']} pasos" in masac_row and f"{masac['fixed']['sequence_burn_in']} de" in masac_row
+    # D-M3-24: each campaign algorithm's learning rates are written in its row.
+    for name in config['algorithms']:
+        row = native['algorithms'][name]
+        line = next(l for l in grid.splitlines() if l.startswith(f'| **{name}**'))
+        assert all(str(v) in line for v in row['hyperparameter_grid_override']['learning_rate']), (name, line)
+    # D-M3-26: the thesis compares exactly the 3 MADRL of the campaign.
+    assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
+    assert '#### Los 3 MADRL de la tesis (SPEC-015 D-M3-26)' in grid
     for name, values in native['hyperparameter_grid'].items():
         assert f'`{name}`' in grid and all(str(v) in grid for v in values), name
 
@@ -774,7 +781,14 @@ def _code_cell(prefix):
     return next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith(prefix))
 
 
-def _synthetic_kpi_report(catalog, algorithm, scenario, seed, rng):
+def _site_buildings():
+    """Buildings of the configured site: the train_2023 schema of dataset_root (14 since SPEC-016 D-V6-62)."""
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    schema = json.loads((REPO/config['dataset_root']/'splits'/'train_2023'/'schema.json').read_text(encoding='utf-8'))
+    return list(schema['buildings'])
+
+
+def _synthetic_kpi_report(catalog, algorithm, scenario, seed, rng, buildings):
     """Structure of frozen_evaluation's kpi_report.json with random values: tests the figure code only."""
     from uc3m.application.evaluation.kpi_contract import comparable_kpi_names
     comparable = [name for _, (_, names) in comparable_kpi_names().items() for name in names]
@@ -791,9 +805,9 @@ def _synthetic_kpi_report(catalog, algorithm, scenario, seed, rng):
                                      for n in comparable],
             'thesis_indicators': [{'name': t['name'], 'axis': t['axis'], 'value': 1.0, 'baseline': 1.0,
                                    'available': True} for t in catalog['thesis_indicators']],
-            'citylearn_v3_building_kpis': [{'building': f'Building_{b}', 'axis': d['objective'], 'kpi': d['name'],
+            'citylearn_v3_building_kpis': [{'building': b, 'axis': d['objective'], 'kpi': d['name'],
                                             'value': float(rng.normal(1, 0.1))}
-                                           for b in range(1, 18) for d in catalog['citylearn_v3_kpis']],
+                                           for b in buildings for d in catalog['citylearn_v3_kpis']],
             'axis_gains': {a: float(rng.normal(0.05, 0.03)) for a in ('flexibility', 'co2_emissions', 'energy_cost')}}
 
 
@@ -821,27 +835,43 @@ def test_tutorial_figure_cells_draw_every_kpi_of_the_report(tmp_path):
     matplotlib.use('Agg')
     import numpy as np
     catalog = yaml.safe_load((REPO/'configs/evaluation/kpis.yaml').read_text(encoding='utf-8'))
-    namespace = {'DRIVE_ROOT': tmp_path/'campaign'/'outputs'}
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    site = _site_buildings()
+    namespace = {'DRIVE_ROOT': tmp_path/'campaign'/'outputs', 'PROJECT_ROOT': REPO}
     exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), namespace)
+    # SPEC-015 D-M3-26: the figures compare the campaign's algorithms (FrozenProtocol.for_algorithms), not the
+    # four known backends of FrozenProtocol.default().
+    algorithms = namespace['ALGORITHMS']
+    assert list(algorithms) == list(config['algorithms'])
+    assert tuple(namespace['PROTOCOL'].algorithms) == tuple(algorithms)
     rng = np.random.default_rng(0)
-    reports = [_synthetic_kpi_report(catalog, a, s, seed, rng)
-               for a in namespace['ALGORITHMS'] for s in ('E1', 'E2', 'E3') for seed in (1001, 1002)]
+    reports = [_synthetic_kpi_report(catalog, a, s, seed, rng, site)
+               for a in algorithms for s in ('E1', 'E2', 'E3') for seed in (1001, 1002)]
     frame = namespace['kpi_frame'](reports)
     expected = len(catalog['definitions']) + len(catalog['citylearn_v3_kpis']) + len(catalog['thesis_indicators'])
     assert set(frame.groupby(['algorithm', 'scenario', 'seed']).size()) == {expected}
     fig, summary = namespace['figure_axis_gains'](reports)
-    assert len(summary) == 12 and summary['ic95_inf'].notna().all()
+    assert len(summary) == 3*len(algorithms) and summary['ic95_inf'].notna().all()   # 3 axes per algorithm
     by_axis = namespace['figures_kpis_by_axis'](frame)
     drawn = sum(sum(panel.get_visible() for panel in figure.axes) for figure in by_axis.values())
     assert drawn == frame.groupby(['layer', 'name']).ngroups == expected
     assert namespace['kpi_summary'](frame).shape[0] == expected
     buildings = namespace['building_frame'](reports)
-    assert buildings['building'].nunique() == 17
+    assert sorted(buildings['building'].unique()) == sorted(site)   # SPEC-016 D-V6-62: the site's buildings
     assert set(namespace['figure_buildings'](buildings, REPO/'configs/evaluation/kpis.yaml')) == {
         'flexibility', 'co2_emissions', 'energy_cost'}
-    _, hypervolumes, ranking, _ = namespace['figure_hypervolume_topsis'](reports)
-    assert {k: len(v) for k, v in hypervolumes.items()} == dict.fromkeys(namespace['ALGORITHMS'], 2)
-    assert sorted(ranking['rank']) == [1, 2, 3, 4]
+    # SPEC-015 D-M3-28 (I1, m12): Figure 4 reads the hypervolume of the per-axis means and its CI from
+    # model_selection.json (pipeline select); it no longer recomputes one hypervolume per seed.
+    selection = {'winner': algorithms[0],
+                 'ranking': [{'algorithm': a, 'hypervolume_of_means': 1.0 + i/10,
+                              'hypervolume_ci95': [0.9 + i/10, 1.1 + i/10], 'n_seeds': 2}
+                             for i, a in enumerate(algorithms)]}
+    _, hypervolumes, ranking, _ = namespace['figure_hypervolume_topsis'](reports, selection)
+    assert {k: v['hypervolume_of_means'] for k, v in hypervolumes.items()} == {
+        a: 1.0 + i/10 for i, a in enumerate(algorithms)}
+    assert sorted(ranking['rank']) == list(range(1, len(algorithms) + 1))
+    _, without_selection, _, _ = namespace['figure_hypervolume_topsis'](reports)
+    assert without_selection == {}
     saved = namespace['save_figure'](fig, 'fig1', namespace['FIGURES_DIR'])
     assert saved.is_file() and saved.parent == tmp_path/'campaign'/'figures'
     empty = namespace['kpi_frame']([])
@@ -866,7 +896,7 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
         else:
             os.environ['PYTHONPATH'] = previous
     rows = namespace['BUILDING_CONTROL']
-    assert len(rows) == 17 and '17 edificios verificados' in capsys.readouterr().out
+    assert len(rows) == 14 and '14 edificios verificados' in capsys.readouterr().out   # SPEC-016 D-V6-62
     for row in rows:
         assert {'electrical_storage', 'cooling_device'} <= set(row['actions'])
         assert row['observations'][-3:] == ['bill_month_block_peak_kw', 'bill_in_peak_block',
@@ -888,8 +918,8 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot'):
     def run_cli(argv, **kwargs):
         name = argv[argv.index('--stage') + 1]
         workers = 0 if outcomes.get(name) == 'blocked' else 2
-        return SimpleNamespace(report={'phase_plan': {name: [{'algorithms': ['HAPPO', 'MASAC'], 'workers': workers,
-                                                               'reasons': ['insufficient_resources:MASAC:vram']}]}})
+        return SimpleNamespace(report={'phase_plan': {name: [{'algorithms': ['HAPPO', 'MATD3', 'MAAC'], 'workers': workers,
+                                                               'reasons': ['insufficient_resources:MAAC:vram']}]}})
 
     def run_stage_with_sync(argv, sync, **kwargs):
         name = argv[argv.index('--stage') + 1]
@@ -909,7 +939,8 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot'):
 
 
 def test_tutorial_pilot_continues_with_the_screen_and_the_hpo_without_a_cut(tmp_path):
-    # Owner 2026-11-29: a verified pilot is followed by the screening and the HPO in the same run of cell 7.2.
+    # Owner 2026-12-03 (SPEC-015 D-M3-24): a verified pilot that passes the learning gate is followed by the
+    # screening and the HPO in the same run of cell 7.2.
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo']
@@ -934,6 +965,113 @@ def test_tutorial_a_stage_never_starts_after_an_incomplete_or_blocked_one(tmp_pa
     # A refused promotion (exit code 2) stops the cell with the stage summary.
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 0, 'hpo': 2}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo'] and 'Etapa sin completar' in namespace['stopped']
+    # A pilot that fails the learning gate (exit code 3, D-M3-24) stops the cell before the screening.
+    namespace, launched = _chained_stage_cell(campaign, {'pilot': 3, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
+    assert [name for name, _ in launched] == ['pilot'] and 'Etapa sin completar' in namespace['stopped']
     # Another campaign has no standing authorization: nothing is launched or chained.
     namespace, launched = _chained_stage_cell('fresh_other_campaign', {'pilot': 0, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
     assert launched == []
+
+
+# Remnants of factura_v20 and earlier (4 algorithms, two phases, 288 HPO candidates and 108 promoted, 18 + 12
+# contrasts, trial13 with 17 buildings, attempts that never resumed) that the audit of 2026-12-03 removed from the
+# current text (SPEC-015 D-M3-14, D-M3-24..27; SPEC-016 D-V6-62). The historical notes of cell 0 do not use them.
+RETIRED_CURRENT_TEXT = (
+    r'\b288\b', r'(?:esos|por ejemplo) 108\b', r'\bdos fases\b', r'\bcuatro intentos\b', r'\b18 pares\b',
+    r'frente a RBC \(12\)', r'\bcuatro MADRL\b', r'\btrial13\b', r'sin reanudaci', r'17 edificios',
+    r"show_pilot_treatments\('MASAC'\)", r"madrl_algorithm='MASAC'", r'madrl_citylearn_v3_modular_colab',
+    r'HPO, confirmación y sensibilidad se lanzan', r'se lanza con su autorización explícita',
+    r'hpo, confirm y sensitivity exigen', r'Tras un intento fallido no entra ninguno nuevo',
+)
+
+
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
+def test_current_text_has_no_retired_campaign_figures(relative):
+    offenders = [(index, pattern) for index, cell in enumerate(_load(relative)['cells'])
+                 for pattern in RETIRED_CURRENT_TEXT if re.search(pattern, _source(cell))]
+    assert offenders == []
+
+
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
+def test_no_notebook_names_a_retired_algorithm(relative):
+    # Owner 2026-12-03 (SPEC-015 D-M3-26): the thesis has exactly 3 MADRL (HAPPO, MATD3, MAAC); the notebooks that
+    # drive training name no other algorithm in any cell, list, monitor, diagram or table.
+    retired = 'MAS' + 'AC'
+    offenders = [index for index, cell in enumerate(_load(relative)['cells'])
+                 if re.search(retired, _source(cell), re.IGNORECASE)]
+    assert offenders == []
+
+
+def test_tutorial_stage_flow_diagram_chains_the_authorized_stages():
+    # Diagram 5: the gate stops the chain when the pilot does not learn; otherwise the screen, the promotion and the
+    # HPO follow without a cut (owner 2026-12-03, CONTINUE_AFTER_PILOT), and the freeze comes after the HPO.
+    diagram = _code_cell('# ── 0.5  Diagrama 5')
+    lines = [line.strip() for line in diagram.splitlines()]
+    assert 'GATE -->|"no aprende"| STOP' in lines
+    assert not any(line.startswith('GATE -->|"no aprende"| STOP -->') for line in lines)
+    assert any(line.startswith('START --> PREP --> PILOT --> GATE -->|"aprende')
+               and line.endswith('| SCREEN --> PROMO --> HPO --> HPO_EVAL --> FREEZE') for line in lines)
+
+
+def test_tutorial_configuration_table_states_the_standing_authorization():
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    namespace = {'CAMPAIGN_ID': None, 'IN_COLAB': False}
+    exec(stage[:stage.index('stage_command =')], namespace)
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    standing = [name for (campaign_id, name) in namespace['STANDING_AUTHORIZATION']
+                if campaign_id == campaign['campaign_id']]
+    chained = ['pilot'] + list(namespace['CONTINUE_AFTER_PILOT'])
+    assert standing == chained
+    row = next(line for line in _markdown_cell('## Sección 2: Configuración de la campaña').splitlines()
+               if line.startswith('| Autorización |'))
+    authorized, explicit = row.split(';', 1)
+    assert re.findall(r'`(\w+)`', authorized.replace('`STANDING_AUTHORIZATION`', '')
+                      .replace('`CONTINUE_AFTER_PILOT`', '')) == standing
+    assert re.findall(r'`(\w+)`', explicit) == [s for s in campaign['stages'] if s not in standing]
+
+
+def test_tutorial_launch_text_describes_one_phase_and_the_failure_rule():
+    from uc3m.application.training import phases
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    assert len(campaign['training_phases']) == 1   # SPEC-015 D-M3-27
+    launch = _markdown_cell('### 7.2 Ejecutar la etapa autorizada')
+    assert 'una sola fase' in launch and 'fase 1' not in launch and 'fase 2' not in launch
+    assert f'{phases.STOP_AFTER_CONSECUTIVE_FAILURES} fallos seguidos' in launch
+    guide = _markdown_cell('## Guía rápida de lanzamiento')
+    pilot = len(campaign['algorithms'])*len(campaign['stages']['pilot']['seeds'])*len(campaign['stages']['pilot']['scenarios'])
+    assert f'los {pilot} intentos del piloto en **8.3**' in guide
+
+
+@pytest.mark.parametrize('relative', NOTEBOOKS[:2])
+def test_cli_and_quickstart_read_the_campaign_from_its_configuration(relative, monkeypatch):
+    # The dataset, the artifact root and the algorithms come from configs/experiments/iquitos.yaml, the same root
+    # the campaign CLI writes to (uc3m/application/training/cli.py, _artifact_root).
+    from uc3m.application.training import cli
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    setup = next(s for s in _code(_load(relative)) if 'DATASET_ROOT =' in s)
+    monkeypatch.chdir(REPO)
+    namespace = {'sys': __import__('sys'), 'os': __import__('os'), 'Path': Path}
+    exec(compile(setup, f'{relative} setup', 'exec'), namespace)
+    assert Path(namespace['DATASET_ROOT']).resolve() == (REPO/config['dataset_root']).resolve()
+    assert Path(namespace['ARTIFACT_ROOT']).resolve() == cli._artifact_root(REPO, config).resolve()
+    assert list(namespace['ALGORITHMS']) == list(config['algorithms'])
+    stages = next((s for s in _code(_load(relative)) if 'for stage in' in s), None)
+    if stages is not None:
+        assert "for stage in CONFIG['stages']" in stages
+
+
+def test_load_environment_reads_the_campaign_dataset_catalog_and_algorithms(monkeypatch):
+    import os
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    setup = next(s for s in _code(_load(LOAD_ENVIRONMENT)) if 'PROJECT_SCHEMA_PATH =' in s)
+    monkeypatch.chdir(REPO)
+    monkeypatch.setenv('UC3M_SCENARIO_CATALOG', '')
+    namespace = {}
+    exec(compile(setup, 'load_environment setup', 'exec'), namespace)
+    assert namespace['PROJECT_SCHEMA_PATH'] == REPO/config['dataset_root']/'splits'/'train_2023'/'schema.json'
+    assert namespace['ALGORITHMS'] == list(config['algorithms'])
+    assert os.environ['UC3M_SCENARIO_CATALOG'] == str(REPO/config['scenario_catalog'])
+    assert namespace['buildings'] == _site_buildings()
+    # Every environment of the notebook is built inside the recorded tariff of its scenario (native_entrypoint).
+    builders = [s for s in _code(_load(LOAD_ENVIRONMENT)) if 'make_citylearn_v3_env(' in s or 'CityLearnEnv(' in s]
+    assert builders and all('with recorded_tariff(SCENARIO_CATALOG' in s for s in builders)

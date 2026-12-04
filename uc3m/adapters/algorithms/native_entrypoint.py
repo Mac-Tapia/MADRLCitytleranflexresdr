@@ -1,7 +1,5 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
-#   D-M3-2: MASAC VRAM requirement per rnn_hidden_dim candidate
 #   FR-015.1: memory requirements bound to the active dataset
-#   FR-015.2: requirement per HPO candidate, unknown candidate refused
 """Child-process entrypoint of one fresh native training attempt (T5).
 
     python -m uc3m.adapters.algorithms.native_entrypoint --algorithm MATD3 \
@@ -39,7 +37,8 @@ from uc3m.adapters.algorithms.learning_observer import LearningObserver
 from uc3m.adapters.citylearn.tariff import recorded_tariff
 from uc3m.application.training.phases import RAM_FLOOR_GIB, VRAM_FLOOR_GIB, requirement_for_run
 
-TRAINERS = {'HAPPO': 'train_citylearn_v3_happo.py', 'MASAC': 'train_citylearn_v3_masac.py',
+# SPEC-015 D-M3-26: the three MADRL of the thesis.
+TRAINERS = {'HAPPO': 'train_citylearn_v3_happo.py',
             'MATD3': 'train_citylearn_v3_matd3.py', 'MAAC': 'train_citylearn_v3_maac.py'}
 # Dependency caches that would otherwise persist between runs, by attribute.
 REDIRECTED_DEPENDENCY_CACHES = {'_CSV_CACHE_DIR': 'outputs/dataset_cache'}
@@ -298,33 +297,18 @@ def requirement_from_estimate(estimate_gib: float, floor_gib: int) -> int:
     return max(int(floor_gib), math.ceil(REQUIREMENT_MARGIN*float(estimate_gib)))
 
 
-def _candidate_requirements(algorithm: str, requirements: dict, native_args) -> List[str]:
-    """Resolve a per-candidate VRAM requirement in place; a candidate without one is refused."""
-    by_candidate = requirements.pop('min_vram_gib_by_rnn_hidden_dim', None)
-    if by_candidate is None:
-        return []
-    value = _option(list(native_args or ()), '--rnn-hidden-dim')
-    declared = {int(k): float(v) for k, v in by_candidate.items()}
-    if value is None or not str(value).isdigit() or int(value) not in declared:
-        return [f'unsupported_candidate:{algorithm}:rnn_hidden_dim={value}']
-    requirements['min_vram_gib'] = declared[int(value)]
-    return []
-
-
 def check_runtime_resources(algorithm: str, requirements, *, episode_time_steps: int,
-                            measure=measure_runtime_resources, native_args=()) -> dict:
+                            measure=measure_runtime_resources) -> dict:
     """Refuse before training when measured RAM/VRAM is below the declared requirement.
 
     Requirements bind from ``applies_from_episode_time_steps`` (year-long stages);
     shorter smokes are measured and recorded but not refused here (the native
-    launchers still refuse their own allocations with the measured numbers). A
-    requirement declared per candidate uses the attempt's own native argument.
+    launchers still refuse their own allocations with the measured numbers).
     """
     requirements = dict(requirements or {})
-    candidate = _candidate_requirements(algorithm, requirements, native_args)
     measured = measure()
     enforced = int(episode_time_steps) >= int(requirements.get('applies_from_episode_time_steps', 0))
-    reasons = list(candidate) if enforced else []
+    reasons = []
     if measured.get('torch_import_error'):
         reasons.append('torch_import_failed')
     if enforced:
@@ -505,7 +489,7 @@ def measure_worker_resources(environ, measure=measure_runtime_resources) -> dict
     is the grant the pool already accounted against the capacity it measured at the stage start, net
     of the grants of every running attempt; the memory free at this instant also lacks what the running
     attempts' allocators cache below their own ceilings, so it would refuse an attempt the pool admitted
-    (a MAAC entering beside a MASAC grown to its ceiling). The pooled check uses the grant
+    (a light attempt entering beside a heavy one grown to its ceiling). The pooled check uses the grant
     (``share_source: stage_pool``); the measured value stays recorded as ``machine_<ram|vram>_gib``.
     """
     measured = dict(measure())
@@ -589,7 +573,7 @@ def main(argv=None) -> int:
                                       int(episodes) if episodes is not None and str(episodes).isdigit() else None)
     resources = check_runtime_resources(args.algorithm, requirement,
                                         episode_time_steps=int(_option(native, '--episode-time-steps', '8760')),
-                                        native_args=native, measure=lambda: measure_worker_resources(os.environ))
+                                        measure=lambda: measure_worker_resources(os.environ))
     _write_json_atomic(attempt_root/'runtime_resources.json', resources)
     if not resources['accepted']:
         refused = {**record, 'verified': False, 'reasons': resources['reasons'], 'runtime_resources': resources}

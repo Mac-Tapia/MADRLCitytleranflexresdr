@@ -33,7 +33,7 @@ def test_weight_grid_is_deterministic_unique_and_contains_canonical_policies() -
 def test_experiment_matrix_reports_budget_without_launching_training() -> None:
     policies = generate_weight_grid(HierarchyLevels(), step=0.25)
     matrix = ExperimentMatrix(
-        algorithms=("HAPPO", "MASAC"),
+        algorithms=("HAPPO", "MATD3"),
         policies=policies,
         seeds=(0, 1, 2),
         timesteps_per_run=1000,
@@ -68,6 +68,7 @@ def test_dry_run_cli_persists_reviewable_manifest(tmp_path: Path) -> None:
 
     assert exit_code == 0
     manifest = json.loads(output.read_text(encoding="utf-8"))
-    assert manifest["run_count"] > 0
+    assert manifest["algorithms"] == ["HAPPO", "MATD3", "MAAC"]   # SPEC-015 D-M3-26
+    assert manifest["run_count"] > 0 and manifest["run_count"] % len(manifest["algorithms"]) == 0
     assert manifest["launch_authorized"] is False
     assert manifest["study_kind"] == "weights_only"

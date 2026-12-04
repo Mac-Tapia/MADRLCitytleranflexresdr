@@ -7,7 +7,10 @@ from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
-ALGORITHMS: Tuple[str, ...] = ("HAPPO", "MAAC", "MASAC", "MATD3")
+from uc3m.multicriteria.campaign_algorithms import configured_algorithms
+
+# The MADRL of the configured campaign (SPEC-015 D-M3-26; read, not typed, D-M3-28 m9).
+ALGORITHMS: Tuple[str, ...] = configured_algorithms()
 
 # Saaty / TOPSIS criterion ids (section 3.1 of the methodology).
 CRITERION_IDS: Tuple[str, ...] = ("C1", "C2", "C3", "C4", "C5", "C6")
@@ -32,7 +35,7 @@ CRITERION_SPECS: Mapping[str, SelectionCriterion] = {
         name="total_operating_cost",
         dimension="technical_performance",
         kind="cost",
-        unit="EUR",
+        unit="USD",   # currency of the Iquitos tariffs (configs/evaluation/kpis.yaml currency)
         default_weight=0.25,
         higher_is_better=False,
     ),

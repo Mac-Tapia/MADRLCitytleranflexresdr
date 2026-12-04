@@ -48,10 +48,10 @@ def _run(schema, cooling):
             actions[agent] = a
         for _ in range(STEPS):
             env.step(actions)
-        b6 = next(b for b in core.buildings if b.name == 'Building_6')
-        t = b6.time_step
-        return (list(core.action_names), float(b6.indoor_dry_bulb_temperature[t - 1]),
-                float(np.sum(b6.cooling_electricity_consumption[:t])))
+        b4 = next(b for b in core.buildings if b.name == 'Building_4')   # retail; the B06 mall left (D-V6-62)
+        t = b4.time_step
+        return (list(core.action_names), float(b4.indoor_dry_bulb_temperature[t - 1]),
+                float(np.sum(b4.cooling_electricity_consumption[:t])))
     finally:
         env.close()
 

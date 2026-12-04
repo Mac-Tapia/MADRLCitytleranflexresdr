@@ -15,11 +15,16 @@ source-backed algorithm implementations for thesis-grade experiments.
 ## Included Sources
 
 - `HARL`: HAPPO/HARL official implementation.
-- `MARL`: MASAC/mSAC paper repository.
 - `MATD3implementation`: MATD3 author repository.
 - `off-policy`: PyTorch MATD3/RMATD3 reference backend from `marlbenchmark`.
 - `MAAC`: original MAAC repository.
 - `MARLlib`: MARL framework used for environment/algorithm orchestration.
+
+The thesis compares exactly three MADRL: HAPPO, MATD3 and MAAC. The MASAC backend
+(`external/MARL`) was retired on 2026-12-03 (SPEC-015 D-M3-26) and is recommended
+as future work. The local `off-policy` copy no longer carries the dispatch branches,
+choices and sweep values of its SAC variants (removed 2026-12-03, same decision); its
+MATD3/RMATD3 code is unchanged.
 
 ## MATD3 Boundary
 

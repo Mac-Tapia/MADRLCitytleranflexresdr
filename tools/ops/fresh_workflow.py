@@ -8,6 +8,14 @@ from uc3m.application.dataset.provenance import contained_path
 from uc3m.application.training.fresh_campaign import build_dag, load_campaign_config
 
 
+def agent_count_errors(schemas, declared=None):
+    """One agent per included building; every split must have the count of the train split (or the declared
+    ``n_agents`` of the workflow manifest), never a fixed 17 (14 in iquitos_v6_trial14 since D-V6-62)."""
+    counts = {split: sum(b.get('include', True) for b in schema['buildings'].values()) for split, schema in schemas.items()}
+    expected = declared if declared is not None else counts.get('train_2023')
+    return [f'agent_count_mismatch:{split}' for split, count in counts.items() if not count or count != expected]
+
+
 def verify(root: Path):
     root = Path(root)
     workflow = json.loads((root/'docs/workflow_manifest.json').read_text(encoding='utf-8'))
@@ -30,12 +38,14 @@ def verify(root: Path):
         errors.append('temporal_split_contract_mismatch')
     if normalizer.get('fit_scope') != 'train_2023' or normalizer.get('train_split_sha256') != recorded['train_2023']['sha256']:
         errors.append('normalizer_not_bound_to_training_split')
+    schemas = {}
     for row in recorded.values():
         schema = contained_path(dataset, f"splits/{row['schema_path']}")
         if not schema.is_file():
             errors.append(f"missing_schema:{row['split_id']}")
-        elif sum(b.get('include', True) for b in json.loads(schema.read_text(encoding='utf-8'))['buildings'].values()) != 17:
-            errors.append(f"agent_count_mismatch:{row['split_id']}")
+        else:
+            schemas[row['split_id']] = json.loads(schema.read_text(encoding='utf-8'))
+    errors.extend(agent_count_errors(schemas, workflow.get('n_agents')))
     notebook = contained_path(root, workflow['entrypoints']['colab'])
     if notebook.is_file():
         cells = json.loads(notebook.read_text(encoding='utf-8'))['cells']

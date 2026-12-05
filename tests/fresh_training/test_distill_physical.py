@@ -27,9 +27,19 @@ BUILDINGS = (4, 5, 12)
 
 @pytest.fixture(scope='module')
 def distilled(tmp_path_factory):
+    # The distillation runs before the renumbering of SPEC-016 D-V6-74 and keys buildings by inventory number: the
+    # fixture rebuilds that view of the configured split (Building_<inventory number>, from original_id).
+    import json
+    from tools.dataset import building_ids as bi
     out = tmp_path_factory.mktemp('v6_distill')
-    for name in ['schema.json', 'weather.csv'] + [f'Building_{b}.csv' for b in BUILDINGS]:
-        shutil.copyfile(SPLIT/name, out/name)
+    schema = json.loads((SPLIT/'schema.json').read_text(encoding='utf-8'))
+    view = {**schema, 'buildings': {}}
+    for name, number in bi.originals_by_name(schema).items():
+        view['buildings'][f'Building_{number}'] = {**schema['buildings'][name], 'energy_simulation': f'Building_{number}.csv'}
+    (out/'schema.json').write_text(json.dumps(view), encoding='utf-8')
+    shutil.copyfile(SPLIT/'weather.csv', out/'weather.csv')
+    for b in BUILDINGS:
+        shutil.copyfile(SPLIT/f'{bi.dataset_name(schema, b)}.csv', out/f'Building_{b}.csv')
     dl.configure_building_types(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8')))
     norms = hc.load_hvac_norms(REPO/'configs/dataset/hvac_norms.yaml')
     weather = pd.read_csv(out/'weather.csv')

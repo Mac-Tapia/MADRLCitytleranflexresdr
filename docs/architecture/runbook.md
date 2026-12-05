@@ -157,11 +157,14 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   El piloto, el cribado y la HPO de `factura_v22` tienen autorización vigente (`STANDING_AUTHORIZATION`,
-   propietario 2026-12-04): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado,
-   sincronizado y supera la compuerta de aprendizaje, sigue sin cortar con el cribado y la HPO
-   (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Compiten HAPPO, MATD3 y MAAC (D-M3-26);
-   `confirm` y `sensitivity` siguen los pasos 3 y 4.
+   Las cinco etapas de `factura_v22` tienen autorización vigente (`STANDING_AUTHORIZATION`; piloto, cribado
+   y HPO del propietario el 2026-12-04, confirmación y sensibilidad el 2026-12-05, SPEC-018 D-18.16): en Colab
+   la celda 7.2 lanza el piloto sin editar nada y, si termina verificado, sincronizado y supera la compuerta
+   de aprendizaje, sigue sin cortar con el cribado y la HPO; evalúa la HPO en validación 2024, congela la
+   configuración y entrena `confirm` y `sensitivity`
+   (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo', 'confirm', 'sensitivity')`); al final cierra la campaña
+   (`CLOSE_CAMPAIGN = True`) con las evaluaciones, los análisis y la selección en el orden de abajo.
+   Compiten HAPPO, MATD3 y MAAC (D-M3-26). Los pasos 3 y 4 sirven para relanzar una etapa a mano.
 3. En el tutorial, fijar `RUN_STAGE` en la celda 7.2 (`pilot`, y luego `hpo_screen`, `hpo`,
    `confirm`, `sensitivity`) y revisar el plan que imprime.
 4. En la misma celda 7.2, poner `EXECUTE_STAGE = True`, escribir en `OWNER_DECISION` dónde y cuándo
@@ -170,12 +173,12 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    etapa se repite la misma referencia. Cada
    intento terminado se copia a Drive. Al terminar, volver a `EXECUTE_STAGE = False`.
 
-Orden obligatorio: piloto → cribado (`hpo_screen`) → HPO → evaluación de HPO en validación 2024 (C9 con
-`EVAL_STAGE = 'hpo'`) → congelado de configuración (C8) → confirmación →
-evaluación de confirmación en validación 2024 (C9, 108 intentos) → análisis y
-selección sobre esa partición (C10) → sensibilidad y su evaluación en validación
-2024 (C9, 54 intentos; C10 por variante con `ANALYSIS_CANDIDATE`, `p055` o `p065`)
-→ evaluación congelada de confirmación en prueba 2025 (C9, 108 intentos) → análisis
+Orden obligatorio, el que sigue la 7.2 encadenada (SPEC-018 D-18.16): piloto → cribado (`hpo_screen`) → HPO
+→ evaluación de HPO en validación 2024 (C9 con `EVAL_STAGE = 'hpo'`) → congelado de configuración (C8) →
+confirmación → sensibilidad (las dos entrenan con el congelado; la sensibilidad no lee la selección) →
+evaluación de confirmación en validación 2024 (C9, 108 intentos) → análisis y selección sobre esa
+partición (C10) → evaluación de sensibilidad en validación 2024 (C9, 54 intentos; C10 por variante,
+`p055` y `p065`) → evaluación congelada de confirmación en prueba 2025 (C9, 108 intentos) → análisis
 en prueba 2025 (C10, sin selección). `confirm` y `sensitivity` se niegan sin
 congelado de configuración. `pipeline select` solo acepta validación 2024, y nada
 vuelve de la prueba a la selección. La evaluación de `confirm` en prueba 2025 se niega

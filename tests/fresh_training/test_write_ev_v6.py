@@ -35,6 +35,8 @@ SPLIT = REPO/CAMPAIGN['dataset_root']/'splits/train_2023'
 _SPLIT_SCHEMA = json.loads((SPLIT/'schema.json').read_text(encoding='utf-8')) if (SPLIT/'schema.json').exists() else {}
 B03 = bi.dataset_name(_SPLIT_SCHEMA, 3) if _SPLIT_SCHEMA else 'Building_3'
 B17 = bi.dataset_name(_SPLIT_SCHEMA, 17) if _SPLIT_SCHEMA else 'Building_17'
+# The ``written`` fixture writes into a synthetic schema whose keys are Building_<inventory number>.
+W03, W17 = 'Building_3', 'Building_17'
 
 
 def _schema(buildings):
@@ -97,7 +99,7 @@ def test_ev_self_discharge_is_declared_in_ev_v6_yaml_as_an_assumed_constant():
 
 def test_only_pickups_discharge_and_equipment_follows_the_class(written):
     _, schema, _ = written
-    for entry in schema['buildings'][B03]['chargers'].values():
+    for entry in schema['buildings'][W03]['chargers'].values():
         kind, hardware, attributes = entry['hardware']['vehicle_class'], entry['hardware'], entry['attributes']
         charging = RULES['classes'][kind]['charging']
         assert hardware['charging_mode'] == f"IEC_61851-1_Mode_{charging['mode']}_AC"
@@ -137,7 +139,7 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
 def test_charger_csv_names_follow_the_pattern_the_integrity_audit_reads(written):
     # The CSV integrity audit and the orphan cleaner only see charger_*.csv (failure of iquitos_v6_trial2).
     out, schema, _ = written
-    referenced = {e['charger_simulation'] for name in (B03, B17) for e in schema['buildings'][name]['chargers'].values()}
+    referenced = {e['charger_simulation'] for name in (W03, W17) for e in schema['buildings'][name]['chargers'].values()}
     assert referenced and all(name.startswith('charger_') and name.endswith('.csv') for name in referenced)
     assert referenced <= {p.name for p in out.glob('charger_*.csv')}
 
@@ -150,7 +152,7 @@ def test_ev_battery_curves_are_fixed_so_the_departure_soc_is_reachable(written):
         attributes = ev['battery']['attributes']
         assert attributes['capacity_power_curve'] == [[0.0, 1.0], [1.0, 1.0]]
         assert attributes['power_efficiency_curve'] == [[0.0, 0.92], [1.0, 0.92]]
-    hardware = next(iter(schema['buildings'][B03]['chargers'].values()))['hardware']
+    hardware = next(iter(schema['buildings'][W03]['chargers'].values()))['hardware']
     assert hardware['socket_count_per_physical_unit'] == RULES['charging_unit']['sockets_per_unit']['value']
 
 
@@ -215,17 +217,20 @@ def test_pickup_discharge_is_physical_and_may_export(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
+    declared = schema.get('export_tariff')
     wv.write_ev_fleet(split, schema, plans={17: PLANS[17]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_discharge_limit'] == 'physical'
-    assert 'export_tariff' not in schema     # D-V6-69: declared by the dataset builder next to the pricing CSVs
+    # D-V6-69: the export tariff is declared by the dataset builder next to the pricing CSVs, never by the EV writer.
+    assert schema.get('export_tariff') == declared
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=72)
     try:
         env.reset()
         b17 = next(b for b in env.env.buildings if b.name == B17)
-        # a schema without export_tariff (this trial14 split) keeps the library default, declared
-        assert export_tariff.describe(b17)['source'] == export_tariff.NET_BILLING_SOURCE
+        # trial15 declares its export tariff (D-V6-69); a schema without one (trial14) keeps net billing, declared
+        source = export_tariff.describe(b17)['source']
+        assert (source != export_tariff.NET_BILLING_SOURCE) == (declared is not None)
         agent = env.possible_agents[[b.name for b in env.env.buildings].index(B17)]
         names = list(b17.active_actions)
         action = np.zeros(env.action_space(agent).shape, dtype=np.float32)
@@ -258,7 +263,7 @@ def test_the_integrity_audit_accepts_the_optional_trip_column(written):
     # D-V6-41 is an optional column, as CityLearn's own loader reads it (citylearn/internal/loading.py).
     import audit_citylearn_csv_integrity as integrity
     out, schema, _ = written
-    entry = next(iter(schema['buildings'][B03]['chargers'].values()))
+    entry = next(iter(schema['buildings'][W03]['chargers'].values()))
     issues = []
     frame = pd.read_csv(out/entry['charger_simulation'])
     integrity._base_checks(out/entry['charger_simulation'], frame, integrity.CHARGER_COLUMNS, issues)

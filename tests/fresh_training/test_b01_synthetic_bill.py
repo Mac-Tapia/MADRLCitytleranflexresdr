@@ -95,7 +95,11 @@ def test_b01_is_out_of_the_site_and_the_builder_writes_no_synthetic_bill_or_back
     assert bf.DECLARED_BACKCASTS == {}
     assert bf.BUILDINGCSV == BILLS
     assert not (RAW/'buildingcsv'/'B_01.csv').exists() and not (RAW/'buildingcsv'/'B_01_synthetic.csv').exists()
-    assert not (ACTIVE/'dataset'/'Building_1.csv').exists()
+    # SPEC-016 D-V6-74: from trial15 the dataset names are Building_0..13; B01 is absent by its original_id
+    import json
+    from tools.dataset import building_ids as bi
+    schema = json.loads((ACTIVE/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
+    assert 1 not in bi.originals_by_name(schema).values()
     # the manifest limitations describe only the buildings of the site
     for version in ('v5', 'v6'):
         assert not any(text.startswith('B01') for text in bf.site_limitations(version, bf.BUILDINGS)), version

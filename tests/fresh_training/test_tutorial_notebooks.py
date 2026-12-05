@@ -584,7 +584,7 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'confirm: sin medida de todos sus algoritmos' in out
 
 
-def test_tutorial_standing_authorization_covers_the_pilot_screen_and_hpo_of_this_campaign():
+def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     head = stage[:stage.index('stage_command =')]
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
@@ -602,8 +602,12 @@ def test_tutorial_standing_authorization_covers_the_pilot_screen_and_hpo_of_this
     assert execute is True and 'Cribado HPO' in decision and 'autorizado por el propietario' in decision
     execute, decision = state('hpo', campaign, True)
     assert execute is True and 'HPO' in decision and 'autorizada por el propietario' in decision
-    for later in ('confirm', 'sensitivity'):   # C9 and C8 choose the configuration first
-        assert state(later, campaign, True) == (False, '')
+    # Owner 2026-12-05 (SPEC-018 D-18.16): confirm and sensitivity are authorized too; the cell itself evaluates the
+    # HPO on validation and freezes the configuration before them.
+    execute, decision = state('confirm', campaign, True)
+    assert execute is True and 'Confirmación' in decision and 'D-18.16' in decision
+    execute, decision = state('sensitivity', campaign, True)
+    assert execute is True and 'Sensibilidad' in decision and 'D-18.16' in decision
     assert state('pilot', 'fresh_other_campaign', True) == (False, '')
     assert state('pilot', campaign, False) == (False, '')   # a local kernel never trains
 
@@ -641,8 +645,10 @@ def test_tutorial_monitor_survives_read_errors_and_flags_an_idle_pool(tmp_path, 
 def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     assert 'monitor = start_progress_monitor(ARTIFACT_ROOT, RUN_STAGE, MONITOR_SECONDS)' in stage
-    assert stage.index('start_progress_monitor(ARTIFACT_ROOT') < stage.index('cs.run_stage_with_sync(')
-    assert 'monitor.set()' in stage[stage.index('cs.run_stage_with_sync('):]
+    # The stage launch (not the frozen evaluations of D-18.16, which print their own summary) runs under the monitor.
+    launch = stage.index("cs.run_stage_with_sync(\n                stage_command")
+    assert stage.index('start_progress_monitor(ARTIFACT_ROOT') < launch
+    assert 'monitor.set()' in stage[launch:]
     namespace = {'CAMPAIGN_ID': 'x', 'IN_COLAB': False}
     exec(stage[:stage.index('stage_command =')], namespace)
     for algorithm, done, log in (('HAPPO', True, 'episode 3/3 reward -1.2\n'), ('MAAC', False, 'step 4000\nepisode 1/3\n\n')):
@@ -1135,36 +1141,75 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '3 del estado de factura y 1 de la deuda del cargo por potencia' in section
 
 
-def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None):
+def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
     """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked').
 
     ``gate`` mounts stages/pilot_learning_gate.json before the run (None: no file). As the real CLI does, a pilot
-    that exits 0 writes a passed gate and one that exits 3 a failed one. ``preset`` seeds the kernel globals."""
+    that exits 0 writes a passed gate and one that exits 3 a failed one. ``preset`` seeds the kernel globals.
+    SPEC-018 D-18.16: the commands of ``uc3m.application.pipeline`` and the statistical report answer 0 unless
+    ``outcomes`` names them (``('evaluate', stage, split)``, ``'freeze'``, ``('analyze', stage, split)``,
+    ``'select'``); a freeze, analysis or selection that succeeds leaves the file the real command writes. Every call
+    is appended to ``namespace['events']`` in order. ``manifest`` is the initial campaign_manifest.json."""
     from types import SimpleNamespace
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     stage = stage.replace("RUN_STAGE = 'pilot'", f"RUN_STAGE = '{run_stage}'", 1)
-    launched = []
+    launched, events = [], []
     gate_path = tmp_path / 'stages' / 'pilot_learning_gate.json'
     gate_path.parent.mkdir(parents=True, exist_ok=True)
     gate_path.unlink(missing_ok=True)
     if gate is not None:
         gate_path.write_text(json.dumps({'passed': gate}), encoding='utf-8')
+    manifest_path = tmp_path / 'campaign_manifest.json'
+    manifest_path.write_text(json.dumps(manifest or {}), encoding='utf-8')
+
+    def option(argv, name):
+        return argv[argv.index(name) + 1] if name in argv else None
+
+    def pipeline(argv):
+        command = argv[argv.index('uc3m.application.pipeline') + 1]
+        stage_name, split, candidate = option(argv, '--stage'), option(argv, '--split'), option(argv, '--candidate')
+        key = (command, stage_name, split) if command in ('evaluate', 'analyze') else command
+        events.append(key + ((candidate,) if candidate else ()) if isinstance(key, tuple) else key)
+        code = outcomes.get(key, 0)
+        if code == 0 and command == 'freeze':
+            record = json.loads(manifest_path.read_text(encoding='utf-8'))
+            manifest_path.write_text(json.dumps({**record, 'configuration_freezes': {'path': 'x'}}), encoding='utf-8')
+        if code == 0 and command == 'analyze':
+            (tmp_path / 'analysis' / f"{stage_name}_{split}{'_' + candidate if candidate else ''}").mkdir(parents=True)
+        if code == 0 and command == 'select':
+            (tmp_path / 'analysis' / 'confirm_validation_2024' / 'model_selection.json').write_text('{}', encoding='utf-8')
+        return SimpleNamespace(returncode=code, report={'status': 'ok' if code == 0 else 'refused'},
+                               final_sync_failed=False)
 
     def run_cli(argv, **kwargs):
+        if 'uc3m.application.pipeline' in argv:
+            return pipeline(argv)
+        if 'tools/eval/build_campaign_statistical_report.py' in argv:
+            events.append(('report', option(argv, '--stage'), option(argv, '--split')))
+            folder = tmp_path / 'reports' / f"{option(argv, '--stage')}_{option(argv, '--split')}"
+            folder.mkdir(parents=True)
+            (folder / 'campaign_statistical_report.json').write_text('{}', encoding='utf-8')
+            return SimpleNamespace(returncode=0, report={})
+        if '--stage' not in argv:   # the copy to Drive
+            return SimpleNamespace(returncode=0, report={'status': 'ok'})
         name = argv[argv.index('--stage') + 1]
         workers = 0 if outcomes.get(name) == 'blocked' else 2
         return SimpleNamespace(report={'phase_plan': {name: [{'algorithms': ['HAPPO', 'MATD3', 'MAAC'], 'workers': workers,
                                                                'reasons': ['insufficient_resources:MAAC:vram']}]}})
 
     def run_stage_with_sync(argv, sync, **kwargs):
+        if 'uc3m.application.pipeline' in argv:
+            return pipeline(argv)
         name = argv[argv.index('--stage') + 1]
         launched.append((name, argv[argv.index('--owner-authorized') + 1]))
+        events.append(name)
         if name == 'pilot' and outcomes[name] in (0, 3):
             gate_path.write_text(json.dumps({'passed': outcomes[name] == 0}), encoding='utf-8')
         return SimpleNamespace(returncode=outcomes[name], report={'stage': name}, final_sync_failed=False)
 
     namespace = {'CAMPAIGN_ID': campaign, 'IN_COLAB': True, 'PROJECT_ROOT': tmp_path, 'PYTHON': 'python',
-                 'SYNC_COMMAND': ['sync'], 'ARTIFACT_ROOT': tmp_path,
+                 'SYNC_COMMAND': ['sync'], 'ARTIFACT_ROOT': tmp_path, 'MANIFEST_PATH': manifest_path,
+                 'CAMPAIGN_CONFIG': CAMPAIGN_CONFIG, 'events': events,
                  'cs': SimpleNamespace(run_cli=run_cli, phase_plan_lines=lambda *a: [],
                                        stage_result_lines=lambda *a: ['resumen de la etapa'],
                                        run_stage_with_sync=run_stage_with_sync)}
@@ -1176,20 +1221,64 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
     return namespace, launched
 
 
-def test_tutorial_pilot_continues_with_the_screen_and_the_hpo_without_a_cut(tmp_path):
-    # Owner 2026-12-03 (SPEC-015 D-M3-24): a verified pilot that passes the learning gate is followed by the
-    # screening and the HPO in the same run of cell 7.2.
+ALL_STAGES_PASS = {'pilot': 0, 'hpo_screen': 0, 'hpo': 0, 'confirm': 0, 'sensitivity': 0}
+# SPEC-018 D-18.16 (owner 2026-12-05): the order of one execution of cell 7.2 for the whole campaign.
+WHOLE_CAMPAIGN = ['pilot', 'hpo_screen', 'hpo', ('evaluate', 'hpo', 'validation_2024'), 'freeze', 'confirm',
+                  'sensitivity', ('evaluate', 'confirm', 'validation_2024'), ('analyze', 'confirm', 'validation_2024'),
+                  ('report', 'confirm', 'validation_2024'), 'select', ('evaluate', 'sensitivity', 'validation_2024'),
+                  ('analyze', 'sensitivity', 'validation_2024', 'p055'),
+                  ('analyze', 'sensitivity', 'validation_2024', 'p065'), ('evaluate', 'confirm', 'test_2025'),
+                  ('analyze', 'confirm', 'test_2025'), ('report', 'confirm', 'test_2025')]
+
+
+def test_tutorial_runs_the_whole_campaign_in_one_execution(tmp_path):
+    # Owner 2026-12-03 (SPEC-015 D-M3-24) and 2026-12-05 (SPEC-018 D-18.16): a verified pilot that passes the
+    # learning gate is followed, in the same run of cell 7.2, by the screening, the HPO, the evaluation of the HPO on
+    # validation and the freeze, the confirmation and the sensitivity, and the closing of FR-005.6: selection on
+    # validation_2024 before test_2025 is opened.
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
-    namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
-    assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo']
+    namespace, launched = _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path)
+    assert 'stopped' not in namespace, namespace.get('stopped')
+    assert namespace['events'] == WHOLE_CAMPAIGN
     assert 'Piloto' in launched[0][1] and 'Cribado' in launched[1][1] and 'HPO de' in launched[2][1]
-    assert namespace['RUN_STAGE'] == 'hpo' and namespace['STAGE_TRAINING_COMPLETE'] is True
-    # A relaunch from the screening continues with the HPO; from the HPO it runs the HPO alone.
-    _, launched = _chained_stage_cell(campaign, {'hpo_screen': 0, 'hpo': 0}, tmp_path, run_stage='hpo_screen',
-                                      gate=True)
-    assert [name for name, _ in launched] == ['hpo_screen', 'hpo']
-    _, launched = _chained_stage_cell(campaign, {'hpo': 0}, tmp_path, run_stage='hpo', gate=True)
-    assert [name for name, _ in launched] == ['hpo']
+    assert 'Confirmación' in launched[3][1] and 'Sensibilidad' in launched[4][1]
+    assert all('D-18.16' in owner for _, owner in launched[3:])
+    assert namespace['RUN_STAGE'] == 'sensitivity' and namespace['STAGE_TRAINING_COMPLETE'] is True
+    # A relaunch from the screening continues with the rest of the campaign.
+    _, launched = _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path / 'screen', run_stage='hpo_screen', gate=True)
+    assert [name for name, _ in launched] == ['hpo_screen', 'hpo', 'confirm', 'sensitivity']
+
+
+def test_tutorial_relaunch_reuses_the_freeze_the_analyses_and_the_selection(tmp_path):
+    # SPEC-018 D-18.16: after a cut of the session the relaunched cell keeps what was done. A registered freeze is not
+    # recomputed, a published analysis, statistical report or selection is never rewritten (the commands refuse
+    # it); only the evaluations run again, and they keep the existing reports.
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path)
+    namespace, launched = _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path, run_stage='confirm', gate=True,
+                                              manifest={'configuration_freezes': {'path': 'x'}})
+    assert 'stopped' not in namespace, namespace.get('stopped')
+    assert [name for name, _ in launched] == ['confirm', 'sensitivity']
+    assert namespace['events'] == ['confirm', 'sensitivity'] + [e for e in WHOLE_CAMPAIGN[7:] if e[0] == 'evaluate']
+
+
+@pytest.mark.parametrize('refused, last', [
+    (('evaluate', 'hpo', 'validation_2024'), 'hpo'),
+    ('freeze', 'hpo'),
+    (('evaluate', 'confirm', 'validation_2024'), 'sensitivity'),
+    (('analyze', 'confirm', 'validation_2024'), 'sensitivity'),
+    ('select', 'sensitivity'),
+])
+def test_tutorial_a_refused_closing_step_stops_the_campaign(tmp_path, refused, last):
+    # SPEC-018 D-18.16: an incomplete evaluation or a refused freeze, analysis or selection stops the cell with its
+    # reason. Without the freeze neither confirm nor sensitivity trains, and test_2025 is never opened before the
+    # selection on validation_2024 (FR-005.6).
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    namespace, launched = _chained_stage_cell(campaign, {**ALL_STAGES_PASS, refused: 2}, tmp_path)
+    assert launched[-1][0] == last
+    assert 'incompleta' in namespace['stopped'] or 'rechazado' in namespace['stopped']
+    assert namespace['events'][-1] == refused
+    assert ('evaluate', 'confirm', 'test_2025') not in namespace['events']
 
 
 @pytest.mark.parametrize('run_stage', ['hpo_screen', 'hpo'])
@@ -1219,7 +1308,11 @@ def test_tutorial_a_stage_never_starts_after_an_incomplete_or_blocked_one(tmp_pa
     assert launched == [] and namespace['RUN_STAGE'] == 'pilot' and namespace['STAGE_TRAINING_COMPLETE'] is False
     # Audit 2026-12-04: with the execution requested, a phase without resources stops the cell with an error.
     assert 'sin iniciar' in namespace['stopped'] and 'MAAC' in namespace['stopped']
-    # An incomplete screening never starts the HPO (no promotion from partial evidence).
+    # An incomplete screening never starts the HPO (no promotion from partial evidence), and an incomplete
+    # confirmation never starts the sensitivity nor the closing of the campaign (SPEC-018 D-18.16).
+    namespace, launched = _chained_stage_cell(campaign, {**ALL_STAGES_PASS, 'confirm': 1}, tmp_path / 'confirm')
+    assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo', 'confirm']
+    assert 'Etapa sin completar' in namespace['stopped'] and namespace['events'][-1] == 'confirm'
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 1, 'hpo': 0}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen'] and 'Etapa sin completar' in namespace['stopped']
     # A refused promotion (exit code 2) stops the cell with the stage summary.

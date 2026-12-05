@@ -594,6 +594,11 @@ decisions:
     no_code:
       kind: process
       reason: "owner decision: 12 calibrated envelopes at the cited bound declared in tools/dataset/thermal_bound_decisions.yaml and solar aperture bound 0.32 (ASHRAE 90.1 add. am CZ1 + NBR 15220-3 zone 8); implemented and traced under D-V6-65 and P-V6-26"
+  D-18.16:
+    no_code:
+      kind: process
+      reason: "owner decision: cell 7.2 of the tutorial runs the whole campaign (freeze, confirm, sensitivity, selection on validation_2024, then test_2025) with the existing pipeline and CLI commands; no campaign code changes"
+    evidence: [examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb, tests/fresh_training/test_tutorial_notebooks.py]
   D-18.13:
     no_code:
       kind: pending

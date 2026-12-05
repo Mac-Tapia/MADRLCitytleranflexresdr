@@ -3,8 +3,9 @@
 _physical_trace carries, per building, 'export_price' = Building.electricity_export_pricing (citylearn.v3.
 export_tariff), declared in USD/kWh beside 'price'; kpi_contract energy_cost settles an exported kWh at it. The
 per-step trace (version 3) records the same series. The real 48-step episodes of test_step_trace run on the
-configured dataset (iquitos_v6_trial14, no export_tariff: net billing, export price equal to the purchase price);
-the settlement itself is checked on a stub core whose export price differs from the purchase price.
+configured dataset: iquitos_v6_trial15 declares export_tariff (the generation component, below the purchase price);
+a dataset without it (trial14) keeps net billing, export price equal to the purchase price. The settlement itself
+is checked on a stub core whose export price differs from the purchase price.
 """
 import json
 from types import SimpleNamespace
@@ -52,8 +53,14 @@ def test_energy_cost_settles_the_export_at_the_export_price(tmp_path):
 
 
 def test_the_real_episode_records_the_export_price(tmp_path_factory):
-    """iquitos_v6_trial14 declares no export_tariff: the export price is the purchase price (net billing,
-    citylearn.v3.export_tariff.NET_BILLING_SOURCE), in the KPI trace and in the step trace alike."""
+    """The export price of the configured dataset, in the KPI trace and in the step trace alike: with export_tariff
+    (trial15, D-V6-69) it is the generation component, never above the purchase price and below it in some hour;
+    without it, net billing (citylearn.v3.export_tariff.NET_BILLING_SOURCE), equal to the purchase price."""
+    import yaml
+    from tests.fresh_training.test_step_trace import REPO
+    config = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
+    schema = json.loads((REPO/config['dataset_root']/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
+    declared = schema.get('export_tariff') is not None
     from uc3m.application.evaluation.step_trace import STEP_TRACE_VERSION, read_step_trace
     traced = real_evaluation(tmp_path_factory.mktemp('step_trace'))[0]
     assert STEP_TRACE_VERSION == 3
@@ -61,7 +68,11 @@ def test_the_real_episode_records_the_export_price(tmp_path_factory):
         trace = read_step_trace(traced.folder, run.policy)
         for building in trace.buildings:
             series = run.trace.series_by_building[building]
-            assert series['export_price'] == series['price']
+            export, price = np.asarray(series['export_price']), np.asarray(series['price'])
+            if declared:
+                assert np.all(export <= price + 1e-12) and np.any(export < price - 1e-9)
+            else:
+                assert series['export_price'] == series['price']
             np.testing.assert_array_equal(trace.series(building, 'export_price'),
                                           np.asarray(series['export_price'], dtype=np.float32))
             assert trace.meta[f'{building}/export_price']['unit'] == 'USD/kWh'

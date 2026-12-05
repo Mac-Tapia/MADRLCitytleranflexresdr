@@ -18,12 +18,12 @@ promovido ese bucle como entrenador válido.
 
 Por defecto solo escribe un plan; no consume entrenamiento. Añadir `--execute`
 y `--owner-authorized` para lanzar la etapa. Un intento cortado continúa desde su
-último episodio completo (SPEC-015 D-M3-14). La campaña vigente es `factura_v21`
-(dataset `data/campaigns/iquitos_v6_trial14`, 14 edificios); ver `docs/architecture/runbook.md`.
+último episodio completo (SPEC-015 D-M3-14). La campaña vigente es `factura_v22`
+(dataset `data/campaigns/iquitos_v6_trial15`, 14 edificios); ver `docs/architecture/runbook.md`.
 Cada combinación de algoritmo, escenario, semilla, horizonte, dataset, commits
 y código local tiene carpeta propia. No reutilizar corridas históricas por nombre.
 
-En `factura_v21` compiten los 3 MADRL de la tesis: HAPPO, MATD3 y MAAC (SPEC-015
+En `factura_v22` compiten los 3 MADRL de la tesis: HAPPO, MATD3 y MAAC (SPEC-015
 D-M3-26). E1–E3 usan el
 catálogo canónico con tarifa constante; los lanzadores antiguos sin la variable
 UC3M_SCENARIO_CATALOG conservan las tarifas compuestas históricas. Tratamientos

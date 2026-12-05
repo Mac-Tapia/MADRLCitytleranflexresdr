@@ -1,6 +1,6 @@
 # Capítulo 2. Marco Teórico
 
-> **Situación vigente (2026-12-04).** La campaña `factura_v21` (preparada, nunca lanzada) quedó retirada el 2026-12-04 y la sustituye `factura_v22` (SPEC-018), en preparación. `factura_v22` usará el dataset `data/campaigns/iquitos_v6_trial15`, **en reconstrucción** (D-18.7, D-18.9, D-18.10; su primera construcción quedó superada); hasta que el integrador propague su hash, `configs/experiments/iquitos.yaml` conserva `campaign_id` de v21 y `iquitos_v6_trial14`. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC (MASAC se retiró, SPEC-015 D-M3-26, y queda como trabajo futuro), en un diseño 3 algoritmos × 3 escenarios (E1/E2/E3) con 12 semillas de confirmación. En trial15 la FV llena el techo útil de los 14 edificios (D-V6-73) y los edificios se renumeran Building_0 … Building_13 con su ID original (D-V6-74). La recompensa es el perfil `thesis_indicators_v8` revisado el 2026-12-04 (SPEC-016 D-V6-64: rampa lineal, `carbon_delta` y `cost_delta` con peso 0 y tres acumuladores diarios en el crítico) con pago común `team_mean`. El descuento se busca en γ ∈ {0,99; 0,999}. **No existe ningún resultado de entrenamiento vigente**; los resultados de corridas anteriores que cite el capítulo están retirados.
+> **Situación vigente (2026-12-05).** La campaña `factura_v21` (preparada, nunca lanzada) quedó retirada el 2026-12-04 y la sustituye `factura_v22` (SPEC-018), preparada el 2026-12-05 sobre `e13ac711` y publicada en Drive; su piloto no se ha lanzado. `factura_v22` usa el dataset `data/campaigns/iquitos_v6_trial15`, verificado con 15/15 puertas (hash `c427cd73…`; D-18.7, D-18.9, D-18.10; su primera construcción quedó superada), y `configs/experiments/iquitos.yaml` ya lo declara. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC (MASAC se retiró, SPEC-015 D-M3-26, y queda como trabajo futuro), en un diseño 3 algoritmos × 3 escenarios (E1/E2/E3) con 12 semillas de confirmación. En trial15 la FV llena el techo útil de los 14 edificios (D-V6-73) y los edificios se renumeran Building_0 … Building_13 con su ID original (D-V6-74). La recompensa es el perfil `thesis_indicators_v8` revisado el 2026-12-04 (SPEC-016 D-V6-64: rampa lineal, `carbon_delta` y `cost_delta` con peso 0 y tres acumuladores diarios en el crítico) con pago común `team_mean`. El descuento se busca en γ ∈ {0,99; 0,999}. **No existe ningún resultado de entrenamiento vigente**; los resultados de corridas anteriores que cite el capítulo están retirados.
 
 > **Documento de tesis — borrador integral alineado para Perplexity.** Basado en la matriz bibliográfica de 50 antecedentes del Plan de Tesis UNI (organizada en Eje 1 flexibilidad, Eje 2 CO₂, Eje 3 costos y Eje transversal MADRL) y en las bases teóricas del proyecto (Dec-POMDP, CTDE y los tres MADRL de la tesis, con sus backends reales en `external/`). Las referencias se resuelven en `referencias.md` / generadores Word sin inventar DOIs.
 
@@ -72,7 +72,7 @@ donde \(\mathcal{I}=\{1,\ldots,N\}\) son los agentes, \(\mathcal{S}\) el estado,
 |---|---|---|
 | \(\mathcal{I}\), \(N\) | Un agente por edificio (SPEC-016 D-V6-12, D-V6-62) | \(N=14\) (B02–B05, B07–B10, B12–B17; en trial15, Building_0 … Building_13 en el orden del inventario, con `original_id`, SPEC-016 D-V6-74) |
 | \(\mathcal{S}\) | Estado físico completo del simulador (CityLearn v2 + capa v3); el crítico recibe \(s^{\mathrm{c}}=\)`state()`, ver abajo | \(d_{s^{\mathrm c}}=\sum_i d_{o_i}+3\) |
-| \(\mathcal{O}_i\) | `observation_names(agent)`: 18 observaciones no ligadas a tomas, 5 por clase de vehículo y 3 de factura | \(d_{o_i}=18+5c_i+3=21+5c_i\) |
+| \(\mathcal{O}_i\) | `observation_names(agent)`: 18 observaciones no ligadas a tomas, 5 por clase de vehículo, 3 de factura y la deuda del cargo por potencia (`bill_demand_charge_debt`, SPEC-016 D-V6-75) | \(d_{o_i}=18+5c_i+3+1=22+5c_i\) |
 | \(\Omega\) | Determinista: \(o_i\) es una función del estado (sin ruido); las predicciones meteorológicas y de precio están desactivadas en los *splits* (`uc3m/application/dataset/splits.py`) | — |
 | \(\mathcal{A}_i\) | BESS + aire acondicionado + una acción por toma de VE, cada una redondeada a una rejilla de 5 niveles | \(d_{a_i}=2+n_i^{\mathrm{ch}}\) |
 | \(\mathcal{T}\) | Física horaria de CityLearn v2 y de la capa v3 (5R1C, VE, BESS, factura), con exógenos leídos del dataset | Δt = 1 h |
@@ -81,11 +81,11 @@ donde \(\mathcal{I}=\{1,\ldots,N\}\) son los agentes, \(\mathcal{S}\) el estado,
 | \(H\) | Un *split* anual horario; su fin es un **límite de tiempo**, no un estado absorbente (D-M3-30) | 8 760 pasos |
 | \(b_0\) | `reset` del schema del *split* (SOC iniciales del schema; la semilla fija los generadores) | determinista dado el schema y la semilla |
 
-**Observación local.** Con `c_i` el número de clases de vehículo del edificio (moto, mototaxi, camioneta), las observaciones son: (a) 18 no ligadas a tomas, `month`, `day_type`, `hour`, `outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`, `carbon_intensity`, `indoor_dry_bulb_temperature`, `average_unmet_cooling_setpoint_difference`, `indoor_relative_humidity`, `non_shiftable_load`, `solar_generation`, `electrical_storage_soc`, `net_electricity_consumption`, `electricity_pricing`, `indoor_dry_bulb_temperature_cooling_set_point` y `occupant_count`; (b) por clase, `ev_<clase>_occupied_fraction`, `_soc_mean`, `_pending_kwh`, `_next_departure_h` e `_incoming_fraction` (`v3/charger_aggregate.py`, SPEC-016 D-V6-49: cada toma sigue siendo una acción); (c) el estado de la factura, `bill_month_block_peak_kw`, `bill_in_peak_block` y `bill_demand_usd_kw_month` (`v3/bill.py`, D-V6-8). Como en CityLearn oficial, el agente observa los exógenos de la hora *t* (clima, precio, carbono y ocupación) al decidir la acción de *t* (SPEC-016 D-V6-68). La consigna observada y de confort es max(23, θ sin control − 2) °C, distinta a propósito de la consigna de 24 °C de la dinámica (D-V6-68). Las observaciones se normalizan con `normalizer.json`, ajustado solo con `train_2023` y congelado para validación y prueba (`uc3m/adapters/citylearn/fresh_observations.py`).
+**Observación local.** Con `c_i` el número de clases de vehículo del edificio (moto, mototaxi, camioneta), las observaciones son: (a) 18 no ligadas a tomas, `month`, `day_type`, `hour`, `outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`, `carbon_intensity`, `indoor_dry_bulb_temperature`, `average_unmet_cooling_setpoint_difference`, `indoor_relative_humidity`, `non_shiftable_load`, `solar_generation`, `electrical_storage_soc`, `net_electricity_consumption`, `electricity_pricing`, `indoor_dry_bulb_temperature_cooling_set_point` y `occupant_count`; (b) por clase, `ev_<clase>_occupied_fraction`, `_soc_mean`, `_pending_kwh`, `_next_departure_h` e `_incoming_fraction` (`v3/charger_aggregate.py`, SPEC-016 D-V6-49: cada toma sigue siendo una acción); (c) el estado de la factura, `bill_month_block_peak_kw`, `bill_in_peak_block` y `bill_demand_usd_kw_month` (`v3/bill.py`, D-V6-8); y (d) la deuda normalizada del cargo por potencia, `bill_demand_charge_debt` (SPEC-016 D-V6-75). Como en CityLearn oficial, el agente observa los exógenos de la hora *t* (clima, precio, carbono y ocupación) al decidir la acción de *t* (SPEC-016 D-V6-68). La consigna observada y de confort es max(23, θ sin control − 2) °C, distinta a propósito de la consigna de 24 °C de la dinámica (D-V6-68). Las observaciones se normalizan con `normalizer.json`, ajustado solo con `train_2023` y congelado para validación y prueba (`uc3m/adapters/citylearn/fresh_observations.py`).
 
 **Estado del crítico.** `state()` concatena las 14 observaciones y añade 3 valores **solo para el crítico** (`CRITIC_EXTRA_NAMES`): `critic_day_max_abs_power` y `critic_day_mean_abs_power` (máx\|P\| y media\|P\| del distrito en lo que va del día, divididos por el pico diario medio sin control) y `critic_day_step_fraction` (fracción del día transcurrida), con cotas inferiores 0 y superiores 10, 10 y 1. Son los acumuladores de los términos diarios de flexibilidad; sin ellos la recompensa no sería markoviana en el estado del crítico (SPEC-016 D-V6-64(6)). El actor no los recibe.
 
-**Valores medidos.** Con el código vigente (2026-12-04) sobre `iquitos_v6_trial14/splits/train_2023` (Tabla 2.A): \(c_i\in\{1,2,3\}\), \(d_{o_i}\in\{26,31,36\}\), \(\sum_i d_{o_i}=474\), \(d_{s^{\mathrm c}}=477\), \(d_{a_i}\in[4,26]\), \(\sum_i d_{a_i}=168\). Los valores de `iquitos_v6_trial15` se medirán cuando termine su reconstrucción; D-18.5 añade camionetas a B05, B13 y B15, de modo que su \(c_i\) y su \(d_{a_i}\) cambiarán.
+**Valores medidos.** Con el código vigente (2026-12-05, CityLearn `460507aa`) sobre `iquitos_v6_trial15/splits/train_2023` (hash del dataset `c427cd73…`, 15/15 puertas; Tabla 2.A): \(c_i\in\{2,3\}\), \(d_{o_i}\in\{32,37\}\), \(\sum_i d_{o_i}=503\), \(d_{s^{\mathrm c}}=506\), \(d_{a_i}\in[6,26]\), \(\sum_i d_{a_i}=178\). Respecto de trial14 (474, 477 y 168), cada observación suma la deuda del cargo por potencia (D-V6-75) y las camionetas añadidas a B05, B13 y B15 (D-18.5) aumentan su \(c_i\) y su \(d_{a_i}\).
 
 El **problema de formulación** que motiva Dec-POMDP (no un MDP centralizado ni 14 MDP independientes) es triple: (i) cada edificio solo observa \(o_i\) (observabilidad parcial); (ii) la calidad de la política conjunta depende del pico, la rampa, las emisiones y el costo **distritales**, no solo del edificio; (iii) las tipologías son heterogéneas (\(d_{o_i}\) y \(d_{a_i}\) varían con las clases de vehículo y el número de tomas). La solución operativa es CTDE (§2.2.3).
 
@@ -105,7 +105,7 @@ La Figura 2.1 sintetiza la formalización teórica precedente: el entorno físic
 
 **Figura 2.1.** Control por edificio CityLearn v3 propuesto (simbología CityLearn v2): comunidad inteligente Iquitos (14 edificios: B02–B05, B07–B10 y B12–B17), red pública/SEAI, Actor–Crítico CTDE y formulación Dec-POMDP.
 
-*Nota.* Adaptación de la Fig. 1 de CityLearn v2 (Nweye et al., 2024) a la capa CityLearn v3 propuesto de esta tesis. Se conserva la simbología oficial (energía eléctrica = línea verde punteada; energía térmica = azul discontinua; señal de control = rojo dash-dot con P/C/D; interacción del ocupante = morada punteada; observaciones = naranja long-dash). El edificio representado es B02 (oficina municipal); sus dimensiones \(d_o\) y \(d_a\) están en la Tabla 2.A. B01, que antes ocupaba ese lugar, salió del sitio (D-V6-62). La comunidad corresponde al dataset `iquitos_v6_trial14`. En CONTROL, el Actor \(\pi_i(a_i\mid o_i)\) ejecuta de forma descentralizada y el Crítico \(V/Q\) opera solo en entrenamiento CTDE (HAPPO y MATD3 con `state()`, \(\mathbb{R}^{477}\) en trial14, Tabla 2.A; MAAC con atención sobre observaciones y acciones, §2.2.3). Acciones MADRL activas en `iquitos_v6_trial14`: `electrical_storage`, `electric_vehicle_storage` y `cooling_device` (las lavadoras controladas salieron del dataset, D-V6-1); el resto del bloque térmico v2 se mantiene como física (acciones heating/DHW inactivas en el schema Iquitos). La figura se genera a partir de `docs/architecture/control.svg`. Fuente: elaboración propia a partir de Nweye et al. (2024), Oliehoek y Amato (2016), Lowe et al. (2017) y artefactos del proyecto.
+*Nota.* Adaptación de la Fig. 1 de CityLearn v2 (Nweye et al., 2024) a la capa CityLearn v3 propuesto de esta tesis. Se conserva la simbología oficial (energía eléctrica = línea verde punteada; energía térmica = azul discontinua; señal de control = rojo dash-dot con P/C/D; interacción del ocupante = morada punteada; observaciones = naranja long-dash). El edificio representado es B02 (oficina municipal); sus dimensiones \(d_o\) y \(d_a\) están en la Tabla 2.A. B01, que antes ocupaba ese lugar, salió del sitio (D-V6-62). La comunidad corresponde al dataset `iquitos_v6_trial15`. En CONTROL, el Actor \(\pi_i(a_i\mid o_i)\) ejecuta de forma descentralizada y el Crítico \(V/Q\) opera solo en entrenamiento CTDE (HAPPO y MATD3 con `state()`, \(\mathbb{R}^{506}\) en trial15, Tabla 2.A; MAAC con atención sobre observaciones y acciones, §2.2.3). Acciones MADRL activas en `iquitos_v6_trial15`: `electrical_storage`, `electric_vehicle_storage` y `cooling_device` (las lavadoras controladas salieron del dataset, D-V6-1); el resto del bloque térmico v2 se mantiene como física (acciones heating/DHW inactivas en el schema Iquitos). La figura se genera a partir de `docs/architecture/control.svg`. Fuente: elaboración propia a partir de Nweye et al. (2024), Oliehoek y Amato (2016), Lowe et al. (2017) y artefactos del proyecto.
 
 ### 2.2.4 Los tres algoritmos MADRL de la tesis
 
@@ -134,7 +134,7 @@ La contribución teórica de la tesis no consiste en reinventar HAPPO/MATD3/MAAC
 | Contrato Dec-POMDP/CTDE | `CityLearn/citylearn/v3/`, `CityLearnV3BackendAdapter` | Observabilidad parcial por edificio; crítico de HAPPO y MATD3 con \(s\in\mathbb{R}^{\sum_i d_{o_i}+3}\) (3 acumuladores diarios, D-V6-64(6)) |
 | Heterogeneidad \(d_{o_i},d_{a_i}\) | *Padding* / *policy mapping* a dims máximas; slice antes del `step` físico | Admite las tipologías de los 14 edificios (Tabla 2.A) |
 | Recompensa multiobjetivo | `CityLearnV3MADRLRewardFunction` + escenarios E1/E2/E3 | Escalariza flex/CO₂/costo con penalizaciones de VE, BESS y confort; pago común `team_mean` |
-| Dataset y física | `iquitos_v6_trial15` (en reconstrucción; trial14 hasta propagar su hash) sobre CityLearn v2 | BESS (regla D-V6-30), PV dimensionada por el techo útil, `Area_Techada_m2` × 0,63, sin cota de carga (D-V6-73), tomas de VE con G2V y V2G con exportación, factura medida, precio de exportación (D-V6-69), intensidad de carbono constante (D-V6-67) |
+| Dataset y física | `iquitos_v6_trial15` (verificado, 15/15 puertas, hash `c427cd73…`) sobre CityLearn v2 | BESS (regla D-V6-30), PV dimensionada por el techo útil, `Area_Techada_m2` × 0,63, sin cota de carga (D-V6-73), tomas de VE con G2V y V2G con exportación, factura medida, precio de exportación (D-V6-69), intensidad de carbono constante (D-V6-67) |
 | Evaluación comparable | `evaluate_v2`, KPI-gains, `best_madrl` | Mide flexibilidad, CO₂ y costo frente a baseline RBC/v2 |
 | Orquestación 3×3 | CLI `uc3m.application.training.cli` (`configs/experiments/iquitos.yaml`) | Etapas piloto, cribado, HPO, confirmación (3 × 3 × 12 semillas) y sensibilidad bajo el mismo contrato experimental |
 
@@ -191,7 +191,7 @@ La capa materializa la tupla de §2.2.2. **No existe un agente-distrito** que em
 
 **Nivel edificio (agente \(i\))** — decisión descentralizada:
 
-- Observación \(o_i\in\mathbb{R}^{d_{o_i}}\), \(d_{o_i}=21+5c_i\): las 18 observaciones no ligadas a tomas, 5 por clase de vehículo (D-V6-49) y 3 de factura (D-V6-8), con los exógenos de la hora *t* (D-V6-68); nombres en §2.2.2.
+- Observación \(o_i\in\mathbb{R}^{d_{o_i}}\), \(d_{o_i}=22+5c_i\): las 18 observaciones no ligadas a tomas, 5 por clase de vehículo (D-V6-49), 3 de factura (D-V6-8) y la deuda del cargo por potencia (D-V6-75), con los exógenos de la hora *t* (D-V6-68); nombres en §2.2.2.
 - Acción \(a_i\): `electrical_storage` (BESS) + `cooling_device` (aire acondicionado) + `electric_vehicle_storage` × \(n_i^{\mathrm{ch}}\) ⇒ \(d_{a_i}=2+n_i^{\mathrm{ch}}\) (Tabla 2.A). Cada canal se redondea a 5 niveles: el BESS a −1/−0,25/0/0,25/1 de su potencia nominal (SPEC-016 D-V6-66, `v3/action_grid.py`, `BESS_LEVELS`), que da resolución cerca de 0 y la potencia plena para la punta; aire acondicionado y tomas a niveles uniformes en su rango. HAPPO y MATD3 emiten \(a\in[-1,1]\) y el adaptador aplica \(a'=\mathrm{low}+\tfrac{a+1}{2}(\mathrm{high}-\mathrm{low})\) antes de la rejilla (D-M3-33(1)); sin ese reescalado, en los canales [0, 1] la mitad del rango caía en el nivel 0. MAAC muestrea el nivel en discreto. La RBC y la referencia sin control dan acciones ya en las unidades del canal y no pasan por el reescalado (D-M3-42).
 - Política \(\pi_i(a_i\mid o_i)\); en ejecución **no** ve \(o_j\) ni el estado del crítico.
 
@@ -234,27 +234,25 @@ Esta recompensa es el **objetivo de entrenamiento**. La **selección del modelo*
 
 **Fin del episodio.** CityLearn no tiene estado absorbente: el fin del *split* es un límite de tiempo, y los tres backends lo tratan como truncamiento, no como terminal (Pardo et al., 2018; D-M3-30). MATD3 y MAAC guardan la observación final real con `done` = 0; HAPPO usa `use_proper_time_limits` del autor, que anula la ventaja de esa transición en lugar de hacer *bootstrap* desde el estado final (limitación declarada).
 
-**Tabla 2.A — Dimensiones Dec-POMDP por edificio.** Medidas el 2026-12-04 con el código vigente (`make_citylearn_dec_pomdp` y `observation_names`) sobre `iquitos_v6_trial14/splits/train_2023/schema.json`. \(c_i\) es el número de clases de vehículo del edificio. Las cifras de 2026-12-03 (29/34/39 y 516) correspondían a una versión anterior del código y quedan sustituidas. Los valores de `iquitos_v6_trial15` se medirán cuando termine su reconstrucción (D-18.5 añade camionetas a B05, B13 y B15). La columna «Índice trial15» da el nombre del edificio en trial15 (SPEC-016 D-V6-74); las cifras de la tabla son de trial14.
+**Tabla 2.A — Dimensiones Dec-POMDP por edificio.** Medidas el 2026-12-05 con el código vigente (`make_citylearn_dec_pomdp`, `observation_space` y `action_space` de cada agente, sin dar pasos) sobre `iquitos_v6_trial15/splits/train_2023/schema.json` (hash del dataset `c427cd73…`, 15/15 puertas). \(c_i\) es el número de clases de vehículo del edificio; \(d_{o_i}=22+5c_i\) y \(d_{a_i}=2+n_i^{\mathrm{ch}}\). Las cifras de trial14 (26/31/36, 474, 477 y 168) quedan sustituidas: trial15 añade la deuda del cargo por potencia a cada observación (D-V6-75) y camionetas a B05, B13 y B15 (D-18.5). Los edificios se nombran Building_0 … Building_13 con su ID original (SPEC-016 D-V6-74).
 
 | Índice trial15 | ID original | Edificio | Tomas \(n_i^{\mathrm{ch}}\) | \(c_i\) | \(d_{o_i}\) | \(d_{a_i}\) |
 |---|---|---|---:|---:|---:|---:|
-| Building_0 | B02 | Munic. San Juan Bautista | 6 | 3 | 36 | 8 |
-| Building_1 | B03 | Aeropuerto Internacional | 24 | 3 | 36 | 26 |
-| Building_2 | B04 | Hipermercados Tottus | 14 | 3 | 36 | 16 |
-| Building_3 | B05 | Hotel Plaza S.A. | 2 | 1 | 26 | 4 |
-| Building_4 | B07 | UNAP Biología | 8 | 3 | 36 | 10 |
-| Building_5 | B08 | PNP Escuela Técnica | 10 | 3 | 36 | 12 |
-| Building_6 | B09 | GORE Loreto COER | 6 | 2 | 31 | 8 |
-| Building_7 | B10 | Gobierno Regional Loreto | 14 | 3 | 36 | 16 |
-| Building_8 | B12 | EsSalud | 6 | 2 | 31 | 8 |
-| Building_9 | B13 | UNAP Cs. Económicas | 4 | 2 | 31 | 6 |
-| Building_10 | B14 | Autoridad Portuaria | 12 | 3 | 36 | 14 |
-| Building_11 | B15 | DREL Colegio Nacional | 8 | 2 | 31 | 10 |
-| Building_12 | B16 | SIMA Iquitos | 14 | 3 | 36 | 16 |
-| Building_13 | B17 | Asoc. Civil Selva Amazónica | 12 | 3 | 36 | 14 |
-| **Distrito** | | \(\sum_i\) | **140** | — | **474** (+3 extras = **477** en `state()`) | **168** |
-
-> *Nota (2026-12-04).* Cifras de trial15 pendientes de la reconstrucción con D-V6-74; se actualizan al verificar el dataset (SPEC-018 D-18.13).
+| Building_0 | B02 | Munic. San Juan Bautista | 6 | 3 | 37 | 8 |
+| Building_1 | B03 | Aeropuerto Internacional | 24 | 3 | 37 | 26 |
+| Building_2 | B04 | Hipermercados Tottus | 14 | 3 | 37 | 16 |
+| Building_3 | B05 | Hotel Plaza S.A. | 4 | 2 | 32 | 6 |
+| Building_4 | B07 | UNAP Biología | 8 | 3 | 37 | 10 |
+| Building_5 | B08 | PNP Escuela Técnica | 10 | 3 | 37 | 12 |
+| Building_6 | B09 | GORE Loreto COER | 6 | 2 | 32 | 8 |
+| Building_7 | B10 | Gobierno Regional Loreto | 14 | 3 | 37 | 16 |
+| Building_8 | B12 | EsSalud | 6 | 2 | 32 | 8 |
+| Building_9 | B13 | UNAP Cs. Económicas | 8 | 3 | 37 | 10 |
+| Building_10 | B14 | Autoridad Portuaria | 12 | 3 | 37 | 14 |
+| Building_11 | B15 | DREL Colegio Nacional | 12 | 3 | 37 | 14 |
+| Building_12 | B16 | SIMA Iquitos | 14 | 3 | 37 | 16 |
+| Building_13 | B17 | Asoc. Civil Selva Amazónica | 12 | 3 | 37 | 14 |
+| **Distrito** | | \(\sum_i\) | **150** | — | **503** (+3 extras = **506** en `state()`) | **178** |
 
 La operacionalización por escenario (pesos flex/carbon/cost E1/E2/E3) pertenece al diseño metodológico (Cap. 3–4); la **teoría multiobjetivo** (Roijers et al., 2013; Felten et al., 2024) justifica políticas separadas bajo esos vectores sin cambiar la física v2 ni la tupla Dec-POMDP.
 
@@ -282,9 +280,9 @@ $$
 siguiendo y extendiendo Oliehoek y Amato (2016):
 
 - $\mathcal{I}=\{1,\ldots,N\}$ — agentes-edificio (Iquitos: $N=14$);
-- $\mathcal{S}$ — estado del simulador; el crítico de HAPPO y MATD3 recibe `state()`, de dimensión $\sum_i d_{o_i}+3=477$ en trial14 (Tabla 2.A) (oculto en ejecución);
+- $\mathcal{S}$ — estado del simulador; el crítico de HAPPO y MATD3 recibe `state()`, de dimensión $\sum_i d_{o_i}+3=506$ en trial15 (Tabla 2.A) (oculto en ejecución);
 - $\mathcal{A}=\prod_{i\in\mathcal{I}}\mathcal{A}_i$ — acciones conjuntas, cada canal en una rejilla de 5 niveles, $d_{a_i}=2+n_i^{\mathrm{ch}}\in[4,26]$;
-- $\mathcal{O}=\prod_{i\in\mathcal{I}}\mathcal{O}_i$ — observaciones parciales, $d_{o_i}=21+5c_i\in\{26,31,36\}$ en trial14;
+- $\mathcal{O}=\prod_{i\in\mathcal{I}}\mathcal{O}_i$ — observaciones parciales, $d_{o_i}=22+5c_i\in\{32,37\}$ en trial15;
 - $\mathcal{T}:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{S})$ — núcleo de transición (física CityLearn v2);
 - $\mathcal{R}=(r^{(1)},\ldots,r^{(7)})$ — vector de recompensas por eje (sustento 7-D);
 - $\mathcal{Z}:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{O})$ — emisión de observaciones (parcial por edificio);
@@ -307,13 +305,13 @@ donde $K_a$ indexa tipos de activos (PV, BESS, EV, HP, ACS, …), $K_c$ el descr
 
 #### 2.2.6.3 Observaciones y acciones (valores reales Iquitos)
 
-Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}=21+5c_i\) no crece con el número de cargadores; Tabla 2.A):
+Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}=22+5c_i\) no crece con el número de cargadores; Tabla 2.A):
 
 $$
 o_{i,t}=\big(o_{i,t}^{\mathrm{cal}},o_{i,t}^{\mathrm{met}},o_{i,t}^{\mathrm{ld}},o_{i,t}^{\mathrm{th}},o_{i,t}^{\mathrm{gen}},o_{i,t}^{\mathrm{stor}},o_{i,t}^{\mathrm{ev,clase}},o_{i,t}^{\mathrm{tar}},o_{i,t}^{\mathrm{emi}}\big)\in\mathbb{R}^{d_{o_i}},
 $$
 
-con \(\sum_{i=1}^{14}d_{o_i}=474\) en trial14 (Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología de la hora *t* (las predicciones están desactivadas en los *splits*); carga no desplazable; térmica interior y consigna; generación PV; SOC del BESS; neto del edificio; tomas VE agregadas por clase de vehículo (D-V6-49); estado de la factura; precio de compra; intensidad de carbono (constante, D-V6-67).
+con \(\sum_{i=1}^{14}d_{o_i}=503\) en trial15 (Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología de la hora *t* (las predicciones están desactivadas en los *splits*); carga no desplazable; térmica interior y consigna; generación PV; SOC del BESS; neto del edificio; tomas VE agregadas por clase de vehículo (D-V6-49); estado de la factura; precio de compra; intensidad de carbono (constante, D-V6-67).
 
 Las acciones del schema vigente son exactamente tres familias:
 

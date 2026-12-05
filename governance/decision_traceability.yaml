@@ -475,7 +475,7 @@ decisions:
       reason: "declaration (2026-12-04): agents observe the exogenous inputs of the current step, as in official CityLearn; setpoint 24 C vs max(23, theta-2) and no electrical_service, so the load-violation term is always 0"
   D-V6-69:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py, CityLearn/citylearn/scenario_manager.py, CityLearn/citylearn/v3/bill.py, CityLearn/citylearn/v3/export_tariff.py, CityLearn/citylearn/v3/reward.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, tools/dataset/write_ev_v6.py]
-    evidence: [CityLearn/tests/test_wp_env_owner_20261204.py, tests/fresh_training/test_write_ev_v6.py]
+    evidence: [CityLearn/tests/test_wp_env_owner_20261204.py, CityLearn/tests/test_wp_env_export_series_required_20261205.py, tests/fresh_training/test_write_ev_v6.py]
   D-V6-70:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_wp_env_audit_20261204.py, CityLearn/tests/test_wp_env_owner_20261204.py]
@@ -611,3 +611,6 @@ decisions:
     no_code:
       kind: process
       reason: "owner decision: buildings named Building_0..13 with original_id and building_id_map.json; implemented and traced under D-V6-74"
+  D-18.17:
+    code: [uc3m/application/training/drive_sync.py, uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml, tools/thesis/campaign_results.py]
+    evidence: [tests/unit/test_drive_mirror_readonly.py, tests/unit/test_hypotheses_rule.py, tests/unit/test_thesis_results_interpret.py, tests/unit/test_thesis_results_cli.py]

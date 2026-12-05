@@ -1066,6 +1066,189 @@ def _restore(drive, artifacts, campaign_id, trust):
     return report
 
 
+# SPEC-018 D-18.17: read-only mirror of a campaign's Drive folder for the thesis results (tools/thesis/campaign_results.py).
+# Unlike the restore it takes no lock in Drive, never rewrites drive_sync_manifest.json and writes nothing in Drive:
+# the PC can mirror while Colab trains. Everything is copied into a hidden local staging sibling and published only
+# after its sha256 (files) or snapshot digest (attempts) equals the one the Drive manifest records.
+MIRROR_RECORD = 'drive_mirror_record.json'
+
+
+def _file_stamp(path: Path, *, with_mtime: bool) -> str:
+    info = Path(path).stat()
+    return f'{info.st_size}:{info.st_mtime_ns}' if with_mtime else str(info.st_size)
+
+
+def _inside(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+        return True
+    except ValueError:
+        return False
+
+
+def mirror_campaign_readonly(drive_campaign_root: Path, mirror_root: Path, *, deep: bool = False,
+                             sleep=None) -> Dict[str, object]:
+    """Copy the verified outputs of one campaign from Drive into ``mirror_root`` without writing in Drive.
+
+    ``drive_campaign_root`` is ``<base>/<alias>/<campaign_id>/outputs`` (tools/colab/colab_session.drive_root);
+    ``mirror_root`` is the local destination (outputs/drive_mirror/<alias>/<campaign_id>). Copied: the campaign
+    and stage files (``files``), the finished attempts (``attempts``) and their evaluations and the analyses
+    (``post_files``) of the Drive manifest. In-progress attempts and retained checkpoints are not results and
+    are not mirrored. Idempotent: an entry already mirrored with the recorded digest and unchanged sizes/mtimes
+    on both sides is not read again (``deep`` re-reads every byte). A campaign or stage file whose Drive digest
+    changed replaces the mirror copy (Drive is the record of a running campaign); a finished attempt, an
+    evaluation or an analysis that differs locally is immutable evidence and is reported in ``conflicts``,
+    never overwritten. Status: ``complete`` when every entry is mirrored and verified, ``incomplete`` otherwise,
+    ``refused`` when the Drive manifest is missing or unreadable or the mirror belongs to another campaign.
+    """
+    drive, mirror = Path(drive_campaign_root), Path(mirror_root)
+    if _inside(mirror, drive) or _inside(drive, mirror):
+        raise ValueError('the mirror and the Drive campaign folder must not contain each other')
+    report = {'decision': 'D-18.17', 'status': 'refused', 'campaign_id': None, 'copied': [], 'updated': [],
+              'unchanged': [], 'drive_mismatch': [], 'conflicts': [], 'skipped': [], 'stage_log_skipped': [],
+              'errors': {}, 'inprogress_not_mirrored': 0}
+    source_manifest = drive/MANIFEST
+    try:
+        raw = source_manifest.read_bytes()      # read once: Colab replaces it atomically, never in place
+        manifest = json.loads(raw.decode('utf-8-sig'))
+        if not isinstance(manifest, dict):
+            raise ValueError('expected mapping')
+        for key in ('files', 'pending_files', 'attempts', 'attempt_scopes', 'post_files', 'inprogress'):
+            manifest.setdefault(key, {})
+            if not isinstance(manifest[key], dict):
+                raise ValueError(f'invalid Drive manifest {key}')
+    except (OSError, ValueError) as exc:
+        report['reason'] = f'{MANIFEST} missing or unreadable in {drive}: {type(exc).__name__}: {exc}'
+        return report
+    campaign_id = manifest.get('campaign_id')
+    report['campaign_id'] = campaign_id
+    local_campaign = mirror/'campaign_manifest.json'
+    try:
+        if local_campaign.is_file() and _read(local_campaign).get('campaign_id') != campaign_id:
+            report['reason'] = 'the mirror holds another campaign'
+            return report
+    except (OSError, ValueError) as exc:
+        report['reason'] = f'unreadable mirror campaign manifest: {exc}'
+        return report
+    mirror.mkdir(parents=True, exist_ok=True)
+    record_path = mirror/MIRROR_RECORD
+    try:
+        previous = (_read(record_path).get('entries') or {}) if record_path.is_file() else {}
+    except (OSError, ValueError):
+        previous = {}
+    entries: Dict[str, dict] = {}
+    report['inprogress_not_mirrored'] = len(manifest['inprogress'])
+
+    def remembered(relative, digest, source, target, stamp):
+        old = previous.get(relative)
+        if deep or not isinstance(old, dict) or old.get('digest') != digest or not target.exists():
+            return False
+        return old.get('local') == stamp(target, True) and old.get('drive') == stamp(source, False)
+
+    def file_stamp(path, local):
+        return _file_stamp(path, with_mtime=local)
+
+    def tree_stamp(path, local):
+        return _stat_fingerprint(path, with_mtime=local)
+
+    def note(relative, digest, source, target, stamp):
+        entries[relative] = {'digest': digest, 'local': stamp(target, True), 'drive': stamp(source, False)}
+
+    def mirror_file(relative, digest, *, mutable):
+        source, target = contained_path(drive, relative), contained_path(mirror, relative)
+        if remembered(relative, digest, source, target, file_stamp):
+            entries[relative] = previous[relative]
+            report['unchanged'].append(relative)
+            return True
+        if not source.is_file() or _file_digest(source) != digest:
+            report['stage_log_skipped' if _is_stage_log(relative) else 'drive_mismatch'].append(relative)
+            return False
+        if target.exists():
+            if target.is_file() and _file_digest(target) == digest:
+                note(relative, digest, source, target, file_stamp)
+                report['unchanged'].append(relative)
+                return True
+            if not mutable or not target.is_file():
+                report['conflicts'].append(relative)
+                return False
+        staging = _copy_verified(shutil.copy2, source, target, 'restoring',
+                                 lambda copied: _file_digest(copied) == digest, sleep=sleep)
+        existed = target.exists()
+        os.replace(staging, target)
+        note(relative, digest, source, target, file_stamp)
+        report['updated' if existed else 'copied'].append(relative)
+        return True
+
+    for relative, digest in sorted(manifest['files'].items()):
+        try:
+            source = contained_path(drive, relative)
+            pending = manifest['pending_files'].get(relative)
+            if pending and source.is_file() and _file_digest(source) == pending:
+                digest = pending
+            mirror_file(relative, digest, mutable=True)
+        except (OSError, ValueError, TypeError) as exc:
+            report['errors'][relative] = f'{type(exc).__name__}: {exc}'
+    mirrored_attempts, failed_attempts = set(), set()
+    for relative, digest in sorted(manifest['attempts'].items()):
+        try:
+            source, target = contained_path(drive, relative), contained_path(mirror, relative)
+            training = manifest['attempt_scopes'].get(relative) == 'training_v1'
+            if training and remembered(relative, digest, source, target, tree_stamp):
+                entries[relative] = previous[relative]
+                report['unchanged'].append(relative)
+                mirrored_attempts.add(relative)
+                continue
+            if not source.is_dir() or _snapshot_digest(source, manifest, relative) != digest:
+                report['drive_mismatch'].append(relative)
+                failed_attempts.add(relative)
+                continue
+            if target.exists():
+                if target.is_dir() and _snapshot_digest(target, manifest, relative) == digest:
+                    note(relative, digest, source, target, tree_stamp)
+                    report['unchanged'].append(relative)
+                    mirrored_attempts.add(relative)
+                else:
+                    report['conflicts'].append(relative)
+                    failed_attempts.add(relative)
+                continue
+            copy = _copy_training if training else shutil.copytree
+            staging = _copy_verified(copy, source, target, 'restoring',
+                                     lambda copied: _snapshot_digest(copied, manifest, relative) == digest,
+                                     sleep=sleep)
+            staging.rename(target)
+            note(relative, digest, source, target, tree_stamp)
+            report['copied'].append(relative)
+            mirrored_attempts.add(relative)
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            report['errors'][relative] = f'{type(exc).__name__}: {exc}'
+            failed_attempts.add(relative)
+    for relative, digest in sorted(manifest['post_files'].items()):
+        try:
+            owner = next((a for a in manifest['attempts'] if relative.startswith(a + '/evaluation/')), None)
+            if relative.split('/')[0] != 'analysis' and owner is None:
+                report['skipped'].append(relative)
+                report['errors'][relative] = 'postprocessing path outside declared artifacts'
+                continue
+            if owner is not None and owner not in mirrored_attempts:
+                report['skipped'].append(relative)    # the evaluation of an attempt that was not mirrored
+                continue
+            mirror_file(relative, digest, mutable=False)
+        except (OSError, ValueError, TypeError) as exc:
+            report['errors'][relative] = f'{type(exc).__name__}: {exc}'
+    complete = not (report['drive_mismatch'] or report['conflicts'] or report['skipped'] or report['errors'])
+    report['status'] = 'complete' if complete else 'incomplete'
+    copy_of_manifest = mirror/(MANIFEST + '.tmp')     # the exact bytes read, for provenance
+    copy_of_manifest.write_bytes(raw)
+    os.replace(copy_of_manifest, mirror/MANIFEST)
+    write_json_atomic(record_path, {
+        'decision': 'D-18.17', 'source': str(drive), 'campaign_id': campaign_id,
+        'drive_manifest_sha256': hashlib.sha256(raw).hexdigest(), 'status': report['status'],
+        'mirrored_at': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'entries': entries,
+        'counts': {key: len(report[key]) for key in ('copied', 'updated', 'unchanged', 'drive_mismatch',
+                                                     'conflicts', 'skipped')}})
+    return report
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--artifacts', type=Path, required=True)

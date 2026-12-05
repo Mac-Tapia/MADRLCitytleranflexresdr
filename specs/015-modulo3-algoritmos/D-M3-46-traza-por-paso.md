@@ -121,7 +121,7 @@ El orden de `action_applied` es el de `Building.active_actions`. El registrador 
 
 La misma cifra figura en `step_trace.py`, en el markdown de 8.6 y aquí: **estimación por medir**, con un mínimo de unos 5,4 GB y unos 7-9 GB con políticas que mueven el BESS. La base es la medida de unos 720 B por paso comprimido.
 
-- **Columnas:** el dataset `iquitos_v6_trial14` (14 edificios, 140 tomas) da 1430 columnas por candidato en la versión 2 (medido en la prueba de 48 pasos; eran 1150 en la versión 1) y 1444 en la versión 3, que añade `export_price` por edificio (14 columnas, sin volver a medir el tamaño):
+- **Columnas:** el dataset `iquitos_v6_trial14` (14 edificios, 140 tomas) da 1430 columnas por candidato en la versión 2 (medido en la prueba de 48 pasos; eran 1150 en la versión 1) y 1444 en la versión 3, que añade `export_price` por edificio (14 columnas, sin volver a medir el tamaño). En `iquitos_v6_trial15` (150 tomas y 178 canales de acción, Cap. 2 Tabla 2.A) el recuento es mayor y no se ha medido en local (el dueño reservó toda medición al piloto en Colab H100); cada traza lleva su lista de columnas en el manifiesto, así que la lectura no depende de este recuento:
   - 11 × 14 = 154 por edificio en la versión 3 (10 × 14 = 140 en la 2);
   - 5 × 140 = 700 de VE (potencia, estado de la toma, SOC, SOC requerido y marca de salida);
   - 3 × (2 × 14 + 140) = 504 de acciones;
@@ -246,4 +246,4 @@ Referencias:
 - `supervision_sha256` en `learning_evidence.json` lo escribe `native_entrypoint.py` (WP-BACK), aún no aplicado: hasta entonces todo panel de 8.7 sale `not_verified_no_sha256`.
 - Las celdas 8.6 y 8.7 no pasan todavía `candidate` ni la variante de cada informe a `reference_gain_table`; con `TRACE_STAGE = 'sensitivity'` y varias variantes, 8.6 dice `variant_required` y no dibuja.
 - El tamaño de la traza de una política que mueve el BESS no está medido (§5).
-- El término de exportación de la fórmula de 8.A espera el nombre del campo de WP-ENV (D-18.9). La traza ya lleva `export_price` (versión 3); la celda 8.A del tutorial no se ha revisado en este paquete.
+- El término de exportación de la fórmula de 8.A espera el nombre del campo de WP-ENV (D-18.9). La traza ya lleva `export_price` (versión 3) y la celda 8.A del tutorial ya describe ese término (revisión de la auditoría independiente del 2026-12-05).

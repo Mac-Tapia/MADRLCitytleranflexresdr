@@ -1,6 +1,6 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-03).** Campaña `factura_v21` (`fresh_iquitos_20261203_factura_v21`, dataset `data/campaigns/iquitos_v6_trial14`): 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
+> **Situación vigente (2026-12-05).** La campaña vigente es `factura_v22` (`fresh_iquitos_20261204_factura_v22`, SPEC-018; preparada el 2026-12-05 sobre `e13ac711`, sin entrenamiento), sobre el dataset `data/campaigns/iquitos_v6_trial15` (15/15 puertas, hash `c427cd73…`); `factura_v21` (`iquitos_v6_trial14`) se retiró el 2026-12-04 sin lanzarse. Sitio: 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
 
 # Arquitectura y Flujo de Trabajo — MADRL CityLearn v3
 ## Sustentacion de Tesis
@@ -8,9 +8,9 @@
 **Proyecto:** Multi-agente de aprendizaje por refuerzo profundo para gestion coordinada de
 flexibilidad energetica, emisiones de carbono y eficiencia economica en comunidades inteligentes.
 
-**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial14`).
+**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial15`).
 
-**Resultado principal:** pendiente; `factura_v21` aún no se ha entrenado. La corrida v4 (MATD3 primero,
+**Resultado principal:** pendiente; `factura_v22` aún no se ha entrenado. La corrida v4 (MATD3 primero,
 Kruskal-Wallis p = 0.0459) se retiró el 2026-11-01 y no es evidencia vigente.
 
 ---
@@ -33,7 +33,7 @@ flowchart LR
         direction TB
         RAW["Facturas electricas medidas\n14 edificios (sin B01, B06, B11)\nD-V6-62"]
         PIPE["Pipeline destilacion\nNSL residual + EV + BESS\ntools/dataset/build_fresh_campaign_dataset.py"]
-        DS[("data/campaigns/iquitos_v6_trial14\nschema.json\n26 304 pasos horarios")]
+        DS[("data/campaigns/iquitos_v6_trial15\nschema.json\n26 304 pasos horarios")]
         RAW --> PIPE --> DS
     end
 
@@ -92,7 +92,7 @@ flowchart LR
 
 ## Diagrama 2 — Pipeline del Dataset Iquitos 2023-2025
 
-> Histórico (2026-12-03): pipeline del dataset de 17 edificios de la corrida v4. El dataset vigente es `data/campaigns/iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62), construido con `tools/dataset/build_fresh_campaign_dataset.py`.
+> Histórico (2026-12-03): pipeline del dataset de 17 edificios de la corrida v4. El dataset vigente es `data/campaigns/iquitos_v6_trial15` (14 edificios, SPEC-016 D-V6-62; hash `c427cd73…`), construido con `tools/dataset/build_fresh_campaign_dataset.py`.
 
 ```mermaid
 flowchart TD
@@ -256,7 +256,7 @@ flowchart LR
 
 ## Diagrama 5 — Flujo de Entrenamiento: 12 Corridas (two_phase_happo_masac_v3)
 
-> Histórico: protocolo de la corrida v4, retirada el 2026-11-01. El flujo vigente de `factura_v21` (una fase, `[[HAPPO, MATD3, MAAC]]`, D-M3-27) está en `docs/architecture/runbook.md`.
+> Histórico: protocolo de la corrida v4, retirada el 2026-11-01. El flujo vigente de `factura_v22` (una fase, `[[HAPPO, MATD3, MAAC]]`, D-M3-27) está en `docs/architecture/runbook.md`.
 
 ```mermaid
 flowchart TD
@@ -375,7 +375,7 @@ flowchart LR
 
 ## Diagrama 7 — Pipeline de Evaluacion y Seleccion del Mejor MADRL
 
-> Histórico: evaluación de la corrida v4, retirada el 2026-11-01. En `factura_v21` la selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado.
+> Histórico: evaluación de la corrida v4, retirada el 2026-11-01. En `factura_v22` la selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado.
 
 ```mermaid
 flowchart TD

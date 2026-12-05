@@ -2,7 +2,7 @@
 
 > **Documento de tesis doctoral — desarrollo de la propuesta.** Describe la arquitectura ejecutable, el entorno CityLearn, la formulación Dec-POMDP/CTDE, los algoritmos MADRL, la recompensa multiobjetivo E1/E2/E3 y el diseño experimental de la campaña `factura_v22` (SPEC-018, en preparación; `configs/experiments/iquitos.yaml`). Fuentes: `configs/experiments/iquitos.yaml`, `configs/algorithms/native.yaml`, `docs/architecture/runbook.md`, `CityLearn/citylearn/v3/` (`reward.py`, `thermal.py`), `CityLearn/scripts/train_citylearn_v3_*.py` y `uc3m/`. **No inventar datos.** Este capítulo **no** responde hipótesis, **no** declara algoritmo ganador y **no** interpreta significancia estadística de resultados (Cap. 5).
 
-> **Situación vigente (2026-12-04).** La corrida `madrl_v3_20260627_164047` se retiró el 2026-11-01; solo §4.2.1 (inventario de 17 edificios) y §4.3.1 (pipeline del dataset anterior) la describen, con su aviso histórico. `factura_v21` (preparada, nunca lanzada) se retiró el 2026-12-04 tras las auditorías de ese día y la sustituye `factura_v22` (SPEC-018), **sin ningún entrenamiento**. Usará `data/campaigns/iquitos_v6_trial15`, en reconstrucción (D-18.7, D-18.9, D-18.10); hasta que el integrador propague su hash, `configs/experiments/iquitos.yaml` conserva el `campaign_id` de v21 y `iquitos_v6_trial14`. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen, SPEC-016 D-V6-62). Compiten HAPPO, MATD3 y MAAC (MASAC se retiró, SPEC-015 D-M3-26). La recompensa es `thesis_indicators_v8` con la revisión del 2026-12-04 (SPEC-016 D-V6-64) y pago común `team_mean`. Las correcciones de algoritmo de v22 son D-M3-29 a D-M3-47 de SPEC-015; cada desviación del código del autor está declarada en `configs/algorithms/native.yaml` (`declared_limitations`, D-18.2). Las dimensiones citadas se midieron sobre trial14 con el código vigente; las de trial15 se medirán cuando pase sus puertas. Las correcciones de SPEC-018 que este capítulo describe están en estado `revisión` (entregadas, falta integrarlas y verificarlas sobre el commit final) o `en curso` (envolvente D-18.7, precio de exportación D-18.9, referencia con VE D-18.10, columnas de acción de la traza, reanudación exacta y corrección C1 de las referencias); ninguna equivale a aceptación científica (`scientific_acceptance = false`). Las decisiones del propietario del 2026-12-04 sobre el dataset (FV por techo, D-V6-73; renumeración de edificios, D-V6-74; cola de VE, D-V6-72; envolvente y apertura solar, D-V6-65, P-V6-26 y D-18.12) se describen en §4.2 y §4.8. La publicación va en dos pasos (D-18.13): primero el código corregido y verificado, sin campaña lanzable; después, con trial15 verificado, el `prepare`, el ZIP y Drive de `factura_v22`.
+> **Situación vigente (2026-12-04).** La corrida `madrl_v3_20260627_164047` se retiró el 2026-11-01; solo §4.2.1 (inventario de 17 edificios) y §4.3.1 (pipeline del dataset anterior) la describen, con su aviso histórico. `factura_v21` (preparada, nunca lanzada) se retiró el 2026-12-04 tras las auditorías de ese día y la sustituye `factura_v22` (SPEC-018), **sin ningún entrenamiento**. Preparada el 2026-12-05 sobre `e13ac711` y publicada en Drive, usa `data/campaigns/iquitos_v6_trial15`, verificado con 15/15 puertas (hash `c427cd73…`; D-18.7, D-18.9, D-18.10), declarado en `configs/experiments/iquitos.yaml` (`fresh_iquitos_20261204_factura_v22`). El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen, SPEC-016 D-V6-62). Compiten HAPPO, MATD3 y MAAC (MASAC se retiró, SPEC-015 D-M3-26). La recompensa es `thesis_indicators_v8` con la revisión del 2026-12-04 (SPEC-016 D-V6-64) y pago común `team_mean`. Las correcciones de algoritmo de v22 son D-M3-29 a D-M3-47 de SPEC-015; cada desviación del código del autor está declarada en `configs/algorithms/native.yaml` (`declared_limitations`, D-18.2). Las dimensiones citadas se midieron el 2026-12-05 sobre trial15 con el código vigente. Las correcciones de SPEC-018 que este capítulo describe están en estado `revisión` (entregadas, falta integrarlas y verificarlas sobre el commit final) o `en curso` (envolvente D-18.7, precio de exportación D-18.9, referencia con VE D-18.10, columnas de acción de la traza, reanudación exacta y corrección C1 de las referencias); ninguna equivale a aceptación científica (`scientific_acceptance = false`). Las decisiones del propietario del 2026-12-04 sobre el dataset (FV por techo, D-V6-73; renumeración de edificios, D-V6-74; cola de VE, D-V6-72; envolvente y apertura solar, D-V6-65, P-V6-26 y D-18.12) se describen en §4.2 y §4.8. La publicación se hizo en dos pasos (D-18.13): primero el código corregido y verificado, sin campaña lanzable; después, con trial15 verificado, el `prepare`, el ZIP y Drive de `factura_v22` (2026-12-05).
 
 ---
 
@@ -32,7 +32,7 @@ flowchart LR
 | Componente | Frontera | Rol |
 |---|---|---|
 | Física CityLearn v2 (edificios, BESS, PV, EV, KPIs `evaluate_v2`) | **Heredada** (Nweye et al., 2024) | Simulador base; referencias sin control y RBC (`BasicElectricVehicleRBC_ReferenceController`) |
-| Dataset `iquitos_v6_trial15` (en reconstrucción) | **Aporte tesis** (`tools/dataset/build_fresh_campaign_dataset.py`) | 14 edificios SEAI con facturas medidas, 26 304 h (2023-2025; D-V6-62), V2G con exportación en los 14 (D-V6-63) |
+| Dataset `iquitos_v6_trial15` (verificado, hash `c427cd73…`) | **Aporte tesis** (`tools/dataset/build_fresh_campaign_dataset.py`) | 14 edificios SEAI con facturas medidas, 26 304 h (2023-2025; D-V6-62), V2G con exportación en los 14 (D-V6-63) |
 | Extensiones A1–A4 (Arrhenius, PV IEC, pico OSINERGMIN, `CarbonIntensityModel`) | **Aporte tesis** (fork) | Realismo tropical / red aislada |
 | Capa v3 Dec-POMDP + wrappers CTDE | **Aporte tesis** (`citylearn/v3/`, `dec_pomdp.py`) | Observabilidad parcial y estado centralizado |
 | `CityLearnV3MADRLRewardFunction` (E1/E2/E3) | **Aporte tesis** | Operacionalización OE.1–OE.3 |
@@ -46,7 +46,7 @@ El paquete `uc3m/` (BACT, HPHI, `EmpiricalProtocol`) constituye **sustento de di
 
 ## 4.2 Comunidad inteligente heterogénea
 
-La unidad experimental es la comunidad de **14 edificios** institucionales/comerciales del SEAI (Iquitos; sin B01, B06 ni B11, SPEC-016 D-V6-62), tipológicamente heterogénea en área, demanda, PV, BESS y flota EV. El inventario de `iquitos_v6_trial15` se citará cuando su reconstrucción pase todas sus puertas (FR-018.3): respecto de trial14 añade camionetas bidireccionales a B05 (+1), B13 (+3) y B15 (+4), con la especificación de las camionetas existentes y la regla max(1, round(mediana de la fracción de camionetas × VE del edificio)), un supuesto de diseño, no flota medida (D-18.5; D-V6-63). Como referencia, el `schema.json` de `iquitos_v6_trial14` da PV **4 768,3 kWp**, BESS **19 031,1 kWh**, **140** tomas de VE (62 de camioneta y 78 de solo carga) y **131** VE. La tabla de §4.2.1 es el inventario de la versión anterior de 17 edificios (histórica).
+La unidad experimental es la comunidad de **14 edificios** institucionales/comerciales del SEAI (Iquitos; sin B01, B06 ni B11, SPEC-016 D-V6-62), tipológicamente heterogénea en área, demanda, PV, BESS y flota EV. El inventario de `iquitos_v6_trial15` (15/15 puertas, hash `c427cd73…`) da PV **15 332,3 kWp**, BESS **82 414,2 kWh**, **150** tomas de VE y **139** VE (por edificio en §4.2.0 y Cap. 3, Tabla 3.0). Respecto de trial14 añade camionetas bidireccionales a B05 (+1), B13 (+3) y B15 (+4), con la especificación de las camionetas existentes y la regla max(1, round(mediana de la fracción de camionetas × VE del edificio)), un supuesto de diseño, no flota medida (D-18.5; D-V6-63). Como referencia histórica, el `schema.json` de `iquitos_v6_trial14` daba PV **4 768,3 kWp**, BESS **19 031,1 kWh**, **140** tomas de VE (62 de camioneta y 78 de solo carga) y **131** VE. La tabla de §4.2.1 es el inventario de la versión anterior de 17 edificios (histórica).
 
 **FV y BESS de trial15 (SPEC-016 D-V6-73, D-V6-30).** La FV de cada edificio llena el techo útil: los módulos ocupan `Area_Techada_m2` × 0,63 (`size_der_microgrids.roof_modules`), con el perfil horario de pvlib `ModelChain` (SAPM). Superado el 2026-12-04 (D-V6-73): la cota FV ≤ carga anual de D-V6-9, que queda solo para los datasets v5. El excedente carga el BESS o se exporta a la red pública y se liquida con la tarifa de exportación (D-V6-69); no se recorta. El LP de MicroGrids se resuelve bajo la misma cota de techo y queda solo como auditoría (`der_sizing_microgrids.json`); la puerta `pv_to_load_bounded` se sustituye en v6 por `pv_roof_sized`. El BESS mantiene la regla de doble función de D-V6-30 sobre la nueva FV y suma unos 82 MWh en el distrito, consecuencia aceptada por el propietario. Limitación declarada: 12 de los 14 edificios superan el tope de 200 kW del proyecto de Reglamento de Generación Distribuida (RM 439-2024-MINEM/DM, prepublicado y no vigente; tope conocido por fuentes secundarias, SPEC-016).
 
@@ -56,26 +56,27 @@ trial15 nombra los edificios Building_0 … Building_13 en el orden del inventar
 
 | Índice trial15 | ID original | Edificio (abreviado) | FV kWp | Energía FV MWh/año | BESS kWh |
 |---|---|---|---:|---:|---:|
-| Building_0 | B02 | Mun. San Juan Bautista | pendiente | pendiente | pendiente |
-| Building_1 | B03 | Aeropuerto Internacional | pendiente | pendiente | pendiente |
-| Building_2 | B04 | Hipermercados Tottus | pendiente | pendiente | pendiente |
-| Building_3 | B05 | Hotel Plaza S.A. | pendiente | pendiente | pendiente |
-| Building_4 | B07 | UNAP Biología | pendiente | pendiente | pendiente |
-| Building_5 | B08 | PNP Escuela Técnica | pendiente | pendiente | pendiente |
-| Building_6 | B09 | GORE Loreto — COER | pendiente | pendiente | pendiente |
-| Building_7 | B10 | Gobierno Regional Loreto | pendiente | pendiente | pendiente |
-| Building_8 | B12 | EsSalud | pendiente | pendiente | pendiente |
-| Building_9 | B13 | UNAP Cs. Contables y Eco. | pendiente | pendiente | pendiente |
-| Building_10 | B14 | Autoridad Portuaria Nacional | pendiente | pendiente | pendiente |
-| Building_11 | B15 | DREL — Colegio Nacional | pendiente | pendiente | pendiente |
-| Building_12 | B16 | SIMA — Iquitos | pendiente | pendiente | pendiente |
-| Building_13 | B17 | Asoc. Civil Selva Amazónica | pendiente | pendiente | pendiente |
+| Building_0 | B02 | Mun. San Juan Bautista | 973,6 | 1 248,0 | 5 844,3 |
+| Building_1 | B03 | Aeropuerto Internacional | 730,0 | 939,4 | 3 273,6 |
+| Building_2 | B04 | Hipermercados Tottus | 304,0 | 391,1 | 270,6 |
+| Building_3 | B05 | Hotel Plaza S.A. | 138,9 | 187,4 | 148,5 |
+| Building_4 | B07 | UNAP Biología | 986,2 | 1 268,1 | 5 431,8 |
+| Building_5 | B08 | PNP Escuela Técnica | 2 555,5 | 3 424,9 | 15 562,8 |
+| Building_6 | B09 | GORE Loreto — COER | 545,1 | 723,7 | 3 270,3 |
+| Building_7 | B10 | Gobierno Regional Loreto | 1 739,5 | 2 331,1 | 8 903,4 |
+| Building_8 | B12 | EsSalud | 2 214,6 | 2 964,4 | 10 197,0 |
+| Building_9 | B13 | UNAP Cs. Contables y Eco. | 331,1 | 443,1 | 1 890,9 |
+| Building_10 | B14 | Autoridad Portuaria Nacional | 2 161,4 | 2 911,1 | 13 325,4 |
+| Building_11 | B15 | DREL — Colegio Nacional | 1 203,6 | 1 601,3 | 7 227,0 |
+| Building_12 | B16 | SIMA — Iquitos | 1 252,7 | 1 668,6 | 6 326,1 |
+| Building_13 | B17 | Asoc. Civil Selva Amazónica | 196,0 | 260,3 | 742,5 |
+| **Distrito** | | | **15 332,3** | **20 362,4** | **82 414,2** |
 
-> *Nota (2026-12-04).* Cifras de trial15 pendientes de la reconstrucción con D-V6-74; se actualizan al verificar el dataset (SPEC-018 D-18.13).
+> *Fuente (2026-12-05).* `data/campaigns/iquitos_v6_trial15/splits/train_2023` (hash del dataset `c427cd73…`, 15/15 puertas): kWp y BESS de `schema.json`; energía FV de 2023 = kWp × Σ `solar_generation` (W/kW, perfil pvlib) de cada `Building_<n>.csv`, entre 1 282 y 1 349 kWh/kWp. Tomas y VE por edificio en la Tabla 3.0.
 
 ### 4.2.1 Inventario cuantitativo de los 17 edificios (versión anterior del dataset, histórico)
 
-> **HISTÓRICO (2026-12-03):** esta tabla describe el dataset retirado de 17 edificios (185 tomas, BESS 26 266 kWh, FV 48 790,9 kWp, 17 lavadoras controladas). El sitio vigente es `data/campaigns/iquitos_v6_trial14`: 14 edificios (B01, B06 y B11 salen, SPEC-016 D-V6-62), 140 tomas de VE (62 bidireccionales de camioneta por V2L/V2B y 78 de solo carga), 131 VE, BESS 19 031,1 kWh y FV 4 768,3 kWp; sus dimensiones Dec-POMDP están en Cap. 2, Tabla 2.A.
+> **HISTÓRICO (2026-12-03):** esta tabla describe el dataset retirado de 17 edificios (185 tomas, BESS 26 266 kWh, FV 48 790,9 kWp, 17 lavadoras controladas). El sitio vigente es `data/campaigns/iquitos_v6_trial15`: 14 edificios (B01, B06 y B11 salen, SPEC-016 D-V6-62), 150 tomas de VE, 139 VE, BESS 82 414,2 kWh y FV 15 332,3 kWp (§4.2.0); sus dimensiones Dec-POMDP están en Cap. 2, Tabla 2.A. Antes lo fue `iquitos_v6_trial14` (140 tomas, 131 VE, BESS 19 031,1 kWh, FV 4 768,3 kWp).
 
 | ID | Edificio (abreviado) | Tipo | Área m² | Demanda MWh | PV kWp | BESS kWh/kW | EV n / kW | Máq. ctrl. |
 |---|---|---|---:|---:|---:|---|---|:---:|
@@ -115,7 +116,7 @@ La generación PV es física determinista condicionada por GHI/temperatura (apor
 
 ### 4.3.1 Origen y periodo
 
-> **HISTÓRICO (2026-12-03):** este apartado describe el pipeline del dataset retirado `citylearn_iquitos_2023_2025` (con `Washing_Machine_*.csv`). El dataset de `factura_v22` es `data/campaigns/iquitos_v6_trial15` (en reconstrucción; la configuración aún apunta a `iquitos_v6_trial14` hasta propagar su hash), construido con `tools/dataset/build_fresh_campaign_dataset.py` (Cap. 3 §3.4).
+> **HISTÓRICO (2026-12-03):** este apartado describe el pipeline del dataset retirado `citylearn_iquitos_2023_2025` (con `Washing_Machine_*.csv`). El dataset de `factura_v22` es `data/campaigns/iquitos_v6_trial15` (verificado, hash `c427cd73…`), construido con `tools/dataset/build_fresh_campaign_dataset.py` (Cap. 3 §3.4).
 
 El dataset `citylearn_iquitos_2023_2025` se construye desde datos primarios del **SEAI** (facturación Electro Oriente S.A.), meteorología **PVGIS-ERA5** (2023, vía `pvlib`) y **NASA POWER** (2024–2025), e incentivos tarifarios **TOU** locales (0,38 USD/kWh en punta 18:00–22:59; 0,26 USD/kWh fuera de punta). Periodo: **2023–2025**; horizonte tabular: **26 304 horas**; artefactos activos auditados: **222 CSV**.
 
@@ -162,14 +163,14 @@ El control distrital se formula como Dec-POMDP cooperativo:
 J(\boldsymbol\pi)=\mathbb{E}\Big[\sum_{t=0}^{H-1}\gamma^{t}R(s_t,\mathbf{a}_t)\Big]
 \]
 
-Implementación: `CityLearn/citylearn/dec_pomdp.py` (`CityLearnDecPOMDPEnv`), fábrica `citylearn/v3/`, adaptador `CityLearn/scripts/citylearn_v3_training_common.py`. Dimensiones medidas el 2026-12-04 con el código vigente sobre `iquitos_v6_trial14/splits/train_2023` (`central_agent=False`; Cap. 2, §2.2.2 y Tabla 2.A); trial15 pendiente.
+Implementación: `CityLearn/citylearn/dec_pomdp.py` (`CityLearnDecPOMDPEnv`), fábrica `citylearn/v3/`, adaptador `CityLearn/scripts/citylearn_v3_training_common.py`. Dimensiones medidas el 2026-12-05 con el código vigente sobre `iquitos_v6_trial15/splits/train_2023` (`central_agent=False`; Cap. 2, §2.2.2 y Tabla 2.A).
 
 | Símbolo | Mapeo físico | Valor Iquitos |
 |---|---|---|
 | \(\mathcal{I}\), \(N\) | Agentes-edificio | **14** |
-| \(\mathcal{S}\) | Estado del simulador; el crítico de HAPPO y MATD3 recibe `state()` = observaciones concatenadas + 3 extras solo del crítico (`CRITIC_EXTRA_NAMES`: máx\|P\| y media\|P\| diarias normalizadas por el pico diario medio sin control y fracción del día; cotas 10/10/1) | \(\sum_i d_{o_i}+3=474+3=\mathbf{477}\) |
-| \(o_i\in\mathcal{O}_i\) | `observation_names(agent)`: 18 no ligadas a tomas, 5 por clase de vehículo (D-V6-49) y 3 de factura (D-V6-8); exógenos de la hora *t* (D-V6-68); normalizadas con `normalizer.json` ajustado solo con `train_2023` | \(d_{o_i}=21+5c_i\in\{26,31,36\}\) |
-| \(a_i\in\mathcal{A}_i\) | BESS + aire acondicionado + VE×\(n_i^{\mathrm{ch}}\), rejilla de 5 niveles por canal | \(d_{a_i}=2+n_i^{\mathrm{ch}}\in[\mathbf{4},\mathbf{26}]\); \(\sum_i d_{a_i}=\mathbf{168}\) |
+| \(\mathcal{S}\) | Estado del simulador; el crítico de HAPPO y MATD3 recibe `state()` = observaciones concatenadas + 3 extras solo del crítico (`CRITIC_EXTRA_NAMES`: máx\|P\| y media\|P\| diarias normalizadas por el pico diario medio sin control y fracción del día; cotas 10/10/1) | \(\sum_i d_{o_i}+3=503+3=\mathbf{506}\) |
+| \(o_i\in\mathcal{O}_i\) | `observation_names(agent)`: 18 no ligadas a tomas, 5 por clase de vehículo (D-V6-49), 3 de factura (D-V6-8) y la deuda del cargo por potencia (D-V6-75); exógenos de la hora *t* (D-V6-68); normalizadas con `normalizer.json` ajustado solo con `train_2023` | \(d_{o_i}=22+5c_i\in\{32,37\}\) |
+| \(a_i\in\mathcal{A}_i\) | BESS + aire acondicionado + VE×\(n_i^{\mathrm{ch}}\), rejilla de 5 niveles por canal | \(d_{a_i}=2+n_i^{\mathrm{ch}}\in[\mathbf{6},\mathbf{26}]\); \(\sum_i d_{a_i}=\mathbf{178}\) |
 | \(R\) | `CityLearnV3MADRLRewardFunction` (§4.9) con `team_mean` | todos los agentes reciben \(\tfrac1N\sum_j r_j\) |
 | \(\gamma\) | Descuento | **0,99 / 0,999** (rejilla de HPO; 0,99 por defecto en los lanzadores, D-M3-33(7)) |
 | \(H\) | Horizonte por episodio; su fin es un límite de tiempo (D-M3-30) | **8 760** pasos (1 año horario) |
@@ -254,7 +255,7 @@ a_{i,t}=\big(a_i^{\mathrm{BESS}}(t),\,a_i^{\mathrm{AC}}(t),\,a_{i,1}^{\mathrm{EV
 - **Límites:** capacidad/potencia por edificio en el `schema.json` del dataset; SoC acotado por la física del `Battery`; autodescarga 0,14/8760 por hora (ficha técnica, 14 %/año; antes 100 veces mayor; corrección en estado `revisión` en SPEC-018 WP-ENV).
 - **Acción:** `electrical_storage` en los niveles −1/−0,25/0/0,25/1 de la potencia nominal (descarga/carga; SPEC-016 D-V6-66).
 - **Dimensionamiento:** la regla de doble función de D-V6-30 (excedente FV más vehículos, o energía trasladada de punta a valle) se mantiene sobre la FV por techo de D-V6-73; el excedente diario de FV domina la energía.
-- **Inventario distrital:** con la FV por techo, unos 82 MWh en los 14 edificios, consecuencia aceptada por el propietario (D-V6-30, D-V6-73); la cifra por edificio de trial15 se citará al verificarse (§4.2.0). Histórico: en `iquitos_v6_trial14`, con FV/carga ≤ 1,0, 19 031,1 kWh.
+- **Inventario distrital:** con la FV por techo, 82 414,2 kWh / 40 208,1 kW en los 14 edificios, consecuencia aceptada por el propietario (D-V6-30, D-V6-73); la cifra por edificio está en §4.2.0. Histórico: en `iquitos_v6_trial14`, con FV/carga ≤ 1,0, 19 031,1 kWh.
 
 ### 4.8.2 EV / V2G
 
@@ -308,7 +309,7 @@ Los pesos salen de `configs/objective_policies.yaml` a través del catálogo `co
 
 ## 4.10 Diseño experimental
 
-Campaña `factura_v22` (SPEC-018; su `campaign_id` y la ruta del dataset los fija el integrador al propagar el hash de trial15): 3 algoritmos (HAPPO, MATD3, MAAC) × 3 escenarios (E1, E2, E3) sobre `data/campaigns/iquitos_v6_trial15` (14 edificios, en reconstrucción), particiones `train_2023`, `validation_2024` y `test_2025`. Cada intento empieza desde cero y entrena en `train_2023` con episodios de 8 760 pasos. Las etapas y su presupuesto (`configs/experiments/iquitos.yaml`, que ya incluye D-18.3; `docs/architecture/runbook.md`):
+Campaña `factura_v22` (SPEC-018; `campaign_id` `fresh_iquitos_20261204_factura_v22`, alias `iquitos_factura_v22`): 3 algoritmos (HAPPO, MATD3, MAAC) × 3 escenarios (E1, E2, E3) sobre `data/campaigns/iquitos_v6_trial15` (14 edificios, verificado, hash `c427cd73…`), particiones `train_2023`, `validation_2024` y `test_2025`. Cada intento empieza desde cero y entrena en `train_2023` con episodios de 8 760 pasos. Las etapas y su presupuesto (`configs/experiments/iquitos.yaml`, que ya incluye D-18.3; `docs/architecture/runbook.md`):
 
 | Etapa | Escenarios × semillas | Tratamientos | Episodios por tratamiento | Episodios totales |
 |---|---|---:|---:|---:|
@@ -367,7 +368,7 @@ Este capítulo fija el **contrato de evaluación**; no reporta tablas de resulta
 | **Configuración** | `configs/experiments/iquitos.yaml` (entrada con hash de la campaña), `configs/algorithms/native.yaml`, `configs/scenarios_recorded.yaml`, `configs/evaluation/kpis.yaml` |
 | **Hardware** | Validación local en NVIDIA RTX 4060 Laptop 8 GB; etapas de la campaña en Google Colab H100 |
 | **Semillas** | Desarrollo 901–903; confirmación 1001–1012; *bootstrap* 7001 |
-| **Rutas** | Dataset `data/campaigns/iquitos_v6_trial15/` (en reconstrucción; la configuración apunta aún a trial14); artefactos `outputs/campaigns/<storage_alias>/` de `factura_v22`. El dataset anterior `CityLearn/data/datasets/citylearn_iquitos_2023_2025/` está prohibido como entrada (`governance/repository_layout.yaml`) |
+| **Rutas** | Dataset `data/campaigns/iquitos_v6_trial15/` (verificado, hash `c427cd73…`); artefactos `outputs/campaigns/<storage_alias>/` de `factura_v22`. El dataset anterior `CityLearn/data/datasets/citylearn_iquitos_2023_2025/` está prohibido como entrada (`governance/repository_layout.yaml`) |
 
 ---
 
@@ -404,4 +405,4 @@ Tema del título: **coordinación energética multiobjetivo**; mecanismo: **MADR
 
 ### Estado del capítulo
 
-Estructura **4.1–4.15 completa** (actualización 2026-12-04, `factura_v22`: 14 edificios, trial15 en reconstrucción, 3 MADRL con las correcciones D-M3-29 a D-M3-47, V2G con exportación, recompensa `thesis_indicators_v8` revisada por D-V6-64 con `team_mean`, piloto y cribado con 3 semillas, compuerta robusta y traza por paso). Sin resultados de entrenamiento vigentes. Se conservan como históricos, con su aviso, el inventario de 17 edificios de §4.2.1 y el pipeline del dataset anterior de §4.3.1. Pendiente de consumo en Cap. 5: interpretación de artefactos y contrastación de hipótesis.
+Estructura **4.1–4.15 completa** (actualización 2026-12-05, `factura_v22`: 14 edificios, trial15 verificado con sus cifras en §4.2.0, 3 MADRL con las correcciones D-M3-29 a D-M3-47, V2G con exportación, recompensa `thesis_indicators_v8` revisada por D-V6-64 con `team_mean`, piloto y cribado con 3 semillas, compuerta robusta y traza por paso). Sin resultados de entrenamiento vigentes. Se conservan como históricos, con su aviso, el inventario de 17 edificios de §4.2.1 y el pipeline del dataset anterior de §4.3.1. Pendiente de consumo en Cap. 5: interpretación de artefactos y contrastación de hipótesis.

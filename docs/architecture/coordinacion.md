@@ -1,6 +1,6 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-03).** La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, dataset `data/campaigns/iquitos_v6_trial14`): 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro (`docs/audits/retiro_masac_literatura_20261203.md`): su mezclador lineal y monótono no representa el acoplamiento del pico coincidente. El pago es común (`team_mean`, juego de interés idéntico) y el perfil `thesis_indicators_v8` normaliza cada término y cada eje por su magnitud media sin control (D-M3-25); la mezcla 0,30/0,70 del diseño anterior se retiró y las cuotas de la §3.3 son un esquema de ese diseño. La campaña termina con un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`). Score_OG, Borda y Kruskal-Wallis de la §5 describen el diseño anterior.
+> **Situación vigente (2026-12-05).** La campaña vigente es `factura_v22` (`fresh_iquitos_20261204_factura_v22`, SPEC-018; preparada el 2026-12-05 sobre `e13ac711`, sin entrenamiento), sobre el dataset `data/campaigns/iquitos_v6_trial15` (15/15 puertas, hash `c427cd73…`); `factura_v21` (`iquitos_v6_trial14`) se retiró el 2026-12-04 sin lanzarse. Sitio: 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro (`docs/audits/retiro_masac_literatura_20261203.md`): su mezclador lineal y monótono no representa el acoplamiento del pico coincidente. El pago es común (`team_mean`, juego de interés idéntico) y el perfil `thesis_indicators_v8` normaliza cada término y cada eje por su magnitud media sin control (D-M3-25); la mezcla 0,30/0,70 del diseño anterior se retiró y las cuotas de la §3.3 son un esquema de ese diseño. La campaña termina con un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`). Score_OG, Borda y Kruskal-Wallis de la §5 describen el diseño anterior.
 
 # Cooperación, Coordinación y Control Distrital MADRL
 
@@ -281,14 +281,14 @@ ramp_district(t)   = |district_import(t) − district_import(t−1)|
 
 ### 6.4 Edificios críticos para la coordinación
 
-Edificios con mayor Δpeak_i esperado por tamaño de DER. Cifras leídas del `schema.json` de `iquitos_v6_trial14` (2026-12-03). B01, B06 y B11 salen del sitio (D-V6-62).
+Edificios con mayor Δpeak_i esperado por tamaño de DER. Cifras leídas el 2026-12-05 del `schema.json` de `iquitos_v6_trial15` (`splits/train_2023`; BESS por la regla D-V6-30 sobre la FV por techo, D-V6-73). B01, B06 y B11 salen del sitio (D-V6-62).
 
 | Edificio | BESS kWh | EV tomas | Factor crítico |
 | -------- | :------: | :------: | -------------- |
-| B03 (aeropuerto) | 2 633,4 | 24 | Mayor número de tomas VE |
-| B10 (gobierno regional) | 4 062,3 | 14 | Segundo BESS del sitio |
-| B12 (establecimiento de salud) | 6 870,6 | 6 | BESS más grande del sitio vigente |
-| B16 (astillero) | 2 039,4 | 14 | BESS y tomas grandes |
+| B08 / Building_5 (escuela policial) | 15 562,8 | 10 | BESS más grande del sitio vigente |
+| B14 / Building_10 (autoridad portuaria) | 13 325,4 | 12 | Segundo BESS del sitio |
+| B12 / Building_8 (establecimiento de salud) | 10 197,0 | 6 | Tercer BESS; operación de 24 h |
+| B03 / Building_1 (aeropuerto) | 3 273,6 | 24 | Mayor número de tomas VE |
 
 ---
 

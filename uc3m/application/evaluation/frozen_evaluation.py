@@ -106,7 +106,7 @@ def _step_traces(runs, horizon: int, full_split: bool):
 
 
 def service_gate(control_report, baseline_report) -> Dict[str, object]:
-    """Comfort and EV service no worse than the uncontrolled reference of the same episode (SPEC-015 D-M3-23).
+    """Comfort and EV service no worse than the RBC reference of the same episode (SPEC-015 D-M3-23).
 
     Owner decision of 2026-12-02: with the air conditioning an action, a policy could gain CO2 and cost by leaving
     buildings hot or vehicles uncharged; the selection keeps only candidates whose hot discomfort and EV departure

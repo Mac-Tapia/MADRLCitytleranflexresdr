@@ -206,6 +206,23 @@ rechazo solo por `no_successful_update`, `low_success_ratio`, `parameters_unchan
 `constraint_terms_dominate_weighted_axes` deja el candidato infactible: no se reentrena y la etapa
 sigue (D-M3-23).
 
+## 5b. Resultados de la tesis en el PC (SPEC-018 D-18.17)
+
+Sin entrenar ni simular, y también mientras Colab entrena:
+
+```powershell
+.\.venv39-citylearn-v3\Scripts\python.exe tools\thesis\campaign_results.py all --alias iquitos_factura_v22
+```
+
+`pull` copia `MADRL_campaigns/<alias>/<campaign_id>/outputs` de Drive a
+`outputs/drive_mirror/<alias>/<campaign_id>/`, verificando el sha256, sin lock ni escrituras en Drive.
+`check` reverifica cada análisis con `read_verified_analysis`. `interpret` aplica
+`configs/thesis/hypotheses.yaml` y escribe `thesis_results.json` y `resultados_cap5.md` en
+`outputs/thesis_results/<alias>/<campaign_id>/`. Solo `confirm/test_2025` decide H0G/H1G y HE10-HE31.
+Códigos de salida: 0 completo, 1 incompleto (nombra lo que falta), 2 rechazado. No ejecutar
+`pipeline analyze` dentro del espejo: escribe en `campaign_manifest.json` y rompe el siguiente `pull`.
+La regla es provisional hasta que el propietario responda P-18.1 a P-18.4.
+
 ## 6. Retiro de históricos (T0)
 
 ```powershell

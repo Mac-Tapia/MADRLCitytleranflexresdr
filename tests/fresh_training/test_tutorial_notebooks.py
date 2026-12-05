@@ -1364,6 +1364,9 @@ RETIRED_CURRENT_TEXT = (
     r'del primer al último episodio del piloto', r'\(una semilla\)', r'tiene una semilla', r'sus 3 intentos',
     r'piloto 3 tratamientos', r'20 pasos de gradiente por año', r'minilotes de 2 190', r'D-18\.6 provisional',
     r'satura en el 11 %', r'aún no publica el nombre del campo',
+    # Independent audit 2026-12-05: trial15 is the configured dataset and cell 7.2 chains confirm and sensitivity
+    # (SPEC-018 D-18.16), so these two sentences contradicted the code.
+    r'el dataset configurado hoy, el schema liquida', r"CONTINUE_AFTER_PILOT = \('hpo_screen', 'hpo'\)",
 )
 
 

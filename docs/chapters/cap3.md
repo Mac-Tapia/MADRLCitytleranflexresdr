@@ -2,7 +2,7 @@
 
 # Capítulo 3. Metodología
 
-> **Situación vigente (2026-12-04).** `factura_v21` (preparada, nunca lanzada) quedó retirada y la sustituye `factura_v22` (SPEC-018), en preparación y **sin ningún entrenamiento**. Usará `data/campaigns/iquitos_v6_trial15`, en reconstrucción (D-18.7, D-18.9, D-18.10); hasta que el integrador propague su hash, `configs/experiments/iquitos.yaml` conserva el `campaign_id` de v21 y `iquitos_v6_trial14`. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL, HAPPO, MATD3 y MAAC, en un diseño factorial 3×3 (los cuatro MADRL se evaluaron hasta `factura_v20`; MASAC se retiró, SPEC-015 D-M3-26, y queda como trabajo futuro). La campaña nombra un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`). El presupuesto, las etapas y las semillas están en `configs/experiments/iquitos.yaml` y `docs/architecture/runbook.md`. §3.4.1-§3.4.4 conservan, marcados como históricos, el dataset y el pipeline retirados. La publicación de v22 va en dos pasos (D-18.13): primero el código corregido y verificado, sin campaña lanzable; después, con trial15 verificado, el `prepare`, el ZIP y Drive de `factura_v22`.
+> **Situación vigente (2026-12-05).** `factura_v21` (preparada, nunca lanzada) quedó retirada y la sustituye `factura_v22` (SPEC-018), preparada el 2026-12-05 sobre `e13ac711` y publicada en Drive, **sin ningún entrenamiento** (el piloto no se ha lanzado). Usa `data/campaigns/iquitos_v6_trial15`, verificado con 15/15 puertas (hash `c427cd73…`; D-18.7, D-18.9, D-18.10), declarado en `configs/experiments/iquitos.yaml`. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL, HAPPO, MATD3 y MAAC, en un diseño factorial 3×3 (los cuatro MADRL se evaluaron hasta `factura_v20`; MASAC se retiró, SPEC-015 D-M3-26, y queda como trabajo futuro). La campaña nombra un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`). El presupuesto, las etapas y las semillas están en `configs/experiments/iquitos.yaml` y `docs/architecture/runbook.md`. §3.4.1-§3.4.4 conservan, marcados como históricos, el dataset y el pipeline retirados. La publicación de v22 se hizo en dos pasos (D-18.13): primero el código corregido y verificado, sin campaña lanzable; después, con trial15 verificado, el `prepare`, el ZIP y Drive de `factura_v22` (2026-12-05).
 
 Este capítulo describe el enfoque metodológico que sustenta la respuesta al objetivo general y a los objetivos específicos OE.1 (flexibilidad energética), OE.2 (emisiones de CO2) y OE.3 (costos energéticos), en coherencia con el Resumen de la tesis. El estudio compara tres algoritmos MADRL (HAPPO, MATD3 y MAAC) en CityLearn para el caso del SEAI Iquitos, usando un diseño cuasiexperimental de simulación computacional.
 
@@ -28,19 +28,19 @@ El alcance ejecutado y contrastado en esta tesis comprende exclusivamente los tr
 
 - **Variable independiente (tratamiento):** algoritmo MADRL (HAPPO, MATD3 y MAAC) bajo Dec-POMDP y CTDE, con escenarios E1/E2/E3 (pesos de recompensa por eje). La capa CityLearn v3 es el entorno común del cuasiexperimento, no la VI primaria.
 - **Variable dependiente:** desempeño coordinado en flexibilidad energética, emisiones de CO₂ y costos energéticos, medido por KPIs de CityLearn v2 y por recompensa episódica (`reward_mean_average`, `district_emission`, `district_cost`, etc.).
-- **Variables de control:** dataset (`data/campaigns/iquitos_v6_trial15`, en reconstrucción; trial14 en la configuración hasta propagar su hash), normalizador de observaciones ajustado solo con `train_2023`, semillas (desarrollo 901–903; confirmación 1001–1012; `configs/experiments/iquitos.yaml`), horizonte (8 760 pasos/episodio), función de recompensa (`CityLearnV3MADRLRewardFunction`, perfil `thesis_indicators_v8`, pago común `team_mean`) y hardware.
+- **Variables de control:** dataset (`data/campaigns/iquitos_v6_trial15`, verificado con 15/15 puertas, hash `c427cd73…`), normalizador de observaciones ajustado solo con `train_2023`, semillas (desarrollo 901–903; confirmación 1001–1012; `configs/experiments/iquitos.yaml`), horizonte (8 760 pasos/episodio), función de recompensa (`CityLearnV3MADRLRewardFunction`, perfil `thesis_indicators_v8`, pago común `team_mean`) y hardware.
 - **Métricas primarias:** KPIs energéticos/ambientales/económicos y recompensa MADRL. Accuracy, precision, recall y F1 **no** son métricas centrales de este diseño (control continuo, no clasificación); solo se reportarían como auxiliares si se dicotomizara “mejora vs baseline”.
 
 ## 3.3 Unidad de análisis, población y muestra
 
-- **Unidad de análisis:** comunidad inteligente simulada (14 edificios SEAI en la campaña vigente; 17 hasta `factura_v20`) y agentes MADRL cooperativos. La heterogeneidad Dec-POMDP de observación/acción por edificio (\(d_{o_i}=21+5c_i\), \(d_{a_i}=2+n_i^{\mathrm{ch}}\); medida el 2026-12-04 con el código vigente sobre `iquitos_v6_trial14`: \(d_{o_i}\in\{26,31,36\}\), \(d_{a_i}\in[4,26]\), estado del crítico 477; trial15 pendiente) se detalla en Cap. 2 Tabla 2.A y se operacionaliza en Cap. 4 §4.3.
+- **Unidad de análisis:** comunidad inteligente simulada (14 edificios SEAI en la campaña vigente; 17 hasta `factura_v20`) y agentes MADRL cooperativos. La heterogeneidad Dec-POMDP de observación/acción por edificio (\(d_{o_i}=22+5c_i\), \(d_{a_i}=2+n_i^{\mathrm{ch}}\); medida el 2026-12-05 con el código vigente sobre `iquitos_v6_trial15`: \(d_{o_i}\in\{32,37\}\), \(d_{a_i}\in[6,26]\), estado del crítico 506) se detalla en Cap. 2 Tabla 2.A y se operacionaliza en Cap. 4 §4.3.
 - **Población:** escenarios simulados con múltiples edificios y DER; series temporales de demanda, precio e intensidad de carbono (2023-2025).
 - **Muestreo:** no probabilístico, intencional y técnicamente conveniente, justificado por la disponibilidad del dataset real de Iquitos y la pertinencia técnico-científica de los tres algoritmos evaluados (Hernández-Sampieri & Mendoza, 2018).
 - **Tamaño de muestra:** 3 algoritmos MADRL (HAPPO, MATD3 y MAAC) + líneas base (sin control y RBC). Presupuesto de `factura_v22` (`configs/experiments/iquitos.yaml`, episodios de 8 760 pasos; intentos / episodios de entrenamiento, sin contar el calentamiento aleatorio de MATD3): piloto 9 (3 algoritmos × E1 × 3 semillas de desarrollo, D-18.3) / 27; cribado `hpo_screen` 72 (3 algoritmos × 8 configuraciones × E1 × 3 semillas, D-18.3; eran 24 con una semilla) / 504; HPO 81 (los 3 mejores por algoritmo × 3 escenarios × 3 semillas, de una rejilla planificada de 216) / 1 620; confirmación 108 (3 × 3 × 12 semillas, 20 episodios cada uno) / 2 160; sensibilidad 54 / 1 080. La unidad de replicación es la semilla: un entrenamiento independiente por semilla; los episodios, horas, edificios o KPI **no** son réplicas. El diseño 4×3 con semilla única de las corridas anteriores está retirado.
 
-## 3.4 Datos utilizados — Dataset `iquitos_v6_trial15` (en reconstrucción)
+## 3.4 Datos utilizados — Dataset `iquitos_v6_trial15`
 
-> **Estado (2026-12-04).** El dataset de `factura_v22` es `data/campaigns/iquitos_v6_trial15`, construido con `tools/dataset/build_fresh_campaign_dataset.py`. Su primera construcción quedó superada (`dataset_verified=false`) y se reconstruye con: límites de la envolvente 5R1C con fuente, 1,0-9,0 W/m²K (D-18.7; SPEC-016 D-V6-65, derivados de EM.110, NBR 15220-3 y ASHRAE 90.1-2022 addendum bf); V2G con exportación en los 14 edificios, con camionetas bidireccionales añadidas a B05 (+1), B13 (+3) y B15 (+4) como supuesto de diseño (D-18.4, D-18.5; D-V6-63); exportación pagada con el componente de generación, 0,3335 S/kWh (D-18.9; D-V6-69); y referencia sin control con la carga de VE sin gestión (D-18.10; D-V6-70). Sus cifras de equipos, su hash y sus dimensiones se citarán cuando pase todas sus puertas (FR-018.3); este capítulo no las adelanta. La intensidad de carbono es constante, 0,6669 kgCO₂/kWh (D-V6-67). El dataset anterior `iquitos_v6_trial14` (140 tomas, 131 VE, BESS 19 031,1 kWh, PV 4 768,3 kWp) no tiene exportación. **Histórico:** las tablas de §3.4.1 y §3.4.2 y el pipeline de §3.4.4 describen la versión de 17 edificios con lavadoras, retirada.
+> **Estado (2026-12-05).** El dataset de `factura_v22` es `data/campaigns/iquitos_v6_trial15`, construido con `tools/dataset/build_fresh_campaign_dataset.py`. Su primera construcción quedó superada (`dataset_verified=false`); la reconstrucción vigente pasa las 15 puertas (`dataset_acceptance.json`, 2026-12-04 23:55 UTC; hash `c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f`; 1 512 balances sin fallos y 504 metas mensuales medidas, ninguna modelada) e incluye: límites de la envolvente 5R1C con fuente, 1,0-9,0 W/m²K (D-18.7; SPEC-016 D-V6-65, derivados de EM.110, NBR 15220-3 y ASHRAE 90.1-2022 addendum bf); V2G con exportación en los 14 edificios, con camionetas bidireccionales añadidas a B05 (+1), B13 (+3) y B15 (+4) como supuesto de diseño (D-18.4, D-18.5; D-V6-63); exportación pagada con el componente de generación, 0,3335 S/kWh (D-18.9; D-V6-69); y referencia sin control con la carga de VE sin gestión (D-18.10; D-V6-70). Tiene 150 tomas, 139 VE, FV de 15 332,3 kWp y BESS de 82 414,2 kWh / 40 208,1 kW en el distrito (Tabla 3.0, leídas de `splits/train_2023/schema.json`); sus dimensiones Dec-POMDP están en la Tabla 2.A. La intensidad de carbono es constante, 0,6669 kgCO₂/kWh (D-V6-67). El dataset anterior `iquitos_v6_trial14` (140 tomas, 131 VE, BESS 19 031,1 kWh, PV 4 768,3 kWp) no tiene exportación. **Histórico:** las tablas de §3.4.1 y §3.4.2 y el pipeline de §3.4.4 describen la versión de 17 edificios con lavadoras, retirada.
 
 Decisiones del propietario del 2026-12-04 que fijan el diseño de trial15:
 
@@ -51,26 +51,25 @@ Decisiones del propietario del 2026-12-04 que fijan el diseño de trial15:
 - **Envolvente y apertura solar (D-V6-65, P-V6-26; D-18.12).** La envolvente 5R1C se acota en 1,0-9,0 W/m²K y la apertura solar efectiva en 0,32, ambas con fuente; los edificios que calibran en una cota se declaran uno a uno en `tools/dataset/thermal_bound_decisions.yaml`. La puerta de 8 °C de temperatura interior no se relaja.
 - **Renumeración (D-V6-74).** trial15 nombra los edificios Building_0 … Building_13 en el orden del inventario y conserva `original_id` y el mapa `audit/building_id_map.json` (Tabla 3.0).
 
-**Tabla 3.0 — Correspondencia de los edificios de `iquitos_v6_trial15` (D-V6-74).**
+**Tabla 3.0 — Edificios y equipos de `iquitos_v6_trial15` (D-V6-74).** Cifras leídas el 2026-12-05 de `splits/train_2023/schema.json` (hash del dataset `c427cd73…`). VE por clase: moto / mototaxi / camioneta (las camionetas son bidireccionales, D-V6-63).
 
-| Índice trial15 | ID original | Edificio |
-|---|---|---|
-| Building_0 | B02 | Munic. San Juan Bautista |
-| Building_1 | B03 | Aeropuerto Internacional |
-| Building_2 | B04 | Hipermercados Tottus |
-| Building_3 | B05 | Hotel Plaza S.A. |
-| Building_4 | B07 | UNAP Biología |
-| Building_5 | B08 | PNP Escuela Técnica |
-| Building_6 | B09 | GORE Loreto COER |
-| Building_7 | B10 | Gobierno Regional Loreto |
-| Building_8 | B12 | EsSalud |
-| Building_9 | B13 | UNAP Cs. Económicas |
-| Building_10 | B14 | Autoridad Portuaria |
-| Building_11 | B15 | DREL Colegio Nacional |
-| Building_12 | B16 | SIMA Iquitos |
-| Building_13 | B17 | Asoc. Civil Selva Amazónica |
-
-> *Nota (2026-12-04).* Cifras de trial15 pendientes de la reconstrucción con D-V6-74; se actualizan al verificar el dataset (SPEC-018 D-18.13). Por eso la Tabla 3.0 no lleva kWp, MWh ni BESS por edificio.
+| Índice trial15 | ID original | Edificio | Tomas | VE (moto/mototaxi/camioneta) | FV (kWp) | BESS (kWh / kW) |
+|---|---|---|---:|---:|---:|---:|
+| Building_0 | B02 | Munic. San Juan Bautista | 6 | 5 (2/2/1) | 973,6 | 5 844,3 / 2 851,3 |
+| Building_1 | B03 | Aeropuerto Internacional | 24 | 32 (13/13/6) | 730,0 | 3 273,6 / 1 597,1 |
+| Building_2 | B04 | Hipermercados Tottus | 14 | 14 (6/3/5) | 304,0 | 270,6 / 132,0 |
+| Building_3 | B05 | Hotel Plaza S.A. | 4 | 2 (1/0/1) | 138,9 | 148,5 / 72,5 |
+| Building_4 | B07 | UNAP Biología | 8 | 7 (5/1/1) | 986,2 | 5 431,8 / 2 650,1 |
+| Building_5 | B08 | PNP Escuela Técnica | 10 | 7 (1/1/5) | 2 555,5 | 15 562,8 / 7 592,8 |
+| Building_6 | B09 | GORE Loreto COER | 6 | 4 (1/0/3) | 545,1 | 3 270,3 / 1 595,5 |
+| Building_7 | B10 | Gobierno Regional Loreto | 14 | 15 (6/3/6) | 1 739,5 | 8 903,4 / 4 343,8 |
+| Building_8 | B12 | EsSalud | 6 | 5 (1/0/4) | 2 214,6 | 10 197,0 / 4 974,9 |
+| Building_9 | B13 | UNAP Cs. Económicas | 8 | 7 (3/1/3) | 331,1 | 1 890,9 / 922,5 |
+| Building_10 | B14 | Autoridad Portuaria | 12 | 9 (1/1/7) | 2 161,4 | 13 325,4 / 6 501,2 |
+| Building_11 | B15 | DREL Colegio Nacional | 12 | 10 (5/1/4) | 1 203,6 | 7 227,0 / 3 525,9 |
+| Building_12 | B16 | SIMA Iquitos | 14 | 12 (1/1/10) | 1 252,7 | 6 326,1 / 3 086,4 |
+| Building_13 | B17 | Asoc. Civil Selva Amazónica | 12 | 10 (1/1/8) | 196,0 | 742,5 / 362,2 |
+| **Distrito** | | | **150** | **139** | **15 332,3** | **82 414,2 / 40 208,1** |
 
 El dataset se construye **íntegramente desde datos primarios** (no se adoptan datasets pre-existentes de CityLearn v2) por las condiciones del SEAI: red aislada, generación térmica dominante, clima ecuatorial sin calefacción y facturas medidas de cada edificio.
 
@@ -138,7 +137,7 @@ El submódulo `CityLearn/` conserva, además del dataset Iquitos, el **árbol de
 
 | Recurso en `CityLearn/data/datasets/` | Rol metodológico | Uso en esta tesis |
 |---|---|---|
-| `citylearn_iquitos_2023_2025/` | Dataset anterior del SEAI (17 edificios, 2023–2025) | **Retirado**; el empírico es `data/campaigns/iquitos_v6_trial15` (en reconstrucción, fuera de `CityLearn/data/datasets/`) |
+| `citylearn_iquitos_2023_2025/` | Dataset anterior del SEAI (17 edificios, 2023–2025) | **Retirado**; el empírico es `data/campaigns/iquitos_v6_trial15` (verificado, fuera de `CityLearn/data/datasets/`) |
 | `citylearn_challenge_2020_*` … `2023_*` | Challenges históricos de benchmarking comunitario (Nweye et al., 2023c, 2024) | **Contexto / reproducibilidad**; challenge 2022 (+EV) y demos alimentan tests del submódulo; **sin** tablas Cap. 5 |
 | `quebec_neighborhood_*`, `ca_alameda_county_neighborhood`, `tx_travis_county_neighborhood`, `vt_chittenden_county_neighborhood` | Barrios de referencia del paquete CityLearn (climas y mercados distintos al SEAI aislado) | **Inventario reproducible**; contraste cualitativo con Iquitos; **sin** entrenamientos MADRL reportados aquí |
 | `baeda_3dem/`, `citylearn_three_phase_electrical_service_demo/` | Suites de prueba del simulador | Integridad del submódulo (no evidencia de hipótesis) |
@@ -200,4 +199,4 @@ Python 3.9 (`.venv39-citylearn-v3`), PyTorch 2.8.0+cu126, CUDA 12.6, CityLearn v
 ---
 
 ### Estado del capítulo
-**Actualización (2026-12-04):** §3.1–3.6 alineados con `factura_v22` (SPEC-018: HAPPO, MATD3 y MAAC; 14 edificios renumerados Building_0 … Building_13 con su ID original, Tabla 3.0, D-V6-74; trial15 en reconstrucción con FV por techo, D-V6-73; piloto y cribado con 3 semillas; compuerta robusta; diseño 3×3 con 12 semillas de confirmación; batería estadística de D-M3-28 con la fuente de cada componente). Sin resultados de entrenamiento vigentes. **Veredicto metodológico aplicado (2026-07-29, histórico):** §3.1–3.6 alineados al Resumen (HAPPO, MASAC, MATD3, MAAC; CityLearn; Iquitos; OE.1/OE.2/OE.3) con diseño **cuasiexperimental** factorial 4×3, citas APA en tipología/diseño/datos/estadística, VI = algoritmo MADRL y dos capas inferenciales. Multi-semilla experimental permanece como H2. **§3.4.6** documenta el árbol CityLearn retenido (barrios/challenges/launchers) como reproducibilidad, sin resultados fantasma.
+**Actualización (2026-12-04):** §3.1–3.6 alineados con `factura_v22` (SPEC-018: HAPPO, MATD3 y MAAC; 14 edificios renumerados Building_0 … Building_13 con su ID original, Tabla 3.0, D-V6-74; trial15 verificado con FV por techo, D-V6-73, Tablas 2.A y 3.0 con sus cifras del 2026-12-05; piloto y cribado con 3 semillas; compuerta robusta; diseño 3×3 con 12 semillas de confirmación; batería estadística de D-M3-28 con la fuente de cada componente). Sin resultados de entrenamiento vigentes. **Veredicto metodológico aplicado (2026-07-29, histórico):** §3.1–3.6 alineados al Resumen (HAPPO, MASAC, MATD3, MAAC; CityLearn; Iquitos; OE.1/OE.2/OE.3) con diseño **cuasiexperimental** factorial 4×3, citas APA en tipología/diseño/datos/estadística, VI = algoritmo MADRL y dos capas inferenciales. Multi-semilla experimental permanece como H2. **§3.4.6** documenta el árbol CityLearn retenido (barrios/challenges/launchers) como reproducibilidad, sin resultados fantasma.

@@ -1,5 +1,10 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-05 — La caché de CSV conserva la tarifa de exportación (SPEC-015 D-M3-48)
+
+- **Hallazgo.** `internal/loading.py` sacaba `electricity_export_pricing` con `pricing.pop(...)` del objeto que la caché de CSV de `scripts/citylearn_v3_training_common.py` guardaba en memoria y en su *pickle* de 24 h. Un proceso reanudado dentro de ese plazo liquidaba la exportación al precio de compra y su recompensa difería de la del intento sin interrupción (`iquitos_v6_trial15`).
+- **Corrección.** El cargador lee la columna sin mutar el marco (`drop(columns=..., errors='ignore')`) y la caché guarda una copia (`df.copy()`). Prueba: `tests/test_csv_cache_no_mutation_20261205.py`; las pruebas de reanudación exacta de los 3 MADRL del repositorio padre vuelven a pasar. Commit `2f8f0a43`.
+
 ## 2026-12-04 — Auditoría de cinco lentes y campaña factura_v22 (SPEC-018)
 
 Decisión del propietario tras las auditorías del 2026-12-04: corregir todos los hallazgos confirmados del entorno, el dataset y los algoritmos antes de preparar `factura_v22` (SPEC-018). Cada cambio está en SPEC-016 o SPEC-015 con su identificador, en `governance/decision_traceability.yaml` y con pruebas. Rige sobre las entradas anteriores donde estas lo contradigan.

@@ -94,6 +94,8 @@ def evaluated(tmp_path_factory):
         config['stages'] = {STAGE: {'episodes': 2, 'episode_time_steps': 24, 'seeds': SEEDS,
                                     'scenarios': ['E1', 'E2', 'E3']}}
         config['resource_authorization'] = {'authorized_stages': [STAGE]}
+        # SPEC-018 D-18.6 (audit L-1): the trace stages must be stages of the campaign; the fixture keeps one stage.
+        config.pop('evaluation', None)
         config_path = owned/'config.yaml'
         config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
         fc.prepare_campaign(config_path, REPO, artifact_root=root/'campaign')
@@ -460,17 +462,21 @@ def test_a_byte_changed_on_the_drive_copy_is_rejected(analyzed, tmp_path):
     assert (relative/'evaluation'/SPLIT/'kpi_report.json').as_posix() in report['conflicts']
 
 
-# --- the real pilot of configs/experiments/iquitos.yaml: one seed, E1 only -------------------------
+# --- the real pilot of configs/experiments/iquitos.yaml: 3 development seeds, E1 only (SPEC-018 D-18.3) -------
 
 
-def test_the_one_seed_pilot_gives_no_inferential_report_and_no_selection(tmp_path, capsys):
+def test_the_development_pilot_gives_a_descriptive_report_and_no_selection(tmp_path):
     fc.prepare_campaign(CONFIG, REPO, artifact_root=tmp_path/'campaign')
     manifest = tmp_path/'campaign/campaign_manifest.json'
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
     fc.run_stage(manifest, STAGE, _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
     done = pipeline.evaluate_stage(manifest, project_root=REPO, stage=STAGE, split=SPLIT, evaluate=_evaluate)
-    assert len(done['evaluated']) == len(ALGORITHMS)
+    assert len(done['evaluated']) == len(ALGORITHMS)*3          # SPEC-018 D-18.3: 3 development seeds per MADRL
     pipeline.analyze_stage(manifest, stage=STAGE, split=SPLIT)
-    assert 'at least 2 seeds' in _refused(manifest, tmp_path, capsys)
+    # The pilot is development evidence: the report is written but never accepted nor used to select a model.
+    out = tmp_path/'report'
+    assert _run_tool(manifest, out) == 0
+    report = json.loads((out/'campaign_statistical_report.json').read_text(encoding='utf-8'))
+    assert report['stage'] == STAGE and report['scientific_acceptance'] is False and report['selection'] is None
     with pytest.raises(ValueError, match='incomplete'):
         pipeline.select_model(manifest, stage=STAGE, split=SPLIT)

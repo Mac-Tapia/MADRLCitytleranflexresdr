@@ -21,17 +21,17 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import importlib
 import json
 import math
 import os
 import runpy
-import shutil
 import sys
 import threading
 import traceback
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from uc3m.adapters.algorithms.learning_observer import LearningObserver
 from uc3m.adapters.citylearn.tariff import recorded_tariff
@@ -68,28 +68,22 @@ def resume_directories(output: Path) -> List[Path]:
     return sorted(manifest.parent.parent for manifest in Path(output).glob('**/resume/manifest.json'))
 
 
-def retain_final_checkpoints(output: Path, attempt_root: Path, target: Path) -> List[Dict[str, Any]]:
-    """Move each episode checkpoint of a verified attempt under ``target`` (SPEC-015 D-M3-19, factura_v18).
+# SPEC-015 D-M3-43 (with WP-ALG D-M3-35): a refused exact resume is named in the evidence, never an anonymous exit.
+RESUME_REFUSED = 'resume_refused'
 
-    The checkpoint keeps its path relative to the attempt, so a later run with a larger R can continue the same
-    attempt exactly (D-M3-14); it leaves the attempt folder, whose Drive digest stays the training snapshot.
+
+def resume_refusal(exc: Optional[BaseException]) -> Optional[str]:
+    """The message of the ``EpisodeResumeError`` behind ``exc`` (itself or in its chain), else None.
+
+    Matched by class name, so any loaded copy of ``CityLearn/scripts/episode_resume.py`` counts.
     """
-    episode_resume = importlib.import_module('episode_resume')
-    kept = []
-    for directory in resume_directories(output):
-        source = episode_resume.resume_root(directory)
-        relative = source.relative_to(attempt_root)
-        destination = Path(target)/relative
-        if destination.exists():
-            raise FileExistsError(f'retained checkpoint already present: {destination}')
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        episode = episode_resume.checkpoint_episode(directory)
-        shutil.move(str(source), str(destination))
-        kept.append({'path': relative.as_posix(), 'episode': episode})
-    if kept:
-        write = Path(target)/'retained.json'
-        write.write_bytes(json.dumps({'checkpoints': kept}, indent=2).encode('utf-8'))
-    return kept
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if any(cls.__name__ == 'EpisodeResumeError' for cls in type(exc).__mro__):
+            return str(exc)
+        exc = exc.__cause__ or exc.__context__
+    return None
 
 
 def load_native_common(project_root: Path):
@@ -132,6 +126,19 @@ def salvage_reason(payload) -> str:
     return None
 
 
+# SPEC-015 D-M3-37 (with WP-ALG D-M3-34): episode_kpis carry training_phase and evaluation.
+def episode_kpi_rows(episodes_detail) -> List[Dict[str, Any]]:
+    """Per-episode rows of learning_evidence.json: KPIs, mean reward terms, and (audit A2, 2026-12-04) the
+    ``training_phase`` and ``evaluation`` tags the pilot gate needs to keep only the training episodes."""
+    return [{'episode': e['episode'], 'steps': e['steps'],
+             'thesis_indicators_district': (e.get('thesis_indicators') or {}).get('district'),
+             'comparable_kpi_gains': (e.get('citylearn_v3') or {}).get('gains'),
+             'reward_terms_mean': e.get('reward_terms_mean'),
+             'training_phase': e.get('training_phase'),
+             'evaluation': bool(e.get('evaluation', False))}
+            for e in episodes_detail]
+
+
 class RewardSupervisor:
     """Observe every Dec-POMDP step of the attempt without editing the native trainers.
 
@@ -153,6 +160,12 @@ class RewardSupervisor:
         self._weights_seen: List[dict] = []
         self._source = None
         self._aggregations: List[str] = []
+        # Audit A2 (2026-12-04): the phase of the running episode (WP-ALG adapter.set_training_phase sets
+        # ``training_phase`` on the supervised environment; absent means the adapter default, 'train') and whether
+        # it ran on an environment other than the first one supervised (an internal evaluation environment).
+        self._episode_phase: Optional[str] = None
+        self._episode_evaluation = False
+        self._environments: List[Any] = []
 
     def observe_reward(self, axis_weights, source) -> None:
         weights = {key: float(value) for key, value in dict(axis_weights or {}).items()}
@@ -161,7 +174,29 @@ class RewardSupervisor:
         if self._source is None and source:
             self._source = dict(source)
 
+    def _environment_ordinal(self, env) -> int:
+        import weakref
+        for index, known in enumerate(self._environments):
+            if known() is env:
+                return index
+        try:
+            self._environments.append(weakref.ref(env))
+        except TypeError:                         # an object without weak references is kept alive instead
+            self._environments.append(lambda env=env: env)
+        return len(self._environments) - 1
+
+    # SPEC-015 D-M3-37: phase read at the steps of the episode; mixed and evaluation are tagged.
+    def _observe_phase(self, env) -> None:
+        phase = str(getattr(env, 'training_phase', None) or 'train')
+        evaluation = self._environment_ordinal(env) > 0
+        if not self.recorder._steps:              # first step of an episode
+            self._episode_phase, self._episode_evaluation = phase, evaluation
+        elif phase != self._episode_phase:
+            self._episode_phase = 'mixed'         # never read as warm-up nor as training (the gate fails closed)
+        self._episode_evaluation = self._episode_evaluation or evaluation
+
     def _after_step(self, env, actions, result=None) -> None:
+        self._observe_phase(env)
         aggregation = str(getattr(env, 'reward_aggregation', None))
         if aggregation not in self._aggregations:
             self._aggregations.append(aggregation)
@@ -213,7 +248,11 @@ class RewardSupervisor:
     def close_episode(self, env=None):
         if not self.recorder._steps:
             return None
-        return self.recorder.close_episode(citylearn_v3=self._citylearn_v3_record(env or self._last_env))
+        closed = self.recorder.close_episode(citylearn_v3=self._citylearn_v3_record(env or self._last_env),
+                                             training_phase=self._episode_phase or 'train',
+                                             evaluation=self._episode_evaluation)
+        self._episode_phase, self._episode_evaluation = None, False
+        return closed
 
     def export_state(self) -> dict:
         """State saved with each episode checkpoint (SPEC-015 D-M3-14).
@@ -537,6 +576,9 @@ def main(argv=None) -> int:
     parser.add_argument('--normalizer', type=Path, default=None)
     # SPEC-015 D-M3-19: where a verified attempt of a retaining stage keeps its last episode checkpoint.
     parser.add_argument('--retain-final-checkpoint', type=Path, default=None)
+    # WP-BACK hallazgo 1 (2026-12-04): under the CLI the release of the checkpoints waits for completion.json
+    # (fresh_campaign.release_after_completion); a manual run releases them here, as before.
+    parser.add_argument('--defer-checkpoint-release', action='store_true')
     args = parser.parse_args(own)
     root = Path(__file__).resolve().parents[3]
     attempt_root = args.attempt_root.resolve()
@@ -553,10 +595,12 @@ def main(argv=None) -> int:
                            'rewind': episode_resume.rewind_artifacts_to_checkpoint(resumable[0]),
                            'launcher_output': str(resumable[0])}
         except Exception as exc:  # noqa: BLE001 - SPEC-015 D-M3-23: recorded, never an exit without evidence
+            refusal = resume_refusal(exc)
             _write_json_atomic(attempt_root/'learning_evidence.json', {
                 'campaign_id': args.campaign_id, 'attempt_id': args.attempt_id, 'algorithm': args.algorithm,
                 'stage': 'resume', 'exit_code': 1, 'verified': False, 'salvage': None,
-                'reasons': ['resume_checkpoint_unusable'],
+                'reasons': ['resume_checkpoint_unusable'] + ([RESUME_REFUSED] if refusal is not None else []),
+                'resume_refusal': refusal,
                 'error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))})
             return 1
     native = native_arguments(native, resume=bool(resumable)) + ['--output-dir', str(output)]
@@ -611,6 +655,8 @@ def main(argv=None) -> int:
     except BaseException as exc:  # noqa: BLE001 - recorded with traceback, never hidden
         record['exit_code'] = 1
         record['error'] = ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+        if resumable:
+            record['resume_refusal'] = resume_refusal(exc)   # SPEC-015 D-M3-43
     finally:
         sys.argv = saved_argv
     record['cuda_peak'] = cuda_peak()
@@ -627,7 +673,8 @@ def main(argv=None) -> int:
         # A failed Torch DLL initialization cannot safely be imported again to
         # inspect checkpoints (it previously aborted with duplicate C10 registration).
         # Partial artifacts/logs remain; no completed trajectory is certified.
-        failed = {**record, 'verified': False, 'reasons': [f"native_exit_code:{record['exit_code']}"],
+        failed = {**record, 'verified': False, 'reasons': [f"native_exit_code:{record['exit_code']}"]
+                  + ([RESUME_REFUSED] if record.get('resume_refusal') is not None else []),
                   'env_steps': None, 'completed_episodes': None,
                   'env_steps_source': 'not_certified_after_native_failure', 'runtime_resources': resources}
         _write_json_atomic(attempt_root/'learning_evidence.json', failed)
@@ -655,10 +702,14 @@ def main(argv=None) -> int:
             reasons.append('observed_episodes_shorter_than_native_report')
         if record['salvage']:
             reasons.append('completed_with_salvage')
+            # SPEC-015 D-M3-43: a trainer that salvaged an EpisodeResumeError raised inside its loop.
+            if resumable and str(record['salvage']).startswith('EpisodeResumeError'):
+                record['resume_refusal'] = str(record['salvage']).split(':', 1)[-1].strip()
+                reasons.append(RESUME_REFUSED)
         if record['exit_code'] != 0:
             reasons.append(f'native_exit_code:{record["exit_code"]}')
         stage = 'supervision'
-        _write_json_atomic(attempt_root/'supervision.json', runtime)
+        record[SUPERVISION_SHA256] = write_supervision(attempt_root, runtime)   # SPEC-015 D-M3-45
         if runtime['reward_aggregation'] != ['team_mean']:
             reasons.append(f"reward_aggregation:{runtime['reward_aggregation']}")
         if len(runtime['effective_axis_weights_seen']) > 1:
@@ -669,11 +720,7 @@ def main(argv=None) -> int:
                 or reconciliation.get('returned_checked') != reconciliation.get('steps')):
             reasons.append('reward_terms_do_not_reconcile')
         summary = {k: v for k, v in runtime['supervision'].items() if k != 'episodes_detail'}
-        summary['episode_kpis'] = [{'episode': e['episode'], 'steps': e['steps'],
-                                    'thesis_indicators_district': (e.get('thesis_indicators') or {}).get('district'),
-                                    'comparable_kpi_gains': (e.get('citylearn_v3') or {}).get('gains'),
-                                    'reward_terms_mean': e.get('reward_terms_mean')}
-                                   for e in runtime['supervision'].get('episodes_detail', [])]
+        summary['episode_kpis'] = episode_kpi_rows(runtime['supervision'].get('episodes_detail', []))
         result = {**evidence.as_dict(), 'verified': evidence.verified and not reasons and not record['salvage']
                   and record['exit_code'] == 0 and runtime['reward_aggregation'] == ['team_mean'],
                   'reasons': reasons, 'completed_episodes': episodes,
@@ -689,31 +736,44 @@ def main(argv=None) -> int:
     except BaseException as exc:  # noqa: BLE001
         result = {**record, 'verified': False, 'reasons': [f'{stage}_failed'],
                   'evidence_error': ''.join(traceback.format_exception(type(exc), exc, exc.__traceback__))}
+    if args.defer_checkpoint_release:
+        from uc3m.application.training.checkpoint_release import DEFERRED, DEFERRED_KEY
+        result[DEFERRED_KEY] = DEFERRED
     _write_json_atomic(attempt_root/'learning_evidence.json', result)
-    # SPEC-015 D-M3-23: the evidence above is final; a failure of the clean-up below is recorded beside it and
-    # never turns a verified attempt into an exception (the CLI reads only the evidence).
-    try:
-        if result['verified'] and args.retain_final_checkpoint is not None:
-            # SPEC-015 D-M3-19: kept for a later, larger R; recorded in the evidence of the attempt.
-            result['retained_checkpoints'] = retain_final_checkpoints(output, attempt_root,
-                                                                      args.retain_final_checkpoint)
-        elif result['verified']:
-            # SPEC-015 D-M3-14: a verified attempt no longer needs its episode checkpoints (they free Drive).
-            for directory in resume_directories(output):
-                episode_resume.clear_episode_checkpoints(directory)
-    except Exception as exc:  # noqa: BLE001
-        result['post_verification_error'] = f'{type(exc).__name__}: {exc}'
-    if 'retained_checkpoints' in result or 'post_verification_error' in result:
-        _write_json_atomic(attempt_root/'learning_evidence.json', result)
+    if result['verified'] and not args.defer_checkpoint_release:
+        # SPEC-015 D-M3-14 frees the episode checkpoints of a verified attempt and D-M3-19 keeps the last one of a
+        # retaining stage under retained/ (recorded as retained_checkpoints). Under the CLI this waits for the
+        # attempt's completion.json (WP-BACK hallazgo 1). D-M3-23: a failure is recorded beside the evidence and
+        # never turns a verified attempt into an exception.
+        from uc3m.application.training.checkpoint_release import record_release_error, release_checkpoints
+        try:
+            release_checkpoints(attempt_root, args.retain_final_checkpoint)
+        except Exception as exc:  # noqa: BLE001
+            record_release_error(attempt_root, exc)
     return 0 if result['verified'] else 1
 
 
-def _write_json_atomic(path: Path, payload) -> None:
-    """Write JSON beside ``path`` and rename it over: a reader never sees a torn file (SPEC-015 D-M3-23)."""
+def _write_json_atomic(path: Path, payload) -> str:
+    """Write JSON beside ``path`` and rename it over: a reader never sees a torn file (SPEC-015 D-M3-23).
+
+    Returns the sha256 of the bytes written.
+    """
     path = Path(path)
     temporary = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
-    temporary.write_bytes(json.dumps(payload, indent=2, default=str).encode('utf-8'))
+    raw = json.dumps(payload, indent=2, default=str).encode('utf-8')
+    temporary.write_bytes(raw)
     os.replace(temporary, path)
+    return hashlib.sha256(raw).hexdigest()
+
+
+# SPEC-015 D-M3-45 (second audit, 2026-12-04): learning_evidence.json records the sha256 of supervision.json, which
+# the step-trace panel verifies (step_trace.SUPERVISION_SHA256_KEY).
+SUPERVISION_SHA256 = 'supervision_sha256'
+
+
+def write_supervision(attempt_root: Path, runtime) -> str:
+    """Write supervision.json atomically; the sha256 of exactly the bytes written."""
+    return _write_json_atomic(Path(attempt_root)/'supervision.json', runtime)
 
 
 if __name__ == '__main__':

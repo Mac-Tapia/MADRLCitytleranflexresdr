@@ -1,0 +1,68 @@
+# Calibration bounds of the 5R1C conditioned zone (SPEC-016 D-V6-65).
+# Read by tools/dataset/distill_building_loads.py (load_thermal_bounds) and passed to
+# citylearn.v3.thermal_calibration.calibrate_conditioned_zone(bounds=...). Every bound carries its source; the
+# loader refuses a bound without one. The bounds and their sources are copied into each building's calibration
+# statistics (audit/thermal_calibration.json) and into the gate audit/thermal_bounds_gate.json.
+decision: "propietario, 2026-12-04: límites de la envolvente con fuente, más amplios que el P10-P90 de CU-BEMS (D-V6-65, SPEC-018 D-18.7)"
+status: decided_common_range
+# envelope_w_m2k is H_tr/A_floor of the conditioned zone (W/m2K of floor area), not the U of one element.
+# building.csv has no number of floors, footprint, roof type or window ratio, so no per-building physical value can
+# be derived: the common range applies (coordinator, 2026-12-04, option "sin inventario").
+bounds:
+  envelope_w_m2k:
+    low: 1.0
+    high: 9.0
+    source: >-
+      Derived range (assumptions of geometry, not a published figure): U = 1/(sum e/k + Rsi + Rse) of the elements,
+      H_tr/A_floor about 1.0 W/m2K (several floors, concrete slab, little glazing) to about 9.0 W/m2K (one floor,
+      corrugated-metal roof without ceiling). Element values: EM.110 (DS 006-2014-VIVIENDA, optional; Maynas is
+      zone 9 tropical humid, Annex 1A p. 26) Table 2 p. 19 maximum U wall 3.60, roof 2.20, floor 2.63 W/m2K; Annex 3
+      pp. 72-73 conductivities King Kong brick 0.47, common brick 0.84, concrete block 0.50, mortar 1.40 W/mK;
+      6 mm glass U 5.70 (p. 75); Rsi/Rse wall 0.06/0.11 (p. 36), roof 0.17/0.05 (p. 59);
+      https://cdn.www.gob.pe/uploads/document/file/2366726/72%20EM.110%20CONFORT%20T%C3%89RMICO%20Y%20LUM%C3%8DNICO%20CON%20EFICIENCIA%20ENERG%C3%89TICA.pdf .
+      NBR 15220-3 (2003 draft) Table D.4: tile or fibre-cement roof without ceiling U 4.55-4.60, with timber ceiling
+      2.00; https://labeee.ufsc.br/sites/default/files/projetos/normalizacao/Termica_parte3_SET2004.pdf .
+      ASHRAE 90.1-2022 addendum bf Table 5.5-1 CZ1: mass wall U-3.293 without insulation requirement;
+      https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/90_1_2022_bf_20250731.pdf .
+      Replaces 0.33-2.66 (P10-P90 of 20 interior zones of one 7-storey office in Bangkok, CU-BEMS; full range
+      0.21-2.67, data/validation/cubems/validation_5r1c.json), which does not represent 1-2 storey Iquitos buildings
+      with corrugated-metal roofs (U 4.55) or single glazing (U 5.7). SPEC-018 "Fuentes de la envolvente".
+    kind: derived_normative
+  solar_aperture_fraction:
+    low: 0.0
+    high: 0.32
+    decision: "propietario, 2026-12-04, opción (b) de SPEC-016 P-V6-26: vidrio que cumple ASHRAE 90.1 más la ganancia opaca con el FSo de NBR 15220-3"
+    source: >-
+      0.0 is physical (no aperture). 0.32 is a derived bound (owner decision 2026-12-04, SPEC-016 P-V6-26 option b),
+      not a published figure. The 5R1C multiplies the aperture x floor area by the horizontal global irradiance
+      (citylearn/v3/thermal.py), so the bound is A_sol/A_floor with the effective collecting areas of ISO 13790
+      sections 11.3.3-11.3.4 (cited as secondary, through the open implementation
+      https://entise.readthedocs.io/en/latest/_sources/methods/auxiliary/solar/solargainsiso13790.rst.txt ; the ISO text
+      was not available): glazing A_sol = F_sh g (1 - F_F) A_w, opaque A_sol = alpha R_se U A.
+      (1) Glazing 0.228: ASHRAE 90.1-2022 addendum am (approved 2025-04-30) Table 5.5-1 Climate Zone 1, vertical
+      fenestration 0-40 % of wall, assembly max SHGC 0.23 (fixed) and max U 2.72 W/m2K (SI, fixed), PDF p. 3 (I-P)
+      and p. 6 (SI); the assembly SHGC already includes the frame and shading is taken as 1 (upper bound).
+      Window area per floor area A_w/A_f = WINDOW_SHARE x envelope_w_m2k high / U_w = 0.3 x 9.0 / 2.72 = 0.993;
+      WINDOW_SHARE = 0.3 (share of the envelope conductance through windows, citylearn/v3/thermal.py) is an
+      ASSUMPTION of the model, not a cited value; 0.23 x 0.993 = 0.228.
+      https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/90_1_2022_am_20250430.pdf
+      (2) Roof 0.065: NBR 15220-3 (2003 draft) Annex C Table C.2, admissible solar factor of roofs FSo <= 6.5 %
+      (FSo = 100 alpha R_se U, NBR 15220-2), zone 8 (hot humid, Table 23: light reflective roof), times roof
+      area/floor area = 1 (one storey, assumption);
+      https://labeee.ufsc.br/sites/default/files/projetos/normalizacao/Termica_parte3_SET2004.pdf .
+      (3) The remaining 0.027 up to 0.32 covers the opaque walls (Table C.2 wall FSo <= 4.0-5.0 %) with an opaque
+      wall area per floor area of about 0.6-0.7, a geometry assumption without source. 0.228 + 0.065 + 0.027 = 0.32.
+      Neither EM.110 (only a minimum window area, ch. 8 p. 20) nor any source gives a per-building value. Replaces
+      0.5, the inherited fit bound without source (tools/validation/validate_5r1c_cubems.py line 133).
+      CU-BEMS P90 = 0.011. Sensitivity on iquitos_v6_trial15 a24d8d81 (envelope 9.0, other parameters fixed):
+      off-hours excess over outdoor B02/B07/B13 = 7.89/6.79/6.85 C at 0.32 (gate 8 C, D-V6-61).
+    kind: physical_low_derived_high
+    physical_side: low
+  conditioned_fraction:
+    low: 0.005
+    high: 1.0
+    source: >-
+      1.0 is physical (the whole roofed area is conditioned). 0.005 is the inherited lower fit bound
+      (thermal_calibration FRACTION_BOUNDS), declared as an assumption.
+    kind: physical_high_assumed_low
+    physical_side: high

@@ -51,13 +51,16 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
                                                   for name in ('kpi_report.json', 'frozen_runs.json')}}), encoding='utf-8')
 
 
-def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_path, owned_scratch):
+def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_path, owned_scratch, monkeypatch):
     subprocess.run(['powershell', '-ExecutionPolicy', 'Bypass', '-File',
                     'scripts/verify_project_context.ps1'], cwd=REPO, check=True)
     owned = owned_scratch
     config = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
     config['campaign_id'] = 'fresh_synthetic_contract_20261101_v1'
     config['seeds']['development'] = [901]
+    # SPEC-015 D-M3-36 (a): the pilot (seeds: development since SPEC-018 D-18.3) needs >= 2 seeds; this chain does
+    # not train it, so it keeps its own two seeds while the tuning stages use the bounded development set.
+    config['stages']['pilot']['seeds'] = [901, 902]
     algorithms = yaml.safe_load((REPO/config['algorithm_config']).read_text(encoding='utf-8'))
     algorithms['hyperparameter_grid'] = {'learning_rate': [0.0001], 'hidden_dimension': [128],
                                         'gamma': [0.99, 0.9999]}
@@ -74,6 +77,8 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     fc.prepare_campaign(config_path, REPO, artifact_root=tmp_path/'campaign')
     manifest = tmp_path/'campaign/campaign_manifest.json'
     learner = _stage_learner(fc.load_algorithm_config(algorithm_path), CAMPAIGN_AGENTS)
+    # The chain's readback; its pilot gate (audit M3) is tested in test_wp_back_pilot_gate.py.
+    monkeypatch.setattr(fc, 'verify_pilot_gate', lambda artifacts, manifest: (True, None))
     # SPEC-015 D-M3-12: the screening trains every candidate; hpo refuses to train before the promotion.
     assert fc.run_stage(manifest, 'hpo_screen', learner, REPO, authorized=True)['status'] == 'training_complete'
     with pytest.raises(PermissionError, match='promotion'):

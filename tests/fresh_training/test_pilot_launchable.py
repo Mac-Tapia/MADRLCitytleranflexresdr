@@ -28,7 +28,10 @@ def pilot():
 
 def test_the_campaign_pilot_trains_the_three_madrl(pilot):
     expected = fc.load_campaign_config(CONFIG, REPO)['algorithms']
-    assert sorted(t.algorithm for t in pilot) == sorted(expected) == ['HAPPO', 'MAAC', 'MATD3']   # SPEC-015 D-M3-26
+    assert sorted(set(t.algorithm for t in pilot)) == sorted(expected) == ['HAPPO', 'MAAC', 'MATD3']   # SPEC-015 D-M3-26
+    # SPEC-018 D-18.3: each MADRL once per development seed, on E1.
+    assert len(pilot) == 3*3 and {t.scenario for t in pilot} == {'E1'}
+    assert all(sorted(t.seed for t in pilot if t.algorithm == a) == [901, 902, 903] for a in expected)
 
 
 def test_the_pilots_are_labelled_native_default(pilot):

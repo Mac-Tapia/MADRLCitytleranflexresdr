@@ -87,9 +87,12 @@ def native_attempts():
         # SPEC-015 D-M3-26: the thesis trains exactly the campaign's three native backends (HAPPO, MATD3, MAAC).
         assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
         config['training_phases'] = [list(config['algorithms'])]
+        # Audit A1/M1 (2026-12-04): a pilot needs >= 2 seeds per algorithm to estimate its gate's noise.
         config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 168,
-                                      'seeds': [901], 'scenarios': ['E1']}}
+                                      'seeds': [901, 902], 'scenarios': ['E1']}}
         config['resource_authorization'] = {'authorized_stages': ['pilot']}
+        # SPEC-018 D-18.6 (audit L-1): the trace stages must be stages of the campaign; the fixture keeps one stage.
+        config.pop('evaluation', None)
         config_path = owned/'micro.yaml'
         config_path.write_text(yaml.safe_dump(config), encoding='utf-8')
         fc.prepare_campaign(config_path, repo, artifact_root=owned/'campaign')
@@ -100,6 +103,8 @@ def native_attempts():
                               repo/config['dataset_root']), repo, authorized=True, workers=1)
         assert _cache_state(cache) == before, 'native fixture changed the retired cache'
         (owned/'micro_result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-        attempts = {a.algorithm: a.attempt_root for a in discover_attempts(manifest_path)}
+        # The tests use the attempt of the first seed (901) of each algorithm; the second only feeds the gate.
+        first_seed = min(config['stages']['pilot']['seeds'])
+        attempts = {a.algorithm: a.attempt_root for a in discover_attempts(manifest_path) if a.seed == first_seed}
         assert result['status'] == 'training_complete' and len(attempts) == len(config['algorithms']), (owned, result)
         yield attempts

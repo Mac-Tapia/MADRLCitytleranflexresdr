@@ -21,18 +21,25 @@
 ## A. Marco técnico MADRL y fundamentos
 
 - Akiba, T., Sano, S., Yanase, T., Ohta, T., & Koyama, M. (2019). Optuna: A next-generation hyperparameter optimization framework. En *Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery & Data Mining* (pp. 2623–2631). ACM. https://doi.org/10.1145/3292500.3330701 ✓
+- Christodoulou, P. (2019). Soft actor-critic for discrete action settings. *arXiv*. https://doi.org/10.48550/arXiv.1910.07207 ✓
+- Engstrom, L., Ilyas, A., Santurkar, S., Tsipras, D., Janoos, F., Rudolph, L., & Madry, A. (2020). Implementation matters in deep policy gradients: A case study on PPO and TRPO. *International Conference on Learning Representations (ICLR 2020)*. https://openreview.net/forum?id=r1etN1rtPB
+- Fujimoto, S., van Hoof, H., & Meger, D. (2018). Addressing function approximation error in actor-critic methods. En *Proceedings of the 35th International Conference on Machine Learning* (PMLR 80, pp. 1587–1596). https://proceedings.mlr.press/v80/fujimoto18a.html ✓
 - Haarnoja, T., Zhou, A., Abbeel, P., & Levine, S. (2018). Soft Actor-Critic: Off-policy maximum entropy deep reinforcement learning with a stochastic actor. En *Proceedings of the 35th International Conference on Machine Learning* (PMLR 80, pp. 1861–1870). https://proceedings.mlr.press/v80/haarnoja18b.html ✓
 - Hu, S., Zhong, Y., Gao, M., Wang, W., Dong, H., Liang, X., Li, Z., Chang, X., & Yang, Y. (2023). MARLlib: A scalable and efficient multi-agent reinforcement learning library. *Journal of Machine Learning Research, 24*(315), 1–23. https://www.jmlr.org/papers/v24/23-0378.html ✓
 - Iqbal, S., & Sha, F. (2019). Actor-Attention-Critic for multi-agent reinforcement learning. En *Proceedings of the 36th International Conference on Machine Learning* (PMLR 97, pp. 2961–2970). https://proceedings.mlr.press/v97/iqbal19a.html ✓
-- Kuba, J. G., Chen, R., Wen, M., Wen, Y., Sun, F., Wang, J., & Yang, Y. (2021). Trust region policy optimisation in multi-agent reinforcement learning. *arXiv*. https://arxiv.org/abs/2109.11251 ✓
+- Kuba, J. G., Chen, R., Wen, M., Wen, Y., Sun, F., Wang, J., & Yang, Y. (2022). Trust region policy optimisation in multi-agent reinforcement learning. En *International Conference on Learning Representations (ICLR 2022)*. https://openreview.net/forum?id=EcGGFkNTxdJ ✓ (preimpresión: https://arxiv.org/abs/2109.11251)
 - Lowe, R., Wu, Y., Tamar, A., Harb, J., Abbeel, P., & Mordatch, I. (2017). Multi-agent actor-critic for mixed cooperative-competitive environments. En *Advances in Neural Information Processing Systems 30* (pp. 6382–6393). https://proceedings.neurips.cc/paper/2017/hash/68a9750337a418a86fe06c1991a1d64c-Abstract.html ✓
 - Oliehoek, F. A., & Amato, C. (2016). *A concise introduction to decentralized POMDPs*. Springer. https://doi.org/10.1007/978-3-319-28929-8 ✓
 - Oliehoek, F. A., Spaan, M. T. J., Amato, C., & Whiteson, S. (2013). Incremental clustering and expansion for faster optimal planning in Dec-POMDPs. *Journal of Artificial Intelligence Research, 46*, 449–509. https://doi.org/10.1613/jair.3745
+- Pardo, F., Tavakoli, A., Levdik, V., & Kormushev, P. (2018). Time limits in reinforcement learning. En *Proceedings of the 35th International Conference on Machine Learning* (PMLR 80, pp. 4045–4054). https://proceedings.mlr.press/v80/pardo18a.html ✓
 - Peng, B., Rashid, T., Schroeder de Witt, C., Kamienny, P.-A., Torr, P., Böhmer, W., & Whiteson, S. (2021). FACMAC: Factored multi-agent centralised policy gradients. *Advances in Neural Information Processing Systems, 34*. https://proceedings.neurips.cc/paper/2021/hash/65b9eea6e1cc6bb9f0cd2a47751a186f-Abstract.html
 - Rashid, T., Farquhar, G., Peng, B., & Whiteson, S. (2020). Weighted QMIX: Expanding monotonic value function factorisation for deep multi-agent reinforcement learning. *Advances in Neural Information Processing Systems, 33*. https://proceedings.neurips.cc/paper/2020/hash/73a427badebe0e32caa2e1fc7530b7f3-Abstract.html
+- Schulman, J., Wolski, F., Dhariwal, P., Radford, A., & Klimov, O. (2017). Proximal policy optimization algorithms. *arXiv*. https://doi.org/10.48550/arXiv.1707.06347 ✓
 - Son, K., Kim, D., Kang, W. J., Hostallero, D. E., & Yi, Y. (2019). QTRAN: Learning to factorize with transformation for cooperative multi-agent reinforcement learning. *Proceedings of the 36th International Conference on Machine Learning, PMLR 97*, 5887–5896. https://proceedings.mlr.press/v97/son19a.html
 - Sutton, R. S., & Barto, A. G. (2018). *Reinforcement learning: An introduction* (2.ª ed.). MIT Press. ✓
-- Zhong, Y., Kuba, J. G., Feng, X., Hu, S., Ji, J., & Yang, Y. (2023). Heterogeneous-agent reinforcement learning. *Journal of Machine Learning Research, 25*. https://jmlr.org/papers/v25/23-0488.html ✓
+- Tavakoli, A., Pardo, F., & Kormushev, P. (2018). Action branching architectures for deep reinforcement learning. *Proceedings of the AAAI Conference on Artificial Intelligence, 32*(1). https://doi.org/10.1609/aaai.v32i1.11798 ✓ [páginas por verificar]
+- Yu, C., Velu, A., Vinitsky, E., Gao, J., Wang, Y., Bayen, A., & Wu, Y. (2022). The surprising effectiveness of PPO in cooperative multi-agent games. En *Advances in Neural Information Processing Systems 35* (Datasets and Benchmarks Track, pp. 24611–24624). https://proceedings.neurips.cc/paper_files/paper/2022/hash/9c1535a02f0ce079433344e14d910597-Abstract-Datasets_and_Benchmarks.html ✓
+- Zhong, Y., Kuba, J. G., Feng, X., Hu, S., Ji, J., & Yang, Y. (2024). Heterogeneous-agent reinforcement learning. *Journal of Machine Learning Research, 25*(32), 1–67. https://www.jmlr.org/papers/v25/23-0488.html ✓
 - Zhu, Y., et al. (2024). An overview: Attention mechanisms in multi-agent reinforcement learning. *Neurocomputing, 598*, 128015. https://doi.org/10.1016/j.neucom.2024.128015
 
 ## B. CityLearn y entornos de simulación
@@ -41,12 +48,15 @@
 - Nweye, K., Kaspar, R., Manweiler, A., Kalbfleisch, M., Amara, N., & Nagy, Z. (2024). CityLearn v2: Energy-flexible, resilient, occupant-centric, and carbon-aware management of grid-interactive communities. *Journal of Building Performance Simulation, 18*(1). https://doi.org/10.1080/19401493.2024.2418813 ✓
 - Nweye, K., & Nagy, Z. (2024b). Applications in CityLearn Gym environment for multi-objective control benchmarking in grid-interactive buildings and districts. *arXiv*. https://arxiv.org/abs/2408.15170 ✓
 - Nweye, K., Kaspar, K., Buscemi, G., Pinto, G., Li, H., Hong, T., Ouf, M., Capozzoli, A., & Nagy, Z. (2023c). CityLearn v2: An OpenAI Gym environment for demand response control benchmarking in grid-interactive communities. En *Proceedings of the 10th ACM International Conference on Systems for Energy-Efficient Buildings, Cities, and Transportation (BuildSys '23)*. ACM. https://doi.org/10.1145/3600100.3626257 ✓
-- Nweye, K., Liu, B., Stone, P., & Nagy, Z. (2022). Real-world challenges for multi-agent reinforcement learning in grid-interactive buildings. *Energy and AI*. https://doi.org/10.1016/j.egyai.2022.100202 ✓
+- Nweye, K., Liu, B., Stone, P., & Nagy, Z. (2022). Real-world challenges for multi-agent reinforcement learning in grid-interactive buildings. *Energy and AI, 10*, 100202. https://doi.org/10.1016/j.egyai.2022.100202 ✓
 - Nweye, K., Sankaranarayanan, S., & Nagy, Z. (2023a). MERLIN: Multi-agent offline and transfer learning for occupant-centric operation of grid-interactive communities. *Applied Energy*. https://arxiv.org/abs/2301.01148 ✓
 - Nweye, K., et al. (2023b). Heterogeneous multi-agent reinforcement learning for grid-interactive communities. En *Proceedings of the 10th ACM International Conference on Systems for Energy-Efficient Buildings, Cities, and Transportation*. ACM. https://doi.org/10.1145/3600100.3626276
-- Vázquez-Canteli, J. R., & Nagy, Z. (2019a). CityLearn v1.0: An OpenAI Gym environment for demand response with deep reinforcement learning. En *Proceedings of the 6th ACM International Conference on Systems for Energy-Efficient Buildings, Cities, and Transportation* (pp. 356–357). ACM. https://doi.org/10.1145/3360322.3360998 ✓
+- Pigott, A., Crozier, C., Baker, K., & Nagy, Z. (2022). GridLearn: Multiagent reinforcement learning for grid-aware building energy management. *Electric Power Systems Research, 213*, 108521. https://doi.org/10.1016/j.epsr.2022.108521 ✓
+- Pinto, G., Piscitelli, M. S., Vázquez-Canteli, J. R., Nagy, Z., & Capozzoli, A. (2021). Coordinated energy management for a cluster of buildings through deep reinforcement learning. *Energy, 229*, 120725. https://doi.org/10.1016/j.energy.2021.120725 ✓
+- Savino, S., Minella, T., Nagy, Z., & Capozzoli, A. (2025). *Applied Energy, 393*, 125993. https://doi.org/10.1016/j.apenergy.2025.125993 [por verificar: título y si es la obra que pretende citar el capítulo 2]
+- Vázquez-Canteli, J. R., Kämpf, J., Henze, G., & Nagy, Z. (2019). CityLearn v1.0: An OpenAI Gym environment for demand response with deep reinforcement learning. En *Proceedings of the 6th ACM International Conference on Systems for Energy-Efficient Buildings, Cities, and Transportation* (pp. 356–357). ACM. https://doi.org/10.1145/3360322.3360998 ✓
 - Vázquez-Canteli, J. R., & Nagy, Z. (2019b). Reinforcement learning for demand response: A review of algorithms and modeling techniques. *Applied Energy, 235*, 1072–1089. https://doi.org/10.1016/j.apenergy.2018.11.028 ✓
-- Vázquez-Canteli, J. R., Dey, S., Henze, G., & Nagy, Z. (2020). CityLearn: Standardizing research in multi-agent reinforcement learning for demand response and urban energy management. *arXiv*. https://arxiv.org/abs/2012.10504 ✓
+- Vázquez-Canteli, J. R., Dey, S., Henze, G., & Nagy, Z. (2020). CityLearn: Standardizing research in multi-agent reinforcement learning for demand response and urban energy management. *arXiv*. https://arxiv.org/abs/2012.10504 ✓ [versión publicada por verificar]
 
 ## C. Eje 1 — Flexibilidad energética con MADRL
 
@@ -108,13 +118,23 @@
 - Charbonnier, F. (2023). *Multi-agent reinforcement learning for the coordination of residential energy flexibility* [Doctoral thesis, University of Oxford]. Oxford University Research Archive. https://doi.org/10.5287/ora-ovzyxredj
 - Campbell, D. T., & Stanley, J. C. (1963). *Experimental and quasi-experimental designs for research*. Houghton Mifflin.
 - Creswell, J. W., & Creswell, J. D. (2023). *Research design: Qualitative, quantitative, and mixed methods approaches* (6.ª ed.). SAGE Publications.
-- Demsar, J. (2006). Statistical comparisons of classifiers over multiple data sets. *Journal of Machine Learning Research, 7*, 1-30. https://jmlr.org/papers/v7/demsar06a.html
+- Colas, C., Sigaud, O., & Oudeyer, P.-Y. (2018). How many random seeds? Statistical power analysis in deep reinforcement learning experiments. *arXiv*. https://doi.org/10.48550/arXiv.1806.08295 ✓
+- Colas, C., Sigaud, O., & Oudeyer, P.-Y. (2019). A hitchhiker's guide to statistical comparisons of reinforcement learning algorithms. En *ICLR 2019 Workshop on Reproducibility in Machine Learning*. https://openreview.net/forum?id=ryx0N3IaIV ✓ (arXiv:1904.06979)
+- Demšar, J. (2006). Statistical comparisons of classifiers over multiple data sets. *Journal of Machine Learning Research, 7*, 1–30. https://www.jmlr.org/papers/v7/demsar06a.html ✓
+- Efron, B. (1987). Better bootstrap confidence intervals. *Journal of the American Statistical Association, 82*(397), 171–185. https://doi.org/10.1080/01621459.1987.10478410 ✓
+- Eimer, T., Lindauer, M., & Raileanu, R. (2023). Hyperparameters in reinforcement learning and how to tune them. En *Proceedings of the 40th International Conference on Machine Learning* (PMLR 202, pp. 9104–9149). https://proceedings.mlr.press/v202/eimer23a.html ✓
+- Gorsane, R., Mahjoub, O., de Kock, R. J., Dubb, R., Singh, S., & Pretorius, A. (2022). Towards a standardised performance evaluation protocol for cooperative MARL. En *Advances in Neural Information Processing Systems 35* (pp. 5510–5521). https://proceedings.neurips.cc/paper_files/paper/2022/hash/249f73e01f0a2bb6c8d971b565f159a7-Abstract-Conference.html ✓
 - Hernández-Sampieri, R., & Mendoza, C. (2018). *Metodología de la investigación: Las rutas cuantitativa, cualitativa y mixta*. McGraw-Hill.
 - Henderson, P., Islam, R., Bachman, P., Pineau, J., Precup, D., & Meger, D. (2018). Deep reinforcement learning that matters. *Proceedings of the AAAI Conference on Artificial Intelligence, 32*(1). https://doi.org/10.1609/aaai.v32i1.11694
 - Hesse, H. C., Schimpe, M., Kucevic, D., & Jossen, A. (2017). Lithium-ion battery storage for the grid: A review of stationary battery storage system design tailored for applications in modern electric power grids. *Energies, 10*(12), 2107. https://doi.org/10.3390/en10122107
+- Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics, 6*(2), 65–70. https://www.jstor.org/stable/4615733 ✓
 - Holmgren, W. F., Hansen, C. W., & Mikofski, M. A. (2018). pvlib python: A python package for modeling solar energy systems. *Journal of Open Source Software, 3*(29), 884. https://doi.org/10.21105/joss.00884
+- Jamieson, K., & Talwalkar, A. (2016). Non-stochastic best arm identification and hyperparameter optimization. En *Proceedings of the 19th International Conference on Artificial Intelligence and Statistics* (PMLR 51, pp. 240–248). https://proceedings.mlr.press/v51/jamieson16.html ✓ [ordinal de la conferencia por verificar]
+- Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. *Comprehensive Psychology, 3*. https://doi.org/10.2466/11.IT.3.1 ✓ [número de artículo por verificar]
+- Li, L., Jamieson, K., DeSalvo, G., Rostamizadeh, A., & Talwalkar, A. (2018). Hyperband: A novel bandit-based approach to hyperparameter optimization. *Journal of Machine Learning Research, 18*(185), 1–52. https://www.jmlr.org/papers/v18/16-558.html ✓
 - Little, J. D. C. (1961). A proof for the queueing formula: L = lambda W. *Operations Research, 9*(3), 383-387. https://doi.org/10.1287/opre.9.3.383
 - National Aeronautics and Space Administration. (2024). *NASA POWER Data Access Viewer*. https://power.larc.nasa.gov/
+- Patterson, A., Neumann, S., White, M., & White, A. (2024). Empirical design in reinforcement learning. *Journal of Machine Learning Research, 25*(318), 1–63. https://www.jmlr.org/papers/v25/23-0183.html ✓
 - Shadish, W. R., Cook, T. D., & Campbell, D. T. (2002). *Experimental and quasi-experimental designs for generalized causal inference*. Houghton Mifflin.
 - Smart Grid Interoperability Panel–Smart Grid Cybersecurity Committee. (2014). *Guidelines for smart grid cybersecurity* (NISTIR 7628 Rev. 1). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.IR.7628r1
 - Sun, Y., Zhang, S., Liu, M., Zheng, R., & Dong, S. (2024). Energy management based on safe multi-agent reinforcement learning for smart buildings in distribution networks. *Energy and Buildings, 318*, 114410. https://doi.org/10.1016/j.enbuild.2024.114410
@@ -128,8 +148,18 @@
 - Mayanti, B., Songok, J., & Helo, P. (2021). Multi-objective optimization to improve energy, economic and environmental life cycle assessment in waste-to-energy plant. *Waste Management, 127*, 147–157. https://doi.org/10.1016/j.wasman.2021.04.042
 - Tostado-Véliz, M., Gurung, S., & Jurado, F. (2022). Efficient solution of many-objective home energy management systems. *International Journal of Electrical Power & Energy Systems, 136*, 107666. https://doi.org/10.1016/j.ijepes.2021.107666
 
+## I. Normas técnicas y regulatorias usadas en el dataset de `factura_v22`
+
+- American Society of Heating, Refrigerating and Air-Conditioning Engineers [ASHRAE]. (2025). *Addendum bf to ANSI/ASHRAE/IES Standard 90.1-2022* (aprobado por ANSI el 18 de julio de 2025). ASHRAE. URL según `specs/018-campana-factura-v22/spec.md` ✓
+- Associação Brasileira de Normas Técnicas [ABNT]. (2003). *Projeto 02:135.07-001/3: Desempenho térmico de edificações — Parte 3 (NBR 15220-3)*. ABNT. URL de LabEEE según la spec 018 ✓ [año de la norma publicada por verificar]
+- Ministerio de Energía y Minas [MINEM]. (2024). *Resolución Ministerial N.° 439-2024-MINEM/DM* (25 de noviembre de 2024). https://www.gob.pe/institucion/minem/normas-legales/6223160-439-2024-minem-dm ✓
+- Ministerio de Vivienda, Construcción y Saneamiento. (2014). *Norma EM.110 Confort térmico y lumínico con eficiencia energética* (D. S. N.° 006-2014-VIVIENDA). *El Peruano*. URL de gob.pe según la spec 018 ✓ [fecha de publicación por verificar]
+- Organismo Supervisor de la Inversión en Energía y Minería [OSINERGMIN]. (2025). *Resolución de Consejo Directivo N.° 048-2025-OS/CD: Fija los precios en barra para el período mayo 2025 – abril 2026* (modificada por la Res. 109-2025-OS/CD). [fecha por verificar]
+- Organismo Supervisor de la Inversión en Energía y Minería [OSINERGMIN]. (2026). *Resolución de Consejo Directivo N.° 070-2026-OS/CD: Fija los precios en barra para el período mayo 2026 – abril 2027* (Lima, 14 de abril de 2026). [fecha de publicación por verificar]
+- Presidencia de la República del Perú. (2015). *Decreto Legislativo N.° 1221, que mejora la regulación de la distribución de electricidad para promover el acceso a la energía eléctrica en el Perú* (24 de septiembre de 2015). https://faolex.fao.org/docs/pdf/per148178.pdf [URL oficial por verificar]
+
 
 ---
 
 ### Estado
-**Lista unificada (~80 referencias, APA 7).** Fuente canónica para el informe final Word y los capítulos Markdown. No mantener listas «complementarias» ni bibliografías por anexo: toda cita en-texto debe resolverse en esta sección única.
+**Lista unificada (APA 7; revisada el 2026-12-04 para `factura_v22`).** Las entradas marcadas «[por verificar]» tienen un dato bibliográfico no confirmado en la fuente primaria y no deben citarse en la versión final sin confirmarlo. Fuente canónica para el informe final Word y los capítulos Markdown. No mantener listas «complementarias» ni bibliografías por anexo: toda cita en-texto debe resolverse en esta sección única.

@@ -74,8 +74,43 @@ def find_drive_root(candidates: Optional[List[Path]] = None) -> Path:
     return found[0]
 
 
+RETIRED_FOLDER = '_retired'
+RETIRED_LOG = 'retired.jsonl'
+
+
+def retire_previous(target_folder: Path, alias: str, keep: str) -> List[dict]:
+    """Move every other ZIP of ``alias`` into ``MADRL_campaigns/_retired/`` and log it (WP-BACK hallazgo 13).
+
+    Cell 1.1b takes the campaign ZIP from MADRL_campaigns; an older ZIP of the same alias beside the new one could
+    be taken instead. It is moved, never deleted, and each move is appended to ``_retired/retired.jsonl``.
+    """
+    from datetime import datetime, timezone
+    retired = []
+    folder = Path(target_folder)/RETIRED_FOLDER
+    for old in sorted(Path(target_folder).glob(f'{alias}_*colab_modular_overlay.zip')):
+        if old.name == keep or not old.is_file():
+            continue
+        folder.mkdir(exist_ok=True)
+        destination = folder/old.name
+        counter = 1
+        while destination.exists():
+            destination = folder/f'{old.stem}.{counter}{old.suffix}'
+            counter += 1
+        row = {'retired_at': datetime.now(timezone.utc).isoformat(), 'file': old.name,
+               'moved_to': f'{RETIRED_FOLDER}/{destination.name}', 'sha256': sha256(old), 'replaced_by': keep}
+        old.replace(destination)
+        with open(folder/RETIRED_LOG, 'a', encoding='utf-8') as log:
+            log.write(json.dumps(row) + '\n')
+        retired.append(row)
+    return retired
+
+
 def publish(bundle: Path, drive_root: Path) -> dict:
-    """Copy the ZIP into MADRL_campaigns, never overwriting a different file with the same name."""
+    """Copy the ZIP into MADRL_campaigns, never overwriting a different file with the same name.
+
+    The older ZIPs of the alias are retired by ``main`` only once Drive confirmed the upload of this one (SPEC-015
+    D-M3-39, audit 2026-12-04): retiring before that could leave the folder without a usable ZIP.
+    """
     target_folder = Path(drive_root)/DRIVE_FOLDER
     target_folder.mkdir(exist_ok=True)
     target = target_folder/bundle.name
@@ -136,9 +171,12 @@ def main(argv=None) -> int:
     try:
         identity = campaign(args.config)
         bundle = campaign_bundle(ROOT, identity)
-        report = {**identity, **publish(bundle, args.drive_root or find_drive_root())}
+        drive_root = args.drive_root or find_drive_root()
+        report = {**identity, **publish(bundle, drive_root)}
         report['cloud'] = wait_uploaded(bundle.name, report['bytes'], databases=metadata_databases(),
                                         wait_seconds=args.wait)
+        report['retired'] = (retire_previous(Path(drive_root)/DRIVE_FOLDER, identity['alias'], bundle.name)
+                             if report['cloud']['uploaded'] else [])
     except (OSError, ValueError, KeyError, sqlite3.Error) as exc:
         print(json.dumps({'status': 'refused', 'reason': f'{type(exc).__name__}: {exc}'}))
         return 2

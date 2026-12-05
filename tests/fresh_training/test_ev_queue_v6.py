@@ -250,6 +250,45 @@ def test_a_socket_rests_one_hour_between_sessions_so_citylearn_sees_each_departu
     assert table['electric_vehicle_estimated_arrival_time'][first.disconnect] == 0.0
 
 
+def test_a_vehicle_rests_one_hour_on_any_socket_before_it_connects_again():
+    # SPEC-016 D-V6-72: in a 24 h building a pickup that stays until closing (24:00) and comes back at 00:00 was
+    # put on another free socket in the same hour, so CityLearn never saw it leave and dropped its trip
+    # (iquitos_v6_trial14: 1089 connections in B09, B12 and B17, 11.6 MWh of trips).
+    pickup = q.VehicleClass('pickup', battery_kwh=98.4, charge_kw=7.04, session_kwh=10.68, stays_connected=True)
+    # vehicle 0 holds socket 0 until 24:00; socket 1 is free from 11:00, so the old queue reconnected it at 24:00
+    sessions = [q.Session(0, 0, 24), q.Session(1, 1, 10), q.Session(0, 24, 48)]
+    result = q.fifo_queue(sessions, chargers=2, vehicle_class=pickup, gap_h=1)
+    first, again = [a for a in result.assignments if a.vehicle == 0]
+    assert first.disconnect == 24 and again.connect == first.disconnect + 1      # one hour away, then the trip
+    tables = q.charger_tables(result, chargers=2, hours=48, vehicle_class=pickup, ids=['a', 'b'])
+    assert not any(table['electric_vehicle_charger_state'][24] == 1 and table['electric_vehicle_id'][24] == 'a'
+                   for table in tables)                                          # vehicle a is away at 24:00
+    assert sum(table[q.TRIP_COLUMN][again.connect] for table in tables) == pytest.approx(again.trip_kwh)
+
+
+def test_no_vehicle_of_the_district_changes_socket_without_an_hour_away():
+    # D-V6-72 on the whole year of every building: a connection start is never preceded by the same vehicle
+    # connected (on any socket) in the hour before, so every trip of the CSV is seen by the runtime.
+    rules, registry, inventory, plans = _district()
+    moves = []
+    for building, plan in plans.items():
+        schedule = registry['schedules'][registry['buildings'][building]['schedule']]
+        charging = q.building_charging(building, plan, schedule=schedule, rules=rules, days=YEAR,
+                                       use_type=inventory[building].tipo_uso_citylearn)
+        connected = {}
+        for _, _, table in charging.chargers:
+            state, ids = table['electric_vehicle_charger_state'], table['electric_vehicle_id']
+            for t in np.flatnonzero(np.asarray(state) == 1):
+                connected.setdefault(ids[t], set()).add(int(t))
+        for _, _, table in charging.chargers:
+            state, ids = np.asarray(table['electric_vehicle_charger_state']), table['electric_vehicle_id']
+            for t in np.flatnonzero(state == 1):
+                start = t == 0 or state[t - 1] != 1 or ids[t - 1] != ids[t]
+                if start and t > 0 and (t - 1) in connected[ids[t]]:
+                    moves.append((building, ids[t], int(t)))
+    assert moves == []
+
+
 def test_a_bidirectional_pickup_stays_connected_until_it_leaves():
     # D-V6-42: the pickup keeps its socket while parked, so it can discharge through V2L (V2B).
     pickup = q.VehicleClass('pickup', battery_kwh=98.4, charge_kw=7.04, session_kwh=10.68, stays_connected=True)

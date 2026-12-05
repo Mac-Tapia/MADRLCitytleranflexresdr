@@ -968,6 +968,41 @@ def thermal_inputs(meta, weather: pd.DataFrame, *, schedule, base_kwh, norms, pr
     return inputs, flow
 
 
+THERMAL_BOUNDS_PATH = Path(__file__).resolve().parent / "thermal_envelope_bounds.yaml"
+
+
+def load_thermal_bounds(path: Path = THERMAL_BOUNDS_PATH) -> tuple[dict, dict]:
+    """SPEC-016 D-V6-65: the 5R1C calibration bounds and their citation from the declared file.
+
+    Returns ({name: (low, high)}, {name: source, 'file', 'decision', 'status'}). A bound without a source, or a
+    file without a decision, is refused: no bound is used without its citation."""
+    import yaml
+
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    if not str(data.get("decision") or "").strip():
+        raise ValueError(f"{path}: the calibration bounds need the owner's decision ('decision')")
+    bounds, sources = {}, {"file": Path(path).name, "decision": data["decision"], "status": data.get("status")}
+    for name, row in (data.get("bounds") or {}).items():
+        if not str((row or {}).get("source") or "").strip():
+            raise ValueError(f"{path}: bound {name!r} has no source")
+        bounds[name] = (float(row["low"]), float(row["high"]))
+        sources[name] = {"low": float(row["low"]), "high": float(row["high"]), "source": " ".join(str(row["source"]).split()),
+                         "kind": row.get("kind"), "physical_side": row.get("physical_side")}
+    if "envelope_w_m2k" not in bounds:
+        raise ValueError(f"{path}: the envelope bound (envelope_w_m2k) is required")
+    return bounds, sources
+
+
+_THERMAL_BOUNDS = None
+
+
+def _thermal_bounds() -> tuple[dict, dict]:
+    global _THERMAL_BOUNDS
+    if _THERMAL_BOUNDS is None:
+        _THERMAL_BOUNDS = load_thermal_bounds()
+    return _THERMAL_BOUNDS
+
+
 def thermal_v6(meta, frame: pd.DataFrame, weather: pd.DataFrame, *, schedule, physical_kwh_th, base_kwh, norms,
                pressure, max_kwh_th, zone=None) -> dict:
     """SPEC-016 D-V6-53: ISO 13790 5R1C of the conditioned zone, calibrated on the design year against the
@@ -986,7 +1021,8 @@ def thermal_v6(meta, frame: pd.DataFrame, weather: pd.DataFrame, *, schedule, ph
         zone = tcal.calibrate_conditioned_zone(
             target_kwh=physical_kwh_th, inputs=inputs, month=years*12 + frame["_month"].to_numpy(dtype=int),
             train=years == int(norms["outdoor_design"]["year"]), floor_area_m2=area, ventilation_m3_s=flow,
-            mass_class=mass, set_point=set_point, w_in=w_in, heat_capacity_factor=capacity)
+            mass_class=mass, set_point=set_point, w_in=w_in, heat_capacity_factor=capacity,
+            bounds=_thermal_bounds()[0], bounds_source=_thermal_bounds()[1])
     fraction = zone.conditioned_fraction
     ideal = tcal.simulate_cooling_kwh(inputs=tcal.zone_inputs(inputs, fraction), envelope_w_m2k=zone.envelope_w_m2k,
                                       solar_aperture_fraction=zone.solar_aperture_fraction,

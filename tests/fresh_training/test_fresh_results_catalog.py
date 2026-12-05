@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from uc3m.application.evaluation import fresh_analysis as fa
 from uc3m.application.evaluation import results_catalog as rc
@@ -21,8 +22,9 @@ from uc3m.application.training import fresh_campaign as fc
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 SPLIT = 'validation_2024'
-# SPEC-015 D-M3-26 (factura_v21): the pilot has one attempt per algorithm of the campaign.
+# SPEC-015 D-M3-26: the 3 MADRL of the campaign; SPEC-018 D-18.3: the pilot trains each with the 3 development seeds.
 ALGORITHMS = set(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+PILOT = configured_pilot(CONFIG)   # SPEC-018 D-18.3: each algorithm on E1 with the development seeds
 
 
 def _campaign(tmp_path, name='campaign', mutate=None):
@@ -52,11 +54,12 @@ def _write_report(attempt, *, gains=None, **context_overrides):
 def test_fresh_attempt_is_visible_in_catalog(tmp_path):
     manifest_path = _campaign(tmp_path)
     attempts = rc.discover_attempts(manifest_path)
-    assert len(attempts) == len(ALGORITHMS) == 3
+    assert len(attempts) == PILOT.treatments == len(ALGORITHMS)*len(PILOT.seeds)
     assert {a.algorithm for a in attempts} == ALGORITHMS == {'HAPPO', 'MATD3', 'MAAC'}
+    assert {(a.algorithm, a.seed) for a in attempts} == {(x, s) for x in ALGORITHMS for s in PILOT.seeds}
     for attempt in attempts:
         assert attempt.accepted and attempt.reasons == () and attempt.stage == 'pilot'
-        assert attempt.seed == 901 and attempt.scenario == 'E1'
+        assert attempt.seed in PILOT.seeds and attempt.scenario == 'E1'
         assert attempt.attempt_root.is_dir() and attempt.campaign_id == __import__('yaml').safe_load((Path(__file__).resolve().parents[2]/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['campaign_id']
 
 
@@ -96,11 +99,11 @@ def test_seed_row_binds_kpi_hash_campaign_policy_and_split(tmp_path):
     per_report = len(fa.rows_from_kpi_report(
         json.loads((attempts[0].attempt_root/'evaluation'/SPLIT/'kpi_report.json').read_text(encoding='utf-8')),
         report_sha256='0'*64))
-    assert per_report >= 1 and len(table.rows) == len(ALGORITHMS)*per_report
+    assert per_report >= 1 and len(table.rows) == len(attempts)*per_report == PILOT.treatments*per_report
     for row in table.rows:
-        assert row['split'] == SPLIT and row['seed'] == 901
+        assert row['split'] == SPLIT and row['seed'] in PILOT.seeds
         assert row['kpi_report_sha256'] in digests.values()
-    assert table.values('HAPPO', 'E1', 'flexibility', SPLIT) == {901: 0.1}
+    assert table.values('HAPPO', 'E1', 'flexibility', SPLIT) == {seed: 0.1 for seed in PILOT.seeds}
 
 
 def test_tampered_report_is_refused(tmp_path):
@@ -128,8 +131,10 @@ def test_missing_report_is_a_missing_measurement_not_a_row(tmp_path):
     for attempt in attempts[1:]:
         _write_report(attempt)
     table = rc.build_seed_table(manifest_path, stage='pilot', split=SPLIT)
-    assert {r['algorithm'] for r in table.rows} == {a.algorithm for a in attempts[1:]}
-    assert attempts[0].algorithm not in {r['algorithm'] for r in table.rows}
+    # A seed row is identified by (algorithm, seed) within one stage and scenario.
+    measured = {(r['algorithm'], r['seed']) for r in table.rows}
+    assert measured == {(a.algorithm, a.seed) for a in attempts[1:]}
+    assert (attempts[0].algorithm, attempts[0].seed) not in measured
 
 
 def test_other_stages_are_never_mixed_into_the_table(tmp_path):

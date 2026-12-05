@@ -130,7 +130,9 @@ def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp
                      report={'phase_plan': {'pilot': [phase]}}), phase_plan_lines=lambda *args: [],
                      run_stage_with_sync=refuse_dispatch)}
 
-    exec(compile(source, 'tutorial-7.2', 'exec'), namespace)
+    # The cell stops the chain with an error that names the blocked stage and its algorithms (WP-NB, 2026-12-04).
+    with pytest.raises(RuntimeError, match='sin iniciar'):
+        exec(compile(source, 'tutorial-7.2', 'exec'), namespace)
 
     assert namespace['STAGE_TRAINING_COMPLETE'] is False
     assert 'insufficient_resources:MAAC:vram' in capsys.readouterr().out

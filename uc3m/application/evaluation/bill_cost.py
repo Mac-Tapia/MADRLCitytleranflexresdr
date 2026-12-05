@@ -3,7 +3,10 @@
 The bill is computed from the physical trace and the official tariff table, not from
 the price the simulator used, which a scenario may flatten. Per building and month:
 
-    energy = sum_t P(t) dt x energy rate      net billing: export credited (owner, 2026-11-01)
+    energy = sum_t max(P(t), 0) dt x energy rate + sum_t min(P(t), 0) dt x export price(t)
+             export credited at the export tariff of the trace (series 'export_price', SPEC-016 D-V6-69,
+             SPEC-018 D-18.9); a trace without that series (trial14 and earlier) keeps net billing at the
+             energy rate (owner, 2026-11-01)
     demand = max(0, max P(t) in 18:00-23:00) x demand rate
     fixed  = fixed charge, once per calendar month in the trace
 
@@ -28,8 +31,30 @@ from typing import Callable, Dict, Mapping, Optional, Tuple
 
 from uc3m.application.dataset.construction import PEAK_HOURS
 
-RateKey = Tuple[int, int, int]  # building, year, month
+RateKey = Tuple[int, int, int]  # building (inventory number), year, month
 _BUILDING = re.compile(r'Building_(\d+)')
+_ORIGINAL = re.compile(r'B?(\d+)')
+
+
+# SPEC-016 D-V6-74: the table is keyed by the inventory number; trial15 names the buildings Building_0..13 and
+# records the inventory ID as original_id ('B04'). Without original_id the name's number is the inventory number.
+def schema_building_numbers(buildings: Mapping[str, Mapping]) -> Dict[str, int]:
+    numbers = {}
+    for name, attributes in buildings.items():
+        original = (attributes or {}).get('original_id')
+        found = _ORIGINAL.fullmatch(str(original)) if original is not None else _BUILDING.fullmatch(name)
+        if found is None:
+            raise ValueError(f'{name}: no inventory number (original_id {original!r})')
+        numbers[name] = int(found.group(1))
+    return numbers
+
+
+def _inventory_number(trace, name: str) -> Optional[int]:
+    origins = getattr(trace, 'building_origins', None) or {}
+    if name in origins:
+        return origins[name]
+    found = _BUILDING.fullmatch(name)
+    return None if found is None else int(found.group(1))
 
 
 @dataclass(frozen=True)
@@ -63,16 +88,21 @@ def bill_components(trace, rates: Mapping[RateKey, BillRate]) -> Optional[Dict[s
     moments = [datetime.fromisoformat(stamp) for stamp in trace.timestamps]
     months = sorted({(moment.year, moment.month) for moment in moments})
     for name in trace.building_ids:
-        found = _BUILDING.fullmatch(name)
-        if found is None:
+        number = _inventory_number(trace, name)
+        if number is None:
             return None
         power = trace.series_by_building[name]['net_power']
+        export_price = trace.series_by_building[name].get('export_price')
         for year, month in months:
-            rate = rates.get((int(found.group(1)), year, month))
+            rate = rates.get((number, year, month))
             if rate is None:
                 return None
             steps = [t for t, moment in enumerate(moments) if (moment.year, moment.month) == (year, month)]
-            energy += math.fsum(power[t] for t in steps)*dt*rate.energy_usd_kwh
+            if export_price is None:
+                energy += math.fsum(power[t] for t in steps)*dt*rate.energy_usd_kwh
+            else:
+                energy += math.fsum(max(power[t], 0.0) for t in steps)*dt*rate.energy_usd_kwh
+                energy += math.fsum(min(power[t], 0.0)*export_price[t] for t in steps)*dt
             block_peak = max((power[t] for t in steps if moments[t].hour in PEAK_HOURS), default=0.0)
             demand += max(0.0, block_peak)*rate.demand_usd_kw_month
             fixed += rate.fixed_usd_month

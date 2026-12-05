@@ -5,21 +5,33 @@ from collections.abc import Mapping
 from uc3m.domain.evidence import finite_kpis  # noqa: F401  (re-exported for existing callers)
 
 
+# Folders under a native output that never hold the trained model: the episode checkpoints of SPEC-015 D-M3-14
+# (resume/state_ep_NNNNN.pt and its replay) and the per-attempt CSV cache. A MAAC bundle is any *.pt, so without
+# this filter a newer resume state could be chosen as the model (audit 2026-12-04), and the bundle would change
+# when the release removes it.
+# SPEC-015 D-M3-38: the model bundle never picks resume/ or native_cache/ files.
+NON_MODEL_DIRS = frozenset({'resume', 'native_cache'})
+
+
+def _model_file(root, path) -> bool:
+    return not (NON_MODEL_DIRS & set(path.relative_to(root).parts[:-1]))
+
+
 def checkpoint_bundle(root, algorithm, agents):
     import torch
     candidates = []
     if algorithm == 'HAPPO':
-        for first in root.rglob('actor_agent0.pt'):
+        for first in (p for p in root.rglob('actor_agent0.pt') if _model_file(root, p)):
             parent = first.parent
             candidates.append([parent/f'actor_agent{i}.pt' for i in range(agents)]
                               + [parent/'critic_agent.pt', parent/'value_normalizer.pt'])
     elif algorithm == 'MATD3':
-        for first in root.rglob('policy_0/actor.pt'):
+        for first in (p for p in root.rglob('policy_0/actor.pt') if _model_file(root, p)):
             parent = first.parent.parent
             candidates.append([parent/f'policy_{i}'/name for i in range(agents)
                                for name in ('actor.pt', 'critic.pt')])
     elif algorithm == 'MAAC':
-        candidates = [[path] for path in root.rglob('*.pt')]
+        candidates = [[path] for path in root.rglob('*.pt') if _model_file(root, path)]
 
     def finite_tree(value):
         if torch.is_tensor(value):

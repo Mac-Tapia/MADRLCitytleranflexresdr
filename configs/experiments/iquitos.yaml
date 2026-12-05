@@ -1,17 +1,21 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-11: no training until every module is closed; authorized_stages stays empty and each stage is launched
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
-#   D-M3-24: learning fixes of MATD3 and HAPPO, screen on E1 x 1 seed, learning gate of the pilot (factura_v21)
+#   D-M3-24: learning fixes of MATD3 and HAPPO and the pilot learning gate (factura_v21); the gate is robust and
+#   the screen trains the 3 development seeds since SPEC-018 D-18.3 and D-M3-36
 #   D-V6-62: B01, B06 and B11 out of the site (dataset iquitos_v6_trial14)
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
+#   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
+#   D-18.6: the per-step evaluation trace is kept only in the stages of evaluation.step_trace_stages
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
 # factura_v21 (propietario, 2026-12-03): el cribado de factura_v20 se detuvo porque no aprendía (HAPPO con 5 pasos de
 # gradiente por año). SPEC-015 D-M3-24: MATD3 actualiza en cada paso, con ruido de medio nivel de la rejilla y 3 episodios de calentamiento; HAPPO usa 4
-# minilotes; MAAC no cambia. El cribado entrena cada candidato una vez en E1 con la semilla 901 (24 intentos) y el
-# piloto exige que cada algoritmo mejore su recompensa entre el primer y el último episodio. SPEC-016 D-V6-62: B01
+# minilotes; MAAC no cambia. El cribado entrenaba cada candidato una vez en E1 con la semilla 901 (24 intentos; superado por SPEC-018 D-18.3: 3 semillas, 72) y el
+# piloto exigía que cada algoritmo mejorara su recompensa entre el primer y el último episodio (desde SPEC-018 D-18.3 y
+# D-M3-36, compuerta robusta sobre 3 semillas con evaluación determinista frente a la referencia sin control). SPEC-016 D-V6-62: B01
 # sale del sitio (su factura era sintética), y también B06 y B11, que tenían meses modelados; quedan 14 edificios con facturas medidas en todo el periodo (iquitos_v6_trial14).
 # SPEC-015 D-M3-26 (propietario, 2026-12-03): la tesis compara exactamente HAPPO, MATD3 y MAAC (justificación
 # en la spec); la campaña termina con un solo ganador.
@@ -89,7 +93,9 @@ stages:
     # (the replay memory of MATD3 and MAAC depends on T) and wall time before the long campaign; not confirmatory.
     episodes: 3
     episode_time_steps: 8760
-    seeds: [901]
+    # SPEC-018 D-18.3 (owner 2026-12-04): the robust learning gate needs >= 2 seeds to estimate the episode noise;
+    # the pilot trains the 3 development seeds (9 attempts).
+    seeds: development
     scenarios: [E1]
   # SPEC-015 D-M3-12, factura_v16 (owner 2026-11-29): successive halving with one rung (Jamieson and Talwalkar 2016; Li et al.
   # 2018, Hyperband; Li et al. 2020, ASHA). hpo_screen trains every grid candidate ceil(R/eta) = 7 episodes (3 until v17); on validation_2024
@@ -98,10 +104,11 @@ stages:
   # SPEC-015 D-M3-24, factura_v21 (owner 2026-12-03): the screen trains each candidate once, on E1 and the first
   # development seed (24 attempts instead of 216), a low-fidelity rung (Li et al. 2018, Hyperband); the promoted
   # third trains hpo on the 3 scenarios and 3 seeds.
+  # SPEC-018 D-18.3 (owner 2026-12-04): the screen trains each candidate on the 3 development seeds (24 -> 72 attempts).
   hpo_screen:
     episodes: 7
     episode_time_steps: 8760
-    seeds: [901]
+    seeds: development
     scenarios: [E1]
     grid: true
   hpo:
@@ -143,3 +150,7 @@ supervision:
 resource_authorization:
   authorized_stages: []
   system_ram_reserve_gib: 12
+# SPEC-018 D-18.6 (coordination 2026-12-04): the frozen evaluation keeps the per-step trace (SOC, EV power, net
+# load, actions, comfort) only in these stages, which feed the final per-building figures (about 5.4 GB or more).
+evaluation:
+  step_trace_stages: [confirm, sensitivity]

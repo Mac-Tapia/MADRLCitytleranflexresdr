@@ -20,7 +20,9 @@ REWARD_AXIS_TO_CATALOG = {'flex': 'flexibility', 'carbon': 'co2_emissions', 'cos
 # Observations the v3 reward reads (citylearn/v3/reward.py) that must be in O_i for a Markovian reward.
 REWARD_OBSERVATIONS = ('hour', 'net_electricity_consumption', 'electricity_pricing', 'carbon_intensity',
                        'electrical_storage_soc')
-BILL_OBSERVATIONS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month')
+# SPEC-016 D-V6-75: the pending demand charge of the spread reward is observed, so the reward stays Markovian.
+BILL_OBSERVATIONS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month',
+                     'bill_demand_charge_debt')
 CHARGER_PREFIX = 'electric_vehicle_storage_'
 # Controllable equipment whose action is deferred by an owner decision, with that decision. Empty since D-V6-53:
 # the air conditioning (deferred by D-V6-51) is an action with the ISO 13790 5R1C dynamics of citylearn.v3.thermal.

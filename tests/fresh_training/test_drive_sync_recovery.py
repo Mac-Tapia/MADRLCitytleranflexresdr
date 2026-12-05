@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_drive_sync import CONFIG, REPO, _attempt, _inprogress_in_drive, _prepared_local
 from tests.fresh_training.test_security_and_acceptance import CAMPAIGN_ID, _campaign
 from uc3m.application.training import drive_sync as ds
@@ -55,7 +56,12 @@ def test_sync_recovers_an_identical_orphan_and_rechecks_recorded_digest(tmp_path
     report = ds.sync_finished_attempts(source, drive)
     assert not report['conflicts']
     next((drive/relative).rglob('*.pt')).write_bytes(b'changed on drive')
-    assert relative.as_posix() in ds.sync_finished_attempts(source, drive)['conflicts']
+    # WP-BACK hallazgo 9: a registered finished attempt is compared by its root entries in each sync; a byte changed
+    # deeper on Drive is caught by the restore, which verifies every byte.
+    conflicts = ds.sync_finished_attempts(source, drive)['conflicts']
+    restored = ds.restore_finished_attempts(drive, tmp_path/'restored', CAMPAIGN_ID)
+    assert relative.as_posix() in conflicts or restored['rejected'].get(relative.as_posix()) == [
+        'drive_copy_digest_mismatch']
 
 
 def test_conflicts_make_the_drive_cli_fail(tmp_path, capsys):
@@ -134,7 +140,10 @@ def test_evaluation_and_registered_analysis_append_without_copying_native_model_
     assert (target/folder.relative_to(source)/'kpi_report.json').read_text() == '{"report":1}'
     assert (target/analysis.relative_to(source)/'seed_table.json').is_file()
     next((drive/attempt.relative_to(source)).rglob('*.pt')).write_bytes(b'corrupt')
-    assert ds.sync_finished_attempts(source, drive)['conflicts']
+    # WP-BACK hallazgo 9: the sync compares root entries of a registered attempt; the restore verifies every byte.
+    conflicts = ds.sync_finished_attempts(source, drive)['conflicts']
+    again = ds.restore_finished_attempts(drive, tmp_path/'again', CAMPAIGN_ID)
+    assert conflicts or again['rejected']
 
 
 # --- D-M3-23: audit of dc548d46 (C1-C5, P4 and the CLI exit of a quarantined restore) -----------------------
@@ -162,8 +171,10 @@ def test_c1_a_rejected_drive_attempt_number_is_never_reused_by_the_relaunch(tmp_
     manifest_path = campaign/'campaign_manifest.json'
     cut = []
 
+    first_seed = configured_pilot(CONFIG).seeds[0]     # SPEC-018 D-18.3: the pilot has several seeds
+
     def learner(treatment, attempt_root):
-        if treatment['algorithm'] == 'MATD3':
+        if treatment['algorithm'] == 'MATD3' and int(treatment['seed']) == first_seed:
             cut.append(attempt_root)
             (attempt_root/'native/E1_s901').mkdir(parents=True)
             _episode_checkpoint(attempt_root/'native/E1_s901', 2 if len(cut) == 1 else 1)
@@ -224,10 +235,18 @@ def _fail_rename(monkeypatch, predicate):
 
 
 def test_c2_a_drive_error_in_the_inprogress_swap_keeps_the_previous_copy_and_the_sync(tmp_path, monkeypatch):
+    # WP-BACK hallazgo 3: the in-progress copy is incremental and in place; the new manifest is published last, so
+    # a Drive error when it replaces the previous one leaves the previous verified checkpoint.
     relative, drive = _inprogress_in_drive(tmp_path)
     attempt = tmp_path/'campaign'/relative
     _episode_checkpoint(attempt/'native/E1_s901', 8)
-    _fail_rename(monkeypatch, lambda source, target: source.name.startswith('.partial_try_01_'))
+    real = Path.replace
+
+    def replace(self, target):
+        if self.name.startswith('.partial_manifest.json_'):
+            raise OSError(5, 'Input/output error (Drive)')
+        return real(self, target)
+    monkeypatch.setattr(Path, 'replace', replace)
     report = ds.sync_finished_attempts(tmp_path/'campaign', drive)          # no OSError escapes
     assert report['inprogress_retry'] == [relative]
     kept = drive/ds.INPROGRESS/relative

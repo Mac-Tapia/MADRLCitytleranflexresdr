@@ -4,12 +4,31 @@ Carpeta **única** para generación, sincronización DER, auditoría y gate
 del dataset `citylearn_iquitos_2023_2025`. No mezclar aquí scripts de
 tesis, KPIs Drive, Colab ni entrenamiento.
 
-## Campaña actual v1
+## Campaña actual
 
 El constructor de campañas es `build_fresh_campaign_dataset.py`; su destino
 gestionado está bajo `data/campaigns/`. El contrato y las autorizaciones se
 describen en [el runbook](../../docs/architecture/runbook.md). La construcción
 no habilita por sí sola el entrenamiento ni la aceptación científica.
+
+El constructor v6 vigente (`--dataset-version v6 --bess-design-rule`, `iquitos_v6_trial15`) aplica, entre otras,
+estas decisiones de SPEC-016 (2026-12-04):
+
+- FV por techo: los módulos pvlib SAPM que caben en `Area_Techada_m2 × 0,63`, sin cota de carga; el LP de
+  MicroGrids queda solo como auditoría (`pv_kwp_lp`) (D-V6-73).
+- Exportación liquidada con la serie `electricity_export_pricing` de `pricing_<k>.csv` (`export_tariff`) (D-V6-69).
+- Referencia sin control con la carga inmediata de los VE, igual a la simulación (D-V6-70).
+- Cola FIFO: cada VE pasa al menos una hora fuera entre dos sesiones, en cualquier enchufe (D-V6-72).
+- Cotas térmicas del 5R1C con fuente en `thermal_envelope_bounds.yaml` (apertura 0–0,32); los edificios en una
+  cota no física se declaran en `thermal_bound_decisions.yaml` (D-V6-65, P-V6-26).
+- Edificios `Building_0`…`Building_13` en el orden del inventario, cada uno con `original_id` (`B02`…`B17`);
+  `audit/building_id_map.json` (sha256 en `dataset_build_manifest.json`) y `building_ids.py`, que da el nombre a
+  partir del ID original (`dataset_name`). Las fuentes y las auditorías por número usan el ID original (D-V6-74).
+
+Las 15 compuertas de `dataset_acceptance.json` en v6: `hourly_balance`, `citylearn_balance`, `microgrids_optimal`,
+`tariff_history_complete`, `tariff_crosscheck`, `csv_integrity`, `bess_verified`, `v3_operational`,
+`pv_roof_sized`, `ev_fleet_written`, `peak_contrast`, `indoor_temperature_in_range`, `thermal_bounds_decided`,
+`every_building_g2v_and_v2g` y `bess_rule_shaves_peak`. `dataset_verified` exige todas.
 
 ## Tarifas oficiales (módulo 1, SPEC-013)
 
@@ -23,8 +42,12 @@ correcto, 2 fuente rechazada, 3 fallos de contraste.
 ```
 
 `build_bill_tariffs.py` genera, sin red, `data/tariffs/osinergmin/bill_tariffs.csv`: energía,
-potencia y cargo fijo por edificio y mes (17 × 36 = 612), con las reglas del constructor. La
-evaluación calcula la factura con esa tabla, no con el precio aplanado del simulador.
+potencia y cargo fijo por edificio y mes (`BUILDINGS × YEARS × 12`: 14 × 36 = 504 desde SPEC-016 D-V6-62), con
+las reglas del constructor; la columna `building` es el ID original del inventario. La evaluación calcula la
+factura con esa tabla, no con el precio aplanado del simulador. El archivo versionado se conserva sin regenerar
+(decisión del 2026-12-04): tiene 612 filas, edificios 1 a 17, anteriores a D-V6-62; es un superconjunto con los
+mismos valores para los 14 edificios vigentes, se consulta por número de inventario y las filas de los 3 retirados
+(B01, B06, B11) no se usan.
 
 ```powershell
 .venv39-citylearn-v3\Scripts\python.exe -B tools\dataset\build_bill_tariffs.py

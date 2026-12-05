@@ -59,3 +59,17 @@ def sweep_stale_scratch(now=None, stale_after=STALE_AFTER_SECONDS):
             shutil.rmtree(entry, ignore_errors=True)
             removed.append(entry.name)
     return removed
+
+
+def configured_pilot(config_path=None):
+    """The pilot of the campaign configuration as the code plans it: algorithms, scenarios, resolved seeds and the
+    number of treatments (SPEC-018 D-18.3: the 3 development seeds; SPEC-015 D-M3-36: at least 2)."""
+    from types import SimpleNamespace
+    from uc3m.application.training import fresh_campaign as fc
+    config = fc.load_campaign_config(Path(config_path or REPO/'configs/experiments/iquitos.yaml'), REPO)
+    stage = config['stages']['pilot']
+    seeds = stage['seeds']
+    seeds = list(config['seeds'][seeds]) if isinstance(seeds, str) else list(seeds)
+    algorithms, scenarios = list(config['algorithms']), list(stage['scenarios'])
+    return SimpleNamespace(algorithms=algorithms, scenarios=scenarios, seeds=seeds,
+                           treatments=len(algorithms)*len(scenarios)*len(seeds))

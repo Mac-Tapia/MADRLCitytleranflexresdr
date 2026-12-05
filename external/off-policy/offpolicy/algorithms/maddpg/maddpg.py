@@ -29,7 +29,11 @@ class MADDPG(Trainer):
             [agent_id for agent_id in range(self.num_agents) if self.policy_mapping_fn(agent_id) == policy_id]) for policy_id in
             self.policies.keys()}
         if self.use_popart:
-            self.value_normalizer = {policy_id: PopArt(1) for policy_id in self.policies.keys()}
+            # MADRLCitytleranflexresdr WP-ALG audit B3: the author's PopArt branches read a p_id that is never defined
+            # in shared/cent_train_policy_on_batch (NameError at the first update); refuse the flag at construction.
+            # D-M3-29(6): unsupported author branch fails explicitly.
+            raise NotImplementedError('use_popart is not supported: the author PopArt branches of MADDPG/MATD3 read '
+                                      'an undefined p_id (external/off-policy maddpg.py)')
         self.num_updates = {p_id : 0 for p_id in self.policy_ids}
         self.use_same_share_obs = self.args.use_same_share_obs
         self.actor_update_interval = actor_update_interval
@@ -120,10 +124,9 @@ class MADDPG(Trainer):
         dones_env = to_torch(dones_env).to(**self.tpdv).view(-1, 1)
 
         if self.use_popart:
-            target_Qs = rewards + self.args.gamma * (1 - dones_env) * self.value_normalizer[p_id].denormalize(next_step_Q)
-            target_Qs = self.value_normalizer[p_id](target_Qs)
-        else:
-            target_Qs = rewards + self.args.gamma * (1 - dones_env) * next_step_Q
+            # D-M3-29(6): unsupported author branch fails explicitly.
+            raise NotImplementedError('use_popart is not supported (WP-ALG audit B3)')
+        target_Qs = rewards + self.args.gamma * (1 - dones_env) * next_step_Q
 
         predicted_Qs = update_policy.critic(cent_obs, np.concatenate(cent_act, axis=-1))
 
@@ -244,12 +247,23 @@ class MADDPG(Trainer):
 
             train_info['actor_loss'] = actor_loss
             train_info['actor_grad_norm'] = actor_grad_norm
-            train_info['update_actor'] = update_actor
+
+        # MADRLCitytleranflexresdr WP-ALG (owner 2026-12-04, declared author departure): the author never advanced
+        # num_updates here (r_maddpg.py does), so MATD3 updated its actor after every critic update. TD3 delays the
+        # actor and the targets to every actor_update_interval critic updates (Fujimoto et al. 2018, Algorithm 1).
+        train_info['update_actor'] = update_actor
+        self.num_updates[update_policy_id] += 1
 
         return train_info, new_priorities, idxes
 
     def cent_train_policy_on_batch(self, update_policy_id, batch):
         """Training function when each agent has its own centralized observation. See train_policy_on_batch."""
+        # MADRLCitytleranflexresdr WP-ALG audit B3: the author's version fails on the list of Q heads of MATD3_Critic
+        # (``.reshape`` of a list) and its PopArt branch reads an undefined p_id. The project trains with
+        # use_same_share_obs True (shared_train_policy_on_batch); this branch refuses explicitly.
+        # D-M3-29(6): unsupported author branch fails explicitly.
+        raise NotImplementedError('cent_train_policy_on_batch (use_same_share_obs False) is not supported: the author '
+                                  'branch is broken for MATD3 (external/off-policy maddpg.py, WP-ALG audit B3)')
         obs_batch, cent_obs_batch, \
         act_batch, rew_batch, \
         nobs_batch, cent_nobs_batch, \
@@ -294,11 +308,9 @@ class MADDPG(Trainer):
         with torch.no_grad():
             next_step_Q = update_policy.target_critic(all_agent_cent_nobs, all_agent_cent_nact).reshape(-1, 1)
         if self.use_popart:
-            target_Qs = all_agent_rewards + self.args.gamma * (1 - all_env_dones) * \
-                self.value_normalizer[p_id].denormalize(next_step_Q)
-            target_Qs = self.value_normalizer[p_id](target_Qs)
-        else:
-            target_Qs = all_agent_rewards + self.args.gamma * (1 - all_env_dones) * next_step_Q
+            # D-M3-29(6): unsupported author branch fails explicitly.
+            raise NotImplementedError('use_popart is not supported (WP-ALG audit B3)')
+        target_Qs = all_agent_rewards + self.args.gamma * (1 - all_env_dones) * next_step_Q
         predicted_Qs = update_policy.critic(all_agent_cent_obs, all_agent_cent_act_buffer).reshape(-1, 1)
 
         error = target_Qs.detach() - predicted_Qs
@@ -415,6 +427,10 @@ class MADDPG(Trainer):
 
             train_info['actor_loss'] = actor_loss
             train_info['actor_grad_norm'] = actor_grad_norm
+
+        # WP-ALG: same delayed-actor counter as shared_train_policy_on_batch (TD3, Fujimoto et al. 2018).
+        train_info['update_actor'] = update_actor
+        self.num_updates[update_policy_id] += 1
 
         return train_info, new_priorities, idxes
 

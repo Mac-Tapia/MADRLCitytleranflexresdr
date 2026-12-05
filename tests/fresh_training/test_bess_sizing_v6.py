@@ -25,7 +25,8 @@ def test_the_catalog_model_is_the_first_with_every_parameter_declared():
     assert model.name == 'PowerPlus LiFe2433P'
     assert (model.capacity_kwh, model.nominal_power_kw, model.efficiency, model.depth_of_discharge) == \
         (3.3, 1.61, 0.96, 1.0)
-    assert model.loss_coefficient == pytest.approx(0.00159817)
+    # 14 %/year of the datasheet per hour, 0.14/8760 (audit 2026-12-04: the former 0.00159817 was 100 x that)
+    assert model.loss_coefficient == pytest.approx(0.14/8760, rel=1e-3)
 
 
 def test_energy_is_sized_on_the_day_of_largest_surplus():

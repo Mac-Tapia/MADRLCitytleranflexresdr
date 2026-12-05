@@ -58,6 +58,8 @@ CHARGER_OPTIONAL_COLUMNS = [
     "electric_vehicle_trip_kwh",
     "electric_vehicle_current_soc",
 ]
+# SPEC-016 D-V6-69: the export price column, read (and removed before Pricing) by CityLearn's loader.
+PRICING_OPTIONAL_COLUMNS = ["electricity_export_pricing"]
 WASHING_MACHINE_COLUMNS = [
     "day_type",
     "hour",
@@ -132,7 +134,8 @@ def _base_checks(path: Path, df: pd.DataFrame, expected_columns: list[str] | int
         issues.append(f"{_rel(path)} tiene {len(df)} filas; esperado {EXPECTED_ROWS}")
     columns = df.columns.tolist()
     optional = (CHARGER_OPTIONAL_COLUMNS if expected_columns is CHARGER_COLUMNS
-                else BUILDING_OPTIONAL_COLUMNS if expected_columns is BUILDING_COLUMNS else [])
+                else BUILDING_OPTIONAL_COLUMNS if expected_columns is BUILDING_COLUMNS
+                else PRICING_OPTIONAL_COLUMNS if expected_columns is PRICING_COLUMNS else [])
     if isinstance(expected_columns, list) and not (
             columns[:len(expected_columns)] == expected_columns
             and set(columns[len(expected_columns):]) <= set(optional)):

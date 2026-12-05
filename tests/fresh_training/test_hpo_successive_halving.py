@@ -53,15 +53,15 @@ def test_the_screen_trains_every_candidate_and_the_hpo_only_the_promoted_third(d
     assert config['stages']['hpo']['promotion'] == {'from': 'hpo_screen', 'eta': 3}
     screen = [t for t in dag.treatments if t.stage == 'hpo_screen']
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
-    # 8 configurations per MADRL (D-M3-8 retired); D-M3-24: the screen once on E1 with seed 901;
+    # 8 configurations per MADRL (D-M3-8 retired); SPEC-018 D-18.3: the screen on E1 with the 3 development seeds;
     # D-M3-26: the thesis's 3 MADRL (HAPPO, MATD3, MAAC)
-    assert len(screen) == 3*8 and len(hpo) == 3*8*9
+    assert len(screen) == 3*8*3 and len(hpo) == 3*8*9
     # factura_v18 (D-M3-17): R = 20 and the screen ceil(R/eta) = 7.
     assert {t.episodes for t in screen} == {7} and {t.episodes for t in hpo} == {20}
     assert all(t.requires == () for t in screen) and all(t.requires == ('hpo_promotion',) for t in hpo)
     budget = dag.budget()
     assert budget['hpo']['grid_treatments'] == 216 and budget['hpo']['treatments'] == 3*3*9   # ceil(8/3) = 3
-    assert budget['hpo']['episodes'] == 3*3*9*20 and budget['hpo_screen']['episodes'] == 24*7
+    assert budget['hpo']['episodes'] == 3*3*9*20 and budget['hpo_screen']['episodes'] == 72*7   # D-18.3
     assert budget['hpo']['promotion'] == {'from': 'hpo_screen', 'eta': 3}
 
 

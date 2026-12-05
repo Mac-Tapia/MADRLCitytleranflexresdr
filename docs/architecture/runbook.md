@@ -81,14 +81,18 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 
 Crea `outputs/campaigns/iquitos_factura_v21/campaign_manifest.json` y
 `stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Compiten los 3 MADRL de la tesis: HAPPO,
-MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 3
-tratamientos × 3 episodios de 8760 pasos / 78 840 pasos (mide RAM, VRAM y tiempo
-reales; no cuenta como confirmación). Al terminar, la CLI aplica la compuerta de aprendizaje (SPEC-015 D-M3-24): cada algoritmo
-debe subir su recompensa media del primer al último episodio (`stages/pilot_learning_gate.json`); si no, sale
-con 3 y la cadena se detiene. La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
-Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena una vez, en E1 con la semilla
-901, las 8 configuraciones de la rejilla de cada uno de los 3 MADRL (D-M3-24): 24 tratamientos / 168 episodios /
-1 471 680 pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
+MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 9
+tratamientos (3 MADRL × semillas de desarrollo 901-903, SPEC-018 D-18.3) × 3 episodios de 8760 pasos /
+236 520 pasos (mide RAM, VRAM y tiempo reales; no cuenta como confirmación). Al terminar, la CLI aplica la
+compuerta robusta de aprendizaje (SPEC-015 D-M3-24(6) y D-M3-36, `uc3m/application/training/pilot_gate.py`):
+
+- **Tendencia:** una semilla aprende si la diferencia de recompensa entre el último y el primer episodio de entrenamiento supera t·σ, con σ estimada sobre las semillas. Un algoritmo pasa si aprende la mayoría de sus semillas y la mejora media supera t·σ/√n.
+- **Control:** el punto de control final de cada semilla, evaluado de forma determinista, supera a su propia referencia sin control.
+
+El resultado queda en `stages/pilot_learning_gate.json`. Si un algoritmo no pasa, la CLI sale con 3 y la cadena se detiene. La HPO se hace por *successive halving* con un escalón (SPEC-015 D-M3-12;
+Jamieson y Talwalkar 2016, Li et al. 2018 y 2020): el cribado `hpo_screen` entrena, en E1 con las 3 semillas
+de desarrollo (SPEC-018 D-18.3), las 8 configuraciones de la rejilla de cada uno de los 3 MADRL: 72 tratamientos /
+504 episodios / 4 415 040 pasos; al empezar `hpo`, la CLI evalúa el cribado en `validation_2024`, ordena cada
 algoritmo con la puntuación de la selección y publica en `hpo_promotion.json` (con su hash
 en el manifiesto) los ⌈8/3⌉ = 3 mejores factibles, que entrenan `hpo`: 81 tratamientos de
 216 planificados / 1 620 episodios / 14 191 200 pasos, desde cero. La configuración se
@@ -96,7 +100,7 @@ congela entre los promovidos. Confirmación 108 / 18 921 600; sensibilidad 54 / 
 Ese es el presupuesto de entrenamiento, igual para los 3 MADRL. MATD3 simula además 3
 episodios aleatorios de calentamiento por intento antes de entrenar (`num_random_episodes` 2, del orden
 de los 25 000 pasos iniciales de TD3, D-M3-24); el manifiesto los cuenta en `warmup_episodes` y
-`simulated_env_steps`: piloto 3 / 105 120, cribado 24 / 1 681 920, HPO 81 / 14 900 760, confirmación
+`simulated_env_steps`: piloto 9 / 315 360, cribado 72 / 5 045 760, HPO 81 / 14 900 760, confirmación
 108 / 19 867 680 y sensibilidad 54 / 9 933 840. La selección final nombra siempre un solo ganador
 (`model_selection.json`: `winner` y `winner_basis`, D-M3-24).
 La recompensa (perfil `thesis_indicators_v8`, SPEC-015 D-M3-25) normaliza cada término y cada eje por su

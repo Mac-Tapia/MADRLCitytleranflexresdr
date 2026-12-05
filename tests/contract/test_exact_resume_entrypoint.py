@@ -26,7 +26,9 @@ DATASET_ROOT = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_tex
 
 # Scaled to the 3 x 40-step run (as tests/contract/test_exact_resume_maac.py): the campaign's batch of 1024 and its
 # update every 100 steps would never update on 120 steps.
-SHORT_HORIZON = {'MAAC': {'batch_size': 16, 'steps_per_update': 10, 'num_updates': 2}}
+# HAPPO: 4 rollout fragments of 10 steps (the campaign's 12 do not tile 40 steps; WP-ALG audit B4 refuses that).
+SHORT_HORIZON = {'MAAC': {'batch_size': 16, 'steps_per_update': 10, 'num_updates': 2},
+                 'HAPPO': {'rollout_fragments_per_episode': 4}}
 
 
 def _native_args(algorithm='HAPPO'):

@@ -43,7 +43,9 @@ from uc3m.adapters.citylearn.tariff import recorded_tariff
 from uc3m.application.evaluation.kpi_contract import PhysicalTrace
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'battery_throughput': 'kWh'}
+# export_price: SPEC-016 D-V6-69 / SPEC-018 D-18.9, Building.electricity_export_pricing (citylearn.v3.export_tariff).
+UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'export_price': 'USD/kWh',
+         'battery_throughput': 'kWh'}
 NATIVE_ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 ADAPTER_PADDING = ('CityLearnV3BackendAdapter.padded_observations: CityLearn observations of the agent, '
                    'then its EV-type codes, then trailing zeros up to max_observation_dim')
@@ -53,6 +55,19 @@ _HARL_OPTIMIZER_KEYS = frozenset({'lr', 'critic_lr', 'opti_eps', 'weight_decay'}
 
 class FrozenPolicyRejected(PermissionError):
     """The attempt cannot provide a trustworthy frozen policy."""
+
+
+# SPEC-015 D-M3-44 (WP-ALG audit M5, D-M3-33(6)): the evaluation maps policy outputs to simulator actions with these
+# semantics; it equals citylearn_v3_training_common.ACTION_SEMANTICS_VERSION, which the trainers write in results.json.
+ACTION_SEMANTICS_VERSION = 'madrl.action_semantics.v2'
+
+
+def check_action_semantics(results: Mapping[str, Any], algorithm: str) -> None:
+    """Refuse a model trained under other action semantics, or one that does not declare them."""
+    found = (results.get('hyperparameters') or {}).get('action_semantics_version')
+    if found != ACTION_SEMANTICS_VERSION:
+        raise FrozenPolicyRejected(f'{algorithm}: action semantics {found!r} in results.json, the evaluation applies '
+                                   f'{ACTION_SEMANTICS_VERSION!r}; the model is not evaluated under other semantics')
 
 
 @contextlib.contextmanager
@@ -88,6 +103,9 @@ class FrozenRun:
     citylearn_v3_report: Mapping[str, Any] = field(default_factory=dict)
     # SPEC-002 FR-002.5: the reward of every evaluated step split by term, reconciled with the returned reward.
     reward_terms: Mapping[str, Any] = field(default_factory=dict)
+    # SPEC-018 D-18.6 (owner 2026-12-04): uc3m.application.evaluation.step_trace.StepTrace of the episode,
+    # None only when run_frozen_episode(record_step_trace=False). It never enters a KPI.
+    step_trace: Optional[Any] = None
 
 
 # --- shared environment helpers -------------------------------------------------------------------
@@ -148,7 +166,10 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
         throughput += sum(balance)
         series[building.name] = {
             'net_power': power, 'battery_throughput': balance,
-            'price': [float(v) for v in building.pricing.electricity_pricing[:taken]]}
+            'price': [float(v) for v in building.pricing.electricity_pricing[:taken]],
+            # SPEC-016 D-V6-69 / SPEC-018 D-18.9: the exported kWh of the step is credited at this price by
+            # kpi_contract energy_cost and bill_cost (a dataset without export_tariff gives the purchase price).
+            'export_price': [float(v) for v in building.electricity_export_pricing[:taken]]}
         for charger in building.electric_vehicle_chargers or []:
             states = charger.charger_simulation.electric_vehicle_charger_state[:taken]
             connection.update((charger.charger_id + ':' + ','.join(str(s) for s in states)).encode('utf-8'))
@@ -163,9 +184,15 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     provenance = json.loads((campaign_root/'provenance.json').read_text(encoding='utf-8'))
     currency_note = (f"bills {provenance['billing_currency']} converted with World Bank PA.NUS.FCRF "
                      f"annual PEN per USD {provenance['pen_per_usd']}")
-    signals = {'district': district, 'building_prices': {b: s['price'] for b, s in series.items()}}
+    signals = {'district': district, 'building_prices': {b: s['price'] for b, s in series.items()},
+               'building_export_prices': {b: s['export_price'] for b, s in series.items()}}
     exogenous = hashlib.sha256(json.dumps(signals, sort_keys=True).encode('utf-8')).hexdigest()
-    trace = PhysicalTrace(stamps, 3600, tuple(series), series, district, UNITS, 'USD', currency_note, exogenous)
+    # SPEC-016 D-V6-74: the bill table is keyed by the inventory number; recorded only when a name does not carry it.
+    from uc3m.application.evaluation.bill_cost import schema_building_numbers
+    numbers = schema_building_numbers({name: (core.schema.get('buildings') or {}).get(name) or {} for name in series})
+    origins = {name: number for name, number in numbers.items() if name != f'Building_{number}'}
+    trace = PhysicalTrace(stamps, 3600, tuple(series), series, district, UNITS, 'USD', currency_note, exogenous,
+                          building_origins=origins)
     return trace, connection.hexdigest(), throughput
 
 
@@ -247,14 +274,33 @@ class RbcPolicy(FrozenController):
         return actions
 
     def step(self, actions):
+        # SPEC-018 D-18.6 audit C1: the RBC acts in the channel units (air conditioning as billed, an EV socket at 0
+        # stays idle). step_continuous maps a [-1, 1] policy output onto each channel's bounds (WP-ALG D-M3-33(1)),
+        # which would move every reference action; step_env_units (WP-ALG) sends them unchanged, as HEAD did.
+        step_env_units = getattr(self.adapter, 'step_env_units', None)
+        if not callable(step_env_units):
+            raise RuntimeError(f'{self.name}: the CityLearn v3 adapter has no step_env_units; the reference actions '
+                               'are already in the channel units and step_continuous would rescale them '
+                               '(WP-ALG interface, SPEC-018 D-18.6 audit C1)')
         self.history.append({'actions': [list(a) for a in actions]})
-        _, _, dones, _ = self.adapter.step_continuous(actions)
+        self.last_requested_actions = {agent: np.asarray(action, dtype=np.float64).reshape(-1).copy()
+                                       for agent, action in zip(self.adapter.agents, actions)}
+        _, _, dones, _ = step_env_units(actions)
         return self._core.observations, bool(dones) and all(dones.values())
 
 
 class NoStorageReferencePolicy(RbcPolicy):
-    """Same EV and machine behaviour as the RBC; the battery is never dispatched."""
+    """The no-control reference: the battery is never dispatched, the air conditioning runs as billed and every EV
+    charges unmanaged (SPEC-018 D-18.10, SPEC-016 D-V6-70).
+
+    Each ``electric_vehicle_storage_*`` action is +1, the nominal power of its socket in the channel units: a
+    connected vehicle charges at once from its arrival until it is full or leaves (CityLearn stops a full battery),
+    never discharges (no V2G) and an empty socket draws nothing. This is the controller form of
+    ``citylearn.v3.baseline.uncontrolled_ev_charging``, the reference of the reward and of the CityLearn KPIs.
+    """
     name = 'no_storage_reference'
+    EV_ACTION_PREFIX = 'electric_vehicle_storage'
+    EV_UNMANAGED_ACTION = 1.0
 
     def act(self, observations, deterministic: bool = True):
         actions = super().act(observations)
@@ -262,6 +308,8 @@ class NoStorageReferencePolicy(RbcPolicy):
             for position, name in enumerate(names):
                 if name == 'electrical_storage':
                     actions[index][position] = 0.0
+                elif name.startswith(self.EV_ACTION_PREFIX):
+                    actions[index][position] = self.EV_UNMANAGED_ACTION
         return actions
 
 
@@ -275,7 +323,8 @@ class _RewardTermLedger:
         self.totals: Dict[str, float] = {}
         self.max_error = 0.0
 
-    def record(self) -> None:
+    def record(self):
+        """Checks and sums the terms of the last step; returns its per-agent rows (for the step trace)."""
         from uc3m.reward.term_telemetry import decompose_citylearn_v3_breakdown
         reward = self.core.reward_function
         rows = decompose_citylearn_v3_breakdown(reward._last_component_breakdown, profile=reward.profile)
@@ -290,16 +339,220 @@ class _RewardTermLedger:
             for name, part in {**row.axis_contributions, **row.service_terms}.items():
                 self.totals[name] = self.totals.get(name, 0.0) + float(part)
         self.steps += 1
+        return rows
 
     def summary(self) -> Dict[str, Any]:
         return {'steps': self.steps, 'totals': dict(self.totals), 'max_reconciliation_error': self.max_error,
                 'tolerance': self.TOLERANCE}
 
 
+# --- per-step trace (SPEC-018 D-18.6, owner decision 2026-12-04) ------------------------------------------
+
+def _dec_pomdp_env(adapter):
+    """The CityLearnDecPOMDPEnv under the adapter (it reports the action each building really applied)."""
+    env = getattr(adapter, 'env', None)
+    while env is not None and not callable(getattr(env, 'applied_actions', None)):
+        env = getattr(env, 'env', None)
+    if env is None:
+        raise RuntimeError('the evaluation env exposes no CityLearnDecPOMDPEnv.applied_actions: the step trace '
+                           'cannot record the applied action')
+    return env
+
+
+class _StepTraceRecorder:
+    """Reads, after every step, the requested, sent and applied actions and the reward terms of each agent.
+
+    Read-only: it calls CityLearnDecPOMDPEnv.applied_actions and reads the last requested and sent actions, so
+    the simulation and the KPIs are the same with or without it (tests/fresh_training/test_step_trace.py).
+    Requested: what the policy asked for. A reference (RBC, no control) keeps it in ``last_requested_actions``
+    (its own actions in the channel units); a native policy through the adapter's ``_last_requested_actions``.
+    Sent: the adapter's ``_last_sent_actions`` (WP-ALG), the action handed to CityLearnDecPOMDPEnv.step; the
+    recorder never recomputes the grid rounding.
+    """
+
+    def __init__(self, adapter, core, horizon: int, policy=None):
+        self.adapter, self.dec, self.policy = adapter, _dec_pomdp_env(adapter), policy
+        self.agents = list(adapter.agents)
+        self.names = {a: list(adapter.action_names_by_agent[a]) for a in self.agents}
+        for index, agent in enumerate(self.agents):
+            active = list(getattr(core.buildings[index], 'active_actions', []))
+            if active != self.names[agent]:
+                raise RuntimeError(f'{agent}: applied actions {active} are not in the order of the actions '
+                                   f'{self.names[agent]}')
+        self.horizon = horizon
+        blank = {a: np.full((horizon, len(self.names[a])), np.nan) for a in self.agents}
+        self.requested = {a: v.copy() for a, v in blank.items()}
+        self.sent = {a: v.copy() for a, v in blank.items()}
+        self.applied = {a: v.copy() for a, v in blank.items()}
+        self.terms: Dict[str, Dict[str, np.ndarray]] = {a: {} for a in self.agents}
+
+    def _last(self, owner, attribute: str, what: str):
+        last = getattr(owner, attribute, None)
+        if not last or not all(agent in last for agent in self.agents):
+            raise RuntimeError(f'{type(owner).__name__}.{attribute} holds no {what} action of every agent at this '
+                               'step; the step trace cannot record it (SPEC-018 D-18.6)')
+        return last
+
+    def record(self, t: int, reward_rows) -> None:
+        source = self.policy if getattr(self.policy, 'last_requested_actions', None) is not None else self.adapter
+        requested_by_agent = self._last(source, 'last_requested_actions' if source is self.policy
+                                        else '_last_requested_actions', 'requested')
+        sent_by_agent = self._last(self.adapter, '_last_sent_actions', 'sent')
+        for index, agent in enumerate(self.agents):
+            size = len(self.names[agent])
+            requested = np.asarray(requested_by_agent[agent], dtype=np.float64).reshape(-1)
+            sent = np.asarray(sent_by_agent[agent], dtype=np.float64).reshape(-1)
+            if requested.size != size or sent.size != size:
+                raise RuntimeError(f'{agent}: {requested.size} requested and {sent.size} sent actions for {size} '
+                                   'action names')
+            self.requested[agent][t] = requested
+            self.sent[agent][t] = sent
+            applied = np.asarray(self.dec.applied_actions(agent), dtype=np.float64).reshape(-1)
+            if applied.size != size:
+                raise RuntimeError(f'{agent}: {applied.size} applied actions for {size} action names')
+            self.applied[agent][t] = applied
+            row = reward_rows[index]
+            for name, part in {**row.axis_contributions, **row.service_terms}.items():
+                self.terms[agent].setdefault(name, np.full(self.horizon, np.nan))[t] = float(part)
+
+
+def _bill_peak_block(split_dir: Path, building: str, declared: Mapping[str, Any], first: int,
+                     taken: int) -> np.ndarray:
+    """peak_block of the episode's rows of the building's bill tariff file; rows [first, first + taken)."""
+    name = declared.get('bill_tariff')
+    if not name:
+        raise ValueError(f'{building}: the schema declares no bill_tariff; the step trace needs its peak_block '
+                         '(SPEC-018 D-18.6)')
+    import csv
+    with (split_dir/name).open(encoding='utf-8', newline='') as handle:
+        rows = csv.DictReader(handle)
+        values = [float(row['peak_block']) for index, row in zip(range(first + taken), rows) if index >= first]
+    if len(values) != taken:
+        raise ValueError(f'{name}: {len(values)} bill tariff rows from row {first} for a {taken}-step episode')
+    return np.asarray(values)
+
+
+def _charger_series(charger, taken: int, t_final: int):
+    """Per step of a socket: power kW, charger state, SOC of the connected EV, its required SOC at departure
+    (NaN without a connected EV) and the departure flag.
+
+    The departure flag and the SOC target follow CityLearnKPIService._compute_ev_metrics, the source of
+    ev_departure_success_rate (CityLearn/citylearn/internal/kpi.py): a departure at t is a charger state 1 at t
+    and not 1 at t + 1 with a connected EV, a valid target (_normalize_soc_target) and a finite SOC at t, for
+    t <= min(t_final, len(states) - 2, len(required) - 1, len(past_connected_evs) - 1).
+    """
+    from citylearn.internal.kpi import CityLearnKPIService
+    power = np.asarray(charger.electricity_consumption[:taken], dtype=np.float64)
+    soc, required = np.full(taken, np.nan), np.full(taken, np.nan)
+    simulation = charger.charger_simulation
+    states = np.asarray(simulation.electric_vehicle_charger_state, dtype=np.float64)
+    targets = np.asarray(simulation.electric_vehicle_required_soc_departure, dtype=np.float64)
+    past = list(charger.past_connected_evs)
+    for t, vehicle in enumerate(past[:taken]):
+        if vehicle is None or t >= len(vehicle.battery.soc):
+            continue
+        soc[t] = float(vehicle.battery.soc[t])
+        target = CityLearnKPIService._normalize_soc_target(targets[t]) if t < targets.size else None
+        if target is not None:
+            required[t] = target
+    state = np.full(taken, np.nan)
+    state[:min(taken, states.size)] = states[:taken]
+    departure = np.zeros(taken)
+    limit = min(t_final, states.size - 2, targets.size - 1, len(past) - 1, taken - 1)
+    for t in range(limit + 1):
+        if states[t] == 1 and states[t + 1] != 1 and past[t] is not None and np.isfinite(soc[t]) \
+                and np.isfinite(required[t]):
+            departure[t] = 1.0
+    return power, state, soc, required, departure
+
+
+def _step_trace(core, adapter, recorder: _StepTraceRecorder, taken: int, policy_name: str, split_dir: Path,
+                campaign_root: Path, seconds_per_step: int):
+    from uc3m.application.evaluation.step_trace import EV_CLASS_LABELS, build_step_trace, column_name
+    if int(seconds_per_step) != 3600:
+        # The trace stores power in kW; with one-hour steps the energy of a step in kWh equals its mean kW.
+        raise ValueError(f'{split_dir.name}: {seconds_per_step} s per step; the step trace and its figures assume '
+                         'hourly steps (SPEC-018 D-18.6)')
+    schema = json.loads((split_dir/'schema.json').read_text(encoding='utf-8'))
+    tracker = core.episode_tracker
+    first = int(tracker.episode_start_time_step)
+    if first != 0:
+        # The split's files start at its first hour; the step trace has its start stamp at row 0.
+        raise RuntimeError(f'{split_dir.name}: the episode starts at row {first}, not at the start of the split')
+    start = _split_record(campaign_root, split_dir.name)['start']
+    values: Dict[str, Any] = {}
+    static: Dict[str, Any] = {'chargers': {}, 'action_names': {}, 'action_levels': {}, 'bess': {},
+                              'reward_terms': {}, 'agents': list(recorder.agents)}
+    for index, building in enumerate(core.buildings):
+        name, agent = building.name, recorder.agents[index]
+        declared = schema['buildings'][name]
+        storage = building.electrical_storage
+
+        def put(quantity, series, channel=None):
+            values[column_name(name, quantity, channel)] = np.asarray(series, dtype=np.float64)[:taken]
+        put('net_power', building.net_electricity_consumption[:taken])
+        put('bess_soc', storage.soc[:taken])
+        put('non_shiftable_load', building.non_shiftable_load[:taken])
+        put('pv_generation', -np.asarray(building.solar_generation[:taken], dtype=np.float64))
+        put('cooling_electricity', building.cooling_electricity_consumption[:taken])
+        put('indoor_temperature', building.indoor_dry_bulb_temperature[:taken])
+        put('cooling_set_point', building.indoor_dry_bulb_temperature_cooling_set_point[:taken])
+        put('occupant_count', building.occupant_count[:taken])
+        put('peak_block', _bill_peak_block(split_dir, name, declared, first, taken))
+        put('price', building.pricing.electricity_pricing[:taken])
+        put('export_price', building.electricity_export_pricing[:taken])
+        static['bess'][name] = {'capacity_kwh': float(storage.capacity or 0.0),
+                                'nominal_power_kw': float(storage.nominal_power or 0.0),
+                                'efficiency': float(getattr(storage, 'efficiency', float('nan'))),
+                                'initial_soc': float(storage.initial_soc or 0.0)}
+        chargers = {}
+        for charger in building.electric_vehicle_chargers or []:
+            hardware = ((declared.get('chargers') or {}).get(charger.charger_id) or {}).get('hardware') or {}
+            vehicle_class = hardware.get('vehicle_class')
+            if vehicle_class not in EV_CLASS_LABELS:
+                raise ValueError(f'{name}/{charger.charger_id}: vehicle class {vehicle_class!r} is not declared')
+            power, state, soc, required, departure = _charger_series(charger, taken,
+                                                                      int(max(building.time_step, 0)))
+            put('ev_power', power, charger.charger_id)
+            put('ev_charger_state', state, charger.charger_id)
+            put('ev_soc', soc, charger.charger_id)
+            put('ev_required_soc_departure', required, charger.charger_id)
+            put('ev_departure', departure, charger.charger_id)
+            chargers[charger.charger_id] = {
+                'vehicle_class': vehicle_class, 'label': EV_CLASS_LABELS[vehicle_class],
+                'max_charging_power_kw': float(charger.max_charging_power or 0.0),
+                'max_discharging_power_kw': float(charger.max_discharging_power or 0.0)}
+        static['chargers'][name] = chargers
+        names = recorder.names[agent]
+        static['action_names'][name] = names
+        static['action_levels'][name] = {n: [float(v) for v in adapter.action_grid.levels(index, k)]
+                                         for k, n in enumerate(names)}
+        for k, action in enumerate(names):
+            put('action_requested', recorder.requested[agent][:taken, k], action)
+            put('action_sent', recorder.sent[agent][:taken, k], action)
+            put('action_applied', recorder.applied[agent][:taken, k], action)
+        static['reward_terms'][name] = sorted(recorder.terms[agent])
+        for term, series in recorder.terms[agent].items():
+            put('reward_term', series[:taken], term)
+    values[column_name(None, 'carbon_intensity')] = np.asarray(
+        core.buildings[0].carbon_intensity.carbon_intensity[:taken], dtype=np.float64)
+    values[column_name(None, 'outdoor_temperature')] = np.asarray(
+        core.buildings[0].weather.outdoor_dry_bulb_temperature[:taken], dtype=np.float64)
+    static['action_grid'] = {'grid_rounding': bool(getattr(adapter, 'action_grid_round', False)),
+                             'discrete_action_mode': getattr(adapter, 'discrete_action_mode', None)}
+    return build_step_trace(policy_name, split_dir.name, start, seconds_per_step,
+                            [b.name for b in core.buildings], values, static)
+
+
 def run_frozen_episode(split_dir: Path, policy, campaign_root: Path, *, steps: Optional[int] = None,
                        seed: Optional[int] = None, scenario: Optional[str] = None,
-                       manifest_path: Optional[Path] = None, scenario_catalog: Optional[Path] = None) -> FrozenRun:
-    """Run one frozen episode of ``policy`` on a split; ``steps`` actions (default: the whole split)."""
+                       manifest_path: Optional[Path] = None, scenario_catalog: Optional[Path] = None,
+                       record_step_trace: bool = True) -> FrozenRun:
+    """Run one frozen episode of ``policy`` on a split; ``steps`` actions (default: the whole split).
+
+    ``record_step_trace`` (default) also returns the per-step trace of SPEC-018 D-18.6 in
+    ``FrozenRun.step_trace``; it only reads the environment, so the KPIs are the same without it.
+    """
     split_dir, campaign_root = Path(split_dir), Path(campaign_root)
     if split_dir.name == 'test_2025':
         from uc3m.application.evaluation.test_access import verify_test_unlock
@@ -343,16 +596,21 @@ def run_frozen_episode(split_dir: Path, policy, campaign_root: Path, *, steps: O
         before = policy.parameter_hash()
         grad_seen, taken = False, 0
         terms = _RewardTermLedger(core)
+        recorder = _StepTraceRecorder(policy.adapter, core, horizon, policy) if record_step_trace else None
         while taken < horizon:
             actions = policy.act(observations, deterministic=True)
             grad_seen = grad_seen or bool(getattr(policy, 'grad_enabled_during_act', False))
             observations, done = policy.step(actions)
-            terms.record()
+            rows = terms.record()
+            if recorder is not None:
+                recorder.record(taken, rows)
             taken += 1
             if done:
                 break
         after = policy.parameter_hash()
         trace, connection, throughput = _physical_trace(core, taken, campaign_root, split_dir.name)
+        step_trace = (_step_trace(core, policy.adapter, recorder, taken, policy.name, split_dir, campaign_root,
+                                  trace.seconds_per_step) if recorder is not None else None)
         final = sum(_storage_kwh(b, taken - 1) for b in core.buildings)
         from citylearn.v3.objectives import evaluate_objectives
         citylearn_v3_report = evaluate_objectives(core)
@@ -363,7 +621,7 @@ def run_frozen_episode(split_dir: Path, policy, campaign_root: Path, *, steps: O
                 'grad_enabled_during_act': grad_seen, 'torch_grad_enabled_after': torch.is_grad_enabled(),
                 'trace_record_interval': 0}
     return FrozenRun(policy.name, split_dir.name, trace, taken, updates, connection, initial, final, throughput,
-                     contract, citylearn_v3_report, terms.summary())
+                     contract, citylearn_v3_report, terms.summary(), step_trace)
 
 
 # --- native policies ------------------------------------------------------------------------------
@@ -823,6 +1081,7 @@ def load_native_policy(algorithm: str, attempt_root: Path) -> NativeFrozenPolicy
         raise FrozenPolicyRejected(f'{algorithm}: data/results.json with hyperparameters missing in {job}')
     if str(results.get('algorithm', algorithm)).upper() != algorithm:
         raise FrozenPolicyRejected(f'{algorithm}: results.json is for {results.get("algorithm")}')
+    check_action_semantics(results, algorithm)   # SPEC-015 D-M3-44
     from uc3m.application.dataset.provenance import contained_path
     from uc3m.application.configuration import load_scenario_catalog
     from uc3m.application.training.fresh_campaign import catalog_sha256

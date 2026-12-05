@@ -1,6 +1,6 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-03).** Las conclusiones de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v21`. En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial14`; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24): el `winner` inferencial o, si las pruebas no lo detectan, el de mayor hipervolumen medio en validación (`winner_basis`).
+> **Situación vigente (2026-12-04).** Las conclusiones de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v22` (SPEC-018), en preparación y sin ningún entrenamiento (`factura_v21` quedó retirada el 2026-12-04 sin lanzarse). En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial15`, en reconstrucción; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24; D-M3-28, `uc3m/application/evaluation/model_selection.py`): el `winner` inferencial cuando el ómnibus de Friedman con Holm es significativo y las comparaciones por pares post hoc (Wilcoxon-Holm) lo detectan dominando a cada otro algoritmo en los tres ejes; si no, el candidato descriptivo de mayor hipervolumen del punto de medias por eje en validación (`hypervolume_of_means`, con IC 95 % BCa; `winner_basis = descriptive_hypervolume`), declarado «seleccionado para despliegue, sin superioridad estadística» (`superiority_claim` falso, I6). Los candidatos que no superan la compuerta de servicio se excluyen antes de ordenar (I7). El IQM se informa como estadístico descriptivo y el líder de Kruskal-Wallis (`exploratory_leader`) no decide (D-M3-41).
 
 # Capítulo 6. Conclusiones
 
@@ -90,7 +90,7 @@ Respecto de OE.3 —impacto MADRL sobre costos energéticos y mejor desempeño e
 
 **Computacional.** Se ejecuta y audita una campaña canónica de 50 episodios por escenario (`madrl_v3_20260627_164047`) con artefactos trazables en Drive/local para reproducir tablas y figuras de Cap. 5.
 
-**Aplicada a Iquitos.** Se instancia el problema en una comunidad de 17 edificios del SEAI–Iquitos (Electro Oriente S.A.), con señales exógenas de clima, precio y carbono propias del caso de estudio.
+**Aplicada a Iquitos (histórico, corrida retirada `madrl_v3_20260627_164047`).** Se instancia el problema en una comunidad de 17 edificios del SEAI–Iquitos (Electro Oriente S.A.), con señales exógenas de clima, precio y carbono propias del caso de estudio. En `factura_v22` el sitio tiene 14 edificios (B01, B06 y B11 salen, SPEC-016 D-V6-62).
 
 **Reproducibilidad.** Se delimitan unidad experimental (algoritmo × escenario, seed = 0), cobertura episódica, exclusión de HAPPO de HE, n de KPI por eje (12/5/9) y la separación explícita entre evidencia descriptiva e inferencial, de modo que las decisiones HG/HE sean auditables contra Cap. 5.
 
@@ -107,5 +107,16 @@ Las limitaciones verificadas, coherentes con Cap. 5, son únicamente las siguien
 5. **Trade-off Pareto.** No hay dominador universal entre flexibilidad/CO₂ y costos.
 6. **Capas B/C/D no deben mezclarse con la Capa A** para inventar respaldo de HE11–HE31 ni de H1G.
 7. **No se entrenaron 12 semillas reales.** El diseño `n_seeds=12` y el runner existen; la campaña completa queda fuera del alcance cerrado de evidencia.
+
+### 6.6.1 Limitaciones declaradas del diseño vigente (`factura_v22`, 2026-12-04)
+
+La lista anterior corresponde a la corrida retirada. El diseño de `factura_v22` sobre `iquitos_v6_trial15` declara, antes de entrenar, las limitaciones siguientes (SPEC-018, «Riesgos y limitaciones declaradas»):
+
+1. **V2G con exportación sin base legal vigente.** El Reglamento de Generación Distribuida es un proyecto (RM 439-2024-MINEM/DM) que no cubre baterías ni VE; la exportación se valora con su escenario regulatorio, al componente de generación, 0,3335 S/kWh (Osinergmin, Res. 070-2026-OS/CD), nunca al precio de compra (D-18.9; SPEC-016 D-V6-69).
+2. **FV por techo por encima del tope del proyecto de reglamento.** La FV llena el techo útil, `Area_Techada_m2` × 0,63, sin cota de carga (D-V6-73); 12 de los 14 edificios superan el tope de 200 kW de ese proyecto, que no está vigente. El BESS que resulta de la regla D-V6-30 sobre esa FV, unos 82 MWh en el distrito, es una consecuencia aceptada por el propietario.
+3. **Intensidad de carbono constante** (0,6669 kgCO₂/kWh, D-V6-67): el eje de CO₂ es proporcional a la energía neta e importada.
+4. **Envolvente y apertura solar derivadas de normas** (D-V6-65, P-V6-26; D-18.12), no medidas en Iquitos; los edificios que calibran en una cota se declaran uno a uno.
+5. **Flota bidireccional añadida** a B05, B13 y B15 como supuesto de diseño (D-18.5; D-V6-63).
+6. **Potencia estadística limitada** con n = 12 por celda (SPEC-015 D-M3-28).
 
 ---

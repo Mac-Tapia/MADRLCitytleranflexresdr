@@ -24,6 +24,10 @@ if str(_REPO_ROOT) not in sys.path:
 
 from uc3m.application.dataset import ev_queue as q  # noqa: E402
 
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+import building_ids as bi  # noqa: E402   SPEC-016 D-V6-74
+
 
 def _value(entry):
     return entry['value'] if isinstance(entry, Mapping) else entry
@@ -56,6 +60,21 @@ def charger_entry(name: str, kind: str, csv_name: str, rules: Mapping) -> dict:
     }
 
 
+# SPEC-016 D-V6-71 (audit 2026-12-04, found while testing V2G): the EV batteries had no loss_coefficient, so CityLearn drew a
+# random self-discharge in (0.001, 0.009) per hour (Battery default; 2-20 % per day), untraceable and seed-dependent.
+# The value (0.14/8760, a fixed constant assumed by analogue with the PowerPlus LiFe2433P of the BESS catalogue) and
+# its source live in configs/dataset/ev_v6.yaml battery_and_charger.loss_coefficient_per_hour; this reads it.
+def ev_loss_coefficient_per_hour(rules: Mapping) -> float:
+    """D-V6-71: the EV standby self-discharge per hourly step declared in ev_v6.yaml; refuses a missing value."""
+    entry = (rules.get('battery_and_charger') or {}).get('loss_coefficient_per_hour')
+    if entry is None:
+        raise KeyError('configs/dataset/ev_v6.yaml battery_and_charger.loss_coefficient_per_hour is missing (D-V6-71)')
+    value = float(_value(entry))
+    if not 0.0 <= value < 1.0:
+        raise ValueError(f'loss_coefficient_per_hour must lie in [0, 1), got {value}')
+    return value
+
+
 def ev_entry(kind: str, rules: Mapping) -> dict:
     params, common = rules['classes'][kind], rules['battery_and_charger']
     return {'include': True, 'vehicle_class': kind,
@@ -65,6 +84,7 @@ def ev_entry(kind: str, rules: Mapping) -> dict:
                                        'initial_soc': 1.0,   # full before its first trip (P-V6-15, D-V6-41)
                                        'depth_of_discharge': float(_value(common['battery_depth_of_discharge'])),
                                        'efficiency': float(_value(common['battery_efficiency'])),
+                                       'loss_coefficient': ev_loss_coefficient_per_hour(rules),
                                        'capacity_loss_coefficient': float(_value(common['capacity_loss_coefficient'])),
                                        # P-V6-22: flat curves (no taper near full), the assumption of the queue's
                                        # charging time; without them CityLearn draws random curves.
@@ -98,7 +118,8 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry:
                                                'socket_count_per_physical_unit':
                                                    int(_value(rules['charging_unit']['sockets_per_unit'])),
                                                'outlet_index': int(socket)})
-        schema['buildings'][f'Building_{building}']['chargers'] = chargers
+        # by inventory ID: Building_<b> while building, Building_<k> with original_id after D-V6-74
+        schema['buildings'][bi.dataset_name(schema, building)]['chargers'] = chargers
         for ev, kind in charging.vehicle_class.items():
             evs[ev] = ev_entry(kind, rules)
         report[building] = {'chargers': len(chargers), 'vehicles': len(charging.vehicles),
@@ -112,6 +133,9 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry:
                             'planned_kwh_h': charging.planned_kwh_h}
     schema['electric_vehicles_def'] = evs
     schema['electric_vehicle_arrival_soc'] = 'endogenous'   # D-V6-41: read by CityLearn/citylearn/internal/runtime.py
-    schema['electric_vehicle_discharge_limit'] = 'building_demand'   # D-V6-28: V2B, never exported (v3 layer)
+    # D-V6-63 (owner, 2026-12-04): V2G with export, physical limits only (replaces D-V6-28 building_demand).
+    # No traceable export limit of the connection points: electric_vehicle_export_limit_kw is not written.
+    schema['electric_vehicle_discharge_limit'] = 'physical'
+    # The export tariff (D-V6-69) is declared by the dataset builder next to the pricing it writes.
     schema['electric_vehicle_observation'] = 'class_aggregate'   # D-V6-49: per-class charger observations (v3)
     return report

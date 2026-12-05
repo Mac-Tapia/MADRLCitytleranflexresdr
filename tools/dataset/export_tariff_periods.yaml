@@ -1,0 +1,34 @@
+# Export price of the grid connection (SPEC-016 D-V6-69; SPEC-018 D-18.9). Read by
+# tools/dataset/build_fresh_campaign_dataset.py (export_price_usd_kwh) and written as the column
+# electricity_export_pricing [USD/kWh] of every pricing_<b>.csv; CityLearn reads it (citylearn/v3/export_tariff.py).
+#
+# Decision (owner, 2026-12-04): the exported kWh is paid only the generation component of the user tariff, as in
+# art. 13.2.c of the draft Distributed Generation Regulation (RM 439-2024-MINEM/DM, prepublished 2024-11-25; not
+# approved as of EDERA-PUCP, Revista Juridica Ambiental n. 1, April 2026, p. 45). The draft limits distributed
+# generation to renewables and cogeneration (arts. 3.8-3.9): battery and EV discharge are not covered. V2G with
+# export is therefore a DESIGN ASSUMPTION WITHOUT A LEGAL BASIS IN FORCE, valued with the draft's regulatory scenario.
+# The generation component is the effective busbar price (PEMP) of Electro Oriente in MT, fixed by Osinergmin for
+# the isolated systems. Imports keep the purchase price; there is no net compensation at the full price.
+decision: "propietario, 2026-12-04: exportación valorada con el componente de generación (precio en barra efectivo de Electro Oriente MT), D-V6-69"
+column: electricity_export_pricing
+unit_source: ctm S/kWh (PEMP), converted with the same World Bank PEN/USD annual rate of the hour's year as the import price (--fx-from)
+periods:
+  - resolution: Osinergmin Res. 048-2025-OS/CD
+    in_force: ["2025-05-01", "2026-04-30"]
+    pemp_ctm_pen_kwh: 30.71
+    source: >-
+      Article 4, Cuadro N. 13 (pp. 27-28), Electro Oriente MT, PEMP 30,71 ctm S/kWh;
+      https://www.osinergmin.gob.pe/Resoluciones/pdf/2025/Osinergmin-048-2025-OS-CD.pdf (row checked with a
+      table-aware text extraction: a plain layout extraction shifts the company names by one row).
+  - resolution: Osinergmin Res. 070-2026-OS/CD
+    in_force: ["2026-05-01", "2027-04-30"]
+    pemp_ctm_pen_kwh: 33.35
+    source: >-
+      Cuadro N. 12 (p. 27), Electro Oriente MT, PEMP 33,35 ctm S/kWh;
+      https://www.osinergmin.gob.pe/Resoluciones/pdf/2026/Osinergmin-070-2026-OS-CD.pdf
+# Hours outside every period above (2023-01-01 to 2025-04-30: the resolutions in force then were not obtained)
+# take this value, declared as applied, not as the price in force at the time.
+fallback:
+  resolution: Osinergmin Res. 070-2026-OS/CD
+  pemp_ctm_pen_kwh: 33.35
+  source: "value of 2026 applied to the periods without an obtained resolution (owner rule, 2026-12-04)"

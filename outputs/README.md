@@ -16,7 +16,7 @@ outputs/
     <alias>_<commit8>_colab_modular_overlay.zip   # tools/colab/build_colab_bundle.py
 ```
 
-- Campaña vigente: `configs/experiments/iquitos.yaml` (`storage_alias` = `iquitos_factura_v21`; dataset `iquitos_v6_trial14`, 14 edificios); preparada sobre `50d28535`).
+- Campaña configurada: `configs/experiments/iquitos.yaml` (`storage_alias` = `iquitos_factura_v21`; dataset `iquitos_v6_trial14`, 14 edificios; preparada sobre `50d28535`). Retirada sin lanzarse el 2026-12-04: la sustituye `factura_v22` sobre `iquitos_v6_trial15` (SPEC-018), que se prepara cuando trial15 esté verificado (D-18.13). En trial15 los edificios se llaman Building_0 … Building_13 y su `original_id` va en `audit/building_id_map.json` (D-V6-74).
   La v20 (`iquitos_factura_v20`, `iquitos_v6_trial13`, 17 edificios) queda como corte anterior.
 - Único cuaderno de entrenamiento: `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`.
   Piloto y etapas oficiales usan el mismo cuaderno; no se guardan copias por etapa aquí.

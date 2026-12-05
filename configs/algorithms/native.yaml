@@ -4,6 +4,7 @@
 #   FR-015.3: every MADRL backend (HAPPO, MATD3 and MAAC) keeps its authors' capacity
 #   D-M3-26 (owner 2026-12-03): the thesis compares exactly HAPPO, MATD3 and MAAC
 #   D-M3-24: learning fixes of MATD3 and HAPPO after the factura_v20 screen (factura_v21)
+#   WP-ALG (owner authorization 2026-12-04): corrections of the authors' code, each declared below as a departure
 schema_version: 1
 # Resolved native configuration of the fresh campaign (design section 5).
 # Every hyperparameter maps to flags the native launcher really parses
@@ -21,6 +22,10 @@ runtime_flags: [--cuda]
 #   The v20 pilot ran each launcher at its author rate and was the only run that learned clearly:
 #   MAAC -0.853 -> -0.714 in 3 episodes, MATD3 -1.162 -> -0.695, HAPPO +0.0035 per episode.
 #   The v20 screen at 1e-4 learned more slowly (HAPPO +0.0013-0.0023 per episode).
+#   WP-ALG (2026-12-04): every v20 figure above was measured with the algorithms BEFORE the WP-ALG corrections
+#   (MATD3 without delayed actor, bounded actor or clipped target noise; no time-limit bootstrap in the 3 MADRL;
+#   HAPPO with one PPO iteration per year; MAAC entropy weighed K times) and on the trial13 dataset. They are a
+#   hypothesis for the grid, to be validated by the factura_v22 pilot, not evidence about the corrected learners.
 #   Each algorithm searches its author rate and one neighbour (hyperparameter_grid_override below):
 #   - on-policy HAPPO and the attention critic of MAAC, which take few gradient steps per year, search 5e-4 and 1e-3;
 #   - off-policy MATD3, which updates once per step, searches 3e-4 and 5e-4.
@@ -45,15 +50,23 @@ algorithms:
     # SPEC-015 D-M3-7/D-M3-10: the continuous output is rounded to the common grid of 5 levels per equipment.
     # Author update rule of external/HARL happo.yaml (owner 2026-11-29): joint PPO ratio
     # (action_aggregation prod) and gradient clip 10; bound by tests/fresh_training/test_author_capacity.py.
-    # SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): 4 minibatches of ~2190 steps. With the author's one
+    # SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): 4 minibatches per PPO iteration. With the author's one
     # minibatch an 8760-step episode gave only 5 gradient steps per year (35 in the whole v20 screen attempt);
-    # 4 minibatches x 5 epochs = 20 per episode, the PPO practice of several minibatches per epoch (Schulman et al.
-    # 2017). The launcher no longer clamps num_mini_batch to the rollout threads for the MLP policy.
+    # several minibatches per epoch is the PPO practice (Schulman et al. 2017). The launcher no longer clamps
+    # num_mini_batch to the rollout threads for the MLP policy.
+    # D-M3-31, WP-ALG item 4 (owner 2026-12-04): 12 PPO iterations per simulated year, one per rollout fragment of
+    # 8760 / 12 = 730 steps (the critic bootstraps between fragments). Each iteration splits its 730 steps in 4
+    # minibatches of about 182 steps (730 / 4 = 182.5) and runs 5 epochs: 4 x 5 = 20 gradient steps per iteration,
+    # 12 x 20 = 240 per simulated year (actor and critic each) instead of 20.
     fixed_flags: {action_grid_levels: --action-grid-levels, action_aggregation: --action-aggregation,
-                  max_grad_norm: --max-grad-norm, num_mini_batch: --num-mini-batch}
-    fixed: {action_grid_levels: 5, action_aggregation: prod, max_grad_norm: 10.0, num_mini_batch: 4}
+                  max_grad_norm: --max-grad-norm, num_mini_batch: --num-mini-batch,
+                  rollout_fragments_per_episode: --rollout-fragments-per-episode}
+    fixed: {action_grid_levels: 5, action_aggregation: prod, max_grad_norm: 10.0, num_mini_batch: 4,
+            rollout_fragments_per_episode: 12}
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
-    # On-policy rollout of one 8760-step episode: ~1.2 GiB float32 (obs + state), inside the measured peak.
+    # On-policy rollout: WP-ALG item 4 stores one 730-step fragment (12 per episode) instead of the whole 8760-step
+    # episode (~1.2 GiB float32 obs + state until factura_v21), about a twelfth of it; the measured peak below is the
+    # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v22 pilot measures it.
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5); num_mini_batch is 4
     # instead of the author's 1 (fixed above, SPEC-015 D-M3-24); bound by tests/fresh_training/test_author_capacity.py.
     # SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): the reservation is the measured peak x 1.10, rounded up; the
@@ -66,11 +79,19 @@ algorithms:
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning."
-      - "one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; one 8760-step episode gives 8760 steps per update, more than the author's 20 x 200 = 4000."
+      - "D-M3-31, one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed. With 12 rollout fragments (WP-ALG item 4) each PPO update sees 730 environment steps (1 thread x 730), fewer than the author's 20 x 200 = 4000 per update (declared departure): minibatches of about 182 steps instead of the author's one minibatch of 4000, and the 730 consecutive steps of one district are more correlated than 20 independent MPE rollouts."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
+      - "D-M3-31, WP-ALG item 4 (owner 2026-12-04, departure from one rollout per episode): 12 PPO iterations per 8760-step episode (rollout_fragments_per_episode 12, 730-step fragments, HARL episode_length 730) with the critic bootstrapping between fragments (HARL compute on the last share_obs). The author's episode_length 200 x 20 threads is also a fragment of a longer MPE task; episode counting, the per-episode evidence and the exact resume (D-M3-14) stay per environment episode (happo_exact_resume fragments_per_episode)."
+      - "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML, Time Limits in RL): the end of the split is a time limit, not a terminal state; CityLearnHARLEnv marks it bad_transition and the author's use_proper_time_limits (happo.yaml train) zeroes the advantage of that one transition instead of treating it as terminal (HARL on-policy masks it, it does not bootstrap from the final state)."
+      - "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid, a' = low + (a + 1) / 2 (high - low); the [0, 1] channels (air conditioning, motorcycle and mototaxi sockets) were clipped, which put half the policy range on level 0."
+      - "D-M3-42: the rescale is only for the policy output (step_continuous); reference controllers and trace replays step in each channel's units through CityLearnV3BackendAdapter.step_env_units (clip, grid, _step, as step_continuous before the rescale), and every step keeps the actions the environment receives in _last_sent_actions."
+      - "D-M3-33, critic input (WP-ALG item 5): the EP state of CityLearnDecPOMDPEnv.state(), the agents' observations plus its 3 critic-only day accumulators (SPEC-016 D-V6-64: critic_day_max_abs_power, critic_day_mean_abs_power, critic_day_step_fraction, low 0, high 10, 10 and 1), with those bounds; the actors see only their observations."
+      - "D-M3-33, WP-ALG audit B7 / WP-ENV D-V6-66: ActionGrid(action_spaces, action_names) gives the BESS the owner's levels -1, -0.25, 0, 0.25, 1; after the rescale a uniform output over [-1, 1] lands on them 18.75 %, 25 %, 12.5 %, 25 %, 18.75 % of the time (an evenly spaced channel: 12.5 %, 25 %, 25 %, 25 %, 12.5 %)."
+      - "D-M3-33, training trace (WP-ALG, WP-ENV 2026-12-04): each row has requested__<equipment> (the rescaled policy output), action__<equipment> (the grid level sent) and applied__<equipment> (CityLearnDecPOMDPEnv.applied_actions: delivered power over the equipment's scale after the SOC, charger, nominal power and thermostat limits, in [-1, 1]; empty for equipment without a power scale)."
   MATD3:
     mapping: {learning_rate: [--lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
-    # D-M3-24: the author's 5e-4 (off-policy config.py --lr) and 3e-4 (Adam rate of the official TD3 code,
+    # D-M3-24: the 5e-4 default of off-policy config.py --lr (the author's script train_mpe_matd3.sh passes --lr 7e-4)
+    # and 3e-4 (Adam rate of the official TD3 code,
     # github.com/sfujim/TD3 TD3.py; the 2018 paper of Fujimoto et al. used 1e-3); one update per step.
     hyperparameter_grid_override: {learning_rate: [0.0003, 0.0005]}
     # buffer_size > 16384 is the TOTAL across the 14 per-agent policies (native rule
@@ -89,11 +110,16 @@ algorithms:
     fixed_flags: {batch_size: --batch-size, buffer_size: --buffer-size, action_grid_levels: --action-grid-levels,
                   train_interval: --train-interval, max_grad_norm: --max-grad-norm,
                   num_random_episodes: --num-random-episodes, act_noise_std: --act-noise-std}
-    # SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): the author's train_interval 100 counts steps of 128 MPE
-    # rollout threads (train_mpe_maddpg.sh), about one update per environment step per thread, as TD3 (Fujimoto
-    # et al. 2018); with one CityLearn environment it gave ~88 updates per year. train_interval 1 restores one
-    # update per step. Exploration noise 0.25 = half the 0.5 spacing of the 5-level grid, so a noisy action can
-    # cross a level boundary (0.1 almost never did). Warm-up of 2 random episodes: the runner simulates
+    # SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): train_interval 1, one update per environment step (UTD 1),
+    # the update ratio of the official TD3 code (github.com/sfujim/TD3 main.py trains once per step after
+    # start_timesteps; Fujimoto et al. 2018). Correction WP-ALG (2026-12-04): the earlier justification was wrong.
+    # The 128-thread script train_mpe_maddpg.sh is MADDPG's; the author's MATD3 script train_mpe_matd3.sh runs one
+    # thread (config.py n_rollout_threads 1) with the default train_interval 100, one update every 100 environment
+    # steps. With one CityLearn environment that gave ~88 updates per year. Exploration noise 0.25 (std of the [-1, 1] actor
+    # output, before the rescale a' of D-M3-33(1)): on the evenly spaced 5-level channels the levels sit 0.5 apart in that
+    # output (boundaries at +-0.25 and +-0.75), so 0.25 is half a level spacing; on the uneven BESS levels -1/-0.25/0/0.25/1
+    # (D-V6-66, boundaries at +-0.125 and +-0.625) it is the whole inner spacing (0.25) and a third of the outer one (0.75):
+    # one std from level 0 crosses to +-0.25, one std from +-1 stays at +-1. 0.1 almost never crossed a boundary of the even grid. Warm-up of 2 random episodes: the runner simulates
     # 2 // 1 + 1 = 3 (26280 steps), the order of the 25000 start_timesteps of the official TD3 code (sfujim/TD3 main.py).
     fixed: {batch_size: 256, buffer_size: 613200, action_grid_levels: 5, train_interval: 1,
             max_grad_norm: 10.0, num_random_episodes: 2, act_noise_std: 0.25}
@@ -115,7 +141,20 @@ algorithms:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
       - "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of the 25000 start_timesteps of the official TD3 code (github.com/sfujim/TD3 main.py, Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps."
-      - "one update per environment step (train_interval 1, SPEC-015 D-M3-24) instead of the author's 100 counted over 128 MPE rollout threads; exploration noise 0.25 (half a grid level) instead of 0.1. The update budget per environment step differs from the other backends (declared confound)."
+      - "one update per environment step (train_interval 1, SPEC-015 D-M3-24; UTD 1 of the official TD3 code, github.com/sfujim/TD3) instead of the author's train_interval 100 with one thread (train_mpe_matd3.sh, config.py n_rollout_threads 1); exploration noise 0.25 instead of 0.1 (std in the [-1, 1] actor output: half the 0.5 level spacing of the evenly spaced channels; on the uneven BESS levels -1/-0.25/0/0.25/1 the whole inner spacing 0.25 and a third of the outer spacing 0.75). The update budget per environment step differs from the other backends (declared confound)."
+      - "D-M3-29, WP-ALG item 1 (owner 2026-12-04): delayed policy updates of TD3 (Fujimoto et al. 2018, Algorithm 1). The author never advanced num_updates in maddpg.py, so the actor updated after every critic update. num_updates now advances in shared_train_policy_on_batch and the targets follow the actor update only (actor_update_interval 2). The author's batch_train (soft and update_actor ... else hard update) would have hard-copied the targets whenever the actor was not updated; that defect was latent (update_actor was always True without the counter) and became reachable with the counter, so batch_train now separates the soft and the hard branch."
+      - "D-M3-29, WP-ALG audit B3: use_popart and cent_train_policy_on_batch (use_same_share_obs False) raise NotImplementedError: the author's PopArt branches read an undefined p_id and the centralized branch fails on the list of Q heads; the project never uses them."
+      - "D-M3-29, WP-ALG audit B1: the exploration noise (act_noise_std), the target noise and its clip are fractions of each output's half-range (high - low) / 2, as the TD3 code scales them by max_action; the launchers declare the [-1, 1] Box, so the values are unchanged in the campaign."
+      - "D-M3-35, WP-ALG audit M4 (heuristic resume, legacy path): MlpRunner.restore loads actor and critic and now copies them into the target networks (the author left the targets at their random initialization). The campaign never takes this path: native_entrypoint passes --no-resume or --resume-exact, and a heuristic resume under its registered state providers fails (episode_resume.refuse_heuristic_resume_with_providers)."
+      - "D-M3-29, WP-ALG audit B8: the frozen evaluation (uc3m policy_inference Matd3FrozenPolicy) builds MATD3Policy without real_action_mask; its actions on the padded outputs may be non-zero, but the adapter cuts every output beyond the building's action count before the simulator (D03), so the simulator receives the same actions as with the mask (tests/fresh_training/test_algorithm_fixes_dec_pomdp.py, training/evaluation parity)."
+      - "D-M3-29, WP-ALG item 2: bounded actor and TD3 target policy smoothing. The author's head was linear (utils/act.py) and its clip was commented out (MADDPGPolicy.py). The action is tanh-squashed onto the Box bounds, the target noise N(0, 0.2) is clipped to +-0.5 (target_action_noise_clip, sfujim/TD3 noise_clip) and target and exploration actions are clipped to the bounds."
+      - "D-M3-29, WP-ALG item 6: the padded outputs without equipment (D03) are 0 in every action the policy emits (real_action_mask from continuous_action_map), so the replay, the target actions and the actor update of the centralized critic carry no noise on them."
+      - "D-M3-29, policy pairing (author runner, found by the WP-ALG evaluation parity test 2026-12-04): the policies are named policy_<agent index>, but MlpRunner sorts the names as strings and MPERunner pairs agent i with the i-th, so with 14 buildings agent 2 acts with (and trains) policy_10. The pairing is consistent between acting, replay and training, and the frozen evaluation uses the same one; the real_action_mask of each policy is the one of the building it acts for (train_citylearn_v3_matd3.matd3_agent_policy_map, recorded as agent_policy_map in results.json)."
+      - "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay keeps the real final observation (the author stored the reset one) and dones_env 0, so the target bootstraps; a terminal state without bad_transition still cuts it (mpe_runner.terminal_flags)."
+      - "D-M3-34, WP-ALG item 8: the 3 random warm-up episodes are tagged phase warmup (adapter.set_training_phase, data/algorithm_diagnostics.jsonl) so the supervision can leave them out of constraint_dominance_ratio, kpi_trend and saturation_fraction."
+      - "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid (a' = low + (a + 1) / 2 (high - low)); the [0, 1] channels were clipped and half of the range fell on level 0."
+      - "D-M3-33, WP-ALG audit B7 (HAPPO and MATD3, the continuous learners): with a uniform output over [-1, 1] and nearest-level rounding, the BESS levels -1, -0.25, 0, 0.25, 1 (SPEC-016 D-V6-66) take 18.75 %, 25 %, 12.5 %, 25 % and 18.75 % of the range (midpoints -0.625, -0.125, 0.125, 0.625) and an evenly spaced channel 12.5 %, 25 %, 25 %, 25 %, 12.5 %. A grid run whose BESS channel is not [-1, 1] fails (adapter _check_bess_levels) instead of ActionGrid falling back to evenly spaced levels."
+      - "D-M3-33, critic input (WP-ALG item 5, departure): the centralized critic reads CityLearnDecPOMDPEnv.state() (the agents' observations plus 3 critic-only day accumulators, SPEC-016 D-V6-64) through CityLearnOffPolicyVecEnv.share_observation, instead of the author runner's concatenation of the padded observations; it also gets the joint action of all agents."
       - "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
   MAAC:
     mapping: {learning_rate: [--pi-lr, --q-lr], hidden_dimension: [--hidden-size], gamma: [--gamma]}
@@ -149,5 +188,9 @@ algorithms:
     ram_growth_gib_per_episode: 0.083
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
-      - "one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's."
+      - "D-M3-31, one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's."
       - "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound)."
+      - "D-M3-32, WP-ALG item 5 (owner 2026-12-04): with the multi-discrete head (D-M3-9, action branching, Tavakoli et al. 2018, AAAI) Q is the mean of the K branch values and log pi the sum of the K branch log-probabilities, so the entropy weighed K times the scale of Q. The soft target and the policy loss divide log pi by K (mean entropy per branch, the per-dimension temperature of discrete SAC, Christodoulou 2019, arXiv:1910.07207); K = 1 keeps the author's terms. The temperature is then per branch, alpha = 1/reward_scale on standardized rewards (std/reward_scale in reward units, entropy_weight_per_branch_by_agent in data/algorithm_diagnostics.jsonl), and over an agent's joint policy it is 1/(reward_scale K) (joint_entropy_temperature_by_agent), different between agents with different equipment counts. As in the author's code, the soft target subtracts the entropy term outside gamma, r + gamma Q'(s', a') - alpha log pi(a'|s'), instead of SAC's r + gamma (Q' - alpha log pi')."
+      - "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay stores done 0 with the real final observation (the environment does not auto-reset), so the target bootstraps."
+      - "critic input: MAAC's attention critic is the authors' (Iqbal and Sha 2019): each agent's own observation and action plus attention over the other agents' encodings; it does not read CityLearnDecPOMDPEnv.state() and so does not get its critic-only day accumulators (SPEC-016 D-V6-64)."
+      - "reward normalization (author's behaviour kept, Dec-POMDP audit item 6): every sampled reward is standardized with the mean and std of the whole filled replay (utils/buffer.py sample, norm_rews True), statistics that move while the replay fills; reward_scale 100 is 1/alpha on standardized rewards, so the entropy weight in reward units is std / 100. Kept because the replay holds the whole run (lossless bound), so the statistics converge as the replay fills, a frozen early estimate would come from the first near-random episode, and the v20 pilot that learned used the author's rule. Each episode records the replay reward mean, std and the effective weight (data/algorithm_diagnostics.jsonl)."

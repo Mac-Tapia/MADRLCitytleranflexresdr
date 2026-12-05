@@ -15,6 +15,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 RULE_PATH = REPO/'configs/dataset/bess_design_rule.yaml'
 # SPEC-016 D-V6-62: the site is the building registry (14 buildings; B01, B06 and B11 are out)
@@ -88,7 +89,8 @@ def test_every_building_with_peak_import_has_its_rule_battery():
         # maximum leaves out (exact value: test_bess_sizing_v6.py); EV charging cannot exceed the installed power.
         ev_kw = fleet[str(b)]['installed_kw']
         assert 0.20*block*(1 - 1e-9) <= row['bess_rule']['shaved_kw'] <= 0.20*(block + ev_kw)*(1 + 1e-9), b
-        battery = schema['buildings'][f'Building_{b}']['electrical_storage']['attributes']
+        # SPEC-016 D-V6-74: the dataset name comes from original_id (Building_0..13 from trial15)
+        battery = schema['buildings'][bi.dataset_name(schema, b)]['electrical_storage']['attributes']
         assert battery['capacity'] == pytest.approx(row['bess_kwh'])
         assert battery['nominal_power'] == pytest.approx(row['bess_kw'])
         assert 'bess_kwh_lp' in row  # the LP optimum stays visible next to the rule

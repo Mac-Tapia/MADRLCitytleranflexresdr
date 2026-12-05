@@ -18,6 +18,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 DATASET = CAMPAIGN/'dataset'
 # SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
@@ -125,8 +126,10 @@ def test_citylearn_price_is_the_sheet_energy_charge_of_each_building():
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
     # One building per tariff of the site: BT3, MT4, MT3, MT2 and BT2 (B06/MT3 and B11/MT2 left it, D-V6-62)
     for b in (2, 3, 4, 12, 17):
-        assert schema['buildings'][f'Building_{b}']['pricing'] == f'pricing_{b}.csv'
-        with open(DATASET/f'pricing_{b}.csv', newline='', encoding='utf-8') as stream:
+        # SPEC-016 D-V6-74: Building_<k> and pricing_<k> by original_id from trial15; by the inventory ID before
+        name = bi.dataset_name(schema, b)
+        assert schema['buildings'][name]['pricing'] == f'pricing_{name.rsplit("_", 1)[1]}.csv'
+        with open(DATASET/schema['buildings'][name]['pricing'], newline='', encoding='utf-8') as stream:
             prices = [float(r['electricity_pricing']) for r in csv.DictReader(stream)]
         label = sizing['buildings'][str(b)]['price_source']['tariff_by_month_2023']['06']['tariff']
         charges = op.weighted_charges(sheets, 2023, 6, label)

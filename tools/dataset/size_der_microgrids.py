@@ -76,10 +76,26 @@ def pv_ac_w_per_kw(weather: pd.DataFrame, n_modules: int, module_params: dict) -
                                bldg_id=0, pdc_kw=pdc_kw)
 
 
+def roof_modules(area_m2: float, module_params: dict, usable_fraction: float = 1.0) -> int:
+    """Modules packed on area x usable_fraction (covered built area unless a roof survey exists)."""
+    return int(float(area_m2)*float(usable_fraction)//float(module_params['Area']))
+
+
 def roof_bound_kwp(area_m2: float, module_params: dict, usable_fraction: float = 1.0) -> float:
-    """Upper bound: modules packed on area x usable_fraction (covered built area unless a roof survey exists)."""
-    n = int(float(area_m2)*float(usable_fraction)//float(module_params['Area']))
-    return n*float(module_params['Vmpo']*module_params['Impo']/1000.0)
+    """Upper bound: the nominal power of roof_modules."""
+    return roof_modules(area_m2, module_params, usable_fraction)*float(module_params['Vmpo']*module_params['Impo']/1000.0)
+
+
+def pv_roof_sized_gate(rows: Mapping) -> bool:
+    """SPEC-016 D-V6-73: every building carries the modules that fit on its roof, with the LP kept as an audit.
+
+    Missing values fail: a building without its roof count or its LP optimum is not a pass.
+    """
+    def sized(row):
+        return (row.get('pv_sizing_rule') == 'roof' and row.get('pv_modules_roof') is not None
+                and row.get('pv_kwp_lp') is not None and row.get('pv_modules') == row['pv_modules_roof']
+                and abs(float(row.get('pv_kwp', -1.0)) - float(row.get('roof_bound_kwp', -2.0))) <= 1e-6)
+    return bool(rows) and all(sized(row) for row in rows.values())
 
 
 def load_bound_kwp(annual_load_kwh: float, pv_kwh_per_kwp, max_ratio: float) -> float:
@@ -371,5 +387,5 @@ def write_json(path: Path, payload) -> None:
     Path(path).write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding='utf-8')
 
 
-__all__ = ['load_economics', 'pv_ac_w_per_kw', 'roof_bound_kwp', 'load_bound_kwp', 'binding_pv_bound',
-           'pv_to_load_gate', 'fit_pv_modules', 'solve_microgrids', 'prosumpy_check', 'round_pv', 'round_bess', 'sensitivity', 'write_json']
+__all__ = ['load_economics', 'pv_ac_w_per_kw', 'roof_modules', 'roof_bound_kwp', 'pv_roof_sized_gate', 'load_bound_kwp',
+           'binding_pv_bound', 'pv_to_load_gate', 'fit_pv_modules', 'solve_microgrids', 'prosumpy_check', 'round_pv', 'round_bess', 'sensitivity', 'write_json']

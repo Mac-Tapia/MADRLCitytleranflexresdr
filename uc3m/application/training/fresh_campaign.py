@@ -34,7 +34,10 @@ from uc3m.domain.objectives import CANONICAL_AXES
 
 CAMPAIGN_KEYS = {'schema_version', 'campaign_id', 'storage_alias', 'dataset_root', 'scenario_catalog', 'training_phases',
                  'algorithm_config', 'kpi_catalog', 'algorithms', 'scenarios', 'seeds', 'splits', 'stages',
-                 'supervision', 'resource_authorization', 'bill_tariffs'}
+                 'supervision', 'resource_authorization', 'bill_tariffs',
+                 # SPEC-018 D-18.6: evaluation.step_trace_stages, the stages that keep the per-step evaluation trace
+                 'evaluation'}
+EVALUATION_KEYS = {'step_trace_stages'}
 # retain_final_checkpoint (SPEC-015 D-M3-19, factura_v18): a verified attempt of the stage keeps its last episode
 # checkpoint under <artifacts>/retained/ so a later R can continue it instead of training it again.
 STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual',
@@ -147,6 +150,13 @@ def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]
         _strict(stage, STAGE_KEYS, f'stages.{name}')
         if not isinstance(stage.get('retain_final_checkpoint', False), bool):
             raise ValueError(f'stages.{name}.retain_final_checkpoint must be true or false')
+    if 'evaluation' in payload:
+        _strict(payload['evaluation'] or {}, EVALUATION_KEYS, 'evaluation')
+        # SPEC-018 D-18.6, second audit L-1: one rule for every reader (an empty section is the default) and the
+        # listed stages must be stages of this campaign, so a trace stage the campaign never runs is an error.
+        from uc3m.application.evaluation.step_trace import resolve_trace_stages
+        resolve_trace_stages(payload['evaluation'], f'{path}: evaluation.step_trace_stages',
+                             campaign_stages=list(payload['stages']))
     _check_promotion(payload['stages'], payload.get('seeds') or {}, payload.get('scenarios') or [])
     if set(payload['algorithms']) - set(ALGORITHMS) or set(payload['scenarios']) - set(SCENARIOS):
         raise ValueError('unknown algorithm or scenario')
@@ -512,6 +522,14 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
     root = Path(project_root)
     config = load_campaign_config(config_path, root)
     dag = build_dag(config, root)
+    if 'pilot' in config['stages']:
+        # Audit A1/M1 (2026-12-04): a pilot whose shape cannot estimate the episode noise (fewer than 2 seeds per
+        # algorithm, or fewer than 2 training episodes) could never pass its learning gate; refused before training.
+        # SPEC-015 D-M3-36 (a): refuse a pilot that cannot decide its gate.
+        from uc3m.application.training.pilot_gate import pilot_shape_reasons
+        shape = pilot_shape_reasons([t.as_dict() for t in dag.treatments if t.stage == 'pilot'])
+        if shape:
+            raise ValueError('the pilot cannot decide its learning gate (SPEC-015 D-M3-24(6)): ' + ', '.join(shape))
     artifact_root = Path(artifact_root or root/'outputs/campaigns'/config['storage_alias'])
     # Restoring from an empty Drive folder leaves an empty root: nothing was prepared there yet.
     if artifact_root.exists() and any(artifact_root.iterdir()):
@@ -926,20 +944,78 @@ def settled_by_criterion(decision: Mapping[str, object], stage: str) -> bool:
                     for r in reasons))
 
 
+def verified_evidence(attempt_root: Path) -> bool:
+    """The attempt's child wrote a verified learning_evidence.json (its training is over)."""
+    from uc3m.application.training.checkpoint_release import verified_evidence as verified
+    return verified(attempt_root)
+
+
 def resumable_attempt(attempts: Sequence[Mapping[str, object]], artifacts: Path) -> Optional[Mapping[str, object]]:
     """The latest attempt cut before its completion that holds an episode checkpoint (SPEC-015 D-M3-14).
 
     Only an attempt without completion.json qualifies (a session that ended, an interrupt): an attempt that
-    finished with a decision, even a failed one, is never continued.
+    finished with a decision, even a failed one, is never continued. WP-BACK hallazgo 1: nor is one whose child
+    already wrote verified evidence (a cut between the evidence and completion.json); run_stage completes it.
     """
     for attempt in reversed(list(attempts)):
         if attempt.get('training_complete') or attempt.get('reasons') != ['interrupted_without_completion']:
             continue
-        native = Path(artifacts)/str(attempt['path'])/'native'
-        if any(native.glob('**/resume/manifest.json')):
+        root = Path(artifacts)/str(attempt['path'])
+        if verified_evidence(root):
+            return None
+        if any((root/'native').glob('**/resume/manifest.json')):
             return attempt
         return None
     return None
+
+
+# SPEC-015 D-M3-43 (with WP-ALG D-M3-35): the run and code fingerprints of a checkpoint refuse an exact resume when
+# the code, the environment or the dataset changed. The attempt is then not resumable: its completion.json records
+# the cause, the treatment gets no other attempt in this launch (no retry loop) and a relaunch starts from episode 0.
+NOT_RESUMABLE_REASONS = ('resume_refused', 'resume_checkpoint_unusable')
+
+
+def attempt_resume_refusal(attempt_root: Path) -> Optional[Dict[str, object]]:
+    """The recorded cause when the attempt's child refused or could not use its exact resume, else None."""
+    path = Path(attempt_root)/'learning_evidence.json'
+    try:
+        evidence = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    except (OSError, ValueError):
+        return None
+    reasons = evidence.get('reasons') if isinstance(evidence, dict) else None
+    found = [r for r in NOT_RESUMABLE_REASONS if isinstance(reasons, list) and r in reasons]
+    if not found:
+        return None
+    detail = evidence.get('resume_refusal')
+    if detail is None:
+        detail = (str(evidence.get('error') or '').strip().splitlines() or ['unrecorded'])[-1]
+    return {'reason': found[0], 'detail': str(detail)}
+
+
+def verified_without_completion(attempts: Sequence[Mapping[str, object]],
+                                artifacts: Path) -> Optional[Mapping[str, object]]:
+    """The latest attempt cut after its verified evidence and before its completion.json (WP-BACK hallazgo 1)."""
+    for attempt in reversed(list(attempts)):
+        if attempt.get('training_complete') or attempt.get('reasons') != ['interrupted_without_completion']:
+            continue
+        return attempt if verified_evidence(Path(artifacts)/str(attempt['path'])) else None
+    return None
+
+
+def release_after_completion(learner, row, attempt_root: Path) -> None:
+    """Free (or retain) the checkpoints of a verified attempt once its completion.json is written (hallazgo 1).
+
+    ``learner.release(row, attempt_root)`` is the learner's release (the CLI's native learner); a learner without
+    one keeps the checkpoints. A failed release is recorded beside the evidence and never fails the treatment.
+    """
+    release = getattr(learner, 'release', None)
+    from uc3m.application.training import checkpoint_release as cr
+    if release is None or not cr.pending_release(attempt_root):
+        return
+    try:
+        release(row, attempt_root)
+    except Exception as exc:  # noqa: BLE001 - recorded, the decision is already final
+        cr.record_release_error(attempt_root, exc)
 
 
 # SPEC-015 D-M3-21: an attempt killed from outside (the kernel's OOM killer, a kill -9) is an interruption,
@@ -958,7 +1034,17 @@ def learn_through_kills(learner, row, attempt_root: Path, *, resumes: int = None
     from uc3m.application.training.interruption import ChildKilled
     resumes = KILL_RESUMES if resumes is None else int(resumes)
     backoff_seconds = KILL_BACKOFF_SECONDS if backoff_seconds is None else float(backoff_seconds)
-    sleep = time.sleep if sleep is None else sleep
+    # WP-BACK hallazgo 8: the pause wakes as soon as the launches are cancelled (an interrupt during a 60 s sleep
+    # used to wait it out and then relaunch). ``learner.wait_cancelled(seconds) -> bool`` is the CLI's wait.
+    wait = getattr(learner, 'wait_cancelled', None)
+    if sleep is not None:
+        def wait(seconds, _sleep=sleep):
+            _sleep(seconds)
+            return False
+    elif wait is None:
+        def wait(seconds):
+            time.sleep(seconds)
+            return False
     kills = 0
     while True:
         try:
@@ -973,7 +1059,11 @@ def learn_through_kills(learner, row, attempt_root: Path, *, resumes: int = None
                 stream.write(json.dumps(entry) + '\n')
             if entry['action'] != 'resume_from_checkpoint':
                 raise
-            sleep(backoff_seconds)
+            if wait(backoff_seconds):
+                with (Path(attempt_root)/INTERRUPTIONS).open('a', encoding='utf-8') as stream:
+                    stream.write(json.dumps({'at': datetime.now(timezone.utc).isoformat(), 'kill': kills,
+                                             'action': 'cancelled_during_backoff'}) + '\n')
+                raise
 
 
 # The registry (treatments.json) and attempt numbering are guarded by a non-blocking file
@@ -993,10 +1083,19 @@ def _apply_frozen_buffer(row: Mapping[str, object], buffer: Mapping[str, object]
     return row
 
 
+# SPEC-015 D-M3-36 (c): run_stage verifies the bound gate before hpo_screen and hpo.
+def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optional[str]]:
+    from uc3m.application.training.pilot_gate import verify_pilot_gate as verify
+    return verify(artifacts, manifest)
+
+
 def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, authorized: bool,
               max_attempts: int = 1, workers=1, execution: Optional[Mapping[str, Mapping]] = None,
               pool=None) -> Dict[str, object]:
-    """Run every treatment of a stage through the injected learner, each attempt from zero.
+    """Run every treatment of a stage through the injected learner (SPEC-015 D-M3-14).
+
+    A new attempt starts at episode 0; an attempt cut before its completion resumes from its last complete
+    episode checkpoint; a failed attempt is repeated as a new attempt from episode 0.
 
     learner(treatment, attempt_root) -> evidence mapping (see attempt_completion).
     A failed attempt is kept as evidence; a retry is a new, empty attempt, at most ``max_attempts``
@@ -1041,6 +1140,13 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             freezes = load_configuration_freezes(artifacts, manifest)
         except PermissionError as refused:
             raise PermissionError(f'{stage} needs the configuration freeze selected on validation: {refused}')
+    from uc3m.application.training.pilot_gate import GATED_STAGES
+    if stage in GATED_STAGES:
+        # Audit M3 (2026-12-04): no tuning stage trains without a passed pilot gate bound to this campaign and to
+        # the sha256 of the pilot attempts it judged; the CLI checks it too, this is the guard for any other caller.
+        passed, reason = verify_pilot_gate(artifacts, manifest)
+        if not passed:
+            raise PermissionError(f'{stage} needs a passed pilot learning gate: {reason}')
     if not authorized:
         raise PermissionError(f'{stage} is not authorized for execution on the available resources')
     supervision = manifest.get('supervision')
@@ -1073,7 +1179,8 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         decision = {'training_complete': False, 'reasons': ['not_attempted']}
         # A relaunched stage (e.g. a new Colab session after a disconnect) keeps every earlier
         # attempt. A treatment whose complete attempt still passes the single trust rule is
-        # reused as is; any other treatment gets a new attempt from episode zero, never a resume.
+        # reused as is; an attempt cut before its completion resumes from its last episode checkpoint
+        # (D-M3-14), and any other treatment gets a new attempt from episode 0.
         with _ATTEMPT_LOCK:
             attempts = _prior_attempts(roots, key, artifacts)
         reused = (any(a['training_complete'] for a in attempts)
@@ -1084,25 +1191,10 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         settled = not reused and any(settled_by_criterion(a, stage) for a in attempts)
         if settled:
             decision = next(a for a in reversed(attempts) if settled_by_criterion(a, stage))
-        # SPEC-015 D-M3-14: an attempt cut before its completion (a Colab session that ended) with an episode
-        # checkpoint continues in its own folder, from its last completed episode; any other gets a new attempt.
-        resumable = None if reused or settled else resumable_attempt(attempts, artifacts)
-        for index in range(0 if reused or settled else max_attempts):
-            if index == 0 and resumable is not None:
-                attempt_root, attempt_id = artifacts/resumable['path'], resumable['attempt_id']
-                attempts = [a for a in attempts if a['path'] != resumable['path']]
-            else:
-                with _ATTEMPT_LOCK:
-                    identity, attempt_root = create_attempt(roots, key)
-                attempt_id = identity.attempt_id
-                if row.get('phase_buffer') is not None:
-                    from uc3m.application.training.budget_evidence import persist_buffer_proof
-                    persist_buffer_proof(attempt_root, row, manifest, budget_path)
-            returned = learn_through_kills(learner, row, attempt_root)
-            # Only the evidence the child process persisted inside the attempt counts; a value
-            # returned in memory proves nothing and is never written here.
-            persisted = _persisted_evidence(attempt_root, returned)
-            if persisted is None:
+        def complete(attempt_root, attempt_id, persisted, refused=None):
+            if refused is not None:   # SPEC-015 D-M3-43: not resumable, with its recorded cause
+                decision = {'training_complete': False, 'reasons': [refused['reason']], 'resume_refusal': refused}
+            elif persisted is None:
                 decision = {'training_complete': False, 'reasons': ['evidence_not_persisted']}
             else:
                 decision = attempt_completion(
@@ -1116,16 +1208,66 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             # completion.json is published last and atomically: its presence marks a finished
             # attempt for the Drive sync, which must never copy a half-written decision.
             fresh_policy.write_json_atomic(attempt_root/'completion.json', decision)
+            # WP-BACK hallazgo 1: only now, with the decision on disk, the checkpoints of a verified attempt go.
+            release_after_completion(learner, row, attempt_root)
+            return decision
+
+        if reused:
+            # A cut between a completion.json and its release left the checkpoints of a verified attempt.
+            for attempt in attempts:
+                if attempt['training_complete']:
+                    release_after_completion(learner, row, artifacts/attempt['path'])
+        # WP-BACK hallazgo 1: an attempt cut after its child wrote verified evidence and before completion.json is
+        # completed from that evidence (the decision is recomputed), never resumed nor replaced by a new attempt.
+        finished = None if reused or settled else verified_without_completion(attempts, artifacts)
+        if finished is not None:
+            attempt_root = artifacts/finished['path']
+            try:
+                persisted = json.loads((attempt_root/'learning_evidence.json').read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                persisted = None
+            decision = complete(attempt_root, finished['attempt_id'], persisted)
+            attempts = [a for a in attempts if a['path'] != finished['path']] + [
+                {'attempt_id': finished['attempt_id'], 'path': finished['path'], **decision}]
+            settled = settled_by_criterion(decision, stage)
+            reused = False
+        done = reused or settled or (finished is not None and decision['training_complete'])
+        # SPEC-015 D-M3-14: an attempt cut before its completion (a Colab session that ended) with an episode
+        # checkpoint continues in its own folder, from its last completed episode; any other gets a new attempt.
+        resumable = None if done or finished is not None else resumable_attempt(attempts, artifacts)
+        check_cancelled = getattr(learner, 'check_cancelled', None)
+        refused = None
+        for index in range(0 if done else max_attempts):
+            if index == 0 and resumable is not None:
+                attempt_root, attempt_id = artifacts/resumable['path'], resumable['attempt_id']
+                attempts = [a for a in attempts if a['path'] != resumable['path']]
+            else:
+                # WP-BACK hallazgo 8: a cancelled launch creates no empty try_NN.
+                if check_cancelled is not None:
+                    check_cancelled()
+                with _ATTEMPT_LOCK:
+                    identity, attempt_root = create_attempt(roots, key)
+                attempt_id = identity.attempt_id
+                if row.get('phase_buffer') is not None:
+                    from uc3m.application.training.budget_evidence import persist_buffer_proof
+                    persist_buffer_proof(attempt_root, row, manifest, budget_path)
+            returned = learn_through_kills(learner, row, attempt_root)
+            # Only the evidence the child process persisted inside the attempt counts; a value
+            # returned in memory proves nothing and is never written here.
+            refused = attempt_resume_refusal(attempt_root)
+            decision = complete(attempt_root, attempt_id, _persisted_evidence(attempt_root, returned), refused)
             attempts.append({'attempt_id': attempt_id, 'path': attempt_root.relative_to(artifacts).as_posix(),
                              **decision})
-            if decision['training_complete'] or settled_by_criterion(decision, stage):
+            # SPEC-015 D-M3-43: a refused resume ends the treatment in this launch; the owner sees its cause.
+            if decision['training_complete'] or settled_by_criterion(decision, stage) or refused is not None:
                 break
         return {'treatment_id': row['treatment_id'], 'attempts': attempts,
                 'configuration_freeze_hash': row.get('configuration_freeze_hash'),
                 'scenario_catalog_sha256': row['scenario_catalog_sha256'],
                 'reused_verified_attempt': reused,
                 'training_complete': decision['training_complete'],
-                'settled_by_criterion': settled_by_criterion(decision, stage)}
+                'settled_by_criterion': settled_by_criterion(decision, stage),
+                **({'resume_refused': refused} if refused is not None else {})}
 
     groups = group_by_phase(rows, phases)
     limits = [int(workers)]*len(groups) if isinstance(workers, int) else [int(w) for w in workers]

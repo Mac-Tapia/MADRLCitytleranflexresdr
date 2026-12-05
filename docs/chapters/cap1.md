@@ -1,6 +1,6 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Alcance vigente (2026-12-03).** El propietario reformuló el 2026-12-03 las formulaciones con los tres MADRL que compiten en la campaña vigente `factura_v21`: HAPPO, MATD3 y MAAC. Hasta `factura_v20` se evaluaron cuatro, con MASAC. MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`): su mezclador del autor es lineal y monótono y no representa el acoplamiento del pico coincidente, y en `factura_v20` no aprendió. Queda como trabajo futuro evaluarlo con las correcciones de D-M3-24 y un mezclador no monótono. El sitio vigente tiene 14 edificios (`iquitos_v6_trial14`); B01, B06 y B11 salen por tener datos modelados (SPEC-016 D-V6-62).
+> **Alcance vigente (2026-12-04).** El propietario reformuló el 2026-12-03 las formulaciones con los tres MADRL que compiten: HAPPO, MATD3 y MAAC. La campaña vigente es `factura_v22` (SPEC-018), en preparación y sin ningún entrenamiento, sobre `iquitos_v6_trial15`, en reconstrucción; `factura_v21` (preparada, nunca lanzada) quedó retirada el 2026-12-04 y es histórica. Hasta `factura_v20` se evaluaron cuatro, con MASAC. MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`): su mezclador del autor es lineal y monótono y no representa el acoplamiento del pico coincidente, y en `factura_v20` no aprendió. Queda como trabajo futuro evaluarlo con las correcciones de D-M3-24 y un mezclador no monótono. El sitio vigente tiene 14 edificios (`iquitos_v6_trial15`; antes `iquitos_v6_trial14`); B01, B06 y B11 salen por tener datos modelados (SPEC-016 D-V6-62).
 
 # Capítulo 1. Introducción
 
@@ -16,7 +16,7 @@
 1. Redacción fluida y coherencia argumentativa entre problema → objetivos → hipótesis → justificación.
 2. **Citas APA (autor, año)** consistentes con `referencias.md`. No añadir referencias inexistentes sin marcarlas.
 3. Completar `[Pendiente: ...]` solo si la información se infiere del documento; si no, dejarlos señalados.
-4. **No alterar cifras reales** (0.790 kgCO₂/kWh; tarifas 0.26/0.38 USD/kWh; 14 edificios; 26 304 horas, 2023-2025). Equipos de los 14 edificios leídos del `schema.json` de `iquitos_v6_trial14` (2026-12-03): 140 tomas de carga VE para 131 VE, BESS 19 031,1 kWh y PV 4 768,3 kWp. Las cifras anteriores (17 edificios, 185 cargadores, BESS 26 266 kWh, PV 48 790,9 kWp) son de una versión retirada del dataset.
+4. **No alterar cifras reales** (intensidad de carbono constante 0,6669 kgCO₂/kWh, SPEC-016 D-V6-67; precio de compra de la factura medida de cada edificio, `pricing_<b>.csv`, más el cargo por potencia del bloque de 18:00 a 23:00, D-V6-8 y D-V6-50; exportación V2G al componente de generación, 0,3335 S/kWh, D-V6-69; 14 edificios; 26 304 horas, 2023-2025). El inventario de equipos de `iquitos_v6_trial15` se citará cuando cierre su reconstrucción; el de `iquitos_v6_trial14` (2026-12-03, histórico) era de 140 tomas de carga VE para 131 VE, BESS 19 031,1 kWh y PV 4 768,3 kWp. Las cifras anteriores (17 edificios, 185 cargadores, BESS 26 266 kWh, PV 48 790,9 kWp, intensidad 0,790 kgCO₂/kWh y TOU 0,26/0,38 USD/kWh) son de una versión retirada del dataset.
 
 **Instrucciones específicas:** (a) reforzar el problema con evidencia del estado del arte; (b) verificar coherencia vertical PG→OG, PE.i→OE.i→HE.i; (c) afinar la justificación en sus seis dimensiones; (d) precisar alcances/limitaciones sin sobre-prometer (estudio de simulación, no despliegue real).
 
@@ -28,13 +28,13 @@
 
 Las comunidades inteligentes (*smart communities*) son entornos energéticos complejos que integran recursos de energía distribuida (DER): generación solar fotovoltaica (PV), sistemas de almacenamiento en baterías (BESS) y estaciones de carga de vehículos eléctricos (EV). La coordinación multiagente de estos recursos bajo observabilidad parcial es un problema de decisión secuencial no resuelto que afecta simultáneamente la **flexibilidad energética**, las **emisiones de carbono** y los **costos energéticos**.
 
-El caso de estudio es el **Sistema Eléctrico Aislado de Iquitos (SEAI)**, operado por Electro Oriente S.A. en Loreto, Perú. A diferencia de las redes interconectadas, el SEAI **no está conectado al SEIN** y se abastece principalmente con generación diésel, con penetración solar creciente (~15 % en 2022-2023) y un factor de emisión base de **0.790 kgCO₂/kWh** (MINAM RAGEI 2019). Sobre 14 edificios institucionales y comerciales reales se compara cuál de tres algoritmos MADRL (HAPPO, MATD3 y MAAC) gestiona mejor, de forma coordinada, las tres dimensiones objetivo.
+El caso de estudio es el **Sistema Eléctrico Aislado de Iquitos (SEAI)**, operado por Electro Oriente S.A. en Loreto, Perú. A diferencia de las redes interconectadas, el SEAI **no está conectado al SEIN** y se abastece principalmente con generación diésel, con penetración solar creciente (~15 % en 2022-2023) [por verificar: fuente de la cifra]. El dataset usa un factor de emisión constante de **0,6669 kgCO₂/kWh** (IPCC 2006, gas/diésel, eficiencia supuesta de 0,40; SPEC-016 D-V6-67), igual en las 8760 horas de cada año. Sobre 14 edificios institucionales y comerciales reales se compara cuál de tres algoritmos MADRL (HAPPO, MATD3 y MAAC) gestiona mejor, de forma coordinada, las tres dimensiones objetivo.
 
 El problema se descompone en tres dimensiones:
 
 - **Flexibilidad energética (OE.1):** la ausencia de gestión coordinada de DER limita la modulación de demanda, el desplazamiento de cargas y el aprovechamiento renovable, derivando en comportamiento *grid-interactive* subóptimo y razones pico-promedio elevadas. No existe un estudio comparativo que determine cuál MADRL logra el mejor desempeño de flexibilidad coordinada.
-- **Emisiones de carbono (OE.2):** bajo señales de intensidad de carbono variables (diésel + PV), la falta de control coordinado impide desplazar el consumo hacia periodos de baja intensidad. La intensidad de carbono dinámica del SEAI varía en **CI ∈ [0.6715, 0.790] kgCO₂/kWh** según la generación solar horaria.
-- **Costos energéticos (OE.3):** la tarifa por uso horario (TOU) de Electro Oriente S.A. —**0.38 USD/kWh en punta (18:00-22:59) y 0.26 USD/kWh fuera de punta**— crea incentivos económicos para la flexibilidad, pero las respuestas no coordinadas a nivel de edificio generan resultados colectivos subóptimos.
+- **Emisiones de carbono (OE.2):** el SEAI tiene un solo factor de emisión y el dataset no dispone de un modelo horario trazable de intensidad, así que se usa la constante de 0,6669 kgCO₂/kWh (SPEC-016 D-V6-67). Las emisiones son entonces proporcionales a la energía importada de la red: sin control coordinado, el distrito no aprovecha la FV, el BESS ni la descarga de las camionetas para reducir esa importación. El escenario E2 se distingue de E1 y E3 solo por los pesos de la recompensa. La intensidad dinámica CI ∈ [0,6715; 0,790] pertenece al dataset retirado.
+- **Costos energéticos (OE.3):** la factura medida de Electro Oriente S.A. de cada edificio combina un precio de energía (`pricing_<b>.csv`) y un cargo por potencia sobre el pico del mes en el bloque de 18:00 a 23:00 (SPEC-016 D-V6-8 y D-V6-50). Ese cargo crea incentivos para la flexibilidad, pero las respuestas no coordinadas a nivel de edificio generan resultados colectivos subóptimos. La energía que exportan las camionetas se valora al componente de generación (D-V6-69), como supuesto de diseño sin base legal vigente. La TOU de 0,38/0,26 USD/kWh pertenece al dataset retirado.
 
 ### 1.1.2 Limitaciones del estado del arte
 
@@ -90,7 +90,7 @@ Evidencia Cap. 5: §§5.1.1, 5.2 (C3–C4), 5.3–5.5 (C1–C2), 5.4.5 (C5).
 
 ### 1.3.2 Hipótesis
 
-> **Nota metodológica:** estudio cuantitativo, aplicado, cuasiexperimental factorial 3×3 (algoritmo × escenario; 4×3 hasta `factura_v20`), basado en simulación. Puerta paramétrica (Shapiro–Wilk); si se rechaza normalidad, solo batería no paramétrica decide las hipótesis (α = 0,05). Unidad primaria: KPI-gains orientados. Campaña vigente `factura_v21`, pendiente de entrenamiento; la corrida canónica del 2026-06-27 está retirada.
+> **Nota metodológica:** estudio cuantitativo, aplicado, cuasiexperimental factorial 3×3 (algoritmo × escenario; 4×3 hasta `factura_v20`), basado en simulación. Puerta paramétrica (Shapiro–Wilk); si se rechaza normalidad, solo batería no paramétrica decide las hipótesis (α = 0,05). Unidad primaria: KPI-gains orientados. Campaña vigente `factura_v22` (SPEC-018), en preparación y sin entrenamiento (`factura_v21` retirada); la corrida canónica del 2026-06-27 está retirada.
 
 #### 1.3.2.1 Hipótesis general
 
@@ -128,8 +128,8 @@ Fuente: `decisiones_problemas_objetivos_hipotesis.csv`. Detalle en Capítulos 5 
 ## 1.4 Justificación
 
 - **Técnica:** primera evaluación comparativa unificada de HAPPO, MATD3 y MAAC bajo Dec-POMDP y CTDE sobre un mismo dataset y función de recompensa.
-- **Ambiental:** identificar el mejor MADRL para reducción de CO₂ contribuye a la descarbonización del SEAI (0.790 kgCO₂/kWh, generación diésel dominante).
-- **Económica:** orientación accionable para reducir el gasto eléctrico bajo tarifas TOU de Electro Oriente S.A.
+- **Ambiental:** identificar el mejor MADRL para reducción de CO₂ contribuye a la descarbonización del SEAI (factor constante de 0,6669 kgCO₂/kWh en el dataset, D-V6-67; generación térmica dominante).
+- **Económica:** orientación accionable para reducir la factura eléctrica de Electro Oriente S.A. (energía y cargo por potencia en el bloque de punta).
 - **Metodológica:** Dec-POMDP + CTDE + benchmark unificado + **cuatro aportes originales al motor de simulación** (degradación BESS Arrhenius+C-rate; corrección PV tropical IEC 61215; KPI de pico con ventana de facturación OSINERGMIN MT-3/MT-4; clase `CarbonIntensityModel` para redes aisladas; en la campaña vigente solo actúa la degradación del BESS, ver `docs/thesis/aportes.md`). Todo reproducible con artefactos versionados.
 - **Científica:** la evaluación simultánea en tres ejes llena una laguna en la literatura comparativa de MADRL.
 - **Social:** comunidades inteligentes flexibles y de bajo costo benefician a usuarios institucionales y residenciales y aportan a la transición energética amazónica.
@@ -149,7 +149,8 @@ Fuente: `decisiones_problemas_objetivos_hipotesis.csv`. Detalle en Capítulos 5 
 - No se modela ninguna red eléctrica física; los resultados **no constituyen validación de despliegue real**.
 - **CityLearn v3 es una extensión experimental de tesis, no una versión oficial de CityLearn.**
 - El dataset de Iquitos se construye por **destilación** de facturación mensual real a perfiles horarios sintéticos que preservan la magnitud energética (Capítulo 3).
-- Las corridas locales reportadas usan **5 episodios × 8 760 pasos = 43 800 pasos** por job (presupuesto de cómputo en 8 GB VRAM); esas corridas se retiraron el 2026-11-01. Los episodios, las semillas y el presupuesto de la campaña vigente `factura_v21` están en `docs/architecture/runbook.md`.
+- Las corridas locales reportadas usan **5 episodios × 8 760 pasos = 43 800 pasos** por job (presupuesto de cómputo en 8 GB VRAM); esas corridas se retiraron el 2026-11-01. La campaña vigente `factura_v22` (`configs/experiments/iquitos.yaml`; SPEC-018 D-18.3) presupuesta: piloto, 9 intentos (3 MADRL × E1 × 3 semillas de desarrollo × 3 episodios) y 236 520 pasos; `hpo_screen`, 72 intentos y 4 415 040 pasos; de `hpo_screen` a `sensitivity`, 46 988 640 pasos (episodios de 8 760 pasos, sin contar el calentamiento). La confirmación usa 12 semillas. Detalle en `docs/architecture/runbook.md`.
+- **Supuestos de diseño de `iquitos_v6_trial15` (propietario, 2026-12-04):** la FV llena el techo útil de los 14 edificios, `Area_Techada_m2` × 0,63, sin cota de carga anual (SPEC-016 D-V6-73), y 12 de ellos superan el tope de 200 kW del proyecto de Reglamento de Generación Distribuida (RM 439-2024-MINEM/DM, no vigente); el excedente va al BESS o se exporta. El V2G con exportación en los 14 edificios no tiene base legal vigente y se paga al componente de generación, 0,3335 S/kWh, nunca al precio de compra (D-V6-69). Los edificios se renumeran Building_0 … Building_13 y conservan su ID original (D-V6-74).
 - **Exclusiones:** despliegue en campo, sujetos humanos, despacho económico de generación física y análisis de estabilidad de red.
 
 ---

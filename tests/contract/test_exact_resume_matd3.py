@@ -23,6 +23,9 @@ sys.path.insert(0, str(REPO/'CityLearn/scripts'))
 
 import episode_resume as er  # noqa: E402
 
+sys.path.insert(0, str(REPO))
+from tests.contract import resume_refusals as refusals  # noqa: E402
+
 LAUNCHER = REPO/'CityLearn/scripts/train_citylearn_v3_matd3.py'
 # The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
 SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
@@ -94,6 +97,7 @@ def runs(tmp_path_factory):
     assert cut.returncode == er.INTERRUPTED_EXIT_CODE, cut.stdout[-3000:] + cut.stderr[-3000:]
     out_b = b/'E1_s901'
     assert er.checkpoint_episode(out_b) == 2
+    refusals.append_stale_diagnostics(out_b)          # WP-ALG audit: the rewind must cut it back
     rewind = er.rewind_artifacts_to_checkpoint(out_b)
     resumed = _run(b, [er.RESUME_FLAG], MADRL_MATD3_DUMP_REPLAY=str(root/'replay_B.npz'))
     assert resumed.returncode == 0, resumed.stdout[-3000:] + resumed.stderr[-3000:]
@@ -173,3 +177,37 @@ def test_results_json_describes_the_whole_attempt_as_one_run(runs):
     assert 'exact_resume' not in a['hyperparameters']
     assert a['artifact_audit']['completed_episode_count_from_timeseries'] == EPISODES
     _equal(a, b, 'results')
+
+
+def test_the_algorithm_diagnostics_are_rewound_and_continue_as_one_run(runs):
+    """WP-ALG item 8/9 and audit: the row written after the checkpoint is cut by the rewind, and the resumed attempt
+    leaves the same rows as the uninterrupted one (warm-up rows first, then one row per training episode)."""
+    assert refusals.DIAGNOSTICS in runs['rewind']['truncated']
+    rows_a, rows_b = refusals.diagnostics_rows(runs['A']), refusals.diagnostics_rows(runs['B'])
+    assert rows_a == rows_b
+    warmup = json.loads((runs['A']/'results.json').read_text(encoding='utf-8'))['hyperparameters']['warmup_episodes']
+    assert warmup >= 1
+    assert [r['phase'] for r in rows_a] == ['warmup']*warmup + ['train']*EPISODES
+    assert [r['env_episode'] for r in rows_a] == list(range(warmup + EPISODES))
+    assert [r['training_episode'] for r in rows_a[warmup:]] == [1, 2, 3]
+
+
+def test_the_results_pin_the_critic_input_and_the_action_semantics(runs):
+    hyper = json.loads((runs['A']/'results.json').read_text(encoding='utf-8'))['hyperparameters']
+    assert hyper['ctde_share_observation'] == 'dec_pomdp_state_with_critic_extras'
+    assert hyper['critic_extra_dim'] == 3 and hyper['state_dim'] > hyper['critic_extra_dim']
+    assert hyper['action_semantics_version'] == 'madrl.action_semantics.v2'
+    assert sorted(hyper['agent_policy_map'].values()) == sorted(f'policy_{i}' for i in range(len(hyper['agent_policy_map'])))
+
+
+def test_the_launcher_refuses_a_resume_with_another_gamma_or_other_code(runs):
+    """WP-ALG audit A1 through the real launcher: another --gamma, or a checkpoint whose code fingerprint differs."""
+    root = runs['root']
+    other = refusals.copy_attempt(root/'B', root/'B_gamma')
+    refused = _run(other, [er.RESUME_FLAG, '--gamma', '0.95'])
+    assert refused.returncode != 0
+    assert "run arguments ['gamma']" in refused.stdout + refused.stderr
+    changed = refusals.with_changed_code(root/'B', root/'B_code')
+    refused = _run(changed, [er.RESUME_FLAG])
+    assert refused.returncode != 0
+    assert "the code or the dataset changed since the checkpoint: ['backend']" in refused.stdout + refused.stderr

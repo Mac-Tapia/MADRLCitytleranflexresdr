@@ -23,13 +23,16 @@ schema_version: 1
 #   (CityLearn/citylearn/v3/reward.py CITYLEARN_V3_REWARD_TERMS, profile
 #   thesis_indicators_v8, D-M3-25); pending terms carry weight 0.
 #
-# Conventions (owner decision 2026-11-01, net billing): flexibility on the
-# bidirectional district net power |P|; cost = net consumption x price (p_exp = p_imp);
+# Conventions: flexibility on the bidirectional district net power |P|; cost = imported energy x purchase price
+# + exported energy x export price. Since factura_v22 (SPEC-016 D-V6-69, SPEC-018 D-18.9, owner 2026-12-04) the
+# export price is the generation component of Osinergmin 070-2026-OS/CD (0.3335 S/kWh, series 'export_price' of the
+# trace, CityLearn electricity_export_pricing); datasets without export_tariff (trial14 and earlier) keep the owner
+# decision of 2026-11-01, net billing at the purchase price (p_exp = p_imp). Carbon is not priced:
 # CO2 = net consumption x carbon intensity (xi_disp = xi; Building emission no longer
 # clipped at zero; CostFunction.carbon_emissions/cost no longer clip exporting steps,
 # so the evaluate_v2 ratios follow the same convention). The iquitos_v1 schema settled cost
-# through the community market with grid_export_price 0 (see CHANGES.md); the active campaign
-# (iquitos_v5) disables it and settles exports at the hourly purchase price.
+# through the community market with grid_export_price 0 (see CHANGES.md); the iquitos_v5 to trial14 datasets
+# disabled it and settled exports at the hourly purchase price; trial15 settles them at the export tariff.
 currency: USD
 tolerances:
   balance_atol: 1.0e-6
@@ -55,13 +58,13 @@ definitions:
   # data/tariffs/osinergmin/bill_tariffs.csv (uc3m/application/evaluation/bill_cost.py).
   - {name: bill_cost_total, quantity: bill_cost, unit: USD, sense: minimize, level: district,
      window: total, aggregation: sum, axis: energy_cost, primary: true,
-     convention: official_monthly_energy_net_billing_plus_peak_block_capacity_plus_fixed_without_igv}
+     convention: official_monthly_energy_import_rate_export_tariff_plus_peak_block_capacity_plus_fixed_without_igv}
   # Diagnostics: reported, never stacked as statistical replicas of the primaries.
   - {name: energy_cost_total, quantity: energy_cost, unit: USD, sense: minimize, level: district,
      window: total, aggregation: sum,
-     convention: building_level_net_consumption_times_simulator_price_net_billing, citylearn_v3_name: electricity_cost}
+     convention: building_level_import_times_purchase_price_export_times_export_tariff, citylearn_v3_name: electricity_cost}
   - {name: bill_energy_cost, quantity: bill_energy_cost, unit: USD, sense: minimize, level: district,
-     window: total, aggregation: sum, convention: official_monthly_energy_rate_net_billing}
+     window: total, aggregation: sum, convention: official_monthly_energy_rate_import_export_tariff}
   - {name: bill_demand_charge, quantity: bill_demand_charge, unit: USD, sense: minimize, level: district,
      window: total, aggregation: sum, convention: monthly_max_import_in_18_to_23_times_official_demand_rate}
   - {name: import_energy, quantity: import_energy, unit: kWh, sense: minimize, level: district,
@@ -155,7 +158,7 @@ thesis_indicators:
   - {name: carbon_emissions_total, axis: co2_emissions, dimension: 1, source: 'tesis.docx.txt:491,568; cap2.md:329-335', formula: "sum_t sum_i xi_t * P_i_net(t) dt (xi_disp = xi)", value_from: trace:co2_total, citylearn_v3_name: carbon_emissions_control, reward_term: carbon_net, definition_status: defined}
   - {name: carbon_emissions_delta, axis: co2_emissions, dimension: 2, source: 'tesis.docx.txt:491,573', formula: "carbon_emissions_total(control) - carbon_emissions_total(baseline)", value_from: trace:co2_total.delta, citylearn_v3_name: carbon_emissions_delta, reward_term: carbon_delta, definition_status: defined}
   - {name: ci_weighted_consumption, axis: co2_emissions, dimension: 3, source: 'tesis.docx.txt:491,578', formula: "sum_t sum_i max(0, P_i_net(t)) * CI(t) dt (import weighted by hourly CI, literal reading)", value_from: trace:ci_weighted_consumption, reward_term: carbon_ci_import, definition_status: defined_literal_reading}
-  - {name: electricity_cost_total, axis: energy_cost, dimension: 1, source: 'tesis.docx.txt:492,583; cap2.md:337-343', formula: "sum_t sum_i price_t * P_i_net(t) dt (p_exp = p_imp)", value_from: trace:energy_cost_total, citylearn_v3_name: electricity_cost_control, reward_term: cost_net, definition_status: defined}
+  - {name: electricity_cost_total, axis: energy_cost, dimension: 1, source: 'tesis.docx.txt:492,583; cap2.md:337-343', formula: "sum_t sum_i (p_imp_t * max(P_i(t),0) + p_exp_t * min(P_i(t),0)) dt (D-V6-69; p_exp = p_imp only without export_tariff)", value_from: trace:energy_cost_total, citylearn_v3_name: electricity_cost_control, reward_term: cost_net, definition_status: defined}
   - {name: electricity_cost_delta, axis: energy_cost, dimension: 2, source: 'tesis.docx.txt:492,588', formula: "electricity_cost_total(control) - electricity_cost_total(baseline)", value_from: trace:energy_cost_total.delta, citylearn_v3_name: electricity_cost_delta, reward_term: cost_delta, definition_status: defined}
   - {name: peak_billing, axis: energy_cost, dimension: 3, source: 'tesis.docx.txt:492,593,646,974; cap2.md:340 (p_pot * max_t P_net)', formula: "sum_i sum_month p_pot(i, month) * max(0, max_t P_i_net(t), t in 18:00-23:00); monthly period and p_pot from the Osinergmin sheets (owner decision D02, 2026-11-04); 15-min window = 1 hourly step", value_from: trace:bill_demand_charge, reward_term: cost_peak_billing, definition_status: defined, rewarded: "D04 / SPEC-016 D-V6-8 (owner 2026-11-07): cost_peak_billing carries 1/3 of the cost axis; demand rate x max(0, P - month block peak) per block hour, from bill_tariff_<b>.csv (citylearn/v3/bill.py)"}
   - {name: price_signal_deviation, axis: energy_cost, dimension: 3, source: 'tesis.docx.txt:492,593; CityLearn/citylearn/v3/objectives.py:360', formula: "CityLearn v3 price_signal_deviation over the episode", value_from: trace:price_signal_deviation, citylearn_v3_name: price_signal_deviation, reward_term: cost_price_signal, definition_status: defined_per_episode_reward_pending_owner}

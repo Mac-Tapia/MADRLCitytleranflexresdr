@@ -36,6 +36,22 @@ class MADDPGPolicy(MLPPolicy):
         self.act_dim = get_dim_from_space(self.act_space)
         self.output_dim = sum(self.act_dim) if isinstance(self.act_dim, np.ndarray) else self.act_dim
         self.target_noise = target_noise
+        # MADRLCitytleranflexresdr WP-ALG (owner 2026-12-04, declared author departures, continuous Box only):
+        # TD3 (Fujimoto et al. 2018, ICML, eq. 14 and Algorithm 1) bounds the deterministic action with tanh, clips the
+        # target smoothing noise to +-c (c = 0.5) and clips the target and exploration actions to the action bounds.
+        # The author's head was linear and its clip was commented out.
+        self.target_noise_clip = float(getattr(self.args, 'target_action_noise_clip', 0.5))
+        self._bounded = (not self.discrete and hasattr(self.act_space, 'low')
+                         and np.all(np.isfinite(self.act_space.low)) and np.all(np.isfinite(self.act_space.high)))
+        if self._bounded:
+            self._act_low = torch.as_tensor(np.asarray(self.act_space.low, dtype=np.float32).reshape(-1))
+            self._act_high = torch.as_tensor(np.asarray(self.act_space.high, dtype=np.float32).reshape(-1))
+        # WP-ALG (D03): outputs with no equipment are 0 in every action, so the replay and the centralized critic never
+        # see noise on them (HAPPO already leaves them out of its ratio).
+        mask = policy_config.get('real_action_mask') if isinstance(policy_config, dict) else None
+        self.real_action_mask = None if mask is None or self.discrete else \
+            torch.as_tensor(np.asarray(mask, dtype=np.float32).reshape(-1))
+        self._reset_rollout_diagnostics()
 
         actor_class = MATD3_Actor if td3 else MADDPG_Actor
         critic_class = MATD3_Critic if td3 else MADDPG_Critic
@@ -106,27 +122,98 @@ class MADDPGPolicy(MLPPolicy):
                     actions = onehot_from_logits(actor_out, available_actions)  # no gradient
 
         else:
+            raw_out = actor_out
+            actor_out = self._squash(raw_out)
+            # WP-ALG audit B1: noise std and clip are fractions of the half-range (high - low) / 2 of each output, as
+            # the TD3 code scales them by max_action; 1 for the [-1, 1] Box the CityLearn launchers declare.
+            half = self._half_range_like(actor_out)
             if explore:
                 actions = gaussian_noise(
                     actor_out.shape,
                     self.args.act_noise_std,
                     device=actor_out.device,
                     dtype=actor_out.dtype,
-                ) + actor_out
+                ) * half + actor_out
+                self._record_rollout(raw_out, actor_out, actions)
             elif use_target and self.target_noise is not None:
                 assert isinstance(self.target_noise, float)
-                actions = gaussian_noise(
+                # WP-ALG: target policy smoothing with clipped noise (TD3 eq. 14).
+                noise = gaussian_noise(
                     actor_out.shape,
                     self.target_noise,
                     device=actor_out.device,
                     dtype=actor_out.dtype,
-                ) + actor_out
+                ).clamp(-self.target_noise_clip, self.target_noise_clip) * half
+                actions = noise + actor_out
             else:
                 actions = actor_out
-            # # clip the actions at the bounds of the action space
-            # actions = torch.max(torch.min(actions, torch.from_numpy(self.act_space.high)), torch.from_numpy(self.act_space.low))
+            # WP-ALG: clip the actions at the bounds of the action space (the author's line was commented out).
+            actions = self._clip(actions)
+            actions = self._mask(actions)
 
         return actions, eps
+
+    def _bounds_like(self, x):
+        return self._act_low.to(device=x.device, dtype=x.dtype), self._act_high.to(device=x.device, dtype=x.dtype)
+
+    # D-M3-29(3): noise scaled by the half-range, as max_action in TD3.
+    def _half_range_like(self, x):
+        if not self._bounded:
+            return 1.0
+        low, high = self._bounds_like(x)
+        return 0.5 * (high - low)
+
+    def _squash(self, raw):
+        """tanh of the linear head mapped onto [low, high] (tanh itself for the [-1, 1] box)."""
+        if not self._bounded:
+            return raw
+        low, high = self._bounds_like(raw)
+        return low + (torch.tanh(raw) + 1.0) * 0.5 * (high - low)
+
+    def _clip(self, actions):
+        if not self._bounded:
+            return actions
+        low, high = self._bounds_like(actions)
+        return torch.max(torch.min(actions, high), low)
+
+    def _mask(self, actions):
+        if self.real_action_mask is None:
+            return actions
+        if torch.is_tensor(actions):
+            return actions * self.real_action_mask.to(device=actions.device, dtype=actions.dtype)
+        return actions * self.real_action_mask.numpy()
+
+    def _reset_rollout_diagnostics(self):
+        self._diag = {'steps': 0, 'preactivation_norm_sum': 0.0, 'saturated': 0.0, 'out_of_bounds': 0.0,
+                      'entries': 0.0}
+
+    @torch.no_grad()
+    def _record_rollout(self, raw, squashed, noisy):
+        """WP-ALG item 9: evidence of the rollout actions (no random draw, no effect on training)."""
+        mask = None if self.real_action_mask is None else self.real_action_mask.to(raw.device, raw.dtype)
+        weight = torch.ones_like(raw) if mask is None else mask.expand_as(raw)
+        self._diag['steps'] += int(raw.shape[0])
+        self._diag['preactivation_norm_sum'] += float(torch.linalg.norm(raw * weight, dim=-1).sum())
+        self._diag['entries'] += float(weight.sum())
+        if self._bounded:
+            low, high = self._bounds_like(raw)
+            half = 0.5 * (high - low)
+            centered = (squashed - (low + half)) / half
+            self._diag['saturated'] += float(((centered.abs() > 0.99).float() * weight).sum())
+            outside = (noisy < low) | (noisy > high)
+            self._diag['out_of_bounds'] += float((outside.float() * weight).sum())
+
+    def pop_rollout_diagnostics(self):
+        """Means over the exploration actions since the last call (one training episode), then reset."""
+        d = self._diag
+        entries = d['entries'] or 1.0
+        out = {'steps': int(d['steps']),
+               'actor_preactivation_norm_mean': (d['preactivation_norm_sum'] / d['steps']) if d['steps'] else None,
+               'actor_saturation_fraction': (d['saturated'] / entries) if d['steps'] and self._bounded else None,
+               'exploration_out_of_bounds_fraction': (d['out_of_bounds'] / entries)
+               if d['steps'] and self._bounded else None}
+        self._reset_rollout_diagnostics()
+        return out
 
     def get_random_actions(self, obs, available_actions=None):
         """See parent class."""
@@ -145,6 +232,7 @@ class MADDPGPolicy(MLPPolicy):
                     random_actions = OneHotCategorical(logits=torch.ones(batch_size, self.act_dim)).sample().numpy()
         else:
             random_actions = np.random.uniform(self.act_space.low, self.act_space.high, size=(batch_size, self.act_dim))
+            random_actions = self._mask(random_actions)   # WP-ALG (D03): padded outputs stay 0 in the warm-up too
 
         return random_actions
 

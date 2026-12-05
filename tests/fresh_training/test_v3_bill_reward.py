@@ -26,6 +26,19 @@ SPLIT = ROOT/'splits/train_2023'
 FIELDS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month')
 STEPS = 30          # 00:00 to 06:00 of day 2: two 18:00-23:00 blocks of day 1 are inside
 # The probe building is B04 (retail, MT3), the same tariff and use as the B06 mall that left the site (D-V6-62).
+# SPEC-016 D-V6-74: its dataset name comes from original_id (Building_4 in trial14, Building_2 from trial15).
+_SPLIT_SCHEMA = json.loads((SPLIT/'schema.json').read_text(encoding='utf-8')) if (SPLIT/'schema.json').exists() else {}
+
+
+def _named(original):
+    for name, config in (_SPLIT_SCHEMA.get('buildings') or {}).items():
+        if config.get('original_id', f'B{int(name.rsplit("_", 1)[1]):02d}') == f'B{original:02d}':
+            return name
+    return f'Building_{original}'
+
+
+B02, B04 = _named(2), _named(4)
+B04_BILL = f'bill_tariff_{B04}.csv'
 
 
 def _reward():
@@ -55,11 +68,26 @@ def schema_dir(tmp_path_factory):
 
 
 def test_the_cost_axis_is_split_in_thirds_and_the_demand_term_is_defined():
+    """Name kept for history (D04 thirds); D-V6-64 (2026-12-04) sets the exact weights: the delta terms leave the
+    weighted reward (P_b is exogenous, xi (P - P_b) = xi P - const) and the rest share each axis 1/2-1/2."""
     from citylearn.v3.reward import CITYLEARN_V3_REWARD_TERMS
-    weights = _reward().profile['cost_subweights']
-    assert weights['cost_net'] == weights['cost_delta'] == weights['cost_peak_billing'] == pytest.approx(1/3)
-    assert weights['cost_price_signal'] == 0.0
+    profile = _reward().profile
+    assert profile['cost_subweights'] == {'cost_net': 0.5, 'cost_delta': 0.0, 'cost_peak_billing': 0.5,
+                                          'cost_price_signal': 0.0}
+    assert profile['carbon_subweights'] == {'carbon_net': 0.5, 'carbon_delta': 0.0, 'carbon_ci_import': 0.5}
     assert CITYLEARN_V3_REWARD_TERMS['cost_peak_billing'][3] == 'defined'
+    assert CITYLEARN_V3_REWARD_TERMS['cost_delta'][3] == CITYLEARN_V3_REWARD_TERMS['carbon_delta'][3] == 'defined'
+
+
+def test_the_delta_terms_are_still_computed_with_zero_weight():
+    """D-V6-64: weight 0 removes cost_delta and carbon_delta from the reward, not from the breakdown (KPIs)."""
+    reward = _reward()
+    reward.calculate([{'net_electricity_consumption': 10.0, 'electricity_pricing': 0.2, 'carbon_intensity': 0.4}])
+    component = reward._last_component_breakdown['components'][0]
+    for term in ('cost_delta', 'carbon_delta'):
+        assert np.isfinite(component[f'raw_{term}']) and np.isfinite(component[f'norm_{term}']), term
+    baseline = 10.0 - component['raw_cost_delta']/0.2                   # raw_cost_delta = (P - P_b) x price
+    assert component['raw_carbon_delta'] == pytest.approx((10.0 - baseline)*0.4)
 
 
 def test_the_demand_term_follows_the_bill_oracle_and_resets_each_month():
@@ -88,12 +116,14 @@ def test_the_demand_term_follows_the_bill_oracle_and_resets_each_month():
 
 
 def test_without_a_bill_tariff_the_demand_term_is_not_applicable_and_the_old_weights_hold():
-    """A schema without bill tariffs (v5, BAEDA): cost_net and cost_delta keep 1/2 each, never a silent zero third."""
+    """A schema without bill tariffs (v5, BAEDA): the demand half goes back to cost_net (weight 1, cost_delta stays
+    0 by D-V6-64), never a silent zero half."""
     reward = _reward()
     reward.calculate([{'net_electricity_consumption': 10.0, 'electricity_pricing': 0.2, 'carbon_intensity': 0.4}])
     component = reward._last_component_breakdown['components'][0]
     assert component['cost_peak_billing_applicable'] is False
-    expected = -(0.5*component['bounded_cost_net'] + 0.5*component['bounded_cost_delta'])
+    assert component['bounded_cost_net'] != 0.0 and component['bounded_cost_delta'] != component['bounded_cost_net']
+    expected = -(1.0*component['bounded_cost_net'] + 0.0*component['bounded_cost_delta'])
     assert component['cost'] == pytest.approx(expected)
 
 
@@ -102,7 +132,7 @@ def test_a_partial_bill_tariff_declaration_is_an_error(schema_dir, tmp_path):
     target = tmp_path/'partial'
     shutil.copytree(schema_dir, target)
     schema = json.loads((target/'schema.json').read_text(encoding='utf-8'))
-    schema['buildings']['Building_2'].pop('bill_tariff')
+    schema['buildings'][B02].pop('bill_tariff')
     (target/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     with pytest.raises(ValueError, match='bill_tariff'):
         make_citylearn_v3_env(schema_path=target/'schema.json', scenario='E3', seed=0, episode_time_steps=4)
@@ -140,8 +170,8 @@ def test_every_agent_observes_the_bill_state(rollout):
 
 def test_reward_and_observation_share_the_month_peak_of_the_tariff_file(rollout, schema_dir):
     env, base, history, breakdowns, nets = rollout
-    agent, index = 'Building_4', env.possible_agents.index('Building_4')
-    with open(schema_dir/'bill_tariff_Building_4.csv', newline='', encoding='utf-8') as stream:
+    agent, index = B04, env.possible_agents.index(B04)
+    with open(schema_dir/B04_BILL, newline='', encoding='utf-8') as stream:
         rows = list(csv.DictReader(stream))
     names = env.observation_names(agent)
     normalized = env.observation_space(agent).high.max() <= 1.0 + 1e-6
@@ -160,8 +190,9 @@ def test_reward_and_observation_share_the_month_peak_of_the_tariff_file(rollout,
                                             in_block=bool(block))
         component = breakdowns[t][index]
         assert component['cost_peak_billing_applicable'] is True
-        assert component['raw_cost_peak_billing'] == pytest.approx(rate*max(0.0, p - peak) if block else 0.0,
-                                                                   abs=1e-6)
+        # SPEC-016 D-V6-75: the gross charge of the step is the bill's; the reward emits it through the debt
+        assert component['raw_cost_peak_billing_gross'] == pytest.approx(rate*max(0.0, p - peak) if block else 0.0,
+                                                                         abs=1e-6)
         peak = new_peak
     assert peak > 0.0                                   # the 18:00-23:00 block of day 1 set a peak
 
@@ -196,8 +227,8 @@ def test_the_terminal_observation_of_an_episode_keeps_the_bill_state(schema_dir)
             if done:
                 break
         assert done
-        names = env.observation_names('Building_4')
-        assert all(f in names for f in FIELDS) and len(observations['Building_4']) == len(names)
+        names = env.observation_names(B04)
+        assert all(f in names for f in FIELDS) and len(observations[B04]) == len(names)
     finally:
         env.close()
 
@@ -206,7 +237,7 @@ def test_a_later_episode_reads_its_own_tariff_rows(schema_dir):
     """CityLearn's time step is relative to the episode start and its series are cut to the episode: the second
     24-hour episode starts at step 24, so the tracker must read row 24 + t of the year file, not row t."""
     from citylearn.v3.environment import make_citylearn_v3_env
-    with open(schema_dir/'bill_tariff_Building_4.csv', newline='', encoding='utf-8') as stream:
+    with open(schema_dir/B04_BILL, newline='', encoding='utf-8') as stream:
         rows = list(csv.DictReader(stream))
     env = make_citylearn_v3_env(schema_path=schema_dir/'schema.json', scenario='E3', seed=0, episode_time_steps=24)
     try:
@@ -222,11 +253,11 @@ def test_a_later_episode_reads_its_own_tariff_rows(schema_dir):
         assert start == 24
         tracker = base._bill_tracker
         assert [tracker._row(index, t) for index in (0, 5) for t in (0, 23, 24)] == [24, 47, 47]*2   # 24 = terminal
-        names = env.observation_names('Building_4')
-        index = env.possible_agents.index('Building_4')
+        names = env.observation_names(B04)
+        index = env.possible_agents.index(B04)
         blocks = 0
         for t in range(24):
-            seen = dict(zip(names, observations['Building_4']))
+            seen = dict(zip(names, observations[B04]))
             block = int(rows[start + t]['peak_block'])
             assert seen['bill_in_peak_block'] == pytest.approx(float(block)), t
             assert seen['bill_month_block_peak_kw'] == pytest.approx(0.0) or t > 0
@@ -234,7 +265,7 @@ def test_a_later_episode_reads_its_own_tariff_rows(schema_dir):
             component = base.reward_function._last_component_breakdown['components'][index]
             blocks += block
             if block == 0:
-                assert component['raw_cost_peak_billing'] == 0.0, t
+                assert component['raw_cost_peak_billing_gross'] == 0.0, t   # D-V6-75: no new charge off the block
         assert blocks == 5                                   # 18:00 to 22:00 of 2 January
     finally:
         env.close()

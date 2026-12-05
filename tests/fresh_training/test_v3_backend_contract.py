@@ -38,7 +38,10 @@ def test_the_three_native_backends_are_built_in_with_their_interface():
 def test_the_layer_satisfies_the_contract_any_backend_relies_on(env):
     report = bc.check_contract(env)
     assert report.passed, report.failures
-    assert report.n_agents == N_AGENTS and report.state_dim == sum(report.observation_dims.values())
+    # SPEC-016 D-V6-64: the CTDE state adds the critic-only day accumulators to the local observations.
+    extras = len(getattr(env, 'CRITIC_EXTRA_NAMES', ()))
+    assert extras == 3
+    assert report.n_agents == N_AGENTS and report.state_dim == sum(report.observation_dims.values()) + extras
 
 
 def test_a_new_backend_registers_and_runs_without_editing_the_layer(env):

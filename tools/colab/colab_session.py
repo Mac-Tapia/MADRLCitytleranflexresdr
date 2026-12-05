@@ -175,6 +175,16 @@ def _stream(child: subprocess.Popen, on_line: Callable[[str], object], keep: Lis
     return child.wait()
 
 
+def _kill(child: subprocess.Popen) -> None:
+    """End a copy child and reap it (bounded)."""
+    if child.poll() is None:
+        child.kill()
+    try:
+        child.communicate(timeout=30)
+    except (subprocess.TimeoutExpired, ValueError, OSError):
+        pass
+
+
 def _stop(child: subprocess.Popen) -> None:
     if child.poll() is None:
         child.terminate()
@@ -252,50 +262,103 @@ def gpu_memory_mib() -> Optional[Tuple[int, int]]:
     return max(rows) if output.returncode == 0 and rows else None
 
 
-def _watch_gpu_peak(stop: threading.Event, path: Path, query, interval_seconds: float) -> None:
-    """Keep the highest GPU memory seen, atomically: Drive sync may copy the file at any moment."""
+def _watch_gpu_peak(stop: threading.Event, path: Path, query, interval_seconds: float, warn=print) -> None:
+    """Keep the highest GPU memory seen, atomically: Drive sync may copy the file at any moment.
+
+    WP-BACK hallazgo 12: a corrupt record of an earlier session or a failed write is reported and the watch goes on;
+    it used to end the thread silently and the stage lost its GPU peak.
+    """
     # A relaunch of the stage keeps the peak of the earlier sessions.
-    peak = json.loads(path.read_text(encoding='utf-8'))['peak_used_mib'] if path.is_file() else -1
+    peak = -1
+    if path.is_file():
+        try:
+            peak = int(json.loads(path.read_text(encoding='utf-8'))['peak_used_mib'])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            warn(f'[gpu] el registro de pico {path.name} no se pudo leer ({type(exc).__name__}); se mide de nuevo')
     while True:
-        sample = query()
-        if sample and sample[0] > peak:
-            peak = sample[0]
-            # Outside stages/: Drive sync walks that folder and must not meet a file about to be renamed.
-            path.parent.mkdir(parents=True, exist_ok=True)
-            temporary = path.parent.parent/(path.name + '.tmp')
-            temporary.write_text(json.dumps({'peak_used_mib': sample[0], 'total_mib': sample[1],
-                                             'sampled_at': datetime.now(timezone.utc).isoformat(),
-                                             'interval_seconds': interval_seconds}), encoding='utf-8')
-            temporary.replace(path)
+        try:
+            sample = query()
+            if sample and sample[0] > peak:
+                # Outside stages/: Drive sync walks that folder and must not meet a file about to be renamed.
+                path.parent.mkdir(parents=True, exist_ok=True)
+                temporary = path.parent.parent/(path.name + '.tmp')
+                temporary.write_text(json.dumps({'peak_used_mib': sample[0], 'total_mib': sample[1],
+                                                 'sampled_at': datetime.now(timezone.utc).isoformat(),
+                                                 'interval_seconds': interval_seconds}), encoding='utf-8')
+                temporary.replace(path)
+                peak = sample[0]
+        except (OSError, ValueError, TypeError, IndexError) as exc:
+            warn(f'[gpu] no se pudo registrar el pico de GPU ({type(exc).__name__}: {exc}); se reintenta')
         if stop.wait(interval_seconds):
             return
+
+
+# Audit M5/M6 (2026-12-04): the protected final copy compares every file of the finished attempts and waits for the
+# Drive lock a periodic copy may still hold, instead of failing at once.
+# SPEC-015 D-M3-39 (M5, M6): the protected final copy is deep and waits for the run lock.
+FINAL_SYNC_FLAGS = ('--deep', '--lock-wait-seconds', '120')
+DRIVE_SYNC_MODULE = 'uc3m.application.training.drive_sync'
+
+
+def final_sync_argv(sync_argv: Sequence[str]) -> List[str]:
+    """The sync command of the final copy: the drive_sync one gets FINAL_SYNC_FLAGS; any other is left as is."""
+    argv = list(sync_argv)
+    if DRIVE_SYNC_MODULE in argv and '--sync' in argv and '--deep' not in argv:
+        argv += list(FINAL_SYNC_FLAGS)
+    return argv
+
+
+STOP_SYNC_WAIT_SECONDS = 60   # WP-BACK hallazgo 6: how long a stop waits for a periodic copy before ending it
 
 
 def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, cwd: Path,
                         interval_seconds: int = 60, on_line=print, allowed=(0,), gpu_peak_path: Optional[Path] = None,
                         gpu_query=gpu_memory_mib, gpu_interval_seconds: float = 30,
-                        sync_timeout_seconds: float = 3600) -> CliResult:
+                        sync_timeout_seconds: float = 3600,
+                        stop_sync_wait_seconds: float = STOP_SYNC_WAIT_SECONDS) -> CliResult:
     """Run a stage while finished attempts are synced; always stops the child and syncs a last time.
 
     A failed copy never stops training, but it is shown and returned in sync_problems: a silent one could lose the
     attempts of a session. A copy that hangs on Drive is stopped after sync_timeout_seconds, so the next one can run
     and the cell always ends. gpu_peak_path keeps the GPU memory peak of the stage (SPEC-015: requirements are estimates).
+
+    WP-BACK hallazgo 6: at the stop, a periodic copy still running is awaited at most ``stop_sync_wait_seconds`` and
+    then ended (it used to be awaited up to an hour), and the final copy is protected: a first interrupt during it is
+    answered with a warning and the copy goes on; only a second one ends it, reported as a failed final copy.
     """
     stop = threading.Event()
     sync_problems: List[str] = []
+    running: List[subprocess.Popen] = []
 
-    def sync() -> bool:
-        child = subprocess.Popen(list(sync_argv), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    def sync(protected: bool = False) -> bool:
+        argv = final_sync_argv(sync_argv) if protected else list(sync_argv)
+        child = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        running.append(child)
+        interrupts = 0
         try:
-            output, _ = child.communicate(timeout=sync_timeout_seconds)
-            problem = None if child.returncode == 0 else f'copia a Drive con código {child.returncode}: {output[-500:].strip()}'
-        except subprocess.TimeoutExpired:
-            child.kill()
-            try:
-                child.communicate(timeout=30)
-            except subprocess.TimeoutExpired:
-                pass
-            problem = f'copia a Drive sin terminar en {sync_timeout_seconds} s: se detuvo'
+            while True:
+                try:
+                    output, _ = child.communicate(timeout=sync_timeout_seconds)
+                    problem = (None if child.returncode == 0
+                               else f'copia a Drive con código {child.returncode}: {(output or "")[-500:].strip()}')
+                    break
+                except subprocess.TimeoutExpired:
+                    _kill(child)
+                    problem = f'copia a Drive sin terminar en {sync_timeout_seconds} s: se detuvo'
+                    break
+                except KeyboardInterrupt:
+                    interrupts += 1
+                    if not protected or interrupts > 1:
+                        _kill(child)
+                        if not protected:
+                            raise
+                        problem = 'copia final a Drive interrumpida por una segunda parada: puede faltar el último punto de control'
+                        break
+                    on_line('[sync] AVISO: la copia final a Drive sigue en curso; espera a que termine. '
+                            'Una segunda interrupción la corta y puede perder el último punto de control.')
+        finally:
+            if child in running:
+                running.remove(child)
         if problem:
             sync_problems.append(problem)
             on_line('[sync] ' + problem)
@@ -309,7 +372,7 @@ def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, 
     watcher = None
     if gpu_peak_path is not None:
         watcher = threading.Thread(target=_watch_gpu_peak, args=(stop, Path(gpu_peak_path), gpu_query,
-                                                                 gpu_interval_seconds), daemon=True)
+                                                                 gpu_interval_seconds, on_line), daemon=True)
         watcher.start()
     child = subprocess.Popen(list(stage_argv), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                              text=True, bufsize=1)
@@ -318,16 +381,25 @@ def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, 
     try:
         returncode = _stream(child, on_line, lines)
     finally:
-        # SPEC-015 D-M3-21: a stopped cell kills the stage CLI and waits for its attempts to end, so they stay
-        # resumable and the last copy below takes their final checkpoint (on 2026-12-01 a SIGTERM left it alive).
-        left = stop_stage_child(child)
-        if left:
-            on_line(f'[parada] siguen vivos {len(left)} procesos de entrenamiento: {left}')
-        stop.set()
-        syncer.join()
-        if watcher is not None:
-            watcher.join()
-        final_ok = sync()
+        try:
+            # SPEC-015 D-M3-21: a stopped cell kills the stage CLI and waits for its attempts to end, so they stay
+            # resumable and the last copy below takes their final checkpoint (on 2026-12-01 a SIGTERM left it alive).
+            left = stop_stage_child(child)
+            if left:
+                on_line(f'[parada] siguen vivos {len(left)} procesos de entrenamiento: {left}')
+            stop.set()
+            syncer.join(timeout=stop_sync_wait_seconds)
+            if syncer.is_alive():
+                for periodic in list(running):
+                    _kill(periodic)
+                on_line(f'[sync] la copia periódica seguía tras {stop_sync_wait_seconds} s: se detuvo para la copia final')
+                syncer.join(timeout=60)
+            if watcher is not None:
+                watcher.join(timeout=60)
+        except KeyboardInterrupt:
+            stop.set()
+            on_line('[parada] interrupción durante la parada: se hace igualmente la copia final a Drive')
+        final_ok = sync(protected=True)
     result = CliResult(returncode, _last_json(lines), ''.join(lines)[-4000:], sync_problems, not final_ok)
     if returncode not in allowed:
         raise CliRefused(returncode, result.report, result.tail)
@@ -373,19 +445,52 @@ def stopped_phase_label(report: Optional[dict]) -> Optional[str]:
     return str(phases[index].get('algorithms'))
 
 
+def _stage_result_file(report: dict) -> Optional[dict]:
+    """``<artifacts>/stages/<stage>_result.json`` named by the CLI's final JSON (WP-BACK hallazgo 13)."""
+    artifacts, stage = report.get('artifacts'), report.get('stage')
+    if not artifacts or not stage:
+        return None
+    try:
+        value = json.loads((Path(artifacts)/'stages'/f'{stage}_result.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _number(value) -> str:
+    return 'n/d' if value is None else f'{value:.4f}'
+
+
 def stage_result_lines(report: Optional[dict], stage_result: Optional[dict] = None) -> List[str]:
-    """Display of the final `--execute` JSON and the treatments of the stage result that hold an error."""
+    """Display of the final `--execute` JSON and the treatments of the stage result that hold an error.
+
+    Without ``stage_result`` the stage result named by the report (``artifacts`` and ``stage``) is read, so the
+    errors of each treatment are always shown.
+    """
     report = report or {}
     gate = report.get('pilot_learning_gate')
     if gate is not None:
-        # SPEC-015 D-M3-24: the CLI exits 3 when a pilot algorithm does not improve its mean reward.
+        # SPEC-015 D-M3-24 (robust form, owner 2026-12-04): the CLI exits 3 when a pilot algorithm does not learn.
         lines = [f"Compuerta de aprendizaje del piloto: {'superada' if gate.get('passed') else 'NO superada'} "
                  f"({gate.get('rule')})"]
         for name, row in (gate.get('algorithms') or {}).items():
-            rewards = ', '.join(f'{value:.4f}' for value in row.get('episode_rewards') or [])
-            lines.append(f"  {name}: {'aprende' if row.get('passed') else 'NO aprende'}; recompensa por episodio "
-                         f"[{rewards}]; mejora {row.get('improvement')}")
+            units = row.get('units') or {}
+            lines.append(f"  {name}: {'aprende' if row.get('passed') else 'NO aprende'}; mejora media "
+                         f"{_number(row.get('mean_improvement'))} frente a tolerancia "
+                         f"{_number(row.get('mean_tolerance'))} (ruido {_number(row.get('episode_noise'))}, "
+                         f"t {_number(row.get('t_quantile'))}, gl {row.get('degrees_of_freedom')}); unidades que "
+                         f"aprenden {row.get('learning_units')}/{len(units)}; evaluación determinista "
+                         f"{_number(row.get('mean_final_evaluation_reward'))} frente a sin control "
+                         f"{_number(row.get('mean_no_control_reward'))}"
+                         + (f"; motivos {row.get('reasons')}" if row.get('reasons') else ''))
+            for unit, detail in sorted(units.items()):
+                rewards = ', '.join(f'{value:.4f}' for value in detail.get('train_rewards') or [])
+                lines.append(f"    {unit}: entrenamiento [{rewards}]; evaluación "
+                             f"{_number(detail.get('final_evaluation_reward'))}; sin control "
+                             f"{_number(detail.get('no_control_reward'))}")
         return lines
+    if stage_result is None:
+        stage_result = _stage_result_file(report)
     stopped = stopped_phase_label(report)
     lines = [f"Estado={report.get('status')}" + (f'; se detuvo en la fase {stopped}' if stopped else '')]
     for phase in report.get('phases') or []:

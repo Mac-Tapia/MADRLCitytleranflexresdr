@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from uc3m.application import pipeline
 from uc3m.application.evaluation import fresh_analysis as fa
@@ -21,9 +22,11 @@ from uc3m.application.training import fresh_campaign as fc
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 SPLIT = 'validation_2024'
-# SPEC-015 D-M3-26 (factura_v21): one pilot treatment per algorithm of the campaign (HAPPO, MATD3, MAAC).
+# SPEC-015 D-M3-26 (factura_v21): the campaign's algorithms (HAPPO, MATD3, MAAC); the pilot trains each on E1 with
+# the development seeds (SPEC-018 D-18.3, SPEC-015 D-M3-36), as the code plans it.
 ALGORITHMS = tuple(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
-PILOT = len(ALGORITHMS)
+PILOT_PLAN = configured_pilot(CONFIG)
+PILOT = PILOT_PLAN.treatments
 
 
 def synthetic_evaluate(attempt_root, split_id, campaign_root, **_):
@@ -69,7 +72,7 @@ def test_status_lists_reasons_after_cut(campaign):
     attempt = next(p for p in campaign.parent.rglob('model.pt'))
     attempt.write_bytes(b'corrupted after a session cut')
     rows = pipeline.stage_status(campaign)
-    assert len(rows) == PILOT == 3
+    assert len(rows) == PILOT == len(ALGORITHMS)*len(PILOT_PLAN.seeds)
     refused = [r for r in rows if not r['accepted']]
     assert len(refused) == 1 and any('untrusted_checkpoint' in reason for reason in refused[0]['reasons'])
     assert all(r['accepted'] for r in rows if r is not refused[0])
@@ -112,7 +115,7 @@ def test_evaluate_reports_refusals_without_writing(campaign):
 
 def test_analyze_writes_hashed_report_and_refuses_overwrite(campaign):
     pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split=SPLIT, evaluate=synthetic_evaluate)
-    protocol = dataclasses.replace(fa.FrozenProtocol.default(), seeds=(901,))
+    protocol = dataclasses.replace(fa.FrozenProtocol.default(), seeds=tuple(PILOT_PLAN.seeds))
     folder = pipeline.analyze_stage(campaign, stage='pilot', split=SPLIT, protocol=protocol)
     assert folder == campaign.parent/'analysis'/f'pilot_{SPLIT}'
     names = {'seed_table.json', 'scientific_report.json'}

@@ -91,11 +91,11 @@ Instrucción: todo implementado, sincronizado y vinculado en el proyecto, hasta 
 | 1 | Nombres de los CSV de cargador `charger_*.csv` (falló la integridad en `iquitos_v6_trial2`) | D-V6-37, D-V6-38 | `tools/dataset/write_ev_v6.py` | hecho (commits `b9be9c9b` a `93591dbe`) |
 | 2 | Llegadas Bernoulli por el factor del día y km lognormales truncados a la autonomía | D-V6-39, D-V6-40, P-V6-21 | `uc3m/application/dataset/ev_queue.py`, `ev_v6.yaml` | hecho (commits `b9be9c9b` a `93591dbe`) |
 | 3 | Tiempo de carga con eficiencias y curvas de batería fijas; SOC pedido alcanzable | revisión de código, hallazgo 2 | `ev_queue.py`, `write_ev_v6.py` | hecho (commits `b9be9c9b` a `93591dbe`) |
-| 4 | Un paso libre entre sesiones de una toma y los detalles del formato `ChargerSimulation` | revisión de código, hallazgos 5 y 6 | `ev_queue.py` | hecho (commits `b9be9c9b` a `93591dbe`) |
+| 4 | Un paso libre entre sesiones de una toma y los detalles del formato `ChargerSimulation` | revisión de código, hallazgos 5 y 6 | `ev_queue.py` | hecho (commits `b9be9c9b` a `93591dbe`). Ampliado el 2026-12-04 (SPEC-016 D-V6-72): la hora fuera rige por vehículo en cualquier enchufe del edificio |
 | 5 | Camioneta conectada hasta su salida | D-V6-42 | `ev_queue.py` | hecho (commits `b9be9c9b` a `93591dbe`) |
 | 6 | Tomas al percentil 95 de 20 semillas | D-V6-43 | `ev_queue.py` | hecho (commits `b9be9c9b` a `93591dbe`) |
 | 7 | SOC real de llegada en la capa v3 | D-V6-41 | `CityLearn/citylearn/internal/runtime.py` (fork) | hecho (commits `b9be9c9b` a `93591dbe`) |
-| 8 | Descarga V2B acotada a la demanda del edificio, sin exportación | D-V6-28, D-V6-32 | capa v3 del fork | hecho (commits `b9be9c9b` a `93591dbe`) |
+| 8 | Descarga V2B acotada a la demanda del edificio, sin exportación | D-V6-28, D-V6-32 | capa v3 del fork | hecho (commits `b9be9c9b` a `93591dbe`). Superado el 2026-12-04 (SPEC-016 D-V6-63, D-V6-69): V2G con exportación en los 14 edificios, pagada al componente de generación |
 | 9 | BESS de doble función en el constructor | D-V6-7, D-V6-30 | `bess_sizing.py` → constructor | hecho (commits `b9be9c9b` a `93591dbe`) |
 | 10 | Construcción `iquitos_v6_trial3` con todas sus puertas en verde; después `iquitos_v6` | FR-016.9, FR-017.4 | constructor | hecho: `iquitos_v6` (12/12); sustituido como activo por `iquitos_v6_trial7` (12/12, hash `ca01c2f3…`, tarifas en los splits) |
 | 11 | Recompensa con factura y observaciones (pico del mes, bloque, tarifa) | D04, D-V6-8 | `CityLearn/citylearn/v3/reward.py` | hecho (CityLearn `5e62c5f5`, principal `064c3345`; D-V6-50, P-V6-24) |

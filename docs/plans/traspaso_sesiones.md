@@ -11,7 +11,7 @@ aceptación científica: `implementation_ready_for_training=false`,
 - Ejecutar `powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1` antes de editar u operar con Git.
 - **Un solo escritor por archivo.** Antes de tocar un archivo de otra sesión, pedirlo por mensaje (`ListAgents` → `SendMessage`).
 - **Sin commits ni push** salvo autorización explícita del usuario en esa sesión. El árbol tiene cientos de cambios concurrentes: nunca `git add -A`.
-- `resource_authorization.authorized_stages` está vacío: no se entrena, ni local ni en Colab, sin autorización del usuario. Para `factura_v21` el propietario autorizó el 2026-12-03 pilot, hpo_screen y hpo encadenados (sección del 2026-12-03); confirm y sensitivity exigen otra autorización.
+- `resource_authorization.authorized_stages` está vacío: no se entrena, ni local ni en Colab, sin autorización del usuario. Superado el 2026-12-04 (SPEC-018 D-18.1): la autorización del 2026-12-03 era para `factura_v21`, retirada sin lanzarse; `factura_v22` exige la autorización por etapa del propietario (FR-018.4) y ninguna etapa está autorizada (sección del 2026-12-04).
 - **Deriva de fuentes:** `run_stage` y la CLI recalculan la identidad de entradas (`uc3m/application/training/integrity.py`). Mientras otra sesión edita fuentes, los tests que preparan y luego ejecutan una etapa pueden fallar con `campaign inputs refused: source_changed`. Es el comportamiento correcto; se repite el test aislado. La suite integral solo vale sobre un corte estable.
 
 ## Planes
@@ -89,7 +89,7 @@ Registro detallado de decisiones (`Ruling:`) de `-ff`: `.superpowers/sdd/remedia
 
 - **Hecho:** SPEC-014. `iquitos_v5` (`fresh_iquitos_20261105_v5`) es la campaña activa en `configs/experiments/iquitos.yaml`; `iquitos_v1` a `iquitos_v4` no se tocaron.
 - **Efecto para otras sesiones:** las pruebas leen `data/campaigns/iquitos_v5`, que no se versiona salvo sus JSON. Una copia sin ese dataset debe reconstruirlo con el runbook (unos 50 min con red) y `split_campaign.py`.
-- **Decisión que acota otras del propietario:** `pv.max_pv_to_load_ratio = 1.0` (D-M2-1). El área de 0,63 y el crédito de exportación 1:1 siguen; subir el valor relaja el límite.
+- **Superado el 2026-12-04 (SPEC-016 D-V6-73):** el propietario quitó la cota FV ≤ carga anual. La FV llena el techo útil (Area_Techada_m2 × 0,63) en los 14 edificios, y el excedente va al BESS o a la red pública, pagado a la tarifa de exportación de D-V6-69 (componente de generación, 0,3335 S/kWh; el crédito de exportación 1:1 del registro anterior también queda superado). Registro anterior: **Decisión que acota otras del propietario:** `pv.max_pv_to_load_ratio = 1.0` (D-M2-1). El área de 0,63 y el crédito de exportación 1:1 siguen; subir el valor relaja el límite.
 - **Defecto de Linux corregido:** `fresh_policy._under` rechazaba toda entrada de campaña en rutas absolutas POSIX. Afectaba a Colab.
 - **Pendiente:** entrenar sin B01 (fuga de 2023), D04 y los supuestos económicos sin fuente.
 - **Cierre del módulo 2 (2026-11-06):** puerta aprobada sobre `f27b8592`, 1 612 pruebas en 46 min. S6, S8 y S9 cumplen; S10 y S11 parciales (tabla de `remediacion_integrada.md`).
@@ -188,6 +188,8 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 
 ## 2026-12-03: campaña `factura_v21`
 
+> Superado el 2026-12-04 (SPEC-018 D-18.1): `factura_v21` se retiró sin lanzarse y la sustituye `factura_v22` (sección siguiente). Este registro se conserva como histórico.
+
 - **Campaña vigente:** `fresh_iquitos_20261203_factura_v21` (alias `iquitos_factura_v21`, `configs/experiments/iquitos.yaml`). La v20 (`iquitos_v6_trial13`, 17 edificios) queda como corte anterior: su cribado se detuvo porque no aprendía.
 - **Dataset:** `data/campaigns/iquitos_v6_trial14`, 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01 (factura sintética), B06 y B11 (meses modelados) salen del sitio (SPEC-016 D-V6-62). Esto sustituye el cierre de D7 del 2026-11-08: ya no hay entrenamiento con B01. El hash del dataset está pendiente; ver `specs/STATUS.md`.
 - **Algoritmos:** compiten HAPPO, MATD3 y MAAC. MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`): es mSAC (Pu et al., 2021), diseñado solo para SMAC con acciones discretas, y su mezclador del autor es lineal y monótono (Q_tot = Σ|w_i(s)|·Q_i + b(s)), que no representa el acoplamiento del pico coincidente. En `factura_v20` no aprendió (coste +48 %, pico +160-180 % frente a no controlar). Trabajo futuro: evaluarlo con las correcciones de D-M3-24 y un mezclador no monótono. Retiro total (orden del propietario, 2026-12-03): el backend `external/MARL`, el entrenador, el adaptador y las pruebas de MASAC se eliminan del repositorio; la tesis tiene 3 MADRL.
@@ -200,3 +202,21 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 - **Autorización:** el propietario autorizó de forma permanente, en el chat del 3 de diciembre de 2026, pilot, hpo_screen y hpo, encadenados sin corte en la celda 7.2 (`STANDING_AUTHORIZATION`, `CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Confirm y sensitivity exigen una autorización explícita aparte. Esto sustituye «Ninguna etapa está autorizada» de la sección del 2026-11-08.
 - **Estado:** campaña configurada en `configs/experiments/iquitos.yaml`; este registro no tiene constancia de que el piloto de `factura_v21` se haya ejecutado.
 - **Presupuesto y lanzamiento:** ver `docs/architecture/runbook.md`.
+
+## 2026-12-04: campaña `factura_v22` (SPEC-018)
+
+Registro de las decisiones del propietario del 2026-12-04. El detalle y el estado de cada paquete de trabajo están en [SPEC-018](../../specs/018-campana-factura-v22/spec.md) y [tasks.md](../../specs/018-campana-factura-v22/tasks.md); las decisiones de dominio, en SPEC-015 (D-M3-*) y SPEC-016 (D-V6-*).
+
+- **Campaña:** `factura_v22`, en preparación, sobre `data/campaigns/iquitos_v6_trial15`, en reconstrucción. `factura_v21` queda retirada, nunca lanzada (D-18.1). Hasta que el integrador propague el hash de trial15, `configs/experiments/iquitos.yaml` conserva el `campaign_id` de v21 y trial14.
+- **Publicación en dos pasos (D-18.13):** primero el código corregido y verificado (forks y repositorio padre, CI en verde, sin campaña lanzable); después, con trial15 verificado, el `prepare`, el ZIP y Drive de `factura_v22` en un segundo commit.
+- **Dataset trial15 (SPEC-016):**
+  - FV por techo en los 14 edificios (D-V6-73): `Area_Techada_m2` × 0,63, perfil horario de pvlib `ModelChain` (SAPM), sin la cota FV ≤ carga anual de D-V6-9. El excedente va al BESS o se exporta a la red pública. El LP de MicroGrids queda solo como auditoría. Limitación: 12 de 14 edificios superan el tope de 200 kW del proyecto de reglamento de generación distribuida (RM 439-2024-MINEM/DM, no vigente; fuentes secundarias en SPEC-016).
+  - Exportación pagada con el componente de generación, 0,3335 S/kWh (Osinergmin 070-2026-OS/CD), nunca al precio de compra (D-V6-69). V2G real en los 14 edificios, como supuesto de diseño sin base legal vigente (D-V6-63).
+  - BESS con la regla D-V6-30 sobre la nueva FV: unos 82 MWh en total, aceptado por el propietario. Niveles −1/−0,25/0/0,25/1 (D-V6-66).
+  - Renumeración (D-V6-74): Building_0 … Building_13 en el orden del inventario (B02→0, B03→1, B04→2, B05→3, B07→4, B08→5, B09→6, B10→7, B12→8, B13→9, B14→10, B15→11, B16→12, B17→13), con `original_id` y el mapa `audit/building_id_map.json`. Toda tabla de edificios de la tesis muestra las dos columnas.
+  - Referencia sin control con la carga de VE sin gestión, a potencia nominal desde la llegada, sin V2G (D-V6-70). Cola de VE con al menos una hora fuera entre sesiones (D-V6-72).
+  - Envolvente 1,0-9,0 W/m²K y apertura solar 0,32 con cotas citadas; edificios en la cota declarados uno a uno (D-V6-65, P-V6-26, D-18.12). Intensidad de carbono constante (D-V6-67).
+- **Recompensa (D-V6-64):** rampa lineal, |ΔP| / media |ΔP| sin control (ya no cuadrática); `carbon_delta` y `cost_delta` con peso 0; el crítico centralizado recibe tres acumuladores diarios.
+- **Algoritmos (SPEC-015):** MATD3 es TD3 (D-M3-29); el fin del *split* es un límite de tiempo (D-M3-30: MATD3 y MAAC hacen *bootstrap* desde la observación final; HAPPO usa `use_proper_time_limits` del autor, limitación declarada); HAPPO hace 12 iteraciones PPO por año (D-M3-31); MAAC pondera la entropía por rama (D-M3-32); la compuerta robusta del piloto usa 3 semillas (9 intentos) y el cribado 72 intentos (D-18.3, D-M3-24(6) enmendada, D-M3-36).
+- **Cifras:** las cifras por edificio de trial15 (kWp, MWh, BESS) no son definitivas hasta que el dataset pase todas sus puertas (FR-018.3). Los capítulos llevan la nota «Cifras de trial15 pendientes de la reconstrucción con D-V6-74; se actualizan al verificar el dataset (SPEC-018 D-18.13)».
+- **Autorización:** ninguna etapa de `factura_v22` está autorizada; cada una exige la autorización del propietario (FR-018.4).

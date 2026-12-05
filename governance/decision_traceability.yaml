@@ -1,4 +1,4 @@
-# SPEC-017 FR-017.5: trace of every owner decision and implementation rule of SPEC-015, SPEC-016, SPEC-017.
+# SPEC-017 FR-017.5: trace of every owner decision and implementation rule of SPEC-015, SPEC-016, SPEC-017, SPEC-018.
 # Checked by tests/fresh_training/test_decision_traceability.py.
 # code: files that carry the identifier and implement it.
 # no_code: kind superseded | process | pending | rationale, with a reason.
@@ -12,6 +12,7 @@ specs:
   - specs/015-modulo3-algoritmos/spec.md
   - specs/016-iquitos-v6/spec.md
   - specs/017-universalidad/spec.md
+  - specs/018-campana-factura-v22/spec.md
 
 implemented_without_tag:
   - P-V6-13
@@ -132,6 +133,56 @@ decisions:
            uc3m/multicriteria/ahp.py, uc3m/multicriteria/topsis.py, uc3m/multicriteria/campaign_algorithms.py,
            tools/eval/power_coverage_n12.py]
     evidence: [tests/fresh_training/test_statistical_corrections_d_m3_28.py, docs/chapters/cap3.md]
+  D-M3-29:
+    code: [CityLearn/scripts/train_citylearn_v3_matd3.py, configs/algorithms/native.yaml]
+  D-M3-30:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, CityLearn/scripts/train_citylearn_v3_maac.py, configs/algorithms/native.yaml]
+  D-M3-31:
+    code: [CityLearn/scripts/happo_exact_resume.py, configs/algorithms/native.yaml]
+  D-M3-32:
+    code: [CityLearn/scripts/train_citylearn_v3_maac.py, configs/algorithms/native.yaml]
+  D-M3-33:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, configs/algorithms/native.yaml, uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_algorithm_fixes_reference_units.py, tests/fresh_training/test_step_trace_rbc_units.py, tests/fresh_training/test_wp_back_action_semantics.py]
+  D-M3-34:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, configs/algorithms/native.yaml, uc3m/adapters/algorithms/native_entrypoint.py]
+    evidence: [tests/fresh_training/test_step_trace_campaign.py]
+  D-M3-35:
+    code: [CityLearn/scripts/episode_resume.py, CityLearn/scripts/train_citylearn_v3_maac.py, configs/algorithms/native.yaml, uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/fresh_campaign.py]
+    evidence: [tests/fresh_training/test_wp_back_resume_refusal.py]
+  D-M3-36:
+    code: [uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/pilot_gate.py]
+    evidence: [tests/fresh_training/test_scientific_readback_chain.py]
+  D-M3-37:
+    code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/pilot_gate.py, uc3m/reward/term_telemetry.py]
+    evidence: [tests/fresh_training/test_step_trace_campaign.py]
+  D-M3-38:
+    code: [uc3m/application/training/checkpoint_release.py, uc3m/adapters/algorithms/evidence.py, uc3m/application/training/drive_sync.py]
+  D-M3-39:
+    code: [tools/colab/colab_session.py, tools/colab/publish_bundle_to_drive.py, uc3m/application/training/drive_sync.py]
+  D-M3-40:
+    code: [uc3m/adapters/process_tree.py]
+  D-M3-41:
+    code: [tools/eval/aggregate_multiseed_seed_kpis.py]
+  D-M3-42:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, CityLearn/scripts/generate_citylearn_v3_building_detail_report.py, configs/algorithms/native.yaml]
+    evidence: [tests/fresh_training/test_algorithm_fixes_reference_units.py]
+  D-M3-43:
+    code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/fresh_campaign.py]
+    evidence: [tests/fresh_training/test_wp_back_resume_refusal.py]
+  D-M3-44:
+    code: [uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_wp_back_action_semantics.py]
+  D-M3-45:
+    code: [uc3m/adapters/algorithms/native_entrypoint.py]
+    evidence: [tests/fresh_training/test_wp_back_supervision_hash.py]
+  D-M3-47:
+    code: [uc3m/application/training/checkpoint_release.py, uc3m/application/training/pilot_gate.py, uc3m/application/training/cli.py]
+    evidence: [tests/contract/test_import_architecture.py]
+  D-M3-46:
+    no_code:
+      kind: process
+      reason: "spec record of the per-step evaluation trace (annex specs/015-modulo3-algoritmos/D-M3-46-traza-por-paso.md); implemented and traced under SPEC-018 D-18.6"
   P-M3-1:
     no_code:
       kind: superseded
@@ -374,6 +425,8 @@ decisions:
     code: [CityLearn/citylearn/v3/reward.py]
   P-V6-25:
     code: [CityLearn/citylearn/v3/reward.py]
+  P-V6-26:
+    code: [tools/dataset/thermal_envelope_bounds.yaml]
 
   # ---------------- SPEC-016 requirements ----------------
   FR-016.1:
@@ -403,6 +456,41 @@ decisions:
       kind: pending
       reason: "tuple contract in progress in uncommitted uc3m/application/evaluation/tuple_contract.py (another session); not traced until committed"
 
+  D-V6-63:
+    code: [tools/dataset/write_ev_v6.py, tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py]
+  D-V6-64:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/internal/kpi.py]
+  D-V6-65:
+    code: [CityLearn/citylearn/v3/thermal_calibration.py, tools/dataset/thermal_envelope_bounds.yaml, tools/dataset/build_fresh_campaign_dataset.py]
+  D-V6-66:
+    code: [CityLearn/citylearn/v3/action_grid.py, configs/algorithms/native.yaml]
+  D-V6-67:
+    code: [CityLearn/citylearn/v3/export_tariff.py]
+  D-V6-68:
+    no_code:
+      kind: rationale
+      reason: "declaration (2026-12-04): agents observe the exogenous inputs of the current step, as in official CityLearn; setpoint 24 C vs max(23, theta-2) and no electrical_service, so the load-violation term is always 0"
+  D-V6-69:
+    code: [CityLearn/citylearn/building.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py, CityLearn/citylearn/scenario_manager.py, CityLearn/citylearn/v3/bill.py, CityLearn/citylearn/v3/export_tariff.py, CityLearn/citylearn/v3/reward.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, tools/dataset/write_ev_v6.py]
+    evidence: [CityLearn/tests/test_wp_env_owner_20261204.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-70:
+    code: [CityLearn/citylearn/building.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/baseline.py]
+    evidence: [CityLearn/tests/test_wp_env_audit_20261204.py, CityLearn/tests/test_wp_env_owner_20261204.py]
+  D-V6-71:
+    code: [CityLearn/citylearn/internal/loading.py, tools/dataset/write_ev_v6.py]
+  D-V6-72:
+    code: [uc3m/application/dataset/ev_queue.py]
+    evidence: [tests/fresh_training/test_ev_queue_v6.py]
+  D-V6-73:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/size_der_microgrids.py, configs/dataset/der_economics.yaml]
+    evidence: [tests/fresh_training/test_pv_roof_sizing_v6.py]
+  D-V6-74:
+    code: [tools/dataset/building_ids.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_ev_v6.py, uc3m/application/evaluation/bill_cost.py, uc3m/application/evaluation/kpi_contract.py, uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_building_ids_v6.py, tests/fresh_training/test_bill_cost.py]
+  D-V6-75:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/internal/runtime.py, uc3m/application/evaluation/tuple_contract.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_75_20261204.py, tests/fresh_training/test_v3_bill_reward.py, tests/fresh_training/test_tutorial_notebooks.py]
+
   # ---------------- SPEC-017 ----------------
   FR-017.1:
     code: [uc3m/application/dataset/site.py, uc3m/application/dataset/construction.py, configs/sites/iquitos.yaml]
@@ -426,3 +514,92 @@ decisions:
     code: [uc3m/application/dataset/site.py]
   P-017-6:
     code: [tools/dataset/fix_solar_pvlib.py, configs/sites/iquitos.yaml]
+
+  # ---------------- SPEC-018 ----------------
+  D-18.1:
+    no_code:
+      kind: process
+      reason: "owner scope 2026-12-04: fix all confirmed findings, rebuild trial15, new campaign factura_v22; v21 retired. Tracked in specs/018 tasks.md"
+  D-18.2:
+    no_code:
+      kind: pending
+      reason: "external/ deviations are declared in configs/algorithms/native.yaml declared_limitations (WP-ALG, uncommitted); tag on integration"
+  D-18.3:
+    no_code:
+      kind: pending
+      reason: "robust pilot gate (uc3m/application/training/pilot_gate.py, WP-BACK, uncommitted) and 3 seeds in configs/experiments/iquitos.yaml; tag on integration"
+  D-18.4:
+    no_code:
+      kind: process
+      reason: "V2G with grid export; implemented and traced under D-V6-63"
+  D-18.5:
+    no_code:
+      kind: process
+      reason: "bidirectional pickups in B05, B13, B15; implemented and traced under D-V6-63"
+  D-18.6:
+    code: [uc3m/application/evaluation/step_trace.py, uc3m/application/evaluation/frozen_evaluation.py, uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_step_trace.py, tests/fresh_training/test_step_trace_campaign.py, tests/fresh_training/test_step_trace_figures.py]
+  D-18.7:
+    no_code:
+      kind: process
+      reason: "envelope bounds with cited sources; implemented and traced under D-V6-65"
+  D-18.8:
+    no_code:
+      kind: process
+      reason: "BESS levels -1/-0.25/0/0.25/1; implemented and traced under D-V6-66"
+  D-18.9:
+    no_code:
+      kind: process
+      reason: "export paid the generation component (Osinergmin 048-2025 and 070-2026); implemented and traced under D-V6-69 (CityLearn export_tariff, reward, building cost, KPIs; uc3m kpi_contract and bill_cost settle with the trace's export_price)"
+  D-18.10:
+    no_code:
+      kind: pending
+      reason: "no-control reference with unmanaged EV charging; WP-ENV and uc3m no_storage_reference in progress; tag on integration"
+  D-18.11:
+    no_code:
+      kind: process
+      reason: "notebook cells never duplicated; checked by tests/fresh_training/test_tutorial_notebooks.py::test_notebook_cells_are_never_duplicated"
+  FR-018.1:
+    no_code:
+      kind: process
+      reason: "every fix carries a failing-then-passing behavioural test; verified per work package at integration"
+  FR-018.2:
+    no_code:
+      kind: pending
+      reason: "same as D-18.2; tag on integration"
+  FR-018.3:
+    no_code:
+      kind: pending
+      reason: "trial15 rebuild with every gate green (WP-ENV in progress)"
+  FR-018.4:
+    no_code:
+      kind: pending
+      reason: "configs/experiments/iquitos.yaml switched to factura_v22, trial15 and 3 seeds at integration"
+  FR-018.5:
+    no_code:
+      kind: pending
+      reason: "export pricing coherent in reward, bill, CityLearn KPIs, kpis.yaml and uc3m evaluation; in progress"
+  FR-018.6:
+    no_code:
+      kind: process
+      reason: "notebooks synchronized, no duplicates, no uc3m import in the kernel; checked by tests/fresh_training/test_tutorial_notebooks.py"
+  FR-018.7:
+    no_code:
+      kind: process
+      reason: "integration and publication order (forks first, explicit paths, full suite, prepare, ZIP, Drive, green CI)"
+  D-18.12:
+    no_code:
+      kind: process
+      reason: "owner decision: 12 calibrated envelopes at the cited bound declared in tools/dataset/thermal_bound_decisions.yaml and solar aperture bound 0.32 (ASHRAE 90.1 add. am CZ1 + NBR 15220-3 zone 8); implemented and traced under D-V6-65 and P-V6-26"
+  D-18.13:
+    no_code:
+      kind: pending
+      reason: "two-step publication: verified code first; factura_v22 prepare, ZIP and Drive in a second commit after trial15 is verified"
+  D-18.14:
+    no_code:
+      kind: process
+      reason: "owner decision: rooftop PV in the 14 buildings, BESS rule kept, apertures declared; implemented and traced under D-V6-73, D-V6-30 and P-V6-26"
+  D-18.15:
+    no_code:
+      kind: process
+      reason: "owner decision: buildings named Building_0..13 with original_id and building_id_map.json; implemented and traced under D-V6-74"

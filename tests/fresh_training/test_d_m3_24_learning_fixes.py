@@ -4,7 +4,6 @@ The factura_v20 screen did not learn: HAPPO took 5 gradient steps per year and M
 that never crossed a grid level. These tests bind the HAPPO and MATD3 fixes, the reduced screen, the pilot learning
 gate and the single winner among the thesis's three MADRL (SPEC-015 D-M3-26).
 """
-import json
 import re
 from pathlib import Path
 
@@ -51,12 +50,17 @@ def test_maac_is_unchanged():
 
 # --- the screen and the pilot gate ------------------------------------------------------------------
 
-def test_the_screen_trains_each_candidate_once_on_e1():
+def test_the_screen_trains_each_candidate_on_e1_with_the_development_seeds():
+    # D-M3-24(5) screened on E1 with seed 901; SPEC-018 D-18.3 (owner 2026-12-04) screens with the 3 development
+    # seeds: 3 algorithms x 8 candidates x 3 seeds = 72 attempts.
     from uc3m.application.training import fresh_campaign as fc
-    dag = fc.build_dag(fc.load_campaign_config(CONFIG, REPO), REPO)
+    config = fc.load_campaign_config(CONFIG, REPO)
+    dag = fc.build_dag(config, REPO)
     screen = [t for t in dag.treatments if t.stage == 'hpo_screen']
     hpo = [t for t in dag.treatments if t.stage == 'hpo']
-    assert len(screen) == 3*8 and {t.scenario for t in screen} == {'E1'} and {t.seed for t in screen} == {901}
+    seeds = set(config['seeds']['development'])
+    assert seeds == {901, 902, 903}
+    assert len(screen) == 3*8*3 and {t.scenario for t in screen} == {'E1'} and {t.seed for t in screen} == seeds
     assert len(hpo) == 3*8*9 and {t.scenario for t in hpo} == {'E1', 'E2', 'E3'}
 
 
@@ -70,31 +74,21 @@ def test_a_screen_outside_the_promoted_seeds_is_refused(tmp_path):
         fc.load_campaign_config(path, REPO)
 
 
-def _pilot_attempt(root, algorithm, totals, complete=True):
-    attempt = root/'pilot'/algorithm.lower()/'e1'/'seed_901'/'try_01'
-    attempt.mkdir(parents=True)
-    (attempt/'completion.json').write_text(json.dumps({'training_complete': complete}), encoding='utf-8')
-    kpis = [{'episode': i, 'reward_terms_mean': {'total': t}} for i, t in enumerate(totals)]
-    (attempt/'learning_evidence.json').write_text(json.dumps({'supervision': {'episode_kpis': kpis}}),
-                                                  encoding='utf-8')
-
-
-def test_the_pilot_gate_needs_every_algorithm_to_improve(tmp_path):
-    from uc3m.application.training.cli import pilot_learning_gate
+def test_the_pilot_gate_needs_every_algorithm_to_improve(tmp_path, monkeypatch):
+    # The robust form of the owner (2026-12-04; tests/fresh_training/test_wp_back_pilot_gate.py): 3 seeds, the
+    # training episodes tagged by training_phase (MATD3's 3 warm-up episodes excluded), a t threshold on the noise
+    # across seeds and a deterministic evaluation of the final checkpoint above the no-control reference.
+    from tests.fresh_training import test_wp_back_pilot_gate as wp
     algorithms = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))['algorithms']
     assert algorithms == ['HAPPO', 'MATD3', 'MAAC']
-    for name in algorithms:
-        _pilot_attempt(tmp_path, name, [-1.20, -1.15, -1.10])
-    assert pilot_learning_gate(tmp_path, algorithms)['passed'] is True
-    flat = tmp_path/'flat'
-    for name in algorithms:
-        _pilot_attempt(flat, name, [-1.20, -1.15, -1.10] if name != 'MATD3' else [-1.14, -1.14, -1.14])
-    gate = pilot_learning_gate(flat, algorithms)
+    assert wp.gate_on(monkeypatch, tmp_path, wp.synthetic_attempts(tmp_path))['passed'] is True
+    flat = {('MATD3', seed): [-1.14, -1.14, -1.14] for seed in wp.SEEDS}
+    gate = wp.gate_on(monkeypatch, tmp_path, wp.synthetic_attempts(tmp_path, flat))
     assert gate['passed'] is False and gate['algorithms']['MATD3']['passed'] is False
     assert gate['algorithms']['HAPPO']['passed'] is True and gate['algorithms']['MAAC']['passed'] is True
-    missing = tmp_path/'missing'
-    _pilot_attempt(missing, 'HAPPO', [-1.2, -1.1])
-    assert pilot_learning_gate(missing, algorithms)['algorithms']['MAAC']['passed'] is False
+    only_happo = {k: v for k, v in wp.synthetic_attempts(tmp_path).items() if k[0] == 'HAPPO'}
+    missing = wp.gate_on(monkeypatch, tmp_path, only_happo)
+    assert missing['algorithms']['MAAC']['passed'] is False and missing['passed'] is False
 
 
 # --- one winner -------------------------------------------------------------------------------------

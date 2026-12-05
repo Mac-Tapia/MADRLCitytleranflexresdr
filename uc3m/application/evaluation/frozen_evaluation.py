@@ -6,6 +6,13 @@ Writes, once and never over an existing one:
   <attempt_root>/evaluation/<split>/kpi_report.json       KPI contract report (trace-based)
   <attempt_root>/evaluation/<split>/evaluation_manifest.json  {"files": {"kpi_report.json": sha256}}
   <attempt_root>/evaluation/<split>/frozen_runs.json      control, baseline and no-control run records
+  <attempt_root>/evaluation/<split>/step_trace_<candidate>.npz (+ .schema.json)  per-step trace of each of the
+      three candidates, sha256 in evaluation_manifest.json["step_traces"] (SPEC-018 D-18.6, owner
+      2026-12-04); only for the stages of evaluation.step_trace_stages of the frozen campaign configuration
+      (step_trace.campaign_trace_stages; default confirm and sensitivity) and for an attempt of no known
+      stage. There it is required for a full split and written for a diagnostic when its runs carry one; the
+      other known stages write none and record "step_traces": "not_recorded_for_stage". The stages used and
+      their source are recorded in evaluation_manifest.json["step_trace_stages"]
 The report context is the attempt's identity {campaign_id, treatment_id, algorithm,
 scenario, seed, split}; results_catalog.build_seed_table reads exactly this layout.
 Explicit short diagnostics are stored under evaluation/diagnostics instead.
@@ -38,7 +45,7 @@ SPLIT_HOURS = {'train_2023': 8760, 'validation_2024': 8784, 'test_2025': 8760}
 
 def _run_record(run) -> Dict[str, object]:
     record = {field.name: getattr(run, field.name) for field in dataclasses.fields(run)
-              if field.name not in ('trace', 'citylearn_v3_report')}
+              if field.name not in ('trace', 'citylearn_v3_report', 'step_trace')}
     record['trace_exogenous_hash'] = run.trace.exogenous_hash
     record['trace_hash'] = run.trace.trace_hash()
     return record
@@ -78,6 +85,24 @@ def _kpi_unavailability(schema, trace):
 
 
 SERVICE_TOLERANCE = 1e-9
+ROLE_RUNS = ('control', 'baseline', 'no_control')
+
+
+def _step_traces(runs, horizon: int, full_split: bool):
+    """role -> StepTrace of the three runs, or None for a diagnostic without traces (SPEC-018 D-18.6)."""
+    traces = {role: getattr(run, 'step_trace', None) for role, run in zip(ROLE_RUNS, runs)}
+    missing = [run.policy for run, trace in zip(runs, traces.values()) if trace is None]
+    if missing and (full_split or len(missing) < len(runs)):
+        raise RuntimeError(f'{", ".join(missing)}: no step trace; a {"full-split" if full_split else "diagnostic"} '
+                           'evaluation keeps the step trace of every candidate (SPEC-018 D-18.6)')
+    if missing:
+        return None
+    for run, trace in zip(runs, traces.values()):
+        if trace.steps != horizon or tuple(trace.buildings) != tuple(run.trace.building_ids):
+            raise RuntimeError(f'{run.policy}: the step trace does not cover the evaluated steps and buildings')
+    if len({trace.candidate for trace in traces.values()}) != len(traces):
+        raise RuntimeError('two candidates of the evaluation have the same step trace name')
+    return traces
 
 
 def service_gate(control_report, baseline_report) -> Dict[str, object]:
@@ -108,7 +133,7 @@ def service_gate(control_report, baseline_report) -> Dict[str, object]:
 
 def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, adapters,
                     steps: Optional[int] = None, seed: Optional[int] = None,
-                    catalog_path: Optional[Path] = None) -> Dict[str, object]:
+                    catalog_path: Optional[Path] = None, step_trace_stages=None) -> Dict[str, object]:
     """``adapters`` (uc3m.adapters.citylearn.frozen_adapters.citylearn_frozen_adapters()) is
     injected by a composition root: load_native_policy, run_frozen_episode, rbc_policy,
     no_control_policy (the no_storage_reference of SPEC-015 D-M3-28, I5) and extra_measures
@@ -133,6 +158,18 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     catalog_path = _evaluation_catalog(trusted, campaign_root, catalog_path, adapters)
     record, treatment, evidence = trusted.record, trusted.resolved, trusted.evidence
     algorithm, scenario = str(treatment['algorithm']), str(treatment['scenario'])
+    from uc3m.application.evaluation.step_trace import (NOT_RECORDED, campaign_trace_stages, stage_keeps_trace,
+                                                        validate_trace_stages)
+    # Audit L-2: the stages of the frozen campaign configuration (inputs.config of campaign_manifest.json, sha256
+    # checked); the repository configuration only as the declared fallback of a manifest that records none.
+    if step_trace_stages is None:
+        stages, stages_source = campaign_trace_stages(trusted.manifest, project_root=REPO)
+    else:
+        stages = validate_trace_stages(step_trace_stages, 'evaluate_frozen(step_trace_stages=...)',
+                                       campaign_stages=list((trusted.manifest or {}).get('stages') or {}) or None)
+        stages_source = 'evaluate_frozen(step_trace_stages=...)'
+    # SPEC-018 D-18.6: a listed stage requires the trace; an attempt of no known stage keeps it (fail closed).
+    record_trace = stage_keeps_trace(treatment.get('stage'), stages)
     if seed is not None and (type(seed) is not int or seed != record['seed']):
         raise PermissionError('evaluation seed must equal the bound attempt seed')
     run_seed = record['seed']
@@ -147,6 +184,7 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     catalog = getattr(policy, 'scenario_catalog_path', None)
     if catalog is not None:
         access['scenario_catalog'] = catalog
+    access['record_step_trace'] = record_trace
     control = adapters.run_frozen_episode(split_dir, policy, campaign_root, steps=horizon, seed=run_seed,
                                           scenario=scenario, **access)
     baseline = adapters.run_frozen_episode(split_dir, adapters.rbc_policy(), campaign_root, steps=horizon, seed=run_seed,
@@ -168,6 +206,8 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                 or control.initial_storage_kwh != reference.initial_storage_kwh
                 or control.trace.exogenous_hash != reference.trace.exogenous_hash):
             raise RuntimeError(f'policy and {reference.policy} did not see the same EV services, storage and signals')
+    step_traces = (_step_traces((control, baseline, no_control), horizon, horizon == expected_rows)
+                   if record_trace else NOT_RECORDED)
     context = {'campaign_id': evidence['campaign_id'], 'treatment_id': record['treatment_id'],
                'algorithm': algorithm, 'scenario': scenario, 'seed': int(record['seed']), 'split': split_id}
     kpi_catalog = load_kpi_catalog(catalog_path)
@@ -212,9 +252,14 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                            'no_control': _run_record(no_control)},
                           indent=2, default=str, allow_nan=False).encode('utf-8')
         (staging/'frozen_runs.json').write_bytes(runs)
-        (staging/'evaluation_manifest.json').write_bytes((json.dumps({
-            'schema_version': 2, 'split': split_id, 'expected_full_split_rows': expected_rows,
-            'files': {'kpi_report.json': digest, 'frozen_runs.json': hashlib.sha256(runs).hexdigest()}},
-            indent=2)).encode('utf-8'))
+        manifest = {'schema_version': 2, 'split': split_id, 'expected_full_split_rows': expected_rows,
+                    'files': {'kpi_report.json': digest, 'frozen_runs.json': hashlib.sha256(runs).hexdigest()},
+                    'step_trace_stages': {'stages': list(stages), 'source': stages_source}}
+        if step_traces == NOT_RECORDED:
+            manifest['step_traces'] = NOT_RECORDED
+        elif step_traces is not None:
+            from uc3m.application.evaluation.step_trace import write_step_trace
+            manifest['step_traces'] = {role: write_step_trace(staging, trace) for role, trace in step_traces.items()}
+        (staging/'evaluation_manifest.json').write_bytes(json.dumps(manifest, indent=2).encode('utf-8'))
         staging.rename(folder)
     return {'folder': str(folder), 'kpi_report_sha256': digest, 'axis_gains': dict(report.axis_gains)}

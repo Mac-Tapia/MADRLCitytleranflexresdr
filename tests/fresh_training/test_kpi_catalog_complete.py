@@ -213,8 +213,14 @@ def test_every_layer_a_indicator_has_a_term_or_is_pending(payload):
             status = CITYLEARN_V3_REWARD_TERMS[term][3]
             if status == 'pending_owner':
                 assert weights[term] == 0.0, term
+            elif term in ('carbon_delta', 'cost_delta'):
+                # SPEC-016 D-V6-64 (2026-12-04): defined and computed (still a KPI) but out of the weighted reward
+                assert status == 'defined' and weights[term] == 0.0, term
             else:
                 assert weights[term] > 0.0, term
+    assert profile['carbon_subweights'] == {'carbon_net': 0.5, 'carbon_delta': 0.0, 'carbon_ci_import': 0.5}
+    assert profile['cost_subweights'] == {'cost_net': 0.5, 'cost_delta': 0.0, 'cost_peak_billing': 0.5,
+                                          'cost_price_signal': 0.0}
 
 
 def _reward_sums(power, baseline=None):

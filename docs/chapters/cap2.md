@@ -1,6 +1,6 @@
 # Capítulo 2. Marco Teórico
 
-> **Situación vigente (2026-12-03).** La campaña vigente es `factura_v21` (`configs/experiments/iquitos.yaml`), sobre `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes (B01, B06 y B11 salen del sitio por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC, en un diseño 3 algoritmos × 3 escenarios (E1/E2/E3) con 12 semillas de confirmación. MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como recomendación de trabajo futuro. La recompensa vigente es el perfil `thesis_indicators_v8` con pago común `team_mean` (juego de interés idéntico, sin mezcla 0,30/0,70) y cada término y cada eje normalizados por su magnitud en la corrida sin control (D-M3-25). El descuento se busca en la rejilla γ ∈ {0,99; 0,999} (`configs/algorithms/native.yaml`). Los resultados de corridas anteriores que cite el capítulo están retirados.
+> **Situación vigente (2026-12-04).** La campaña `factura_v21` (preparada, nunca lanzada) quedó retirada el 2026-12-04 y la sustituye `factura_v22` (SPEC-018), en preparación. `factura_v22` usará el dataset `data/campaigns/iquitos_v6_trial15`, **en reconstrucción** (D-18.7, D-18.9, D-18.10; su primera construcción quedó superada); hasta que el integrador propague su hash, `configs/experiments/iquitos.yaml` conserva `campaign_id` de v21 y `iquitos_v6_trial14`. El sitio tiene 14 edificios y 14 agentes (B01, B06 y B11 salen por tener datos modelados, SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC (MASAC se retiró, SPEC-015 D-M3-26, y queda como trabajo futuro), en un diseño 3 algoritmos × 3 escenarios (E1/E2/E3) con 12 semillas de confirmación. En trial15 la FV llena el techo útil de los 14 edificios (D-V6-73) y los edificios se renumeran Building_0 … Building_13 con su ID original (D-V6-74). La recompensa es el perfil `thesis_indicators_v8` revisado el 2026-12-04 (SPEC-016 D-V6-64: rampa lineal, `carbon_delta` y `cost_delta` con peso 0 y tres acumuladores diarios en el crítico) con pago común `team_mean`. El descuento se busca en γ ∈ {0,99; 0,999}. **No existe ningún resultado de entrenamiento vigente**; los resultados de corridas anteriores que cite el capítulo están retirados.
 
 > **Documento de tesis — borrador integral alineado para Perplexity.** Basado en la matriz bibliográfica de 50 antecedentes del Plan de Tesis UNI (organizada en Eje 1 flexibilidad, Eje 2 CO₂, Eje 3 costos y Eje transversal MADRL) y en las bases teóricas del proyecto (Dec-POMDP, CTDE y los tres MADRL de la tesis, con sus backends reales en `external/`). Las referencias se resuelven en `referencias.md` / generadores Word sin inventar DOIs.
 
@@ -26,17 +26,17 @@ La revisión sistemática del proyecto (Módulo A) comprende 50 investigaciones 
 
 ### 2.1.1 Eje 1 — Flexibilidad energética con MADRL
 
-El entorno base proviene de la línea CityLearn: Vázquez-Canteli y Nagy (2019a) introducen CityLearn v1.0 como entorno OpenAI Gym para respuesta a la demanda multiedificio, mostrando que SAC supera al control basado en reglas con reducción de pico de ~20 %. Vázquez-Canteli et al. (2020) estandarizan los KPIs `peak_average`, `ramping_average` y `one_minus_load_factor_average`. Nweye et al. (2024) consolidan **CityLearn v2** integrando EV/V2G, intensidad de carbono dinámica, BESS, PV y confort, constituyendo la base tecnológica directa de CityLearn v3 propuesto. Nweye et al. (2022) identifican nueve desafíos del MARL en edificios *grid-interactive* (generalización, escalabilidad, observabilidad parcial, no-estacionariedad) que motivan la formulación Dec-POMDP. Los *CityLearn Challenges* (2020–2023) y los barrios de referencia del paquete (p. ej. Quebec, Alameda, Travis, Chittenden) forman el **ecosistema de benchmarking** de esa línea; en esta tesis se conservan en el árbol local del submódulo como contexto y reproducibilidad (Cap. 3 §3.4.6), mientras el contraste empírico propio se ejecuta sobre el SEAI Iquitos.
+El entorno base proviene de la línea CityLearn: Vázquez-Canteli, Kämpf et al. (2019) introducen CityLearn v1.0 como entorno OpenAI Gym para respuesta a la demanda multiedificio, mostrando que SAC supera al control basado en reglas con reducción de pico de ~20 %. Vázquez-Canteli et al. (2020) estandarizan los KPIs `peak_average`, `ramping_average` y `one_minus_load_factor_average`. Nweye et al. (2024) consolidan **CityLearn v2** integrando EV/V2G, intensidad de carbono dinámica, BESS, PV y confort, constituyendo la base tecnológica directa de CityLearn v3 propuesto. Nweye et al. (2022) identifican nueve desafíos del MARL en edificios *grid-interactive* (generalización, escalabilidad, observabilidad parcial, no-estacionariedad) que motivan la formulación Dec-POMDP. Sobre esa línea, Pinto et al. (2021) coordinan con DRL la gestión energética de un grupo de edificios, Pigott et al. (2022, GridLearn) añaden restricciones de la red de distribución al control multiagente y Savino et al. (2025) escalan el control MARL con atención a distritos residenciales grandes en CityLearn. Los *CityLearn Challenges* (2020–2023) y los barrios de referencia del paquete (p. ej. Quebec, Alameda, Travis, Chittenden) forman el **ecosistema de benchmarking** de esa línea; en esta tesis se conservan en el árbol local del submódulo como contexto y reproducibilidad (Cap. 3 §3.4.6), mientras el contraste empírico propio se ejecuta sobre el SEAI Iquitos.
 
 Aplicaciones de coordinación: Nweye et al. (2023a, MERLIN) demuestran MARL offline/transfer en **17 edificios reales**, escala comparable al SEAI (14 edificios en la campaña vigente); Nweye et al. (2023b) aplican HAPPO en CityLearn a 17 edificios heterogéneos; Yao et al. (2023, LSD-MADDPG) obtienen reducciones de pico ~15 % y costo ~18 %; Xie et al. (2023) muestran que la atención en MARL supera a MADDPG en coordinación DR (~25 %); Hribar et al. (2025) mejoran la autonomía energética de distritos de energía positiva ~20 % frente a reglas.
 
 ### 2.1.2 Eje 2 — Reducción de emisiones de CO₂ con MADRL
 
-Liu et al. (2022) aplican MADDPG en edificios PV+BESS logrando reducción de costos ~20 % y CO₂ ~15 %. Ye et al. (2025) y Ma et al. (2025) proponen MARL seguro con restricciones de carbono para redes de distribución y multi-microgrids. Sarkar et al. (2024) reducen la huella de carbono en centros de datos mediante desplazamiento temporal de carga hacia periodos de baja intensidad, técnica directamente transferible al OE.2 con el CI dinámico de Iquitos.
+Liu et al. (2022) aplican MADDPG en edificios PV+BESS logrando reducción de costos ~20 % y CO₂ ~15 %. Ye et al. (2025) y Ma et al. (2025) proponen MARL seguro con restricciones de carbono para redes de distribución y multi-microgrids. Sarkar et al. (2024) reducen la huella de carbono en centros de datos mediante desplazamiento temporal de carga hacia periodos de baja intensidad, técnica que en Iquitos no tiene efecto propio: el dataset usa una intensidad de carbono constante de 0,6669 kgCO₂/kWh en las 8 760 horas, porque no hay un modelo horario con fuente (SPEC-016 D-V6-67), de modo que el eje de CO₂ es proporcional a la energía neta e importada y E2 se distingue solo por los pesos.
 
 ### 2.1.3 Eje 3 — Optimización de costos energéticos con MADRL
 
-Yao et al. (2023) y Shojaeighadikolaei et al. (2022) reportan reducciones de costo ~18-22 % con esquemas cooperativos. Gao et al. (2023) validan **MASAC** multi-microgrid para programación colaborativa con respuesta a precios. Xiong et al. (2024) y Kim et al. (2025) aplican DRL/MARL con tarifas TOU directamente análogas a la estructura de Electro Oriente S.A. ($0.38 punta / $0.26 fuera de punta). Zhang et al. (2023) y Chen et al. (2024) abordan coordinación V2G jerárquica con restricciones SOC y degradación, pertinentes a las 140 tomas de VE del dataset Iquitos vigente (`iquitos_v6_trial14`: 62 bidireccionales de camioneta por V2L/V2B y 78 de solo carga; Tabla 2.A).
+Yao et al. (2023) y Shojaeighadikolaei et al. (2022) reportan reducciones de costo ~18-22 % con esquemas cooperativos. Gao et al. (2023) validan **MASAC** multi-microgrid para programación colaborativa con respuesta a precios. Xiong et al. (2024) y Kim et al. (2025) aplican DRL/MARL con tarifas horarias; en Iquitos la señal de costo es la factura medida de cada edificio (energía más cargo por potencia en el bloque de punta 18:00-23:00, SPEC-016 D-V6-8). Zhang et al. (2023) y Chen et al. (2024) abordan coordinación V2G jerárquica con restricciones SOC y degradación, pertinentes a las tomas de VE del dataset Iquitos: desde el 2026-12-04 las camionetas bidireccionales de los 14 edificios hacen V2G **con exportación** a la red (D-18.4, D-18.5; SPEC-016 D-V6-63) y motos y mototaxis solo cargan (G2V). La exportación se paga solo con el componente de generación, 0,3335 S/kWh (D-18.9; SPEC-016 D-V6-69), y es un **supuesto de diseño sin base legal vigente**: el Reglamento de Generación Distribuida sigue siendo un proyecto (RM 439-2024-MINEM/DM).
 
 ### 2.1.4 Brecha (gap analysis)
 
@@ -52,29 +52,52 @@ El RL se formaliza como un MDP ⟨S, A, T, R, γ⟩ (Sutton & Barto, 2018). SAC 
 
 ### 2.2.2 Dec-POMDP
 
-El **Decentralized Partially Observable Markov Decision Process** (Oliehoek & Amato, 2016) modela la decisión cooperativa bajo observabilidad parcial como la tupla:
+El **Decentralized Partially Observable Markov Decision Process** (Oliehoek & Amato, 2016) modela la decisión cooperativa bajo observabilidad parcial. En esta tesis se escribe como la tupla
 
-> **ℳ = ⟨𝒮, {𝒜ᵢ}ᵢ₌₁ᴺ, 𝒯, R, {𝒪ᵢ}ᵢ₌₁ᴺ, Ω, γ, T⟩**
+$$
+\mathcal{M}=\langle\mathcal{I},\mathcal{S},\{\mathcal{A}_i\}_{i\in\mathcal{I}},\mathcal{T},R,\{\mathcal{O}_i\}_{i\in\mathcal{I}},\Omega,\gamma,H,b_0\rangle
+$$
 
-donde 𝒮 es el estado global, 𝒜ᵢ las acciones locales, 𝒯 la transición, R la recompensa cooperativa común, 𝒪ᵢ las observaciones locales, Ω la función de observación, γ el descuento y T el horizonte.
+con el objetivo cooperativo
 
-**Instanciación estricta SEAI Iquitos** (`iquitos_v6_trial14`, `CityLearnEnv`, `central_agent=False`; dimensiones de la Tabla 2.A, medidas sobre `iquitos_v6_trial14`):
+$$
+J(\boldsymbol\pi)=\mathbb{E}_{s_0\sim b_0,\;\mathbf{a}_t\sim\boldsymbol\pi,\;s_{t+1}\sim\mathcal{T}}\Big[\sum_{t=0}^{H-1}\gamma^{t}R(s_t,\mathbf{a}_t)\Big],\qquad \boldsymbol\pi=(\pi_1,\ldots,\pi_N),\;\pi_i(a_i\mid o_i),
+$$
 
-| Componente | Definición en el proyecto | Valor real |
+donde \(\mathcal{I}=\{1,\ldots,N\}\) son los agentes, \(\mathcal{S}\) el estado, \(\mathcal{A}_i\) las acciones locales (\(\mathcal{A}=\prod_i\mathcal{A}_i\)), \(\mathcal{T}(s'\mid s,\mathbf{a})\) la transición, \(R\) la recompensa común, \(\mathcal{O}_i\) las observaciones locales, \(\Omega(\mathbf{o}\mid s',\mathbf{a})\) la función de observación, \(\gamma\) el descuento, \(H\) el horizonte y \(b_0\) la distribución inicial.
+
+**Instanciación en el código** (`CityLearn/citylearn/dec_pomdp.py`, `CityLearnDecPOMDPEnv`, `central_agent=False`):
+
+| Componente | Implementación | Valor |
 |---|---|---|
-| \(N=\|\mathcal{I}\|\) | Agentes = edificios institucionales/comerciales | **14** |
-| \(\mathcal{S}\) | Estado CTDE = concatenación \(s=[o_1,\ldots,o_{14}]\) (`ctde_state="concatenated_local_observations"`) | \(d_s=\sum_i d_{o_i}\) (**516** en la Tabla 2.A) |
-| \(\mathcal{O}_i\) | Observación local del edificio \(i\) (parcial; sin ver otros edificios) | \(d_{o_i}\in[\mathbf{29},\mathbf{39}]\) (Tabla 2.A) |
-| \(\mathcal{A}_i\) | Acciones locales: BESS + aire acondicionado + VE por toma | \(d_{a_i}=2+n_i^{\mathrm{ch}}\in[\mathbf{4},\mathbf{26}]\) (Tabla 2.A) |
-| \(R\) | Recompensa cooperativa común (`CityLearnV3MADRLRewardFunction`, `thesis_indicators_v8`) | `team_mean` (sin mezcla) |
-| \(\gamma\) | Descuento (rejilla de la HPO, `configs/algorithms/native.yaml`) | **0,99 o 0,999** |
-| \(T\) (horizonte) | Episodio anual horario | **8 760** pasos |
+| \(\mathcal{I}\), \(N\) | Un agente por edificio (SPEC-016 D-V6-12, D-V6-62) | \(N=14\) (B02–B05, B07–B10, B12–B17; en trial15, Building_0 … Building_13 en el orden del inventario, con `original_id`, SPEC-016 D-V6-74) |
+| \(\mathcal{S}\) | Estado físico completo del simulador (CityLearn v2 + capa v3); el crítico recibe \(s^{\mathrm{c}}=\)`state()`, ver abajo | \(d_{s^{\mathrm c}}=\sum_i d_{o_i}+3\) |
+| \(\mathcal{O}_i\) | `observation_names(agent)`: 18 observaciones no ligadas a tomas, 5 por clase de vehículo y 3 de factura | \(d_{o_i}=18+5c_i+3=21+5c_i\) |
+| \(\Omega\) | Determinista: \(o_i\) es una función del estado (sin ruido); las predicciones meteorológicas y de precio están desactivadas en los *splits* (`uc3m/application/dataset/splits.py`) | — |
+| \(\mathcal{A}_i\) | BESS + aire acondicionado + una acción por toma de VE, cada una redondeada a una rejilla de 5 niveles | \(d_{a_i}=2+n_i^{\mathrm{ch}}\) |
+| \(\mathcal{T}\) | Física horaria de CityLearn v2 y de la capa v3 (5R1C, VE, BESS, factura), con exógenos leídos del dataset | Δt = 1 h |
+| \(R\) | `CityLearnV3MADRLRewardFunction` (`v3/reward.py`) agregada con `team_mean` (§2.2.5) | común a los 14 agentes |
+| \(\gamma\) | Rejilla de la HPO (`configs/algorithms/native.yaml`; los lanzadores usan 0,99 por defecto, D-M3-33(7)) | 0,99 o 0,999 |
+| \(H\) | Un *split* anual horario; su fin es un **límite de tiempo**, no un estado absorbente (D-M3-30) | 8 760 pasos |
+| \(b_0\) | `reset` del schema del *split* (SOC iniciales del schema; la semilla fija los generadores) | determinista dado el schema y la semilla |
 
-El **problema de formulación** que motiva Dec-POMDP (no un MDP centralizado ni 14 MDP independientes) es triple: (i) cada edificio solo observa \(o_i\) (observabilidad parcial); (ii) la calidad de la política conjunta depende del pico/rampa/emisiones/costo **distritales**, no solo del edificio; (iii) las tipologías DER son heterogéneas (\(d_{o_i}\) y \(d_{a_i}\) varían con el número de cargadores EV). La solución operativa es CTDE (§2.2.3): crítico con \(s\in\mathbb{R}^{516}\) en entrenamiento (Tabla 2.A); ejecución \(\pi_i(a_i\mid o_i)\) sin comunicación.
+**Observación local.** Con `c_i` el número de clases de vehículo del edificio (moto, mototaxi, camioneta), las observaciones son: (a) 18 no ligadas a tomas, `month`, `day_type`, `hour`, `outdoor_dry_bulb_temperature`, `outdoor_relative_humidity`, `diffuse_solar_irradiance`, `direct_solar_irradiance`, `carbon_intensity`, `indoor_dry_bulb_temperature`, `average_unmet_cooling_setpoint_difference`, `indoor_relative_humidity`, `non_shiftable_load`, `solar_generation`, `electrical_storage_soc`, `net_electricity_consumption`, `electricity_pricing`, `indoor_dry_bulb_temperature_cooling_set_point` y `occupant_count`; (b) por clase, `ev_<clase>_occupied_fraction`, `_soc_mean`, `_pending_kwh`, `_next_departure_h` e `_incoming_fraction` (`v3/charger_aggregate.py`, SPEC-016 D-V6-49: cada toma sigue siendo una acción); (c) el estado de la factura, `bill_month_block_peak_kw`, `bill_in_peak_block` y `bill_demand_usd_kw_month` (`v3/bill.py`, D-V6-8). Como en CityLearn oficial, el agente observa los exógenos de la hora *t* (clima, precio, carbono y ocupación) al decidir la acción de *t* (SPEC-016 D-V6-68). La consigna observada y de confort es max(23, θ sin control − 2) °C, distinta a propósito de la consigna de 24 °C de la dinámica (D-V6-68). Las observaciones se normalizan con `normalizer.json`, ajustado solo con `train_2023` y congelado para validación y prueba (`uc3m/adapters/citylearn/fresh_observations.py`).
+
+**Estado del crítico.** `state()` concatena las 14 observaciones y añade 3 valores **solo para el crítico** (`CRITIC_EXTRA_NAMES`): `critic_day_max_abs_power` y `critic_day_mean_abs_power` (máx\|P\| y media\|P\| del distrito en lo que va del día, divididos por el pico diario medio sin control) y `critic_day_step_fraction` (fracción del día transcurrida), con cotas inferiores 0 y superiores 10, 10 y 1. Son los acumuladores de los términos diarios de flexibilidad; sin ellos la recompensa no sería markoviana en el estado del crítico (SPEC-016 D-V6-64(6)). El actor no los recibe.
+
+**Valores medidos.** Con el código vigente (2026-12-04) sobre `iquitos_v6_trial14/splits/train_2023` (Tabla 2.A): \(c_i\in\{1,2,3\}\), \(d_{o_i}\in\{26,31,36\}\), \(\sum_i d_{o_i}=474\), \(d_{s^{\mathrm c}}=477\), \(d_{a_i}\in[4,26]\), \(\sum_i d_{a_i}=168\). Los valores de `iquitos_v6_trial15` se medirán cuando termine su reconstrucción; D-18.5 añade camionetas a B05, B13 y B15, de modo que su \(c_i\) y su \(d_{a_i}\) cambiarán.
+
+El **problema de formulación** que motiva Dec-POMDP (no un MDP centralizado ni 14 MDP independientes) es triple: (i) cada edificio solo observa \(o_i\) (observabilidad parcial); (ii) la calidad de la política conjunta depende del pico, la rampa, las emisiones y el costo **distritales**, no solo del edificio; (iii) las tipologías son heterogéneas (\(d_{o_i}\) y \(d_{a_i}\) varían con las clases de vehículo y el número de tomas). La solución operativa es CTDE (§2.2.3).
 
 ### 2.2.3 CTDE
 
-El esquema **Centralized Training, Decentralized Execution** (Lowe et al., 2017) entrena un crítico centralizado con acceso al estado global s = [o₁,…,o₁₄] (14 edificios en la campaña vigente), mientras cada actor πᵢ(aᵢ|oᵢ) ejecuta usando solo su observación local. Tras el entrenamiento, el crítico se descarta. Este esquema corrige la no-estacionariedad y es el paradigma común a los tres algoritmos de la tesis.
+El esquema **Centralized Training, Decentralized Execution** (Lowe et al., 2017) entrena un crítico con información conjunta, mientras cada actor \(\pi_i(a_i\mid o_i)\) ejecuta solo con su observación local; tras el entrenamiento el crítico se descarta y no hay comunicación entre edificios. La entrada del crítico difiere por backend:
+
+| Backend | Crítico | Entrada |
+|---|---|---|
+| HAPPO (`external/HARL`) | \(V\) centralizado, estado EP del autor | `state()` con los 3 extras (D-M3-33(5)) |
+| MATD3 (`external/off-policy`) | Par \(Q_1,Q_2\) centralizado por política | `state()` con los 3 extras y la acción conjunta (D-M3-33(5)) |
+| MAAC (`external/MAAC`) | \(Q_i\) con atención por agente (Iqbal & Sha, 2019) | observación y acción de cada agente más atención sobre las codificaciones de los demás; **no** lee `state()` ni los 3 extras (D-M3-32, declarado) |
 
 La Figura 2.1 sintetiza la formalización teórica precedente: el entorno físico CityLearn v2 (edificio, DER, red y comunidad), la interfaz de control Actor–Crítico bajo CTDE y la tupla Dec-POMDP cooperativa instanciada en el SEAI Iquitos.
 
@@ -82,21 +105,21 @@ La Figura 2.1 sintetiza la formalización teórica precedente: el entorno físic
 
 **Figura 2.1.** Control por edificio CityLearn v3 propuesto (simbología CityLearn v2): comunidad inteligente Iquitos (14 edificios: B02–B05, B07–B10 y B12–B17), red pública/SEAI, Actor–Crítico CTDE y formulación Dec-POMDP.
 
-*Nota.* Adaptación de la Fig. 1 de CityLearn v2 (Nweye et al., 2024) a la capa CityLearn v3 propuesto de esta tesis. Se conserva la simbología oficial (energía eléctrica = línea verde punteada; energía térmica = azul discontinua; señal de control = rojo dash-dot con P/C/D; interacción del ocupante = morada punteada; observaciones = naranja long-dash). El edificio representado es B02 (oficina municipal); sus dimensiones \(d_o\) y \(d_a\) están en la Tabla 2.A. B01, que antes ocupaba ese lugar, salió del sitio (D-V6-62). La comunidad corresponde al dataset `iquitos_v6_trial14`. En CONTROL, el Actor \(\pi_i(a_i\mid o_i)\) ejecuta de forma descentralizada y el Crítico \(V/Q\) opera solo en entrenamiento CTDE con \(s=[o_1,\ldots,o_{14}]\in\mathbb{R}^{516}\) (Tabla 2.A). Acciones MADRL activas en `iquitos_v6_trial14`: `electrical_storage`, `electric_vehicle_storage` y `cooling_device` (las lavadoras controladas salieron del dataset, D-V6-1); el resto del bloque térmico v2 se mantiene como física (acciones heating/DHW inactivas en el schema Iquitos). La figura se genera a partir de `docs/architecture/control.svg`. Fuente: elaboración propia a partir de Nweye et al. (2024), Oliehoek y Amato (2016), Lowe et al. (2017) y artefactos del proyecto.
+*Nota.* Adaptación de la Fig. 1 de CityLearn v2 (Nweye et al., 2024) a la capa CityLearn v3 propuesto de esta tesis. Se conserva la simbología oficial (energía eléctrica = línea verde punteada; energía térmica = azul discontinua; señal de control = rojo dash-dot con P/C/D; interacción del ocupante = morada punteada; observaciones = naranja long-dash). El edificio representado es B02 (oficina municipal); sus dimensiones \(d_o\) y \(d_a\) están en la Tabla 2.A. B01, que antes ocupaba ese lugar, salió del sitio (D-V6-62). La comunidad corresponde al dataset `iquitos_v6_trial14`. En CONTROL, el Actor \(\pi_i(a_i\mid o_i)\) ejecuta de forma descentralizada y el Crítico \(V/Q\) opera solo en entrenamiento CTDE (HAPPO y MATD3 con `state()`, \(\mathbb{R}^{477}\) en trial14, Tabla 2.A; MAAC con atención sobre observaciones y acciones, §2.2.3). Acciones MADRL activas en `iquitos_v6_trial14`: `electrical_storage`, `electric_vehicle_storage` y `cooling_device` (las lavadoras controladas salieron del dataset, D-V6-1); el resto del bloque térmico v2 se mantiene como física (acciones heating/DHW inactivas en el schema Iquitos). La figura se genera a partir de `docs/architecture/control.svg`. Fuente: elaboración propia a partir de Nweye et al. (2024), Oliehoek y Amato (2016), Lowe et al. (2017) y artefactos del proyecto.
 
 ### 2.2.4 Los tres algoritmos MADRL de la tesis
 
 | Algoritmo | Tipo | Característica central | Crítico | Backend real del proyecto |
 |---|---|---|---|---|
-| **HAPPO** | On-policy | Actualización **secuencial** por agente con *trust region*; garantías de mejora monótona para agentes heterogéneos (Kuba et al., 2021; Zhong et al., 2023) | V(s) centralizado | `external/HARL` (PKU-MARL) |
-| **MATD3** | Off-policy | TD3 multiagente: **doble crítico** (anti-sobreestimación), *policy delay* y *target noise* | Par Q₁/Q₂ centralizado | `external/off-policy` (marlbenchmark) |
-| **MAAC** | Off-policy | Actor-Attention-Critic: **atención multi-cabeza** que selecciona qué agentes observar (Iqbal & Sha, 2019) | Crítico con atención (SAC) | `external/MAAC` (shariqiqbal2810) |
+| **HAPPO** | On-policy | Actualización **secuencial** por agente con *trust region* recortada tipo PPO (Schulman et al., 2017); la mejora monótona está demostrada para la actualización exacta (Kuba et al., 2022; Zhong et al., 2024), no para la implementación con aproximaciones | V centralizado sobre `state()` | `external/HARL` (PKU-MARL) |
+| **MATD3** | Off-policy | TD3 multiagente (Fujimoto et al., 2018): **doble crítico**, actor retardado cada 2 actualizaciones y ruido del objetivo recortado (D-M3-29) | Par Q₁/Q₂ centralizado sobre `state()` y acción conjunta | `external/off-policy` (marlbenchmark) |
+| **MAAC** | Off-policy | Actor-Attention-Critic: **atención multi-cabeza** que selecciona qué agentes atender (Iqbal & Sha, 2019), entropía máxima tipo SAC (Haarnoja et al., 2018) | Q por agente con atención; no lee `state()` | `external/MAAC` (shariqiqbal2810) |
 
 **Familias cubiertas.** Los tres MADRL de la tesis cubren las tres familias: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26; `docs/audits/retiro_masac_literatura_20261203.md`): era mSAC (Pu et al., 2021, preprint), con un mezclador lineal y monótono que no representa el acoplamiento del pico coincidente (Rashid et al., 2020), y en `factura_v20` no aprendió. Queda como trabajo futuro (Cap. 7).
 
-- **HAPPO** (Heterogeneous-Agent PPO): primer MARL on-policy con garantías teóricas para heterogeneidad; supera a MAPPO/IPPO en ~85 % de tareas benchmark (Kuba et al., 2021).
-- **MATD3**: hereda de TD3 los dos críticos y el retardo de política; backend activo `external/off-policy` por compatibilidad con Python 3.9 (sustituye a `MATD3implementation`).
-- **MAAC**: la atención permite coordinación selectiva entre los 14 agentes de la campaña vigente, relevante por la heterogeneidad de tipos de edificio.
+- **HAPPO** (Heterogeneous-Agent PPO): la teoría de Kuba et al. (2022) y Zhong et al. (2024) garantiza la mejora monótona del retorno conjunto para la actualización secuencial **exacta** (con la divergencia KL acotada y la ventaja verdadera). La implementación usa la razón recortada de PPO, ventajas estimadas con GAE, un crítico aproximado y minilotes, así que esa garantía **no** se transfiere a la práctica; es la motivación del método, no una propiedad de las corridas. En `factura_v22` HAPPO hace 12 iteraciones PPO por año simulado (fragmentos de 730 pasos, D-M3-31).
+- **MATD3**: hereda de TD3 (Fujimoto et al., 2018) los dos críticos, el actor retardado y el suavizado del objetivo (ruido N(0; 0,2) recortado a ±0,5), con actor acotado por tanh; backend `external/off-policy` por compatibilidad con Python 3.9 (sustituye a `MATD3implementation`). El autor no avanzaba el contador de actualizaciones y el actor no se retardaba; la corrección es una desviación declarada (D-M3-29).
+- **MAAC**: la atención permite coordinación selectiva entre los 14 agentes, relevante por la heterogeneidad de tipos de edificio. Con la cabeza multidiscreta (*action branching*, Tavakoli et al., 2018) la entropía se pondera por rama: log π se divide entre el número de ramas K (Christodoulou, 2019); la temperatura por rama es α = 1/`reward_scale` = 1/100 sobre recompensas estandarizadas y la conjunta de un agente es 1/(`reward_scale`·K), distinta entre agentes con distinto número de equipos (D-M3-32).
 
 #### 2.2.4.1 Premisa de adecuación: los originales no son “listos” para electricidad
 
@@ -108,10 +131,10 @@ La contribución teórica de la tesis no consiste en reinventar HAPPO/MATD3/MAAC
 
 | Elemento de adecuación | Implementación en el proyecto | Rol frente a OE.1 / OE.2 / OE.3 |
 |---|---|---|
-| Contrato Dec-POMDP/CTDE | `CityLearn/citylearn/v3/`, `CityLearnV3BackendAdapter` | Observabilidad parcial por edificio; crítico con \(s\in\mathbb{R}^{\sum_i d_{o_i}}\) |
+| Contrato Dec-POMDP/CTDE | `CityLearn/citylearn/v3/`, `CityLearnV3BackendAdapter` | Observabilidad parcial por edificio; crítico de HAPPO y MATD3 con \(s\in\mathbb{R}^{\sum_i d_{o_i}+3}\) (3 acumuladores diarios, D-V6-64(6)) |
 | Heterogeneidad \(d_{o_i},d_{a_i}\) | *Padding* / *policy mapping* a dims máximas; slice antes del `step` físico | Admite las tipologías de los 14 edificios (Tabla 2.A) |
 | Recompensa multiobjetivo | `CityLearnV3MADRLRewardFunction` + escenarios E1/E2/E3 | Escalariza flex/CO₂/costo con penalizaciones de VE, BESS y confort; pago común `team_mean` |
-| Dataset y física | `iquitos_v6_trial14` sobre CityLearn v2 | BESS, PV, tomas de carga VE, tarifa Electro Oriente, CI dinámico |
+| Dataset y física | `iquitos_v6_trial15` (en reconstrucción; trial14 hasta propagar su hash) sobre CityLearn v2 | BESS (regla D-V6-30), PV dimensionada por el techo útil, `Area_Techada_m2` × 0,63, sin cota de carga (D-V6-73), tomas de VE con G2V y V2G con exportación, factura medida, precio de exportación (D-V6-69), intensidad de carbono constante (D-V6-67) |
 | Evaluación comparable | `evaluate_v2`, KPI-gains, `best_madrl` | Mide flexibilidad, CO₂ y costo frente a baseline RBC/v2 |
 | Orquestación 3×3 | CLI `uc3m.application.training.cli` (`configs/experiments/iquitos.yaml`) | Etapas piloto, cribado, HPO, confirmación (3 × 3 × 12 semillas) y sensibilidad bajo el mismo contrato experimental |
 
@@ -119,11 +142,11 @@ Sin esa capa, cada backend permanecería acoplado a su API de *benchmark* origin
 
 #### 2.2.4.3 Adecuación por algoritmo (sustento en implementación)
 
-**HAPPO → `CityLearnHARLEnv` + `external/HARL`.** El HAPPO original (Kuba et al., 2021; Zhong et al., 2023) aporta actualización secuencial con *trust region* para agentes heterogéneos, pero su stack HARL espera un `ShareVecEnv` con observaciones compartidas de juegos multiagente, no setpoints BESS/EV. La adecuación: (i) wrapper `CityLearnHARLEnv` exporta observación local continua y `share_observation_space` = estado CTDE repetido; (ii) acciones **continuas** en \([-1,1]^{d_{a_i}}\) (BESS + aire acondicionado + tomas VE) que el entorno redondea a la rejilla común de 5 niveles (D-M3-7); (iii) la recompensa común `team_mean` del perfil `thesis_indicators_v8` sustituye la recompensa de *benchmark*; (iv) script `train_citylearn_v3_happo.py`. Teóricamente, HAPPO es el candidato on-policy a heterogeneidad tipológica del SEAI.
+**HAPPO → `CityLearnHARLEnv` + `external/HARL`.** El HAPPO original (Kuba et al., 2022; Zhong et al., 2024) aporta actualización secuencial con *trust region* para agentes heterogéneos, pero su stack HARL espera un `ShareVecEnv` con observaciones compartidas de juegos multiagente, no setpoints BESS/EV. La adecuación: (i) wrapper `CityLearnHARLEnv` exporta observación local continua y `share_observation_space` = estado CTDE repetido; (ii) acciones **continuas** en \([-1,1]^{d_{a_i}}\) (BESS + aire acondicionado + tomas VE) que el adaptador reescala a las unidades de cada canal, \(a'=\mathrm{low}+\tfrac{a+1}{2}(\mathrm{high}-\mathrm{low})\), y redondea a la rejilla común de 5 niveles (D-M3-7, D-M3-33(1)); (iii) la recompensa común `team_mean` del perfil `thesis_indicators_v8` sustituye la recompensa de *benchmark*; (iv) script `train_citylearn_v3_happo.py`. Teóricamente, HAPPO es el candidato on-policy a heterogeneidad tipológica del SEAI.
 
-**MATD3 → `CityLearnOffPolicyVecEnv` + `external/off-policy`.** El repositorio autor (`external/MATD3implementation`, TF1/Python 3.6) **no** es el stack de entrenamiento: se adecúa vía backend PyTorch `marlbenchmark/off-policy` (clases `MATD3` / `R_MATD3`). La adecuación: (i) wrapper vectorizado de un hilo compatible con el *runner* off-policy; (ii) acciones **continuas** (doble crítico, *policy delay*, *target noise* sobre actuadores BESS/EV); (iii) `policy_mapping_fn` y *padding* para 14 políticas heterogéneas; (iv) `train_citylearn_v3_matd3.py`. Teóricamente, MATD3 es el candidato determinístico off-policy a control continuo distrital.
+**MATD3 → `CityLearnOffPolicyVecEnv` + `external/off-policy`.** El repositorio autor (`external/MATD3implementation`, TF1/Python 3.6) **no** es el stack de entrenamiento: se adecúa vía backend PyTorch `marlbenchmark/off-policy` (clases `MATD3` / `R_MATD3`). La adecuación: (i) wrapper vectorizado de un hilo compatible con el *runner* off-policy; (ii) acciones **continuas** con el mismo reescalado \(a'\) y la misma rejilla que HAPPO (doble crítico, actor retardado y ruido del objetivo recortado, D-M3-29); (iii) `policy_mapping_fn` y *padding* para 14 políticas heterogéneas; (iv) `train_citylearn_v3_matd3.py`. Teóricamente, MATD3 es el candidato determinístico off-policy a control continuo distrital.
 
-**MAAC → `CityLearnMAACVecEnv` + `external/MAAC`.** MAAC (Iqbal & Sha, 2019) introduce atención multi-cabeza en el crítico, pensada para dominios donde la relevancia entre agentes cambia; no trae de fábrica recompensa de pico/rampa/CO₂/TOU. La adecuación: (i) wrapper que expone observaciones por agente al mecanismo de atención; (ii) cabeza multidiscreta que elige un nivel por equipo en la rejilla común de 5 niveles (D-M3-7, D-M3-9, D-M3-10); (iii) atención sobre los 14 edificios heterogéneos bajo la recompensa `thesis_indicators_v8`; (iv) `train_citylearn_v3_maac.py`. Teóricamente, MAAC operacionaliza coordinación **selectiva** (p. ej. hospital vs mall vs campus) sin comunicación en ejecución.
+**MAAC → `CityLearnMAACVecEnv` + `external/MAAC`.** MAAC (Iqbal & Sha, 2019) introduce atención multi-cabeza en el crítico, pensada para dominios donde la relevancia entre agentes cambia; no trae de fábrica recompensa de pico/rampa/CO₂/TOU. La adecuación: (i) wrapper que expone observaciones por agente al mecanismo de atención; (ii) cabeza multidiscreta que **muestrea** un nivel por equipo directamente en la rejilla común de 5 niveles, sin reescalado continuo (D-M3-7, D-M3-9, D-M3-10), con la entropía ponderada por rama (D-M3-32); (iii) atención sobre los 14 edificios heterogéneos bajo la recompensa `thesis_indicators_v8`; (iv) `train_citylearn_v3_maac.py`. Teóricamente, MAAC operacionaliza coordinación **selectiva** (p. ej. hospital vs mall vs campus) sin comunicación en ejecución.
 
 #### 2.2.4.4 Lectura hacia el problema de tesis
 
@@ -141,7 +164,7 @@ Esta sección integra en el marco teórico la **capa CityLearn v3 propuesto** ex
 
 #### Propósito teórico de la capa
 
-CityLearn v2 (Nweye et al., 2024) provee el simulador multiedificio, DER, EV y la superficie de KPIs. La capa v3 aporta el **contrato científico** que permite: (i) formular la comunidad como Dec-POMDP cooperativo; (ii) entrenar bajo CTDE; (iii) conectar backends MADRL oficiales en `external/` sin reinventar algoritmos; (iv) escalarizar tres ejes (OE.1/OE.2/OE.3) con una recompensa multiobjetivo comparable; (v) conservar la evaluación v2. El Cap. 4 implementa este contrato; el Cap. 5 reportará los resultados de la campaña `factura_v21`, pendiente de entrenamiento.
+CityLearn v2 (Nweye et al., 2024) provee el simulador multiedificio, DER, EV y la superficie de KPIs. La capa v3 aporta el **contrato científico** que permite: (i) formular la comunidad como Dec-POMDP cooperativo; (ii) entrenar bajo CTDE; (iii) conectar backends MADRL oficiales en `external/` sin reinventar algoritmos; (iv) escalarizar tres ejes (OE.1/OE.2/OE.3) con una recompensa multiobjetivo comparable; (v) conservar la evaluación v2. El Cap. 4 implementa este contrato; el Cap. 5 reportará los resultados de la campaña `factura_v22`, que aún no se ha entrenado.
 
 #### Anclaje a módulos reales (`CityLearn/citylearn/v3/`)
 
@@ -164,40 +187,74 @@ La capa CityLearn v3 **ejecutada** en la campaña operacionaliza **solo tres eje
 
 #### Formalización Dec-POMDP en la capa v3 — distrito vs edificio
 
-La capa materializa la tupla §2.2.2 sobre el dataset Iquitos (`iquitos_v6_trial14`). **No existe un agente-distrito** que emita setpoints: el control distrital es **emergente** de 14 políticas locales bajo pago común `team_mean` y crítico CTDE.
+La capa materializa la tupla de §2.2.2. **No existe un agente-distrito** que emita setpoints: el control distrital es **emergente** de 14 políticas locales bajo pago común `team_mean` y crítico CTDE.
 
 **Nivel edificio (agente \(i\))** — decisión descentralizada:
 
-- Observación \(o_i\in\mathbb{R}^{d_{o_i}}\): calendario, meteo, carga no desplazable, térmica, PV, SoC BESS, señales de precio/CI, estado de la factura (pico del mes en el bloque 18:00-23:00, pertenencia al bloque y cargo por demanda; D-V6-8) y observaciones de las tomas VE agregadas por clase de vehículo (D-V6-49).
-- Acción \(a_i\in\mathbb{R}^{d_{a_i}}\): `electrical_storage` (BESS) + `cooling_device` (aire acondicionado) + `electric_vehicle_storage` × \(n_i^{\mathrm{ch}}\) ⇒ \(d_{a_i}=2+n_i^{\mathrm{ch}}\) (Tabla 2.A).
-- Política \(\pi_i(a_i\mid o_i)\); en ejecución **no** ve \(o_j\) ni el estado distrital concatenado.
+- Observación \(o_i\in\mathbb{R}^{d_{o_i}}\), \(d_{o_i}=21+5c_i\): las 18 observaciones no ligadas a tomas, 5 por clase de vehículo (D-V6-49) y 3 de factura (D-V6-8), con los exógenos de la hora *t* (D-V6-68); nombres en §2.2.2.
+- Acción \(a_i\): `electrical_storage` (BESS) + `cooling_device` (aire acondicionado) + `electric_vehicle_storage` × \(n_i^{\mathrm{ch}}\) ⇒ \(d_{a_i}=2+n_i^{\mathrm{ch}}\) (Tabla 2.A). Cada canal se redondea a 5 niveles: el BESS a −1/−0,25/0/0,25/1 de su potencia nominal (SPEC-016 D-V6-66, `v3/action_grid.py`, `BESS_LEVELS`), que da resolución cerca de 0 y la potencia plena para la punta; aire acondicionado y tomas a niveles uniformes en su rango. HAPPO y MATD3 emiten \(a\in[-1,1]\) y el adaptador aplica \(a'=\mathrm{low}+\tfrac{a+1}{2}(\mathrm{high}-\mathrm{low})\) antes de la rejilla (D-M3-33(1)); sin ese reescalado, en los canales [0, 1] la mitad del rango caía en el nivel 0. MAAC muestrea el nivel en discreto. La RBC y la referencia sin control dan acciones ya en las unidades del canal y no pasan por el reescalado (D-M3-42).
+- Política \(\pi_i(a_i\mid o_i)\); en ejecución **no** ve \(o_j\) ni el estado del crítico.
 
-**Nivel distrito (comunidad SEAI / critic CTDE)** — coordinación en entrenamiento y evaluación:
+**Nivel distrito (comunidad SEAI / crítico CTDE)** — coordinación en entrenamiento y evaluación:
 
-- Estado global \(s=[o_1,\ldots,o_{14}]\in\mathbb{R}^{\sum_i d_{o_i}}\) (suma de las \(d_{o_i}\) medidas en el entorno; `citylearn/dec_pomdp.py`; Tabla 2.A).
-- Agregados físicos usados por recompensa/KPIs: \(P^{\mathrm{com}}(t)=\sum_i P_i^{\mathrm{net}}(t)\), pico y rampa distritales, emisiones y costo agregados (`evaluate_v2`).
-- \(R=\mathrm{team\_reward}=\mathrm{mean}(\mathrm{reward}_i)\), la misma para todos los agentes (`team_mean`, juego de interés idéntico; perfil `thesis_indicators_v8`, con cada término y cada eje normalizados por su magnitud en la corrida sin control, D-M3-25). La mezcla interna 0,30/0,70 del diseño anterior se retiró porque no tenía efecto bajo `team_mean`.
-- \(\gamma\in\{0{,}99;\,0{,}999\}\) (rejilla de la HPO), \(T=8\,760\); 20 episodios por intento en HPO, confirmación y sensibilidad (`configs/experiments/iquitos.yaml`).
+- Estado del crítico \(s^{\mathrm c}=[o_1,\ldots,o_{14},x^{\mathrm{día}}]\in\mathbb{R}^{\sum_i d_{o_i}+3}\) (`state()`, §2.2.2), usado por HAPPO y MATD3; MAAC no lo usa.
+- Agregados físicos usados por recompensa y KPI: \(P(t)=\sum_i P_i^{\mathrm{net}}(t)\) en kW (energía del paso ÷ horas del paso, D-V6-64(1)), pico diario de \(|P|\), rampa \(|P(t)-P(t-1)|\) en ambos sentidos, emisiones y costo (`evaluate_v2` con los KPI del fork, que usan \(|P|\), D-V6-64(5)).
+- Recompensa común \(R=\tfrac{1}{N}\sum_i r_i\), la misma para todos los agentes (`reward_aggregation="team_mean"`, juego de interés idéntico). La mezcla 0,30/0,70 del diseño anterior se retiró.
+- \(\gamma\in\{0{,}99;\,0{,}999\}\) (rejilla de la HPO), \(H=8\,760\); 20 episodios por intento en HPO, confirmación y sensibilidad (`configs/experiments/iquitos.yaml`).
 
-**Tabla 2.A — Dimensiones Dec-POMDP reales por edificio.** Medidas el 2026-12-03 con `make_citylearn_v3_env` sobre `iquitos_v6_trial14/splits/train_2023/schema.json` (14 edificios; las mismas cifras que daban los 14 edificios conservados de `iquitos_v6_trial13`). \(d_{o_i}\) incluye la agregación por clase de las tomas (D-V6-49) y el estado de la factura.
+#### Recompensa implementada (`CityLearn/citylearn/v3/reward.py`; SPEC-015 D-M3-25 y SPEC-016 D-V6-64)
 
-| ID | Edificio | Carg. EV \(n_i^{\mathrm{ch}}\) | \(d_{o_i}\) | \(d_{a_i}\) |
-|---|---|---:|---:|---:|
-| B02 | Munic. San Juan Bautista | 6 | 39 | 8 |
-| B03 | Aeropuerto Internacional | 24 | 39 | 26 |
-| B04 | Hipermercados Tottus | 14 | 39 | 16 |
-| B05 | Hotel Plaza S.A. | 2 | 29 | 4 |
-| B07 | UNAP Biología | 8 | 39 | 10 |
-| B08 | PNP Escuela Técnica | 10 | 39 | 12 |
-| B09 | GORE Loreto COER | 6 | 34 | 8 |
-| B10 | Gobierno Regional Loreto | 14 | 39 | 16 |
-| B12 | EsSalud | 6 | 34 | 8 |
-| B13 | UNAP Cs. Económicas | 4 | 34 | 6 |
-| B14 | Autoridad Portuaria | 12 | 39 | 14 |
-| B15 | DREL Colegio Nacional | 8 | 34 | 10 |
-| B16 | SIMA Iquitos | 14 | 39 | 16 |
-| B17 | Asoc. Civil Selva Amazónica | 12 | 39 | 14 |
-| **Distrito** | \(\sum_i d_{o_i}=d_s\) · \(\sum n_i^{\mathrm{ch}}\) | **140** | **516** | **168** |
+Para cada edificio \(i\) y paso \(t\), con \(\mathrm{clip}_b(x)=\max(-b,\min(b,x))\):
+
+$$
+r_i(t)=\kappa\Big[w_F\,F(t)+w_C\,\omega^{C}_i\,C_i(t)+w_{\$}\,\omega^{\$}_i\,K_i(t)+0{,}25\,\mathrm{EV}_i(t)-0{,}10\,B_i(t)-0{,}25\,\Theta_i(t)\Big],\qquad \kappa=\texttt{reward\_scale}=1,
+$$
+
+$$
+F(t)=-\frac{1}{\rho_F}\sum_{k\in\{\mathrm{pico},\mathrm{rampa},\mathrm{fc}\}}\tfrac13\,\mathrm{clip}_b\!\Big(\frac{x_k(t)}{\rho_k}\Big),\quad
+C_i(t)=-\frac{1}{\rho_{C,i}}\Big[\tfrac12\,\mathrm{clip}_b\!\Big(\frac{P_i\xi}{c_i}\Big)+\tfrac12\,\mathrm{clip}_b\!\Big(\frac{\max(P_i,0)\,\xi}{m_i}\Big)\Big],
+$$
+
+$$
+K_i(t)=-\frac{1}{\rho_{K,i}}\Big[\tfrac12\,\mathrm{clip}_b\!\Big(\frac{\kappa^{\$}_i(t)}{p_i}\Big)+\tfrac12\,\mathrm{clip}_b\!\Big(\frac{d_i(t)\,\Delta\hat P_i(t)}{p_i}\Big)\Big],\qquad
+\kappa^{\$}_i(t)=\begin{cases}P_i\,\lambda^{\mathrm{imp}}(t)&P_i\ge0\\ P_i\,\lambda^{\mathrm{exp}}(t)&P_i<0\end{cases}
+$$
+
+- **Flexibilidad** (compartida por todos los edificios): \(x_{\mathrm{pico}}\) es el incremento del máximo diario de \(|P|\), \(x_{\mathrm{rampa}}=|P(t)-P(t-1)|\) (lineal) y \(x_{\mathrm{fc}}\) el incremento diario de \(1-\overline{|P|}/\max|P|\); subpesos de un tercio. `dso_excess` tiene peso 0 porque no hay un límite del punto de conexión con fuente.
+- **CO₂**: neto \(P_i\xi\) e importación ponderada \(\max(P_i,0)\xi\), ½ y ½. \(\xi\) es constante, 0,6669 kgCO₂/kWh (D-V6-67).
+- **Costo**: neto con la importación al precio de compra y la exportación al precio de exportación \(\lambda^{\mathrm{exp}}\) (D-V6-69; nunca al de compra), y cargo por potencia \(d_i\,\Delta\hat P_i\): tarifa de demanda × aumento del pico del mes en el bloque de punta, en moneda, sobre la misma referencia \(p_i\) (D-V6-64(3)), repartido en pasos de como máximo \(10\,p_i\) con la deuda pendiente observada (D-V6-75), ½ y ½. Sin tarifa de factura en el schema el cargo no se aplica y su peso pasa al neto.
+- **Términos delta** (`carbon_delta`, `cost_delta`): se calculan y siguen como KPI, pero tienen **peso 0**: con la referencia exógena, \(\xi(P-P^{b})=\xi P-\)constante, y solo duplicaban el peso del término neto (D-V6-64(2)).
+- **Normalización por la referencia sin control** (`set_baseline_series`): cada término se divide por su magnitud media en la corrida sin control del *split* cargado (\(\rho_{\mathrm{pico}}\) = pico diario medio sin control, \(\rho_{\mathrm{rampa}}\) = rampa media, \(c_i,m_i,p_i\) = medias de cada edificio) y cada eje por su magnitud media sin control (\(\rho_F,\rho_{C,i},\rho_{K,i}\)). Así, sin control, cada eje ponderado aporta en media exactamente su peso. La corrida sin control incluye la carga de VE sin gestión, a potencia nominal desde la llegada hasta llenarse o hasta la salida, sin V2G (D-18.10; SPEC-016 D-V6-70).
+- **Cota** \(b=\) `term_bound` \(=\max(4,\;2\times\) mayor término normalizado sin control\()\), de modo que la corrida sin control no satura (D-V6-64(4)).
+- **Peso de distrito por edificio**: \(\omega^{C}_i=N\,c_i/\sum_j c_j\) y \(\omega^{\$}_i=N\,p_i/\sum_j p_j\), así la media `team_mean` sigue a los KPI del distrito (D-V6-64(7)).
+- **Restricciones fuera de los ejes**: \(\mathrm{EV}_i\le0\) suma tres penalizaciones en [0, 1] (déficit de servicio en kWh normalizado por la capacidad de la flota del edificio, violación de carga y energía de viaje no servida); \(B_i=\min(1,\,|\Delta\mathrm{SOC}|\cdot\mathrm{cap}/(P_{\mathrm{nom}}\Delta t))\) es la energía movida por el BESS como fracción de lo que puede mover en un paso; \(\Theta_i=\min(b,\max(0,T_{\mathrm{int}}-(T_{\mathrm{sp}}+2))/2)\) en horas con al menos un ocupante (D-V6-64(8)).
+- **Pesos de los escenarios** (\(w_F/w_C/w_{\$}\), `configs/objective_policies.yaml`, leídos por `scenario_catalog_axis_weights`): E1 0,60/0,15/0,25; E2 0,25/0,60/0,15; E3 0,15/0,25/0,60.
+
+Esta recompensa es el **objetivo de entrenamiento**. La **selección del modelo** es otro criterio y no se optimiza durante el entrenamiento (SPEC-015 D-M3-28): una compuerta de servicio excluye y registra a los candidatos que no la pasan (`excluded_by_service_gate`; en la HPO, factible significa confort y servicio de VE no peores que la RBC), y entre los demás se ordena por el hipervolumen del punto de medias de ganancia por eje en validación; TOPSIS y AHP son solo descriptivos.
+
+**Fin del episodio.** CityLearn no tiene estado absorbente: el fin del *split* es un límite de tiempo, y los tres backends lo tratan como truncamiento, no como terminal (Pardo et al., 2018; D-M3-30). MATD3 y MAAC guardan la observación final real con `done` = 0; HAPPO usa `use_proper_time_limits` del autor, que anula la ventaja de esa transición en lugar de hacer *bootstrap* desde el estado final (limitación declarada).
+
+**Tabla 2.A — Dimensiones Dec-POMDP por edificio.** Medidas el 2026-12-04 con el código vigente (`make_citylearn_dec_pomdp` y `observation_names`) sobre `iquitos_v6_trial14/splits/train_2023/schema.json`. \(c_i\) es el número de clases de vehículo del edificio. Las cifras de 2026-12-03 (29/34/39 y 516) correspondían a una versión anterior del código y quedan sustituidas. Los valores de `iquitos_v6_trial15` se medirán cuando termine su reconstrucción (D-18.5 añade camionetas a B05, B13 y B15). La columna «Índice trial15» da el nombre del edificio en trial15 (SPEC-016 D-V6-74); las cifras de la tabla son de trial14.
+
+| Índice trial15 | ID original | Edificio | Tomas \(n_i^{\mathrm{ch}}\) | \(c_i\) | \(d_{o_i}\) | \(d_{a_i}\) |
+|---|---|---|---:|---:|---:|---:|
+| Building_0 | B02 | Munic. San Juan Bautista | 6 | 3 | 36 | 8 |
+| Building_1 | B03 | Aeropuerto Internacional | 24 | 3 | 36 | 26 |
+| Building_2 | B04 | Hipermercados Tottus | 14 | 3 | 36 | 16 |
+| Building_3 | B05 | Hotel Plaza S.A. | 2 | 1 | 26 | 4 |
+| Building_4 | B07 | UNAP Biología | 8 | 3 | 36 | 10 |
+| Building_5 | B08 | PNP Escuela Técnica | 10 | 3 | 36 | 12 |
+| Building_6 | B09 | GORE Loreto COER | 6 | 2 | 31 | 8 |
+| Building_7 | B10 | Gobierno Regional Loreto | 14 | 3 | 36 | 16 |
+| Building_8 | B12 | EsSalud | 6 | 2 | 31 | 8 |
+| Building_9 | B13 | UNAP Cs. Económicas | 4 | 2 | 31 | 6 |
+| Building_10 | B14 | Autoridad Portuaria | 12 | 3 | 36 | 14 |
+| Building_11 | B15 | DREL Colegio Nacional | 8 | 2 | 31 | 10 |
+| Building_12 | B16 | SIMA Iquitos | 14 | 3 | 36 | 16 |
+| Building_13 | B17 | Asoc. Civil Selva Amazónica | 12 | 3 | 36 | 14 |
+| **Distrito** | | \(\sum_i\) | **140** | — | **474** (+3 extras = **477** en `state()`) | **168** |
+
+> *Nota (2026-12-04).* Cifras de trial15 pendientes de la reconstrucción con D-V6-74; se actualizan al verificar el dataset (SPEC-018 D-18.13).
 
 La operacionalización por escenario (pesos flex/carbon/cost E1/E2/E3) pertenece al diseño metodológico (Cap. 3–4); la **teoría multiobjetivo** (Roijers et al., 2013; Felten et al., 2024) justifica políticas separadas bajo esos vectores sin cambiar la física v2 ni la tupla Dec-POMDP.
 
@@ -205,7 +262,7 @@ La operacionalización por escenario (pesos flex/carbon/cost E1/E2/E3) pertenece
 
 | Concepto teórico (Cap. 2) | Desarrollo (Cap. 4) | Evidencia empírica (Cap. 5) |
 |---|---|---|
-| Dec-POMDP / CTDE | §§4.3–4.5 | Pendiente (`factura_v21`); la evidencia de las corridas anteriores está retirada |
+| Dec-POMDP / CTDE | §§4.3–4.5 | Pendiente (`factura_v22`, sin entrenar); la evidencia de las corridas anteriores está retirada |
 | Capa v3 (3 ejes) + UC3M (7 ejes, sustento) | §§4.1, 4.3–4.4 | §§5.1–5.2 (OE→E); sin HPHI 7-D ejecutado |
 | Tres backends MADRL de la campaña | §§4.5–4.6, pasos 8–9 | §§5.3–5.5 por OE; un solo ganador (D-M3-24), pendiente |
 | Evaluación v2 + multi-semilla (diseño) | §§4.7–4.8, pasos 10–13 | §5.2 Shapiro→no paramétrico; confirmación con 12 semillas, pendiente |
@@ -224,10 +281,10 @@ $$
 
 siguiendo y extendiendo Oliehoek y Amato (2016):
 
-- $\mathcal{I}=\{1,\ldots,N\}$ — agentes-edificio (Iquitos: $N=14$ en `iquitos_v6_trial14`);
-- $\mathcal{S}\subset\mathbb{R}^{d_s}$ — estado global CTDE; en Iquitos $d_s=516=\sum_i d_{o_i}$ (Tabla 2.A) (oculto en ejecución);
-- $\mathcal{A}=\prod_{i\in\mathcal{I}}\mathcal{A}_i$ — acciones conjuntas, $\mathcal{A}_i\subset[-1,1]^{d_{a_i}}$ con $d_{a_i}=2+n_i^{\mathrm{ch}}\in[4,26]$;
-- $\mathcal{O}=\prod_{i\in\mathcal{I}}\mathcal{O}_i$ — observaciones parciales, $d_{o_i}\in[29,39]$;
+- $\mathcal{I}=\{1,\ldots,N\}$ — agentes-edificio (Iquitos: $N=14$);
+- $\mathcal{S}$ — estado del simulador; el crítico de HAPPO y MATD3 recibe `state()`, de dimensión $\sum_i d_{o_i}+3=477$ en trial14 (Tabla 2.A) (oculto en ejecución);
+- $\mathcal{A}=\prod_{i\in\mathcal{I}}\mathcal{A}_i$ — acciones conjuntas, cada canal en una rejilla de 5 niveles, $d_{a_i}=2+n_i^{\mathrm{ch}}\in[4,26]$;
+- $\mathcal{O}=\prod_{i\in\mathcal{I}}\mathcal{O}_i$ — observaciones parciales, $d_{o_i}=21+5c_i\in\{26,31,36\}$ en trial14;
 - $\mathcal{T}:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{S})$ — núcleo de transición (física CityLearn v2);
 - $\mathcal{R}=(r^{(1)},\ldots,r^{(7)})$ — vector de recompensas por eje (sustento 7-D);
 - $\mathcal{Z}:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{O})$ — emisión de observaciones (parcial por edificio);
@@ -250,13 +307,13 @@ donde $K_a$ indexa tipos de activos (PV, BESS, EV, HP, ACS, …), $K_c$ el descr
 
 #### 2.2.6.3 Observaciones y acciones (valores reales Iquitos)
 
-Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}\in[29,39]\) no crece con el número de cargadores; Tabla 2.A):
+Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}=21+5c_i\) no crece con el número de cargadores; Tabla 2.A):
 
 $$
 o_{i,t}=\big(o_{i,t}^{\mathrm{cal}},o_{i,t}^{\mathrm{met}},o_{i,t}^{\mathrm{ld}},o_{i,t}^{\mathrm{th}},o_{i,t}^{\mathrm{gen}},o_{i,t}^{\mathrm{stor}},o_{i,t}^{\mathrm{ev,clase}},o_{i,t}^{\mathrm{tar}},o_{i,t}^{\mathrm{emi}}\big)\in\mathbb{R}^{d_{o_i}},
 $$
 
-con \(\sum_{i=1}^{14}d_{o_i}=d_s\) (medido en el entorno; Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología y predicciones; carga no desplazable; térmica interior/setpoint; generación PV; SoC/acción BESS; tomas VE agregadas por clase de vehículo (D-V6-49); estado de la factura; tarifa eléctrica; intensidad de carbono.
+con \(\sum_{i=1}^{14}d_{o_i}=474\) en trial14 (Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología de la hora *t* (las predicciones están desactivadas en los *splits*); carga no desplazable; térmica interior y consigna; generación PV; SOC del BESS; neto del edificio; tomas VE agregadas por clase de vehículo (D-V6-49); estado de la factura; precio de compra; intensidad de carbono (constante, D-V6-67).
 
 Las acciones del schema vigente son exactamente tres familias:
 
@@ -264,7 +321,7 @@ $$
 a_{i,t}=\big(a_i^{\mathrm{BESS}}(t),\,a_i^{\mathrm{AC}}(t),\,a_{i,1}^{\mathrm{EV}}(t),\ldots,a_{i,n_i^{\mathrm{ch}}}^{\mathrm{EV}}(t)\big)\in[-1,1]^{d_{a_i}},\quad d_{a_i}=2+n_i^{\mathrm{ch}}.
 $$
 
-Además de la batería y las tomas, el agente controla el aire acondicionado (`cooling_device`); no se usan como grados de libertad la calefacción ni el ACS (quedan en el sustento UC3M genérico §2.2.8). La heterogeneidad \(d_{o_i},d_{a_i}\) se gestiona por *policy mapping* / padding en wrappers Cap. 4; el crítico CTDE siempre ve \(s\in\mathbb{R}^{\sum_i d_{o_i}}\). Desglose edificio a edificio: Tabla 2.A (§2.2.5).
+Además de la batería y las tomas, el agente controla el aire acondicionado (`cooling_device`); no se usan como grados de libertad la calefacción ni el ACS (quedan en el sustento UC3M genérico §2.2.8). La heterogeneidad \(d_{o_i},d_{a_i}\) se gestiona por *policy mapping* / padding en wrappers Cap. 4; el crítico de HAPPO y MATD3 ve `state()`, \(\mathbb{R}^{\sum_i d_{o_i}+3}\), y el de MAAC las observaciones y acciones por agente (§2.2.3). Desglose edificio a edificio: Tabla 2.A (§2.2.5).
 
 #### 2.2.6.4 Compacidad, medibilidad y núcleo factorizado
 
@@ -312,7 +369,7 @@ Implementación de referencia: `uc3m/reward/hphi.py`. **Esta tesis no ejecuta HP
 
 #### 2.2.7.3 Equilibrios de Nash y no-estacionariedad CTDE
 
-En régimen cooperativo ($R_i\equiv R$), una política conjunta $\boldsymbol\pi^\star$ es equilibrio de Nash si $V_i(\boldsymbol\pi^\star)\geq V_i(\pi_i,\boldsymbol\pi_{-i}^\star)$ $\forall\pi_i$. Bajo las hipótesis de Zhong et al. (2023) y el *Multi-Agent Advantage Decomposition* (Kuba et al., 2022), HAPPO/HATRPO garantizan mejora monótona del valor conjunto.
+En régimen cooperativo ($R_i\equiv R$), una política conjunta $\boldsymbol\pi^\star$ es equilibrio de Nash si $V_i(\boldsymbol\pi^\star)\geq V_i(\pi_i,\boldsymbol\pi_{-i}^\star)$ $\forall\pi_i$. Bajo las hipótesis de Zhong et al. (2024) y el *Multi-Agent Advantage Decomposition* (Kuba et al., 2022), la actualización secuencial **exacta** de HATRPO/HAPPO garantiza mejora monótona del valor conjunto. La implementación usada (razón recortada, ventajas GAE, crítico aproximado, minilotes) no conserva esa garantía; el aprendizaje de cada corrida se comprueba empíricamente con la compuerta del piloto (SPEC-015 D-M3-24(6)).
 
 **Proposición 2.6 (Mitigación CTDE).** Condicionar el crítico sobre $(s,\mathbf{a})$ elimina la no-estacionariedad desde la perspectiva del optimizador (Lowe et al., 2017). Condiciones suficientes genéricas: tasas Robbins–Monro, replay/rollout adecuados, regularización entrópica (MAAC) o trust region (HAPPO), suavizado de política objetivo (MATD3) y atención selectiva (MAAC).
 
@@ -328,7 +385,7 @@ $$
 \dot E_{\mathrm{CO}_2}^{(i)}(t)=\xi_t^{\mathrm{marg}}\max(0,P_i^{\mathrm{net}}(t))-\xi_t^{\mathrm{disp}}\max(0,-P_i^{\mathrm{net}}(t))-\xi^{\mathrm{ff}}E_i^{\mathrm{ev,disp}}(t),
 $$
 
-con $P_i^{\mathrm{net}}$ del balance de Kirchhoff del edificio. En Iquitos, $\xi_t$ proviene del modelo de intensidad de carbono del dataset SEAI.
+con $P_i^{\mathrm{net}}$ del balance de Kirchhoff del edificio. En Iquitos $\xi$ es constante, 0,6669 kgCO₂/kWh (SPEC-016 D-V6-67): no hay modelo horario con fuente, y la exportación desplaza CO₂ con la misma intensidad. La forma implementada es la de §2.2.5.
 
 **Eje UC3M-2 / OE.3 — Costo.**
 
@@ -336,7 +393,7 @@ $$
 \dot C^{(i)}(t)=p_t^{\mathrm{imp}}\max(0,P_i^{\mathrm{net}}(t))-p_t^{\mathrm{exp}}\max(0,-P_i^{\mathrm{net}}(t))+p^{\mathrm{pot}}\max_t P_i^{\mathrm{net}},
 $$
 
-alineado a tarifas TOU Electro Oriente ($0{,}38$ punta / $0{,}26$ fuera de punta).
+En la implementación, $p^{\mathrm{imp}}$ es el precio de compra de la factura medida de cada edificio, $p^{\mathrm{exp}}$ el componente de generación (precio en barra efectivo de Electro Oriente, 0,3335 S/kWh; D-18.9, SPEC-016 D-V6-69), nunca el precio de compra, y el cargo por potencia se aplica al pico del mes en el bloque 18:00-23:00 con la tarifa de demanda de cada edificio (D-V6-8, D-V6-64(3)).
 
 **Eje UC3M-3 / OE.1 — Flexibilidad.** Con $P^{\mathrm{com}}(t)=\sum_i P_i^{\mathrm{net}}(t)$,
 
@@ -344,7 +401,7 @@ $$
 r^{(3)}(t)=\beta_1\big(P^{\mathrm{com}}(t)-P^{\mathrm{com}}(t-1)\big)^2+\beta_2\max\big(0,P^{\mathrm{com}}(t)-P^{\mathrm{lim}}_{\mathrm{DSO}}\big)^2.
 $$
 
-KPIs CityLearn: `peak_average`, `ramping_average`, `one_minus_load_factor_average`, PAR, DPR.
+KPIs CityLearn: `peak_average`, `ramping_average`, `one_minus_load_factor_average`, PAR, DPR. La forma implementada difiere de este sustento (la rampa cuadrática quedó superada el 2026-12-04, D-V6-64(4)): la rampa es lineal, normalizada por la rampa media sin control, $|\Delta P|$ en ambos sentidos, el pico es el incremento del máximo diario de $|P|$ y el término $\beta_2$ del límite DSO tiene peso 0 porque no hay un $P^{\mathrm{lim}}_{\mathrm{DSO}}$ con fuente (§2.2.5; D-V6-64, D-V6-68).
 
 #### 2.2.8.2 Ejes de sustento (no ejecutados empíricamente)
 
@@ -385,8 +442,8 @@ Los algoritmos de esta tesis (§2.2.4) son instancias concretas de ese contrato:
 ### 2.2.11 Bases teóricas de los ejes ejecutados (OE.1–OE.3)
 
 - **Flexibilidad (OE.1 / UC3M-3):** capacidad de modificar la curva de demanda vía desplazamiento de cargas, BESS, autoconsumo PV y carga/descarga EV. KPIs: `peak_average`, `ramping_average`, `one_minus_load_factor_average`, autoconsumo, autosuficiencia.
-- **CO₂ (OE.2 / UC3M-1):** intensidad de carbono variable según mezcla horaria; KPIs de emisiones totales, emisiones de control vs baseline y delta.
-- **Costos (OE.3 / UC3M-2):** tarifas TOU/RTP; KPIs de costo total, costo de control vs baseline y desviación frente a la señal de precio.
+- **CO₂ (OE.2 / UC3M-1):** en Iquitos la intensidad de carbono es constante (D-V6-67), así que el eje mide la energía neta e importada; KPIs de emisiones totales, emisiones de control frente a la línea base y delta.
+- **Costos (OE.3 / UC3M-2):** factura medida (energía más cargo por potencia) y exportación al componente de generación (D-V6-69); KPIs de costo total, costo de control frente a la línea base y factura.
 
 ---
 
@@ -394,7 +451,7 @@ Los algoritmos de esta tesis (§2.2.4) son instancias concretas de ese contrato:
 
 | Trabajo | Método | Entorno/Escala | Eje principal | Mejora reportada |
 |---|---|---|---|---|
-| Vázquez-Canteli & Nagy (2019a) | SAC | CityLearn v1, multiedificio | Flexibilidad | ~20 % pico |
+| Vázquez-Canteli, Kämpf et al. (2019) | SAC | CityLearn v1, multiedificio | Flexibilidad | ~20 % pico |
 | Nweye et al. (2023a) MERLIN | MARL offline/transfer | 17 edificios reales | Flex/ocupante | Viabilidad a escala |
 | Nweye et al. (2023b) | HAPPO | CityLearn, 17 edif. heterog. | Flexibilidad | Primer HAPPO en CityLearn |
 | Yao et al. (2023) | LSD-MADDPG | Comunidad PV+BESS+EV | Flex/Costo | ~15 % pico, ~18 % costo |
@@ -407,4 +464,4 @@ Los algoritmos de esta tesis (§2.2.4) son instancias concretas de ese contrato:
 ---
 
 ### Estado del capítulo
-**Completo** con **adecuaciones de HAPPO/MATD3/MAAC** al dominio eléctrico (§§2.2.4.1–2.2.4.4: originales no listos para flex/CO₂/costo; wrappers y contrato v3), capa CityLearn v3 propuesto (§2.2.5), **tupla Dec-POMDP instanciada con valores reales SEAI** (§2.2.2 + Tabla 2.A, medida el 2026-12-03 sobre `iquitos_v6_trial14`; jerarquía distrito/edificio) y axiomatización UC3M en §§2.2.6–2.2.9 (Meta-Dec-POMDP, operador holístico/Pareto/HPHI, ejes físicos, MARLlib-CTDE), con distinción explícita 7 ejes (sustento) vs 3 ejes ejecutados (§§2.2.10–2.2.11). Referencias resueltas en generadores Word sin marcadores pendientes.
+**Actualizado el 2026-12-04 para `factura_v22`** con **adecuaciones de HAPPO/MATD3/MAAC** al dominio eléctrico (§§2.2.4.1–2.2.4.4), capa CityLearn v3 propuesto (§2.2.5) con la recompensa implementada, **tupla Dec-POMDP ⟨𝓘, 𝒮, {𝒜ᵢ}, 𝒯, R, {𝒪ᵢ}, Ω, γ, H, b₀⟩ con el objetivo J** (§2.2.2 + Tabla 2.A, medida el 2026-12-04 con el código vigente sobre `iquitos_v6_trial14`; trial15 pendiente de su reconstrucción) y axiomatización UC3M en §§2.2.6–2.2.9 (Meta-Dec-POMDP, operador holístico/Pareto/HPHI, ejes físicos, MARLlib-CTDE), con distinción explícita 7 ejes (sustento) vs 3 ejes ejecutados (§§2.2.10–2.2.11). Referencias resueltas en generadores Word sin marcadores pendientes.

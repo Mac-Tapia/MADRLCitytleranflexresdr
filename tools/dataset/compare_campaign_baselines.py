@@ -122,7 +122,7 @@ def _run_campaign(name: str, split: str, seed: int, log) -> dict:
         started = time.time()
         # Without the catalog CityLearn applies its legacy amplified tariff instead of the declared policy.
         run = pi.run_frozen_episode(split_dir, classes[policy_name](), root, seed=seed, scenario='E1',
-                                    scenario_catalog=SCENARIO_CATALOG)
+                                    scenario_catalog=SCENARIO_CATALOG, record_step_trace=False)
         runs[policy_name] = {**summarize_trace(run.trace), **price_seen(run.trace),
                              'completed_steps': run.completed_steps,
                              'training_updates': run.training_updates,

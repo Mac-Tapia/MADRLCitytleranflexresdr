@@ -11,6 +11,8 @@ Los módulos se implementan y cierran uno por uno. **No se entrena hasta que el 
 
 **Situación 2026-12-03:** el propietario autorizó de forma permanente, en el chat del 3 de diciembre de 2026, pilot, hpo_screen y hpo de `factura_v21`, encadenados sin corte (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`); confirm y sensitivity exigen una autorización aparte. La tesis tiene 3 MADRL (HAPPO, MATD3 y MAAC, SPEC-015 D-M3-26); las filas de módulos cerrados que nombran 4 MADRL o MASAC son registro de esas fechas. La campaña vigente los entrena en una sola fase en una H100 (D-M3-27) sobre `iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62). La guía de la campaña es `docs/architecture/runbook.md`; el plan del módulo 8 (`modulo8_campana.md`) es histórico hasta `factura_v20`.
 
+**Situación 2026-12-04 (SPEC-018).** Superado el 2026-12-04 (D-18.1): `factura_v21` se retiró sin lanzarse y su autorización ya no aplica. La campaña vigente es `factura_v22`, en preparación, sobre `iquitos_v6_trial15`, en reconstrucción; ninguna etapa está autorizada (FR-018.4) y la publicación va en dos pasos (D-18.13). trial15 incorpora la FV por techo en los 14 edificios, `Area_Techada_m2` × 0,63, sin la cota FV/carga ≤ 1,0 (SPEC-016 D-V6-73), con el excedente al BESS o exportado al componente de generación, 0,3335 S/kWh (D-V6-69), y el BESS de la regla D-V6-30 sobre esa FV, unos 82 MWh en el distrito. Los edificios se renumeran Building_0 … Building_13 con su `original_id` (D-V6-74). Las correcciones de algoritmos son SPEC-015 D-M3-29 a D-M3-47.
+
 Un módulo se cierra con spec, pruebas en rojo y luego en verde, puerta `-Scope Repository` aprobada sobre su commit, CI en verde, registros actualizados y publicación.
 
 ## Módulos
@@ -28,6 +30,8 @@ Un módulo se cierra con spec, pruebas en rojo y luego en verde, puerta `-Scope 
 | 8. Entrenamiento y evaluación ([plan](modulo8_campana.md)) | Piloto, HPO, confirmación y sensibilidad en Colab; prueba real de Colab y copia fuera de la máquina; observaciones experimentales del jurado; tesis (SPEC-006) | SPEC-005, SPEC-006, SPEC-008, SPEC-009, SPEC-013, SPEC-014 | **Último, sin empezar.** Plan escrito; nada se ha ejecutado en Colab y ninguna etapa está autorizada |
 
 ## FV, BESS y vehículos frente a CityLearn original (2026-11-06)
+
+> Superado el 2026-12-04 (SPEC-016 D-V6-73) para v6: la FV ya no se acota por la carga anual ni sigue el criterio de `PV.autosize`; llena el techo útil. La comparación siguiente se conserva como registro de esa fecha.
 
 Criterios del código de CityLearn (`citylearn/energy_model.py`): `PV.autosize` genera una fracción de energía neta cero entre 0,7 y 1,0 de la demanda anual, limitada por el techo; `Battery.autosize` elige un modelo comercial real del catálogo y lo dimensiona para cubrir la demanda horaria de 1,5 a 3,5 h; los vehículos de sus datasets siguen horarios sintéticos.
 

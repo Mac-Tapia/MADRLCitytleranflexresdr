@@ -8,7 +8,7 @@ CityLearn aporta el simulador base y el fork incorpora la capa experimental v3; 
 
 La implementación y sus verificaciones actuales se registran en [el informe de ejecución integrada](docs/audits/ejecucion_remediacion_20261101/informe.md). El plan y los dictámenes originales preservan sus cortes documentales anteriores.
 
-Corte documental: 2026-12-03. La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), en preparación. La implementación está en remediación. **No se acredita una campaña nueva científicamente completa, un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
+Corte documental: 2026-12-04. La campaña en preparación es `factura_v22` ([SPEC-018](specs/018-campana-factura-v22/spec.md)). `factura_v21` se retiró sin lanzarse tras las auditorías del 2026-12-04, que confirmaron fallos de algoritmo, física y robustez. La publicación va en dos pasos (D-18.13): primero el código corregido y después, con `iquitos_v6_trial15` verificado, la preparación de `factura_v22`. La implementación está en remediación. **No se acredita una campaña nueva científicamente completa, un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
 
 El propietario decidió conservar el contrato **v1** y documentar sus diferencias con el PT. La fuente metodológica vigente es el [registro de contrato v1](docs/decisions/contrato_v1_pt.md), junto con la configuración ejecutable. Las medidas del adaptador, los controles activos y las variantes de acciones por backend deben declararse: no hay equivalencia automática de capacidad entre los métodos.
 
@@ -21,9 +21,16 @@ La lectura mecánica del árbol no equivale a revisión semántica de cada archi
 
 ## Contrato experimental
 
-La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml), con dataset `data/campaigns/iquitos_v6_trial14` (14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados, SPEC-016 D-V6-62), splits `train_2023`, `validation_2024`, `test_2025` y normalizador ajustado en entrenamiento. Las prioridades E1/E2/E3 proceden exclusivamente de [objective_policies.yaml](configs/objective_policies.yaml); son compensatorias. La tarifa de [scenarios.yaml](configs/scenarios.yaml) es media plana, por lo que no se anuncian resultados de arbitraje TOU.
+La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml). El dataset configurado es `data/campaigns/iquitos_v6_trial14` (14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados, SPEC-016 D-V6-62) hasta que `iquitos_v6_trial15` quede verificado. Novedades de trial15 (SPEC-016):
 
-La formulación distingue estado latente, observación local, información del crítico, distribución inicial, acciones físicas y decodificación específica de backend. El pago común `team_mean` corresponde al perfil `thesis_indicators_v8`: cada término y cada eje se normalizan por su magnitud media en la corrida sin control, de modo que sin control cada eje aporta su peso de la matriz (SPEC-015 D-M3-25). La representación discreta de MAAC restringe combinaciones frente a los actores continuos. Las diferencias con el PT y los límites de interpretación quedan explícitos en el contrato.
+- **FV:** llena el techo útil de cada edificio, con el perfil horario de pvlib (D-V6-73). El excedente se almacena en el BESS o se exporta, pagado a la tarifa de exportación del componente de generación (D-V6-69).
+- **Referencia sin control:** incluye la carga de VE sin gestión (D-V6-70).
+- **Cola de VE:** deja al menos una hora fuera entre sesiones (D-V6-72).
+- **Nombres:** los edificios se llaman `Building_0` … `Building_13` en el orden del inventario, con su `original_id` (B02 … B17) y el mapa `audit/building_id_map.json` (D-V6-74).
+
+La campaña usa splits `train_2023`, `validation_2024`, `test_2025` y normalizador ajustado en entrenamiento. Las prioridades E1/E2/E3 proceden exclusivamente de [objective_policies.yaml](configs/objective_policies.yaml); son compensatorias. La tarifa de [scenarios.yaml](configs/scenarios.yaml) es media plana, por lo que no se anuncian resultados de arbitraje TOU.
+
+La formulación distingue estado latente, observación local, información del crítico, distribución inicial, acciones físicas y decodificación específica de backend. El pago común `team_mean` corresponde al perfil `thesis_indicators_v8`: cada término y cada eje se normalizan por su magnitud media en la corrida sin control, de modo que sin control cada eje aporta su peso de la matriz (SPEC-015 D-M3-25). Desde el 2026-12-04 la rampa es lineal, `carbon_delta` y `cost_delta` pesan 0, y el crítico centralizado recibe los acumuladores diarios (SPEC-016 D-V6-64). La representación discreta de MAAC restringe combinaciones frente a los actores continuos. Las diferencias con el PT y los límites de interpretación quedan explícitos en el contrato.
 
 HPO selecciona en validación. La unidad de réplica estadística es la semilla de entrenamiento independiente; horas, edificios, episodios y KPI no añaden réplicas. La campaña termina con un solo ganador (SPEC-015 D-M3-24): el `winner` inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado. Un estudio completo puede no detectar diferencias.
 

@@ -4,25 +4,26 @@ Proyecto: **Multi-agente de aprendizaje por refuerzo profundo para gestion coord
 
 Este documento describe la arquitectura **real implementada** en el repositorio actual. No representa una arquitectura conceptual independiente: cada bloque apunta a rutas, scripts, backends, salidas y flujos existentes en el proyecto.
 
-Fuente operativa vigente: `docs/architecture/runbook.md` y `docs/workflow_manifest.json`. La campaña vigente escribe sus artefactos en la raíz de la CLI, `outputs/campaigns/iquitos_factura_v21/` (`storage_alias` `iquitos_factura_v21`), y copia cada intento verificado a Drive. En las secciones históricas 1 a 19, `<OutputRoot>` era la raíz de salida del lanzador retirado.
+Fuente operativa vigente: `docs/architecture/runbook.md`, `docs/workflow_manifest.json` y `specs/018-campana-factura-v22/spec.md`. La campaña escribe sus artefactos en la raíz de la CLI, `outputs/campaigns/<storage_alias>/`, y copia cada intento verificado a Drive. En las secciones históricas 1 a 19, `<OutputRoot>` era la raíz de salida del lanzador retirado.
 
-> **Situación vigente (2026-12-03).** La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), sobre `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes (B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). Se entrena con la CLI `uc3m.application.training.cli` desde el tutorial de Colab, por etapas (`pilot`, `hpo_screen`, `hpo`, `confirm`, `sensitivity`); ver `docs/architecture/runbook.md`. Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro. El plano maestro (§0) muestra la campaña vigente. Las secciones 1 a 19 describen el lanzador local `-Scenario ALL`, el dataset horario anterior de 17 edificios y las corridas v3/v4, retiradas el 2026-11-01: son registro histórico.
+> **Situación vigente (2026-12-04).** `factura_v21` (preparada, nunca lanzada) quedó retirada el 2026-12-04 y la sustituye `factura_v22` (SPEC-018), en preparación y **sin ningún entrenamiento**. Usará `data/campaigns/iquitos_v6_trial15`, en reconstrucción (D-18.7, D-18.9, D-18.10); hasta que el integrador propague su hash, `configs/experiments/iquitos.yaml` conserva el `campaign_id` de v21 y `iquitos_v6_trial14`. El sitio tiene 14 edificios y 14 agentes: B01, B06 y B11 salen por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC; MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro. Las camionetas de los 14 edificios hacen V2G con exportación, pagada con el componente de generación (D-18.4, D-18.5, D-18.9; supuesto de diseño sin base legal vigente). Se entrena con la CLI `uc3m.application.training.cli` desde el tutorial de Colab, por etapas (`pilot`, `hpo_screen`, `hpo`, `confirm`, `sensitivity`), con el piloto y el cribado sobre 3 semillas y una compuerta robusta entre ellos (D-18.3); ver `docs/architecture/runbook.md`. El plano maestro (§0) muestra la campaña vigente. Las secciones 1 a 19 describen el lanzador local `-Scenario ALL`, el dataset horario anterior de 17 edificios, los 4 MADRL con MASAC y las corridas v3/v4, retiradas el 2026-11-01: son registro histórico.
 
 ## 0. Plano maestro de seguimiento del proyecto
 
-Este plano es la lectura principal del proyecto. Se sigue de izquierda a derecha: empieza en el problema de tesis y el dataset, pasa por CityLearn v2, la capa CityLearn v3, los tres MADRL que compiten en `factura_v21`, los tres ejes, los artefactos de entrenamiento, la evaluacion, las lineas base (sin control y RBC) y termina en los resultados comparativos para la tesis.
+Este plano es la lectura principal del proyecto. Se sigue de izquierda a derecha: empieza en el problema de tesis y el dataset, pasa por CityLearn v2, la capa CityLearn v3, los tres MADRL que compiten en `factura_v22`, los tres ejes, la compuerta robusta del piloto, los artefactos de entrenamiento, la evaluacion, las lineas base (sin control y RBC) y termina en los resultados comparativos para la tesis.
 
 ```mermaid
 flowchart LR
     START([Inicio del proyecto<br/>problema de investigacion])
     PLAN["Plan de tesis y diagnostico<br/>Plan_Tesis_MADRL_Diagnostico_v17.pdf<br/>docs/chapters/cap1_objetivos.md"]
-    DATA["Dataset vigente<br/>data/campaigns/iquitos_v6_trial14<br/>14 edificios Iquitos + VE"]
+    DATA["Dataset factura_v22<br/>data/campaigns/iquitos_v6_trial15<br/>(en reconstruccion)<br/>14 edificios Iquitos + VE G2V/V2G"]
     V2["CityLearn v2 base<br/>CityLearn/citylearn<br/>simulador + KPIs v2"]
     V3["CityLearn v3 implementado<br/>CityLearn/citylearn/v3<br/>environment + objectives + config"]
-    REW["Reward v3 MADRL<br/>perfil thesis_indicators_v8<br/>pesos por eje + pago comun team_mean"]
-    ADAPT["Adaptador MADRL comun<br/>citylearn_v3_training_common.py<br/>Dec-POMDP + CTDE + artefactos"]
-    ALGS["3 MADRL en factura_v21<br/>HAPPO, MATD3, MAAC"]
+    REW["Reward v3 MADRL<br/>perfil thesis_indicators_v8 (D-V6-64)<br/>pesos por eje + pago comun team_mean"]
+    ADAPT["Adaptador MADRL comun<br/>citylearn_v3_training_common.py<br/>Dec-POMDP + CTDE: state() con 3 extras del critico"]
+    ALGS["3 MADRL en factura_v22<br/>HAPPO, MATD3, MAAC"]
     LAUNCH{"CLI de campana<br/>uc3m.application.training.cli<br/>piloto, cribado, HPO, confirmacion"}
+    GATE{"Compuerta robusta del piloto<br/>3 semillas, sin calentamiento,<br/>evaluacion determinista vs sin control<br/>stages/pilot_learning_gate.json"}
 
     E1["OE1 / E1<br/>Flexibilidad energetica<br/>KPIs: peak, ramping, load factor,<br/>PV, bateria, EV"]
     E2["OE2 / E2<br/>Emisiones CO2<br/>KPIs: carbon_emissions,<br/>control, baseline, delta"]
@@ -30,8 +31,8 @@ flowchart LR
 
     TRAIN["Entrenamiento GPU<br/>PyTorch CUDA<br/>episodios + checkpoints"]
     MON["Monitor del tutorial<br/>celdas 7.2 y 7.6<br/>intentos, RAM, VRAM, GPU, CPU"]
-    ART["Artefactos por intento<br/>outputs/campaigns/iquitos_factura_v21<br/>attempt.json, learning_evidence.json,<br/>completion.json, data/trace.csv, checkpoints"]
-    EVAL["Evaluacion CityLearn v3<br/>KPIs por eje + figuras<br/>objective_kpis.csv"]
+    ART["Artefactos por intento<br/>outputs/campaigns/&lt;storage_alias&gt;<br/>attempt.json, learning_evidence.json,<br/>completion.json, data/trace.csv, checkpoints"]
+    EVAL["Evaluacion congelada determinista<br/>KPIs por eje + figuras<br/>traza por paso en confirm y sensitivity<br/>step_trace_*.npz (D-18.6)"]
     B2["Lineas base<br/>sin control + RBC<br/>uc3m/application/evaluation/baselines.py"]
     CMP["Seleccion del modelo<br/>un solo winner (D-M3-24)<br/>inferencial o mayor hipervolumen"]
     FIN([Fin del flujo<br/>evidencia para tesis<br/>tablas + graficas + conclusiones])
@@ -44,9 +45,10 @@ flowchart LR
     REW -->|6. entrega recompensa especifica| ADAPT
     ADAPT -->|7. conecta wrappers| ALGS
     ALGS -->|8. invoca scripts| LAUNCH
-    LAUNCH -->|9a. ejecuta eje| E1
-    LAUNCH -->|9b. ejecuta eje| E2
-    LAUNCH -->|9c. ejecuta eje| E3
+    LAUNCH -->|8b. piloto E1 x 3 semillas| GATE
+    GATE -->|9a. aprueba: cribado y HPO| E1
+    GATE -->|9b. aprueba| E2
+    GATE -->|9c. aprueba| E3
     E1 --> TRAIN
     E2 --> TRAIN
     E3 --> TRAIN
@@ -71,7 +73,7 @@ flowchart LR
     class FIN finish;
     class PLAN,DATA data;
     class V2,V3,REW,ADAPT core;
-    class ALGS,LAUNCH madrl;
+    class ALGS,LAUNCH,GATE madrl;
     class E1,E2,E3 axis;
     class TRAIN,MON,ART train;
     class EVAL,B2,CMP eval;
@@ -82,18 +84,20 @@ flowchart LR
 | Paso | Caja del flujo | Archivo o ruta que confirma la etapa | Resultado esperado |
 |---|---|---|---|
 | 1 | Plan y diagnostico | `Plan_Tesis_MADRL_Diagnostico_v17.pdf`, `docs/chapters/cap1_objetivos.md` | Objetivos y tres ejes definidos. |
-| 2 | Dataset vigente | `data/campaigns/iquitos_v6_trial14/dataset/schema.json` | 14 edificios reales de Iquitos con facturas medidas + VE (D-V6-62). |
+| 2 | Dataset | `data/campaigns/iquitos_v6_trial15/` (en reconstrucción; `dataset_acceptance.json` con todas las puertas, incluida `every_building_g2v_and_v2g`, FR-018.3) | 14 edificios reales de Iquitos con facturas medidas + VE con G2V y V2G con exportación (D-V6-62, D-V6-63). Hasta propagar su hash la configuración usa trial14. |
 | 3 | CityLearn v2 base | `CityLearn/citylearn` | Simulador y KPIs v2 conservados. |
 | 4 | CityLearn v3 | `CityLearn/citylearn/v3/objectives.py`, `CityLearn/citylearn/v3/environment.py` | Objetivos OE1/OE2/OE3 y entorno v3. |
-| 5 | Reward v3 | `CityLearn/citylearn/v3/reward.py` | Perfil `thesis_indicators_v8`, común a los MADRL, con ejes normalizados por la corrida sin control (D-M3-25). |
-| 6 | Adaptador Dec-POMDP/CTDE | `CityLearn/scripts/citylearn_v3_training_common.py` | Wrappers, estado CTDE, reward metadata, trazas y artefactos. |
-| 7 | 3 MADRL | `uc3m/adapters/algorithms/native_entrypoint.py`, `configs/algorithms/native.yaml` | Compiten HAPPO, MATD3 y MAAC (D-M3-26). |
-| 8 | CLI de campaña | `uc3m/application/training/cli.py`, `configs/experiments/iquitos.yaml` | Etapas `pilot`, `hpo_screen`, `hpo`, `confirm` y `sensitivity`; una sola fase `[[HAPPO, MATD3, MAAC]]` (SPEC-015 D-M3-27). |
+| 5 | Reward v3 | `CityLearn/citylearn/v3/reward.py` | Perfil `thesis_indicators_v8`, común a los MADRL, con términos y ejes normalizados por la corrida sin control (D-M3-25) y la revisión de D-V6-64 (delta con peso 0, cargo por potencia en moneda, `term_bound`, peso de distrito). |
+| 6 | Adaptador Dec-POMDP/CTDE | `CityLearn/citylearn/dec_pomdp.py`, `CityLearn/scripts/citylearn_v3_training_common.py` | Observación \(d_{o_i}=21+5c_i\), `state()` con 3 extras solo del crítico, rejilla de 5 niveles (BESS −1/−0,25/0/0,25/1), reescalado a′ de HAPPO y MATD3, trazas y artefactos. |
+| 7 | 3 MADRL | `uc3m/adapters/algorithms/native_entrypoint.py`, `configs/algorithms/native.yaml` | Compiten HAPPO, MATD3 y MAAC (D-M3-26), con las correcciones declaradas D-M3-29 a D-M3-33. |
+| 8 | CLI de campaña | `uc3m/application/training/cli.py`, `configs/experiments/iquitos.yaml` | Etapas `pilot` (E1 × 3 semillas), `hpo_screen` (72 intentos), `hpo`, `confirm` y `sensitivity`; una sola fase `[[HAPPO, MATD3, MAAC]]` (SPEC-015 D-M3-27; D-18.3). |
+| 8b | Compuerta robusta del piloto | `uc3m/application/training/pilot_gate.py`, `stages/pilot_learning_gate.json` | Tendencia sin calentamiento con ruido estimado entre semillas y evaluación determinista mejor que la referencia sin control; sin aprobarla, `hpo_screen` y `hpo` salen con código 3 (D-M3-24(6), D-M3-36). |
 | 9 | Monitor | Celdas 7.2 y 7.6 de `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb` | Estado de los intentos y uso de RAM, VRAM, GPU y CPU. |
-| 10 | Artefactos | `outputs/campaigns/iquitos_factura_v21/` (raíz de la CLI, copiada a Drive) | `campaign_manifest.json`, `stages/`, y por intento `attempt.json`, `learning_evidence.json`, `completion.json`, trace y checkpoints. |
-| 11 | Líneas base | `uc3m/application/evaluation/baselines.py` | Sin control y RBC sobre el mismo dataset. |
+| 10 | Artefactos | `outputs/campaigns/<storage_alias>/` (raíz de la CLI, copiada a Drive) | `campaign_manifest.json`, `stages/`, y por intento `attempt.json`, `learning_evidence.json`, `completion.json`, trace y checkpoints. |
+| 10b | Traza de evaluación por paso | `evaluation_manifest.json["step_traces"]`, `step_trace_<candidato>.npz` + `.schema.json` | Solo en `confirm` y `sensitivity` (`evaluation.step_trace_stages`): por paso y candidato (3 MADRL, RBC, sin control) SOC, potencia por toma, cargas, FV, clima interior, precio, acción pedida/enviada/aplicada y recompensa por término; sha256 verificado al leer (D-18.6, estado `revisión`). |
+| 11 | Líneas base | `uc3m/application/evaluation/baselines.py`, `uc3m/adapters/citylearn/policy_inference.py` | Sin control (con la carga de VE sin gestión, D-18.10) y RBC sobre el mismo dataset, actuando en las unidades del canal (D-M3-42). |
 | 12 | Selección | `uc3m/application/evaluation/model_selection.py` | Un solo `winner` (D-M3-24): inferencial o, si no se detecta, mayor hipervolumen medio en validación (`winner_basis`). |
-| 13 | Fin | `outputs/campaigns/iquitos_factura_v21/`, `tools/eval/build_campaign_statistical_report.py` | Evidencia final para tesis. |
+| 13 | Fin | `outputs/campaigns/<storage_alias>/`, `tools/eval/build_campaign_statistical_report.py` | Evidencia final para tesis (aún no existe: `factura_v22` no se ha entrenado). |
 
 ## 1. Lectura del proyecto de inicio a fin
 
@@ -204,7 +208,7 @@ Nota: `external/MARLlib` y `CityLearn/citylearn/v3/marllib_env.py` existen como 
 
 ## 4b. Aportes Originales al Motor de Simulación (2026-06-13)
 
-El fork `github.com/Mac-Tapia/CityLearn.git` incorpora cuatro extensiones originales al núcleo físico de simulación (commit `54b1938e` del submódulo CityLearn). A2, A3 y A4 son retrocompatibles; A1 no lo es en magnitud (f_crate < 1 por debajo de 1C). En la campaña vigente (`factura_v21`, 2026-12-03) solo A1 actúa: el BESS se degrada con la temperatura exterior de cada paso. A2 queda inactivo por diseño, porque la generación PV del dataset ya incluye la pérdida térmica (pvlib SAPM, D-V6-9); A3 equivale al original en datos horarios (el cargo por potencia lo modela `citylearn/v3/bill.py`); A4 no se usa: el dataset aplica un factor de carbono constante de 0,6669 kgCO₂/kWh. Detalle en `docs/thesis/aportes.md`.
+El fork `github.com/Mac-Tapia/CityLearn.git` incorpora cuatro extensiones originales al núcleo físico de simulación (commit `54b1938e` del submódulo CityLearn). A2, A3 y A4 son retrocompatibles; A1 no lo es en magnitud (f_crate < 1 por debajo de 1C). En la campaña vigente (`factura_v22`, como en `factura_v21`) solo A1 actúa: el BESS se degrada con la temperatura exterior de cada paso. A2 queda inactivo por diseño, porque la generación PV del dataset ya incluye la pérdida térmica (pvlib SAPM, D-V6-9); A3 equivale al original en datos horarios (el cargo por potencia lo modela `citylearn/v3/bill.py`); A4 no se usa: el dataset aplica un factor de carbono constante de 0,6669 kgCO₂/kWh. Detalle en `docs/thesis/aportes.md`.
 
 | # | Aporte | Archivo | Método / Clase | Modelo |
 | --- | ------ | ------- | -------------- | ------ |

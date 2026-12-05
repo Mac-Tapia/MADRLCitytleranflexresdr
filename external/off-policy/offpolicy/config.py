@@ -132,7 +132,14 @@ def get_config():
     parser.add_argument('--hard_update_interval', type=int, default=200,
                         help="After how many timesteps the lagging target should be updated")
     # rmatd3 parameters
-    parser.add_argument("--target_action_noise_std", default=0.2, help="Target action smoothing noise for matd3")
+    # MADRLCitytleranflexresdr WP-ALG audit B2: type=float (a command-line value was a string and failed the policy's
+    # isinstance(target_noise, float) check).
+    # D-M3-29(5): float flag (the author declared it int).
+    parser.add_argument("--target_action_noise_std", type=float, default=0.2,
+                        help="Target action smoothing noise for matd3")
+    # MADRLCitytleranflexresdr WP-ALG (owner 2026-12-04): TD3 noise clip c (Fujimoto et al. 2018; sfujim/TD3 noise_clip).
+    parser.add_argument("--target_action_noise_clip", type=float, default=0.5,
+                        help="Clip of the target smoothing noise for matd3 (continuous actions)")
     # entropy temperature parameters (kept for argument compatibility; no algorithm in this copy uses them)
     parser.add_argument('--alpha', type=float, default=1.0,
                         help="Initial temperature")

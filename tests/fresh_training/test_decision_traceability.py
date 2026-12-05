@@ -1,6 +1,6 @@
-"""SPEC-017 FR-017.5: every owner decision and rule of SPEC-015, SPEC-016 and SPEC-017 has a trace.
+"""SPEC-017 FR-017.5: every owner decision and rule of SPEC-015, SPEC-016, SPEC-017 and SPEC-018 has a trace.
 
-Each identifier found in the three specs needs an entry in ``governance/decision_traceability.yaml``:
+Each identifier found in the four specs needs an entry in ``governance/decision_traceability.yaml``:
 either ``code`` (repo-relative files that carry the identifier) or ``no_code`` with a kind and a reason.
 An optional ``evidence`` list names tests and notebooks (outside the code roots) that check or show the
 decision; each must exist and carry the identifier.
@@ -14,8 +14,8 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 REGISTRY = REPO / 'governance' / 'decision_traceability.yaml'
 SPECS = ('specs/015-modulo3-algoritmos/spec.md', 'specs/016-iquitos-v6/spec.md',
-         'specs/017-universalidad/spec.md')
-ID_PATTERN = re.compile(r'(?:D-V6-\d+|D-M3-\d+|D-017-\d+|P-V6-\d+|P-M3-\d+|P-017-\d+|FR-01[567]\.\d+)(?!\d)')
+         'specs/017-universalidad/spec.md', 'specs/018-campana-factura-v22/spec.md')
+ID_PATTERN = re.compile(r'(?:D-V6-\d+|D-M3-\d+|D-017-\d+|D-18\.\d+|P-V6-\d+|P-M3-\d+|P-017-\d+|FR-01[5678]\.\d+)(?!\d)')
 CODE_ROOTS = ('uc3m/', 'tools/', 'configs/', 'CityLearn/citylearn/', 'CityLearn/scripts/', 'scripts/')
 KINDS = ('superseded', 'process', 'pending', 'rationale')
 
@@ -154,6 +154,8 @@ def test_registry_rejects_repeated_identifiers():
 
 def test_spec_parser_does_not_take_a_prefix_of_a_longer_identifier():
     assert spec_identifiers(['D-V6-50 and FR-016.10, D04, D-VD.3']) == {'D-V6-50', 'FR-016.10'}
+    # SPEC-018 (owner 2026-12-04: nothing done for factura_v22 is lost) uses D-18.n and FR-018.n.
+    assert spec_identifiers(['D-18.1, D-18.10 and FR-018.7; D-180, FR-019.1']) == {'D-18.1', 'D-18.10', 'FR-018.7'}
 
 
 def test_checker_rejects_a_falsified_registry():

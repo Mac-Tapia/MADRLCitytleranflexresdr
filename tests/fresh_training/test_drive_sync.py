@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_attempt_acceptance import two_phase_campaign
 from uc3m.application.training import drive_sync as ds
 from uc3m.application.training import fresh_campaign as fc
@@ -19,7 +20,7 @@ from uc3m.application.training import fresh_campaign as fc
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 # SPEC-015 D-M3-26 (factura_v21): one pilot attempt per algorithm of the campaign (HAPPO, MATD3, MAAC).
-PILOT = len(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+PILOT = configured_pilot(CONFIG).treatments   # SPEC-018 D-18.3: every algorithm on each development seed
 
 
 @pytest.fixture
@@ -125,7 +126,7 @@ def test_restore_then_relaunch_reuses_the_verified_attempt(tmp_path):
         calls.append(treatment['treatment_id'])
         return _learned(treatment, attempt_root)
     first = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True)
-    assert first['completed_treatments'] == PILOT == 3 and len(calls) == PILOT
+    assert first['completed_treatments'] == PILOT and len(calls) == PILOT
     synced = ds.sync_finished_attempts(campaign, drive)
     assert len(synced['copied']) == PILOT and 'treatments.json' in synced['files']
     tries_before = sorted(p.parent.relative_to(campaign).as_posix() for p in campaign.rglob('attempt.json'))

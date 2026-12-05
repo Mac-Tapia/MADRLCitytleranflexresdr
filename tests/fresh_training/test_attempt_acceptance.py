@@ -217,13 +217,23 @@ def two_phase_campaign(artifact_root, phases=TWO_PHASES):
     Campaign inputs must resolve inside the project (integrity._relative) and run_stage re-verifies them, so the
     configuration lives in an ignored folder of the repository until the caller is done, as in native_attempts.
     """
+    from uc3m.application.training import pilot_gate
     with repo_scratch('phases_') as owned:
         payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
         payload['algorithms'] = [name for phase in phases for name in phase]
         payload['training_phases'] = [list(phase) for phase in phases]
+        # The phase and pool mechanics are tested with one pilot treatment per algorithm (the first development
+        # seed). Such a pilot cannot decide its learning gate (SPEC-015 D-M3-36 (a)), which prepare refuses; the
+        # refusal is lifted for this synthetic layout only, and tested in test_wp_back_pilot_gate.py.
+        payload['stages']['pilot']['seeds'] = [payload['seeds']['development'][0]]
         path = owned/'two_phases.yaml'
         path.write_bytes(yaml.safe_dump(payload).encode('utf-8'))
-        fc.prepare_campaign(path, REPO, artifact_root=artifact_root)
+        refuse = pilot_gate.pilot_shape_reasons
+        pilot_gate.pilot_shape_reasons = lambda rows: []
+        try:
+            fc.prepare_campaign(path, REPO, artifact_root=artifact_root)
+        finally:
+            pilot_gate.pilot_shape_reasons = refuse
         yield Path(artifact_root)/'campaign_manifest.json'
 
 
@@ -381,7 +391,8 @@ def test_tampered_verified_attempt_is_not_reused(tmp_path):
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
     good = _stage_learner(algorithm_config, CAMPAIGN_AGENTS)
     planned = fc.run_stage(manifest_path, 'pilot', good, REPO, authorized=True)['completed_treatments']
-    assert planned == len(fc.load_campaign_config(CONFIG, REPO)['algorithms']) == 3     # SPEC-015 D-M3-26
+    # SPEC-015 D-M3-26: 3 MADRL; SPEC-018 D-18.3: each with the 3 development seeds in the pilot.
+    assert planned == len(fc.load_campaign_config(CONFIG, REPO)['algorithms'])*3 == 9
     for checkpoint in (tmp_path/'campaign').rglob('model.pt'):
         checkpoint.write_bytes(b'restored from a corrupted copy')
     calls = []
@@ -417,5 +428,5 @@ def test_completion_and_stage_result_are_published_atomically(tmp_path, monkeypa
 
     monkeypatch.setattr(fresh_policy, 'write_json_atomic', spy)
     fc.run_stage(manifest_path, 'pilot', _stage_learner(algorithm_config, CAMPAIGN_AGENTS), REPO, authorized=True)
-    assert atomic.count('completion.json') == 3       # one pilot attempt per algorithm (D-M3-26)
+    assert atomic.count('completion.json') == 9       # 3 MADRL x 3 development seeds (D-M3-26, D-18.3)
     assert 'pilot_result.json' in atomic

@@ -25,10 +25,39 @@ CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(en
 SPLIT = REPO/CAMPAIGN['dataset_root']/'splits/train_2023'
 
 
+def _with_original_names(out):
+    """SPEC-016 D-V6-74: a split from trial15 on names its buildings Building_0..13 with original_id. The
+    distillation runs in the builder before the renumbering, on Building_<inventory ID>: give the copy that shape
+    (files and schema keys), so the test checks the same thing on trial14 and on a renumbered dataset."""
+    import building_ids as bi
+    schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
+    originals = bi.originals_by_name(schema)
+    if all(name == f'Building_{number}' for name, number in originals.items()):
+        return                                                    # trial14 and earlier: already the inventory IDs
+    staged, renamed = [], {}
+    for name, config in schema['buildings'].items():
+        number = originals[name]
+        config = dict(config)
+        config.pop('original_id', None)
+        for key, new in (('energy_simulation', f'Building_{number}.csv'), ('pricing', f'pricing_{number}.csv'),
+                         ('bill_tariff', f'bill_tariff_Building_{number}.csv')):
+            if key in config:
+                temporary = out/f'.original_{config[key]}'
+                (out/config[key]).rename(temporary)
+                staged.append((temporary, out/new))
+                config[key] = new
+        renamed[f'Building_{number}'] = config
+    for temporary, target in staged:
+        temporary.rename(target)
+    schema['buildings'] = renamed
+    (out/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
+
+
 @pytest.fixture(scope='module')
 def dataset(tmp_path_factory):
     out = tmp_path_factory.mktemp('v6') / 'train_2023'
     shutil.copytree(SPLIT, out)
+    _with_original_names(out)
     return out
 
 

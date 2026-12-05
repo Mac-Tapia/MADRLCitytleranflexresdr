@@ -26,9 +26,20 @@ def _reward():
     return CITYLEARN_V3_REWARD_TERMS, {**p['flex_subweights'], **p['carbon_subweights'], **p['cost_subweights']}
 
 
+# SPEC-016 D-V6-64 (2026-12-04): the delta terms stay defined and computed (KPIs) but leave the weighted reward.
+# uc3m tuple_contract still reports a defined term without weight; these two reports, and only these, are expected.
+ZERO_WEIGHT_BY_D_V6_64 = ('carbon_delta', 'cost_delta')
+
+
 def test_every_reward_term_has_an_axis_and_a_kpi_that_names_it_back():
     terms, weights = _reward()
-    assert tc.term_violations(terms, weights, CATALOG) == []
+    assert {k: weights[k] for k in ZERO_WEIGHT_BY_D_V6_64} == {'carbon_delta': 0.0, 'cost_delta': 0.0}
+    assert all(terms[k][3] == 'defined' for k in ZERO_WEIGHT_BY_D_V6_64)
+    assert tc.term_violations(terms, weights, CATALOG) == [f'{k}: defined but carries no weight'
+                                                           for k in terms if k in ZERO_WEIGHT_BY_D_V6_64]
+    # every other link holds: with the decided zero weights lifted the contract has no violation at all
+    lifted = {**weights, **{k: 0.5 for k in ZERO_WEIGHT_BY_D_V6_64}}
+    assert tc.term_violations(terms, lifted, CATALOG) == []
 
 
 def test_a_term_without_kpi_or_a_weighted_pending_term_breaks_the_contract():

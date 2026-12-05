@@ -1,0 +1,57 @@
+# Declared 5R1C calibration bound hits (SPEC-016 D-V6-65, amended 2026-12-04).
+# Read by tools/dataset/build_fresh_campaign_dataset.py thermal_bounds_gate: a parameter at a calibration bound that
+# tools/dataset/thermal_envelope_bounds.yaml does not mark as physical passes the gate thermal_bounds_decided only if
+# it is listed under buildings.<id>.parameters here. Everything else in an entry is the record of the decision
+# (value, bound, norms, reason); the gate copies the entry into audit/thermal_bounds_gate.json.
+# Scope: the envelope conductance (envelope_w_m2k, 12 buildings) and, since the second owner decision of
+# 2026-12-04, the solar aperture at its derived bound 0.32 (solar_aperture_fraction, B02, B05, B07, B13;
+# SPEC-016 P-V6-26 / D-V6-65 amendment, SPEC-018 D-18.12). The aperture record of each building is under
+# solar_aperture_fraction_record.
+decision: >-
+  propietario, 2026-12-04, opción «Declarar los límites»: los 12 edificios cuya calibración lleva la envolvente al
+  límite citado se aceptan en el límite como limitación declarada.
+aperture_decision: >-
+  propietario, 2026-12-04 (SPEC-016 P-V6-26 / D-V6-65, SPEC-018 D-18.12): la apertura solar de B02, B05, B07 y B13
+  se declara en la cota derivada de 0,32; la construcción de trial15 del 2026-12-04 (hash 1386ce11...) los calibró
+  en esa cota y pasa la puerta de temperatura interior (exceso fuera de horario sobre el exterior <= 8 °C).
+aperture_sources: &aperture_sources
+  - "ASHRAE 90.1-2022 addendum am, Tabla 5.5-1 CZ1 (SHGC 0,23 del vidrio; PDF p. 3 I-P, p. 6 SI): 0,23 x (0,3 x 9,0 / 2,72) = 0,228"
+  - "NBR 15220-3 (2003), Tabla C.2, zona 8: FSo de cubierta 6,5 % = 0,065"
+  - "muros opacos: 0,027 (supuesto de geometría); ISO 13790 §11.3.3-11.3.4 como fuente secundaria (entise); WINDOW_SHARE = 0,3 es un supuesto del modelo"
+  - "suma: 0,228 + 0,065 + 0,027 = 0,32 (cota derivada, tools/dataset/thermal_envelope_bounds.yaml, SPEC-016 P-V6-26 opción b)"
+aperture_reason: &aperture_reason >-
+  la calibración pide más ganancia solar que la cota derivada de 0,32; aceptada en la cota como limitación
+  declarada, propietario 2026-12-04
+envelope_sources: &envelope_sources
+  - "EM.110 (DS 006-2014-VIVIENDA), zona bioclimática 9 tropical húmedo, Tabla N° 2 p. 19 (U máx. muro 3,60, techo 2,20, piso 2,63 W/m2K)"
+  - "NBR 15220-3 (2003), Anexo D, Tabla D.4 (cubierta de teja o fibrocemento sin forro U 4,55-4,60 W/m2K)"
+  - "ASHRAE 90.1-2022 addendum bf, Tabla 5.5-1 CZ1 (muro masivo U-3.293 W/m2K, sin requisito de aislamiento)"
+reason: &reason >-
+  la calibración pide un valor fuera del rango citado; aceptado en el límite como limitación declarada,
+  propietario 2026-12-04
+buildings:
+  2:  {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 9.0, bound: high, bound_value: 9.0,
+       norms: *envelope_sources, reason: *reason,
+       solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 7.96,
+                                        norms: *aperture_sources, reason: *aperture_reason}}
+  3: {parameters: [envelope_w_m2k], value: 9.0, bound: high, bound_value: 9.0, norms: *envelope_sources, reason: *reason}
+  4:  {parameters: [envelope_w_m2k], value: 9.0, bound: high, bound_value: 9.0, norms: *envelope_sources, reason: *reason}
+  7:  {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 9.0, bound: high, bound_value: 9.0,
+       norms: *envelope_sources, reason: *reason,
+       solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 6.85,
+                                        norms: *aperture_sources, reason: *aperture_reason}}
+  13: {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 9.0, bound: high, bound_value: 9.0,
+       norms: *envelope_sources, reason: *reason,
+       solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 6.90,
+                                        norms: *aperture_sources, reason: *aperture_reason}}
+  17: {parameters: [envelope_w_m2k], value: 9.0, bound: high, bound_value: 9.0, norms: *envelope_sources, reason: *reason}
+  5:  {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 1.0, bound: low, bound_value: 1.0,
+       norms: *envelope_sources, reason: *reason,
+       solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: null,
+                                        off_hours_note: "sin horas fuera de horario en su horario de operación",
+                                        norms: *aperture_sources, reason: *aperture_reason}}
+  8:  {parameters: [envelope_w_m2k], value: 1.0, bound: low, bound_value: 1.0, norms: *envelope_sources, reason: *reason}
+  10: {parameters: [envelope_w_m2k], value: 1.0, bound: low, bound_value: 1.0, norms: *envelope_sources, reason: *reason}
+  14: {parameters: [envelope_w_m2k], value: 1.0, bound: low, bound_value: 1.0, norms: *envelope_sources, reason: *reason}
+  15: {parameters: [envelope_w_m2k], value: 1.0, bound: low, bound_value: 1.0, norms: *envelope_sources, reason: *reason}
+  16: {parameters: [envelope_w_m2k], value: 1.0, bound: low, bound_value: 1.0, norms: *envelope_sources, reason: *reason}

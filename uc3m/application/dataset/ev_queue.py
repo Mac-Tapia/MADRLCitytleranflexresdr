@@ -132,19 +132,28 @@ def class_sessions(vehicle_class: VehicleClass, *, vehicles: int, schedule: Mapp
 
 def fifo_queue(sessions: Sequence[Session], *, chargers: int, vehicle_class: VehicleClass,
                gap_h: int = 0) -> QueueResult:
-    """FIFO queue: each session, in arrival order, takes the socket that frees first (after ``gap_h`` rest)."""
+    """FIFO queue: each session, in arrival order, takes the socket that frees first (after ``gap_h`` rest).
+
+    SPEC-016 D-V6-72: the rest also binds the vehicle. A vehicle connects no earlier than ``gap_h`` hours after
+    its own last disconnection, on any socket of the building, so CityLearn sees it leave (1 -> other) and makes
+    the trip of the next connection. Before, only the socket it left rested: in a 24 h building a pickup that stays
+    until closing (24:00) and comes back at 00:00 was moved to another free socket in the same hour, and the
+    runtime dropped its trip (iquitos_v6_trial14: 1089 of 153 126 connections, B09, B12 and B17, 11.6 MWh).
+    """
     result = QueueResult()
     vehicle_class.arrival_soc                                   # validates that a mean trip fits the battery
     left_with = {}                                              # SOC of each vehicle at its last departure
     free_at = [0]*chargers
+    vehicle_free_at = {}                                        # D-V6-72: hour each vehicle may connect again
     for session in sorted(sessions, key=lambda s: (s.arrival, s.vehicle)):
         trip = vehicle_class.session_kwh if session.trip_kwh is None else session.trip_kwh
         remaining = left_with.get(session.vehicle, 1.0) - trip/vehicle_class.battery_kwh
         if remaining < -1e-12:
             result.depleted += 1
         soc_in = max(0.0, remaining)
-        charger = min(range(chargers), key=lambda c: (max(free_at[c], session.arrival), c)) if chargers > 0 else None
-        connect = max(free_at[charger], session.arrival) if charger is not None else session.departure
+        earliest = max(session.arrival, vehicle_free_at.get(session.vehicle, 0))
+        charger = min(range(chargers), key=lambda c: (max(free_at[c], earliest), c)) if chargers > 0 else None
+        connect = max(free_at[charger], earliest) if charger is not None else session.departure
         if connect >= session.departure:
             result.unserved.append(session)
             left_with[session.vehicle] = soc_in
@@ -153,6 +162,7 @@ def fifo_queue(sessions: Sequence[Session], *, chargers: int, vehicle_class: Veh
         disconnect = session.departure if vehicle_class.stays_connected else full_at
         soc_out = min(1.0, soc_in + vehicle_class.battery_power_kw*(full_at - connect)/vehicle_class.battery_kwh)
         free_at[charger] = disconnect + gap_h
+        vehicle_free_at[session.vehicle] = disconnect + gap_h
         left_with[session.vehicle] = soc_out
         result.assignments.append(Assignment(session.vehicle, charger, session.arrival, connect, disconnect,
                                              soc_in, soc_out, trip, full_at))

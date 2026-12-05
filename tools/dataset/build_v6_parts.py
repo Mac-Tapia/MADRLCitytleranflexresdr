@@ -228,13 +228,16 @@ def indoor_temperature_gate(dataset_dir: Path, schema: dict, *, buildings: Itera
     """D-V6-60 and D-V6-61: inside the owner's range in the operating hours of each function, never below it, and
     with the equipment off no hotter than the outdoor air plus a margin."""
     import numpy as np
+
+    import building_ids as bi
     rows = {}
-    for building in buildings:
-        frame = pd.read_csv(Path(dataset_dir)/f'Building_{building}.csv')
+    for building in buildings:     # original inventory numbers; the file is found through the schema (D-V6-74)
+        name = bi.dataset_name(schema, building)
+        frame = pd.read_csv(Path(dataset_dir)/schema['buildings'][name].get('energy_simulation', f'{name}.csv'))
         theta = frame['indoor_dry_bulb_temperature'].to_numpy(dtype=float)
         operating = operating_hours(frame, schedules[int(building)])
         excess = float((theta - np.asarray(outdoor_c, dtype=float))[~operating].max()) if outdoor_c is not None and (~operating).any() else None
-        rows[int(building)] = {'operating_min_c': float(theta[operating].min()), 'operating_max_c': float(theta[operating].max()),
+        rows[int(building)] = {'dataset_building': name, 'original_id': bi.original_label(building), 'operating_min_c': float(theta[operating].min()), 'operating_max_c': float(theta[operating].max()),
                                'overall_min_c': float(theta.min()), 'overall_max_c': float(theta.max()),
                                'off_hours_excess_over_outdoor_c': excess}
     tolerance = 0.05     # rounding of the CSV and the one-step mass update of the 5R1C

@@ -34,22 +34,23 @@ def test_108_unique_confirmatory_treatments(dag):
     assert budget['confirm'] == {'treatments': 108, 'episodes': 2160, 'env_steps': 18_921_600,
                                  'warmup_episodes': 36*3, 'simulated_env_steps': 18_921_600 + 36*3*8760}
     # No native clamp (owner 2026-11-01): 8 distinct configurations per MADRL (D-M3-8 retired by D-M3-11).
-    # factura_v21 (D-M3-24, D-M3-26): hpo_screen trains the 24 candidates once on E1 with seed 901 for 7 episodes;
-    # hpo trains the 3 promoted of 8 per algorithm on 3 scenarios x 3 seeds.
-    assert budget['hpo_screen'] == {'treatments': 24, 'episodes': 168, 'env_steps': 1_471_680,
-                                    'warmup_episodes': 8*3, 'simulated_env_steps': 1_471_680 + 8*3*8760}
+    # SPEC-018 D-18.3 (owner 2026-12-04, factura_v22): hpo_screen trains the 24 candidates on E1 with the 3
+    # development seeds for 7 episodes (72 attempts); hpo trains the 3 promoted of 8 per algorithm on 3 scenarios x 3 seeds.
+    assert budget['hpo_screen'] == {'treatments': 72, 'episodes': 504, 'env_steps': 4_415_040,
+                                    'warmup_episodes': 24*3, 'simulated_env_steps': 4_415_040 + 24*3*8760}
     assert budget['hpo'] == {'treatments': 81, 'episodes': 1620, 'env_steps': 14_191_200,
                              'warmup_episodes': 27*3, 'simulated_env_steps': 14_191_200 + 27*3*8760,
                              'grid_treatments': 216, 'promotion': {'from': 'hpo_screen', 'eta': 3}}
     assert budget['sensitivity'] == {'treatments': 54, 'episodes': 1080, 'env_steps': 9_460_800,
                                      'warmup_episodes': 18*3, 'simulated_env_steps': 9_460_800 + 18*3*8760}
-    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 44_045_280
-    # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per algorithm so it
-    # measures real RAM/VRAM and wall time; 3 treatments x 3 x 8760 = 78 840 steps.
-    assert budget['pilot'] == {'treatments': 3, 'episodes': 9, 'env_steps': 78_840,
-                               'warmup_episodes': 3, 'simulated_env_steps': 78_840 + 3*8760}
+    assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 46_988_640
+    # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per attempt so it measures real RAM/VRAM
+    # and wall time. SPEC-018 D-18.3 (owner 2026-12-04): the robust gate needs >= 2 seeds, so the pilot trains the 3
+    # development seeds: 9 treatments x 3 x 8760 = 236 520 steps.
+    assert budget['pilot'] == {'treatments': 9, 'episodes': 27, 'env_steps': 236_520,
+                               'warmup_episodes': 3*3, 'simulated_env_steps': 236_520 + 3*3*8760}
     pilot = [t for t in dag.treatments if t.stage == 'pilot']
-    assert {t.seed for t in pilot} == {901} and {t.scenario for t in pilot} == {'E1'}
+    assert {t.seed for t in pilot} == {901, 902, 903} and {t.scenario for t in pilot} == {'E1'}
 
 
 def test_all_treatments_force_no_resume(dag):
@@ -151,9 +152,12 @@ def test_stage_runs_through_injected_learner_and_retries_from_zero(tmp_path):
                         reasons=[] if ok else ['boom'])
     result = fc.run_stage(tmp_path/'campaign/campaign_manifest.json', 'pilot', learner, REPO,
                           authorized=True, max_attempts=2)
-    assert result['planned_treatments'] == 3 and result['completed_treatments'] == 3
-    retried = [name for tid, name in calls if '/maac/' in tid]
-    assert retried == ['try_01', 'try_02'] and result['failed_attempts'] == 1
+    # SPEC-018 D-18.3: 3 algorithms x 3 development seeds. Only the first MAAC try fails and is retried from zero.
+    assert result['planned_treatments'] == 9 and result['completed_treatments'] == 9
+    maac = [(tid, name) for tid, name in calls if '/maac/' in tid]
+    first = maac[0][0]
+    assert [name for tid, name in maac if tid == first] == ['try_01', 'try_02'] and result['failed_attempts'] == 1
+    assert all(name == 'try_01' for tid, name in maac if tid != first) and len({tid for tid, _ in maac}) == 3
     with pytest.raises(PermissionError):
         fc.run_stage(tmp_path/'campaign/campaign_manifest.json', 'confirm', learner, REPO, authorized=True)
     with pytest.raises(PermissionError):

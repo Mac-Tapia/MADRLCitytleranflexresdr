@@ -46,8 +46,15 @@ def test_export_reduces_district_emissions_and_cost_is_net(monkeypatch):
                                      for b in core.buildings)
 
 
-def test_dataset_settles_exports_by_net_billing_not_through_the_community_market():
+def test_dataset_settles_exports_by_its_declared_rule_not_through_the_community_market():
     import json
-    market = json.loads(SCHEMA.read_text(encoding='utf-8'))['community_market']
+    schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
+    market = schema['community_market']
     # iquitos_v1 had the market on with grid_export_price 0.0, which contradicted the owner's net billing.
-    assert market == {'enabled': False, 'export_settlement': 'net_billing_at_hourly_purchase_price'}
+    # SPEC-016 D-V6-69: a dataset that declares export_tariff (trial15) settles the export at that series; the
+    # datasets without it (trial14 and earlier) keep net billing at the hourly purchase price.
+    if 'export_tariff' in schema:
+        assert schema['export_tariff']['column'] == 'electricity_export_pricing'
+        assert market == {'enabled': False, 'export_settlement': 'export_tariff_series'}
+    else:
+        assert market == {'enabled': False, 'export_settlement': 'net_billing_at_hourly_purchase_price'}

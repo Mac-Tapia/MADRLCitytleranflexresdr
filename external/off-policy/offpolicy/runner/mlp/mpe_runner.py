@@ -6,6 +6,16 @@ import time
 from offpolicy.utils.util import is_multidiscrete
 from offpolicy.runner.mlp.base_runner import MlpRunner
 
+
+def terminal_flags(dones_env, infos):
+    """WP-ALG: the episode ends of each thread that are terminal states (not a time limit, ``bad_transition``)."""
+    dones_env = np.asarray(dones_env, dtype=bool)
+    truncated = np.array([bool(isinstance(info, dict) and info.get('bad_transition', False))
+                          for info in (infos if infos is not None else [])], dtype=bool)
+    if truncated.shape != dones_env.shape:
+        return dones_env
+    return dones_env & ~truncated
+
 class MPERunner(MlpRunner):
     def __init__(self, config):
         """Runner class for the Multi-Agent Particle Env (MPE)  environment. See parent class for more information."""
@@ -96,6 +106,9 @@ class MPERunner(MlpRunner):
 
             episode_rewards.append(rewards)
             dones_env = np.all(dones, axis=1)
+            # WP-ALG (Pardo et al. 2018): a time limit is not a terminal state; store the real final observation.
+            terminal_env = terminal_flags(dones_env, infos)
+            final_obs = next_obs
 
             if explore and n_rollout_threads == 1 and np.all(dones_env):
                 next_obs = env.reset()
@@ -111,10 +124,10 @@ class MPERunner(MlpRunner):
             step_share_obs[p_id] = share_obs
             step_acts[p_id] = env_acts
             step_rewards[p_id] = rewards
-            step_next_obs[p_id] = next_obs
-            step_next_share_obs[p_id] = next_share_obs
+            step_next_obs[p_id] = final_obs
+            step_next_share_obs[p_id] = final_obs.reshape(n_rollout_threads, -1)
             step_dones[p_id] = np.zeros_like(dones)
-            step_dones_env[p_id] = dones_env
+            step_dones_env[p_id] = terminal_env
             valid_transition[p_id] = np.ones_like(dones)
             step_avail_acts[p_id] = None
             step_next_avail_acts[p_id] = None
@@ -168,20 +181,14 @@ class MPERunner(MlpRunner):
 
         if not explore:
             obs = env.reset()
-            share_obs = []
-            for o in obs:
-                share_obs.append(list(chain(*o)))
-            share_obs = np.array(share_obs)
+            share_obs = self._split_obs(obs, env)[0]
         else:
             if self.finish_first_train_reset:
                 obs = self.obs
                 share_obs = self.share_obs
             else:
                 obs = env.reset()
-                share_obs = []
-                for o in obs:
-                    share_obs.append(list(chain(*o)))
-                share_obs = np.array(share_obs)
+                share_obs = self._split_obs(obs, env)[0]
                 self.finish_first_train_reset = True
 
         agent_obs = []
@@ -245,6 +252,13 @@ class MPERunner(MlpRunner):
 
             episode_rewards.append(rewards)
             dones_env = np.all(dones, axis=1)
+            # WP-ALG (owner 2026-12-04, declared author departure; Pardo et al. 2018, ICML "Time Limits in RL"): the
+            # end of the data split is a time limit, not a terminal state. The transition keeps the real final
+            # observation (the author stored the reset one) and dones_env 0 so the critic bootstraps; a terminal
+            # state (no bad_transition) still cuts it.
+            terminal_env = terminal_flags(dones_env, infos)
+            final_obs = next_obs
+            final_share_obs, final_agent_obs = self._split_obs(final_obs, env)
 
             if explore and n_rollout_threads == 1 and np.all(dones_env):
                 next_obs = env.reset()
@@ -254,28 +268,17 @@ class MPERunner(MlpRunner):
                 env_info['average_episode_rewards'] = average_episode_rewards
                 return env_info
 
-            next_share_obs = []
-            for no in next_obs:
-                next_share_obs.append(list(chain(*no)))
-            next_share_obs = np.array(next_share_obs)
-
-            next_agent_obs = []
-            for agent_id in range(self.num_agents):
-                next_env_obs = []
-                for no in next_obs:
-                    next_env_obs.append(no[agent_id])
-                next_env_obs = np.array(next_env_obs)
-                next_agent_obs.append(next_env_obs)
+            next_share_obs, next_agent_obs = self._split_obs(next_obs, env)
 
             for agent_id, p_id in zip(self.agent_ids, self.policy_ids):
                 step_obs[p_id] = np.expand_dims(agent_obs[agent_id], axis=1)
                 step_share_obs[p_id] = share_obs
                 step_acts[p_id] = np.expand_dims(acts[agent_id], axis=1)
                 step_rewards[p_id] = np.expand_dims(rewards[:, agent_id], axis=1)
-                step_next_obs[p_id] = np.expand_dims(next_agent_obs[agent_id], axis=1)
-                step_next_share_obs[p_id] = next_share_obs
+                step_next_obs[p_id] = np.expand_dims(final_agent_obs[agent_id], axis=1)
+                step_next_share_obs[p_id] = final_share_obs
                 step_dones[p_id] = np.zeros_like(np.expand_dims(dones[:, agent_id], axis=1))
-                step_dones_env[p_id] = dones_env
+                step_dones_env[p_id] = terminal_env
                 valid_transition[p_id] = np.ones_like(np.expand_dims(dones[:, agent_id], axis=1))
                 step_avail_acts[p_id] = None
                 step_next_avail_acts[p_id] = None
@@ -312,6 +315,21 @@ class MPERunner(MlpRunner):
         env_info['average_episode_rewards'] = average_episode_rewards
 
         return env_info
+
+    def _split_obs(self, obs, env=None):
+        """(joint observation per thread, per-agent observations) of a [threads, agents, dim] observation.
+
+        WP-ALG (owner 2026-12-04): an environment with ``share_observation()`` gives the centralized critic its own
+        state of the current step (CityLearn: the Dec-POMDP state() with its critic-only variables); otherwise the
+        author's concatenation of the agents' observations. Call it before a reset for the final state.
+        """
+        share_fn = getattr(env, 'share_observation', None) if env is not None else None
+        if callable(share_fn):
+            share_obs = np.asarray(share_fn())
+        else:
+            share_obs = np.array([list(chain(*o)) for o in obs])
+        agent_obs = [np.array([o[agent_id] for o in obs]) for agent_id in range(self.num_agents)]
+        return share_obs, agent_obs
 
     def log(self):
         """See parent class."""

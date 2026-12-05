@@ -56,8 +56,12 @@ def native_run(algorithm):
     return _RUNS[algorithm]
 
 
-def baselines(scenario=None, seed=None, steps=STEPS, scenario_catalog=None):
+def baselines(scenario='E1', seed=None, steps=STEPS, scenario_catalog=None):
+    # WP-BACK: the v3 adapter has no default scenario; the baselines run E1 with the campaign's declared catalog.
     from uc3m.adapters.citylearn import policy_inference as pi
+    if scenario_catalog is None:
+        config = __import__('yaml').safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
+        scenario_catalog = REPO/config['scenario_catalog']
     key = (scenario, seed, steps, str(scenario_catalog) if scenario_catalog is not None else None)
     if key not in _BASELINES:
         _BASELINES[key] = tuple(pi.run_frozen_episode(SPLIT, policy, CAMPAIGN, steps=steps, seed=seed,
@@ -138,9 +142,16 @@ def _rebuild_actions(algorithm, policy, history):
                 net.load_state_dict(torch.load(Path(policy.model_dir)/policy_id/'actor.pt', map_location='cpu'))
                 net.eval()
                 nets[agent_id] = net
+            # SPEC-015 D-M3-29: the deterministic TD3 action is tanh of the linear head on the Box bounds, clipped and
+            # with the outputs without equipment at 0 (D03); the rebuilt head goes through the same transform.
+            heads = [policy.policies[policy_id] for policy_id in policy.policy_ids]
+
+            def bounded(i, raw):
+                return heads[i]._mask(heads[i]._clip(heads[i]._squash(raw))).numpy()[0]
             for step in history:
                 obs = np.asarray(step['observations'], dtype=np.float32)
-                rebuilt.append(np.asarray([nets[i](obs[i][None]).numpy()[0] for i in range(len(nets))]))
+                rebuilt.append(np.asarray([bounded(i, nets[i](torch.as_tensor(obs[i][None])))
+                                           for i in range(len(nets))]))
         elif algorithm == 'MAAC':
             saved = torch.load(files['model.pt'], map_location='cpu', weights_only=False)
             hidden = saved['init_dict']['pol_hidden_dim']

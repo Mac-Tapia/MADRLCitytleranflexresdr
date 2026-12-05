@@ -41,6 +41,13 @@ pv:
       With export credited 1:1 and only the area bound, the LP fills the roof and a building becomes an exporting
       plant (B14 produced 66 times its load in iquitos_v4), a scheme that does not exist in Iquitos today. The area
       fraction and the export credit above stay as the owner decided. Raise this value to relax the limit.
+    applies_to_dataset_versions: [v5]
+    superseded_by: >-
+      SPEC-016 D-V6-73 (owner decision, 2026-12-04): v6 sizes the PV by the roof in all 14 buildings, the modules
+      that fit on Area_Techada_m2 x usable_area_fraction, with no load bound. The surplus charges the BESS or is
+      exported at the D-V6-69 export tariff (export_tariff_series). The MicroGrids LP stays as an audit of the
+      economic optimum under the roof bound (der_sizing_microgrids.json pv_kwp_lp). Kept here because the v5
+      datasets (iquitos_v5, SPEC-014) were built with it.
 bess:
   capex_usd_per_wh:
     value: 0.40

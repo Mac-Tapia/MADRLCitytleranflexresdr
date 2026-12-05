@@ -1,5 +1,5 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
-#   D-V6-9: PV with pvlib SAPM, roof area x 0.63 and PV/load <= 1.0
+#   D-V6-9: PV with pvlib SAPM, roof area x 0.63 and PV/load <= 1.0 (the PV/load bound: v5 only, SPEC-016 D-V6-73)
 #   P-017-6: PV altitude = measured site elevation 115.02 m
 """
 fix_solar_pvlib.py

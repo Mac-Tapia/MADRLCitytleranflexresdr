@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from uc3m.adapters import process_tree as pt
 from uc3m.application.training import cli
 from uc3m.application.training import drive_sync as ds
@@ -26,7 +27,13 @@ REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 # SPEC-015 D-M3-26/D-M3-27 (factura_v21): the pilot trains HAPPO, MATD3 and MAAC in one phase; MATD3 is the
 # killed attempt below.
-PILOT = len(fc.load_campaign_config(CONFIG, REPO)['algorithms'])
+PILOT = configured_pilot(CONFIG).treatments   # SPEC-018 D-18.3: every algorithm on each development seed
+FIRST_SEED = configured_pilot(CONFIG).seeds[0]
+
+
+def _the_matd3(treatment) -> bool:
+    """The one MATD3 pilot treatment these tests kill (the first development seed)."""
+    return treatment['algorithm'] == 'MATD3' and int(treatment['seed']) == FIRST_SEED
 OOM_LINE = ('[ 2238.072033] Memory cgroup out of memory: Killed process {pid} (python) total-vm:44924428kB, '
             'anon-rss:23181836kB, file-rss:62208kB, shmem-rss:8064kB, UID:0 pgtables:47496kB oom_score_adj:0')
 
@@ -76,17 +83,17 @@ def test_a_killed_attempt_with_a_checkpoint_continues_in_its_own_folder_without_
     calls, seen = [], {}
 
     def learner(treatment, attempt_root):
-        calls.append((treatment['algorithm'], attempt_root))
-        if treatment['algorithm'] == 'MATD3' and 'killed' not in seen:
+        calls.append((_the_matd3(treatment), attempt_root))
+        if _the_matd3(treatment) and 'killed' not in seen:
             seen['killed'] = attempt_root
             _checkpoint(attempt_root, 2)
             raise ChildKilled(-9, ['child ended by SIGKILL'])
-        if treatment['algorithm'] == 'MATD3':
+        if _the_matd3(treatment):
             assert not (attempt_root/'completion.json').exists()      # nothing was decided for the kill
         return _learned(treatment, attempt_root)
     result = fc.run_stage(campaign/'campaign_manifest.json', 'pilot', learner, REPO, authorized=True)
     assert result['completed_treatments'] == PILOT
-    matd3 = [root for algorithm, root in calls if algorithm == 'MATD3']
+    matd3 = [root for killed, root in calls if killed]
     assert matd3 == [seen['killed'], seen['killed']]                  # resumed in try_01, not a new attempt
     log = [json.loads(line) for line in (seen['killed']/fc.INTERRUPTIONS).read_text(encoding='utf-8').splitlines()]
     assert log[0]['action'] == 'resume_from_checkpoint' and log[0]['checkpoint'] and log[0]['exit_code'] == -9
@@ -104,7 +111,7 @@ def test_a_killed_attempt_is_left_interrupted_and_resumable_when_it_cannot_conti
     roots = []
 
     def always_killed(treatment, attempt_root):
-        if treatment['algorithm'] == 'MATD3':
+        if _the_matd3(treatment):
             roots.append(attempt_root)
             _checkpoint(attempt_root, 3)
             raise ChildKilled(1, [OOM_LINE.format(pid=1)])
@@ -136,7 +143,7 @@ def test_a_killed_attempt_without_a_checkpoint_is_not_recorded_as_a_result(tmp_p
     roots = []
 
     def learner(treatment, attempt_root):
-        if treatment['algorithm'] == 'MATD3' and not roots:
+        if _the_matd3(treatment) and not roots:
             roots.append(attempt_root)
             raise ChildKilled(-9, ['child ended by SIGKILL'])
         return _learned(treatment, attempt_root)

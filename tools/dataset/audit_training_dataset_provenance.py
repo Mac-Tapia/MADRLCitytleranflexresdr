@@ -397,7 +397,7 @@ def build_validation() -> tuple[pd.DataFrame, dict[str, Any]]:
         "base_load_rule": "B02-B17 base load is validated as non_shiftable_load + cooling_demand/COP + dhw_demand/COP against monthly active-energy inputs.",
         "controlled_machine_rule": "Each building loads one Washing_Machine_X.csv as a controlled shiftable-load dataset parameterized by building type and supplied shiftable energy.",
         "cost_rule": "pricing.csv is referenced by every building and is generated from monthly billing inputs during load distillation.",
-        "emissions_rule": "carbon_intensity.csv is referenced by every building and represents the Iquitos isolated diesel/solar Scope 2 hourly factor.",
+        "emissions_rule": "carbon_intensity.csv is referenced by every building and is one constant Scope 2 factor of the isolated Iquitos thermal system (IPCC 2006 gas/diesel oil factor / assumed plant efficiency), the same in every hour and split (SPEC-016 D-V6-63); no hourly model exists.",
         "controlled_uncontrolled_rule": "Uncontrolled building load remains non_shiftable_load. Controlled building loads are cooling, DHW, EV and one shiftable machine dataset per building; EV and machine loads are scenario loads, not subtracted from measured historical meter energy.",
         "max_abs_base_delta_pct_B02_B17": float(
             df_out[df_out["ID"] != "B01"]["Delta_base_vs_fuente_pct"].abs().max()

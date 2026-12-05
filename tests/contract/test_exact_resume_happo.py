@@ -23,6 +23,9 @@ sys.path.insert(0, str(REPO/'CityLearn/scripts'))
 
 import episode_resume as er  # noqa: E402
 
+sys.path.insert(0, str(REPO))
+from tests.contract import resume_refusals as refusals  # noqa: E402
+
 SCRIPT = REPO/'CityLearn/scripts/train_citylearn_v3_happo.py'
 # The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
 SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
@@ -133,6 +136,16 @@ def test_happo_resumed_attempt_equals_the_uninterrupted_one(tmp_path):
     for key in ('completed_episode_count', 'global_step', 'episode'):
         assert live_a[key] == live_b[key], key
     assert live_b['completed_episode_count'] == EPISODES
+    # WP-ALG audit A1 through the real launcher: another --gamma, other fragments or other code are refused.
+    for extra, expected in ((('--gamma', '0.95'), "run arguments ['gamma']"),
+                            (('--rollout-fragments-per-episode', '6'), "run arguments ['rollout_fragments_per_episode']")):
+        other = refusals.copy_attempt(tmp_path/'b', tmp_path/f'b_{extra[0][2:]}')
+        refused = _launch(other, '--resume-exact', *extra)
+        assert refused.returncode != 0 and expected in refused.stdout + refused.stderr, refused.stderr[-2000:]
+    changed = refusals.with_changed_code(tmp_path/'b', tmp_path/'b_code')
+    refused = _launch(changed, '--resume-exact')
+    assert refused.returncode != 0
+    assert "the code or the dataset changed since the checkpoint: ['backend']" in refused.stdout + refused.stderr
     # The appended series describe one run: same episodes and steps, same rewards.
     import csv
     rows_a = list(csv.DictReader(open(job_a/'data'/'timeseries.csv', encoding='utf-8')))

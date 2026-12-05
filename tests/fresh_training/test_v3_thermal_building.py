@@ -5,6 +5,7 @@ power; the delivered cooling (latent first, then sensible) drives the 5R1C model
 """
 import json
 import shutil
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -14,6 +15,12 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 SPLIT = REPO/CAMPAIGN['dataset_root']/'splits/train_2023'
+sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
+
+# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
+B04 = (bi.dataset_name(json.loads((SPLIT/'schema.json').read_text(encoding='utf-8')), 4)
+       if (SPLIT/'schema.json').is_file() else None)
 STEPS = 14                                     # from midnight into the afternoon of 1 January
 
 
@@ -48,7 +55,7 @@ def _run(schema, cooling):
             actions[agent] = a
         for _ in range(STEPS):
             env.step(actions)
-        b4 = next(b for b in core.buildings if b.name == 'Building_4')   # retail; the B06 mall left (D-V6-62)
+        b4 = next(b for b in core.buildings if b.name == B04)   # retail B04; the B06 mall left (D-V6-62)
         t = b4.time_step
         return (list(core.action_names), float(b4.indoor_dry_bulb_temperature[t - 1]),
                 float(np.sum(b4.cooling_electricity_consumption[:t])))

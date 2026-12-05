@@ -94,7 +94,12 @@ def _bill_series(peak_from=18, peak_to=23):
     hours = np.arange(STEPS) % 24
     months = 1 + (np.arange(STEPS) >= STEPS//2)          # two billing months: the block peak resets between them
     block = ((hours >= peak_from) & (hours <= peak_to)).astype(float)
-    return [{'peak_block': block, 'month': months} for _ in range(BUILDINGS)]
+    # SPEC-016 D-V6-64: the replay prices the demand charge in currency with the same rate the observation carries.
+    rate = np.full(STEPS, DEMAND_RATE)
+    return [{'peak_block': block, 'month': months, 'rate': rate} for _ in range(BUILDINGS)]
+
+
+DEMAND_RATE = 12.0
 
 
 def _run_with_bill(reward, nets, prices, carbons, bill):
@@ -111,7 +116,7 @@ def _run_with_bill(reward, nets, prices, carbons, bill):
                                  'carbon_intensity': carbons[b][t], 'hour': t % 24 + 1,
                                  'bill_month_block_peak_kw': peaks[b],
                                  'bill_in_peak_block': float(bill[b]['peak_block'][t]),
-                                 'bill_demand_usd_kw_month': 12.0})
+                                 'bill_demand_usd_kw_month': DEMAND_RATE})
         reward.calculate(observations)
         for b in range(BUILDINGS):
             if bill[b]['peak_block'][t] > 0.5:

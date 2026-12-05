@@ -429,11 +429,14 @@ class RewardTelemetryRecorder:
         return {"district": aggregate, "buildings": buildings, "pending": dict(PENDING_INDICATORS),
                 "unavailable": unavailable}
 
-    def close_episode(self, citylearn_v3=None):
+    # SPEC-015 D-M3-37: the episode summary keeps its training_phase and evaluation tags.
+    def close_episode(self, citylearn_v3=None, training_phase=None, evaluation=None):
         """Close the running episode; returns its summary, or None if it had no step.
 
         ``citylearn_v3``: optional Layer B record of the episode (KPI-gain rows of
-        evaluate_objectives, district and building), stored as given.
+        evaluate_objectives, district and building), stored as given. ``training_phase`` (``warmup``,
+        ``train`` or ``mixed``) and ``evaluation`` are stored when given (audit A2, 2026-12-04): the pilot
+        gate keeps only the training episodes.
         """
         if not self._steps:
             return None
@@ -453,6 +456,10 @@ class RewardTelemetryRecorder:
             "thesis_indicators": self._episode_indicators(),
             "citylearn_v3": citylearn_v3,
         }
+        if training_phase is not None:
+            summary["training_phase"] = str(training_phase)
+        if evaluation is not None:
+            summary["evaluation"] = bool(evaluation)
         steps = max(self._steps, 1)
         buildings = {f"building_{i}": {name: value / steps for name, value in sums.items()}
                      for i, sums in sorted(self._building_terms.items())}

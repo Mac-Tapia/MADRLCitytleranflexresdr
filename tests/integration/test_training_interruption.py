@@ -31,7 +31,16 @@ def _fresh_cancellation():
     pt.reset_cancellation()
 
 
-def _alive(pid: int) -> bool:
+def _starttime(pid: int):
+    """Field 22 of /proc/<pid>/stat (start time in clock ticks), read once; None when unreadable."""
+    try:
+        return int(Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _alive(pid: int, starttime=None) -> bool:
+    """Whether ``pid`` is a live process; with ``starttime``, only the same process (never a reused PID)."""
     if os.name == 'nt':
         import ctypes
         kernel = ctypes.windll.kernel32
@@ -42,12 +51,15 @@ def _alive(pid: int) -> bool:
         kernel.GetExitCodeProcess(handle, ctypes.byref(code))
         kernel.CloseHandle(handle)
         return code.value == 259  # STILL_ACTIVE
-    stat = Path(f'/proc/{pid}/stat')
-    if stat.is_file():
+    if Path('/proc').is_dir():
+        # One read (WP-BACK hallazgo 7): a separate exists() and read_text() raced the reaper.
         try:
-            return stat.read_text().rsplit(')', 1)[1].split()[0] != 'Z'
+            fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
         except (OSError, IndexError):
             return False
+        if starttime is not None and (len(fields) < 20 or fields[19] != str(starttime)):
+            return False
+        return fields[0] != 'Z'
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -231,10 +243,13 @@ def test_a_normal_exit_ends_the_grandchildren_left_in_its_group(tmp_path):
     code = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
             f"open({str(pidfile)!r}, 'w').write(str(p.pid))")
     assert pt.run_child([sys.executable, '-c', code], cwd=tmp_path, env=None, stdout=subprocess.DEVNULL) == 0
-    stat = Path(f'/proc/{int(pidfile.read_text())}/stat')
+    pid = int(pidfile.read_text())
+    started = _starttime(pid)          # None: already gone (its group was ended at the leader's exit)
 
     def alive():
-        return stat.exists() and stat.read_text().split(')')[-1].split()[0] != 'Z'
+        # WP-BACK hallazgo 7: one read of /proc/<pid>/stat and the start time of the grandchild, so a reused PID
+        # never reads as the grandchild still alive.
+        return started is not None and _alive(pid, started)
     deadline = time.monotonic() + 10
     while alive() and time.monotonic() < deadline:
         time.sleep(0.05)

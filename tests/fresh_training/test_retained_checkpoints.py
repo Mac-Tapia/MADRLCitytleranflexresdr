@@ -17,7 +17,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'CityLearn/scripts'))
 
 import episode_resume as er  # noqa: E402
-from uc3m.adapters.algorithms import native_entrypoint as ne  # noqa: E402
+from uc3m.application.training import checkpoint_release as cr  # noqa: E402
 from uc3m.application.training import drive_sync as ds  # noqa: E402
 from uc3m.application.training import fresh_campaign as fc  # noqa: E402
 
@@ -40,7 +40,9 @@ def _retained(tmp_path):
     artifacts = tmp_path/'artifacts'
     attempt = artifacts/ATTEMPT
     _checkpoint(attempt/'native/E1_s901')
-    kept = ne.retain_final_checkpoints(attempt/'native', attempt, artifacts/'retained'/ATTEMPT)
+    # The release of checkpoint_release (the entrypoint's retain_final_checkpoints was dead code, removed after
+    # the audit of 2026-12-04).
+    kept = cr.release_checkpoints(attempt, artifacts/'retained'/ATTEMPT)['checkpoints']
     return artifacts, attempt, kept
 
 
@@ -64,7 +66,8 @@ def test_a_verified_attempt_moves_its_last_checkpoint_out_of_the_attempt(tmp_pat
     assert kept == [{'path': 'native/E1_s901/resume', 'episode': 3}]
     assert not list(attempt.glob('native/**/resume/manifest.json'))          # the attempt is its training snapshot
     folder = artifacts/'retained'/ATTEMPT
-    assert json.loads((folder/'retained.json').read_text(encoding='utf-8')) == {'checkpoints': kept}
+    # Audit A3 (2026-12-04): written as 'planned' before the move, 'retained' once every checkpoint is in place.
+    assert json.loads((folder/'retained.json').read_text(encoding='utf-8')) == {'status': 'retained', 'checkpoints': kept}
     # The same files, at the same path relative to the attempt: a later R continues from them exactly.
     checkpoint = er.load_episode_checkpoint(folder/'native/E1_s901', algorithm='MATD3')
     assert checkpoint['episode'] == 3 and checkpoint['counters'] == {'train_steps': 3}

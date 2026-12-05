@@ -1,0 +1,49 @@
+{
+  "campaign_id": "fresh_iquitos_20261204_v6_trial15",
+  "dataset_hash": "c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f",
+  "source_manifest_hash": "8dd3fff4c5278006ff72076a21f9bc6466cad13ae1f4402c5616024e4e37af8c",
+  "balance_checks": 1512,
+  "balance_failures": [],
+  "balance_failure_count": 0,
+  "modeled_monthly_targets": 0,
+  "measured_monthly_targets": 504,
+  "gates": {
+    "hourly_balance": true,
+    "citylearn_balance": true,
+    "microgrids_optimal": true,
+    "tariff_history_complete": true,
+    "tariff_crosscheck": true,
+    "csv_integrity": true,
+    "bess_verified": true,
+    "v3_operational": true,
+    "pv_roof_sized": true,
+    "ev_fleet_written": true,
+    "peak_contrast": true,
+    "indoor_temperature_in_range": true,
+    "thermal_bounds_decided": true,
+    "every_building_g2v_and_v2g": true,
+    "bess_rule_shaves_peak": true
+  },
+  "dataset_verified": true,
+  "limitations": [
+    "Every monthly target is measured (no modeled month); hourly shapes are generated from registry schedules, not measured.",
+    "TOU registers differing from the printed total by >2 % are scaled to the printed total (owner rule); printed totals outside 0.5..2 x the registers are treated as transcription errors and the registers kept (flagged).",
+    "Weather is NASA POWER reanalysis for one grid point, not a local station.",
+    "PEN/USD uses the annual official average (World Bank); monthly variation is not represented.",
+    "Prices are the official Osinergmin sheets (sector IQUITOS, without IGV); recomputed bills differ from TotalFacturado (audit/tariff_bill_validation.json) because public lighting, rural-electrification contributions and multi-month demand averaging are not reproducible from a bill.",
+    "CityLearn core prices energy only. In v6 the peak-block demand charge of each building is written to bill_tariff_Building_<b>.csv (SPEC-016 D-V6-8, FR-016.7) and read by the v3 layer (citylearn/v3/bill.py, reward term cost_peak_billing); it also enters the MicroGrids sizing. Multi-month demand averaging is not modeled.",
+    "Carbon intensity is one constant: IPCC 2006 gas/diesel oil factor over an assumed 0.40 plant efficiency.",
+    "PV (SPEC-016 D-V6-73, owner decision 2026-12-04) fills the roof of every building: the modules that fit on the covered built area x 0.63 (user decision), not a roof survey, with no PV/load bound; the surplus charges the BESS or is exported and paid the export price (SPEC-016 D-V6-69: Osinergmin PEMP of Electro Oriente MT, a design assumption without a legal basis in force); nothing is curtailed. The MicroGrids LP (assumed economics, official tariff, export credited at the energy charge) is kept only as an audit of the economic optimum under the roof bound (audit/der_sizing_microgrids.json pv_kwp_lp). The BESS follows the v6 rule (D-V6-30) on that PV. Arrays above 200 kW exceed the distributed-generation cap of the draft regulation prepublished by RM 439-2024-MINEM/DM (25 Nov 2024: the lower of the contracted power and 10 kW single-phase LV or 200 kW three-phase LV/MV, as reported by Garrigues and PPU; the draft text itself was not retrieved), a draft not in force; those buildings are a design scenario beyond it.",
+    "EV (v6, SPEC-016 D-V6-27 to D-V6-35 and D-V6-45): a declared queue fleet with chargers in every building, sized by configs/dataset/ev_v6.yaml; motorcycles and mototaxis charge grid-to-vehicle only and pickups are bidirectional (V2L/V2B); arrivals and energy needs are modeled, not measured.",
+    "Cooling design COP and schedules are assumptions carried from the earlier tools. v6 has no controlled machine: SPEC-016 D-V6-1 leaves its energy in the non-shiftable load.",
+    "BESS replaces the MicroGrids optimum with a declared design rule (0.2 of each building peak-block import, owner decision 2026-11-02): it is a scenario, not an economic optimum and larger than what the LP chose. The percentage and the formula are project design choices, not taken from the literature. Battery curves are fixed at the midpoints of the CityLearn default draw, not a measured product."
+  ],
+  "dataset_version": "v6",
+  "pending_owner_decisions": {},
+  "building_id_map": {
+    "path": "audit/building_id_map.json",
+    "sha256": "8cb7612c6a5d3c8beac897a9776b3a5604bde27fa0176a320bffcab4fdee91f8",
+    "decision": "SPEC-016 D-V6-74 (owner, 2026-12-04)"
+  },
+  "checked_at": "2026-12-04T23:55:36.663161+00:00"
+}

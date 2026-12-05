@@ -9,6 +9,7 @@ same step results.
 import copy
 import json
 import shutil
+import sys
 import time
 from pathlib import Path
 
@@ -20,6 +21,10 @@ from citylearn.citylearn import CityLearnEnv
 from citylearn.internal.runtime import CityLearnRuntimeService
 
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
+
+# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
 # A simulator speed test, not a campaign test: the fleet is built here on the active split, with the
 # 1850 EVs and 185 chargers that made the original loop 91% of a step.
 SPLIT = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023'
@@ -85,7 +90,7 @@ def fleet_schema(tmp_path_factory):
     schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
     assert schema.pop('electric_vehicle_arrival_soc') == 'endogenous'
     # B02, the office that replaces B01 as the charger template (B01 left the site, SPEC-016 D-V6-62)
-    charger = next(iter(schema['buildings']['Building_2']['chargers'].values()))
+    charger = next(iter(schema['buildings'][bi.dataset_name(schema, 2)]['chargers'].values()))
     rows = [line.split(',') for line in (SPLIT/charger['charger_simulation']).read_text(encoding='utf-8').splitlines()]
     column = rows[0].index('electric_vehicle_id')
     vehicle = next(row[column] for row in rows[1:] if row[column] != 'NONE')

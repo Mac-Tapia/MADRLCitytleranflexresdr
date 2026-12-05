@@ -62,6 +62,34 @@ def test_export_is_credited_but_never_a_negative_demand():
     assert parts['energy_usd'] == pytest.approx(-5.0*24*0.10 - 5.0*24*0.20)
 
 
+def export_trace(power, export_price, price=0.5):
+    """A trace with the export price series of SPEC-016 D-V6-69 (CityLearn electricity_export_pricing)."""
+    n, name = len(power), 'Building_1'
+    return PhysicalTrace(stamps(hours=n), 3600, (name,),
+                         {name: {'net_power': tuple(power), 'battery_throughput': (0.0,)*n, 'price': (price,)*n,
+                                 'export_price': tuple(export_price)}},
+                         {'carbon_intensity': (0.5,)*n}, dict(UNITS, export_price='USD/kWh'), 'USD', 'test', 'hash')
+
+
+def test_bill_credits_export_at_the_export_tariff_of_the_step():
+    # SPEC-018 D-18.9: import at the monthly energy rate, export at the export price of each step, never netted.
+    power = [3.0, -2.0]*24
+    export_price = [0.03 + 0.001*t for t in range(48)]
+    parts = bill_components(export_trace(power, export_price), RATES)
+    by_hand = sum(p*(0.10 if t < 24 else 0.20) if p >= 0 else p*export_price[t] for t, p in enumerate(power))
+    assert parts['energy_usd'] == pytest.approx(by_hand)
+    netted = bill_components(trace(power), RATES)['energy_usd']
+    assert parts['energy_usd'] > netted     # the export earns less than the purchase price it used to offset
+
+
+def test_energy_cost_kpi_settles_export_at_the_export_tariff():
+    from uc3m.application.evaluation.kpi_contract import _quantity
+    power, export_price = [4.0, -3.0]*24, [0.09]*48
+    settled = _quantity(export_trace(power, export_price), 'energy_cost')
+    assert settled == pytest.approx(sum(p*0.5 if p >= 0 else p*0.09 for p in power))
+    assert _quantity(trace(power), 'energy_cost') == pytest.approx(sum(power)*0.5)
+
+
 def test_bill_ignores_the_price_the_simulator_flattened():
     cheap, dear = trace([2.0]*48, price=0.01), trace([2.0]*48, price=0.99)
     assert bill_components(cheap, RATES) == bill_components(dear, RATES)
@@ -71,6 +99,25 @@ def test_bill_ignores_the_price_the_simulator_flattened():
                                          ('Building_1', {(1, 2024, 1): RATES[(1, 2024, 1)]})])
 def test_missing_rate_is_unavailable_not_zero(name, rates):
     assert bill_components(trace([1.0]*48, name=name), rates) is None
+
+
+# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; the bill table keeps the inventory ID.
+def test_the_bill_reads_the_rate_of_the_inventory_building_not_of_the_dataset_name():
+    from uc3m.application.evaluation.bill_cost import schema_building_numbers
+    numbers = schema_building_numbers({'Building_0': {'original_id': 'B01'}, 'Building_7': {}})
+    assert numbers == {'Building_0': 1, 'Building_7': 7}      # original_id first, the name's number without it
+    power = profile({18: 7.0, 12: 30.0}, {22: 3.0})
+    plain = trace(power, name='Building_1')
+    zero = trace(power, name='Building_0')
+    origin = PhysicalTrace(zero.timestamps, 3600, zero.building_ids, zero.series_by_building, zero.district_series,
+                           UNITS, 'USD', 'test', 'hash', building_origins={'Building_0': 1})
+    assert bill_components(zero, RATES) is None                 # no rate for building 0: unavailable, never zero
+    assert bill_components(origin, RATES) == bill_components(plain, RATES)
+    assert origin.as_dict()['building_origins'] == {'Building_0': 1}
+    assert 'building_origins' not in plain.as_dict()           # trial14 traces keep their hash
+    with pytest.raises(ValueError, match='building_origins'):
+        PhysicalTrace(zero.timestamps, 3600, zero.building_ids, zero.series_by_building, zero.district_series,
+                      UNITS, 'USD', 'test', 'hash', building_origins={'Building_9': 9})
 
 
 def test_table_rejects_duplicates_and_bad_values(tmp_path):

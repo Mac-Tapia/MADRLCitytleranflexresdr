@@ -94,6 +94,8 @@ battery_and_charger:
   battery_efficiency: {value: 0.92, origin: assumption, source: "D-V6-34; ev_pilot.yaml battery_efficiency, carried from the earlier light-EV battery, no datasheet"}
   battery_depth_of_discharge: {value: 0.80, origin: assumption, source: "D-V6-34; ev_pilot.yaml battery_depth_of_discharge"}
   capacity_loss_coefficient: {value: 1.0e-5, origin: cited, source: "lower end of the CityLearn Battery default range (1e-5, 1e-4), CityLearn/citylearn/energy_model.py"}
+  # D-V6-71 (audit 2026-12-04): without it CityLearn drew a random EV self-discharge in (0.001, 0.009) per hour.
+  loss_coefficient_per_hour: {value: 1.5981735159817352e-05, expression: "0.14/8760", origin: assumption, source: "FIXED CONSTANT, analogue assumption (D-V6-71): Li-ion standby self-discharge of 14 % of capacity per annum per hourly step, taken from the PowerPlus LiFe2433P datasheet of the BESS catalogue (CityLearn/data/misc/battery_choices.yaml, https://www.powerplus-energy.com.au/life-premium-specifications/); no EV datasheet of the fleet gives it"}
   charger_efficiency: {value: 0.95, origin: assumption, source: "D-V6-34; ev_pilot.yaml charger efficiency, carried from the earlier dataset, no nameplate"}
   min_current_a: {value: 6, origin: cited, source: "D-V6-34; external/evcc/core/loadpoint.go NewLoadpoint default minCurrent 6 A"}
   supply_voltage_v: {value: 220, origin: cited, source: "CNE-Suministro 2011, 220 V low-voltage supply; D.S. 036-2023-EM annexes 5 and 6"}

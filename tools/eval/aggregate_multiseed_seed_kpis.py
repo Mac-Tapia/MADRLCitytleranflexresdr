@@ -69,11 +69,19 @@ SCENARIO_SCORE_KEYS: Dict[str, Tuple[str, ...]] = {
 }
 
 
+class UnreadableResults(ValueError):
+    """A results.json that exists but cannot be read: reported per row, never taken as an empty result."""
+
+
 def _read_json(path: Path) -> Dict[str, Any]:
+    """WP-BACK hallazgo 14: a read or parse error used to return {} and the row looked like a result without KPIs."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
-        return {}
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise UnreadableResults(f"{type(exc).__name__}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise UnreadableResults("results.json is not a mapping")
+    return value
 
 
 def _finite(x: Any) -> Optional[float]:
@@ -157,11 +165,18 @@ def collect_seed_scores(
                     "score_source": "",
                     "has_kpis": False,
                     "status": "missing",
+                    "error": "",
                 }
                 if path is None:
                     rows.append(row)
                     continue
-                payload = _read_json(path)
+                try:
+                    payload = _read_json(path)
+                except UnreadableResults as exc:
+                    row["status"] = "unreadable"
+                    row["error"] = str(exc)
+                    rows.append(row)
+                    continue
                 score, source = _extract_score(payload, scen)
                 row["status"] = str(payload.get("status") or "present")
                 row["has_kpis"] = score is not None
@@ -227,17 +242,22 @@ def write_seed_unit_poh(
     try:
         import numpy as np
         from scipy import stats
-    except Exception as exc:  # pragma: no cover
+    except ImportError as exc:  # pragma: no cover
         return {"status": "skipped", "reason": f"scipy/numpy unavailable: {exc}"}
+    from uc3m.multicriteria.stats_tests import friedman_permutation_p
 
     out_dir.mkdir(parents=True, exist_ok=True)
     usable = [r for r in rows if r.get("has_kpis") and r.get("score") != ""]
     by_scope: Dict[str, Dict[str, List[float]]] = {"E1": {}, "E2": {}, "E3": {}}
     by_seed: Dict[str, Dict[str, Dict[int, float]]] = {"E1": {}, "E2": {}, "E3": {}}
+    sources: Dict[str, set] = {}
     for row in usable:
         scen = str(row["scenario"]).upper()
         algo = str(row["algorithm"]).upper()
         by_seed.setdefault(scen, {}).setdefault(algo, {})[int(row["seed"])] = float(row["score"])
+        # WP-BACK hallazgo 14: every score of a scope must be the same metric; _extract_score falls back across
+        # keys (OE1, flex_score, reward_mean, score...), so one seed could be compared on another metric.
+        sources.setdefault(scen, set()).add(str(row.get("score_source") or ""))
     for scen, algo_map in by_seed.items():
         # Friedman pairs blocks: keep only seeds measured by every algorithm, in seed order.
         common = set.intersection(*(set(s) for s in algo_map.values())) if algo_map else set()
@@ -250,6 +270,30 @@ def write_seed_unit_poh(
         if len(algos) < 2:
             continue
         lengths = [len(algo_map[a]) for a in algos]
+        missing = sorted(set(ALGORITHMS) - set(algos))
+        if missing:
+            # SPEC-015 D-M3-41: the omnibus compares the campaign's algorithms; a scope without one of them
+            # is not a contrast of the campaign.
+            decision_rows.append(
+                {
+                    "scope": scen.replace("E", "OE") if scen.startswith("E") else scen,
+                    "scenario": scen,
+                    "sample_unit": "seed",
+                    "hypothesis_decision": f"faltan algoritmos de la campaña ({', '.join(missing)}): sin contraste",
+                }
+            )
+            continue
+        if len(sources.get(scen, set())) > 1:
+            decision_rows.append(
+                {
+                    "scope": scen.replace("E", "OE") if scen.startswith("E") else scen,
+                    "scenario": scen,
+                    "sample_unit": "seed",
+                    "hypothesis_decision": "métricas mezcladas entre semillas o algoritmos: sin contraste",
+                    "score_sources": json.dumps(sorted(sources[scen])),
+                }
+            )
+            continue
         if min(lengths) < int(min_seeds):
             decision_rows.append(
                 {
@@ -263,19 +307,31 @@ def write_seed_unit_poh(
             continue
         n = min(lengths)
         groups = [np.asarray(algo_map[a], dtype=float) for a in algos]
+        errors = []
         try:
             kw_h, kw_p = stats.kruskal(*groups)
-        except Exception:
+        except ValueError as exc:
             kw_h, kw_p = float("nan"), float("nan")
+            errors.append(f"kruskal: {exc}")
+        # SPEC-015 D-M3-28 (m3): the Friedman p that decides is the within-seed permutation p (20 000, seed 7002);
+        # the asymptotic chi-square p is kept as information only.
         try:
             fried = stats.friedmanchisquare(*groups)
-            fried_chi2, fried_p = float(fried.statistic), float(fried.pvalue)
-        except Exception:
-            fried_chi2, fried_p = float("nan"), float("nan")
+            fried_chi2, fried_p_asym = float(fried.statistic), float(fried.pvalue)
+        except ValueError as exc:
+            fried_chi2, fried_p_asym = float("nan"), float("nan")
+            errors.append(f"friedman: {exc}")
+        try:
+            fried_p = friedman_permutation_p(np.column_stack(groups))
+        except ValueError as exc:
+            fried_p = float("nan")
+            errors.append(f"friedman_permutation: {exc}")
         scope = {"E1": "OE1", "E2": "OE2", "E3": "OE3"}.get(scen, scen)
-        for method, stat, p in (
-            ("Kruskal-Wallis", kw_h, kw_p),
-            ("Friedman", fried_chi2, fried_p),
+        # Audit M9: the seeds pair the algorithms (blocks), so Kruskal-Wallis (independent samples) decides nothing;
+        # it is kept as information only and the decision is the within-seed Friedman permutation p.
+        for method, stat, p, informative in (
+            ("Kruskal-Wallis", kw_h, kw_p, True),
+            ("Friedman (permutación dentro de semilla, D-M3-28)", fried_chi2, fried_p, False),
         ):
             omnibus_rows.append(
                 {
@@ -288,9 +344,12 @@ def write_seed_unit_poh(
                     "statistic": stat,
                     "p_value": p,
                     "sample_unit": "seed",
-                    "significant": bool(p < 0.05) if p == p else False,
+                    "informative_only": informative,
+                    "significant": None if informative else (bool(p < 0.05) if p == p else False),
                     "decision": (
-                        "se rechaza igualdad global"
+                        "solo informativo: muestras pareadas por semilla, decide Friedman"
+                        if informative
+                        else "se rechaza igualdad global"
                         if (p == p and p < 0.05)
                         else "no se rechaza igualdad global"
                     ),
@@ -309,6 +368,9 @@ def write_seed_unit_poh(
                 "kruskal_p": kw_p,
                 "friedman_chi2": fried_chi2,
                 "friedman_p": fried_p,
+                "friedman_p_method": "permutation_within_seed_20000_seed_7002",
+                "friedman_p_asymptotic": fried_p_asym,
+                "errors": "; ".join(errors),
                 "n_seeds": n,
                 "hypothesis_decision": (
                     "seed-unit omnibus (exploratorio); no sustituye Capa A KPI-gains "
@@ -321,6 +383,7 @@ def write_seed_unit_poh(
     write_csv(out_dir / "decisiones_problemas_objetivos_hipotesis_seed.csv", decision_rows)
     meta = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "errors": [row["errors"] for row in decision_rows if row.get("errors")],
         "sample_unit": "seed",
         "min_seeds": int(min_seeds),
         "note": "Parallel to Capa A KPI-gains; do not mix as HE until campaign complete.",
@@ -333,6 +396,7 @@ def write_seed_unit_poh(
     return meta
 
 
+# SPEC-015 D-M3-41: nonzero exit on unreadable rows, incomplete coverage or errors; Kruskal-Wallis informative only.
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-root", required=True, help="Multi-seed campaign root")
@@ -374,8 +438,17 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         poh_dir = out_dir / "problemas_objetivos_hipotesis_seed"
         meta = write_seed_unit_poh(poh_dir, rows, min_seeds=args.min_seeds_for_poh)
         print(f"[seed-agg] seed-unit POH -> {poh_dir} status={meta.get('status', 'ok')}")
-
-    return 0 if cov["complete"] or manifest["n_with_kpis"] >= 0 else 1
+        poh_errors = list(meta.get("errors") or []) + ([meta["reason"]] if meta.get("status") == "skipped" else [])
+    else:
+        poh_errors = []
+    # Audit M9: an unreadable results file, an incomplete coverage or an error of the tests is a failure (exit 1);
+    # the previous condition (n_with_kpis >= 0) was always true.
+    unreadable = [r for r in rows if r.get("status") == "unreadable"]
+    for row in unreadable:
+        print(f"[seed-agg] ERROR unreadable {row['results_path']}: {row['error']}")
+    for error in poh_errors:
+        print(f"[seed-agg] ERROR {error}")
+    return 0 if cov["complete"] and not unreadable and not poh_errors else 1
 
 
 if __name__ == "__main__":

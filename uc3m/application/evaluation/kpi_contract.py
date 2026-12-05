@@ -12,10 +12,12 @@ Conventions (project derivations, not standards):
   flexibility treats it as bidirectional: daily peak of |P|, ramp of |dP| and
   load factor 1 - mean(|P|)/max(|P|), so an injection peak counts like an
   import peak (the isolated grid must absorb it);
-- net billing (owner decision 2026-11-01): cost = building net consumption x
-  price, export credited at the purchase price; CO2 = building net consumption
-  x carbon intensity, exported energy displaces thermal generation (negative);
-  the same convention as citylearn.v3.reward (fresh_kpi_aligned_v6_net_billing);
+- cost = imported energy x purchase price + exported energy x export price of the
+  step (SPEC-016 D-V6-69, owner 2026-12-04: series 'export_price', the generation
+  component); a trace without 'export_price' (trial14 and earlier) keeps the net
+  billing of the owner decision of 2026-11-01 (export at the purchase price);
+  CO2 = building net consumption x carbon intensity, exported energy displaces
+  thermal generation (negative); the same convention as citylearn.v3.reward;
 - the cost axis is the bill with capacity charge (owner decision D02, 2026-11-04),
   uc3m.application.evaluation.bill_cost; energy_cost_total stays as a diagnostic;
   its gain is taken on the controllable part, energy + demand charges: the fixed
@@ -66,6 +68,9 @@ class PhysicalTrace:
     currency: str
     currency_provenance: str
     exogenous_hash: str
+    # SPEC-016 D-V6-74: inventory number of each building whose dataset name does not carry it (trial15 names the
+    # buildings Building_0..13); empty when the names are the inventory numbers (trial14 and earlier).
+    building_origins: Mapping[str, int] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         length = len(self.timestamps)
@@ -73,7 +78,7 @@ class PhysicalTrace:
             raise ValueError('a trace needs steps and a positive step duration')
         if not self.currency or not self.currency_provenance:
             raise ValueError('currency and its provenance are required')
-        expected = dict(BASE_UNITS, price=f'{self.currency}/kWh')
+        expected = dict(BASE_UNITS, price=f'{self.currency}/kWh', export_price=f'{self.currency}/kWh')
         for name, unit in self.units.items():
             if name in expected and unit != expected[name]:
                 raise ValueError(f'unit of {name} must be {expected[name]}, got {unit}')
@@ -91,6 +96,10 @@ class PhysicalTrace:
         object.__setattr__(self, 'building_ids', tuple(self.building_ids))
         object.__setattr__(self, 'series_by_building', buildings)
         object.__setattr__(self, 'district_series', district)
+        unknown = set(self.building_origins) - set(self.building_ids)
+        if unknown:
+            raise ValueError(f'building_origins names buildings outside the trace: {sorted(unknown)}')
+        object.__setattr__(self, 'building_origins', {b: int(n) for b, n in self.building_origins.items()})
 
     @property
     def hours_per_step(self) -> float:
@@ -104,7 +113,9 @@ class PhysicalTrace:
                 'district_series': {k: list(v) for k, v in self.district_series.items()},
                 'units': dict(self.units), 'currency': self.currency,
                 'currency_provenance': self.currency_provenance,
-                'exogenous_hash': self.exogenous_hash}
+                'exogenous_hash': self.exogenous_hash,
+                # only when present, so a trace whose names are the inventory numbers keeps its hash
+                **({'building_origins': dict(sorted(self.building_origins.items()))} if self.building_origins else {})}
 
     def trace_hash(self) -> str:
         return canonical_hash(self.as_dict())
@@ -489,7 +500,11 @@ def _quantity(trace: PhysicalTrace, quantity: str) -> float:
             price = trace.series_by_building[building].get('price', shared_price)
             if price is None:
                 raise _Unavailable('missing_price')
-            cost += sum(value*price[t]*dt for t, value in enumerate(p))
+            # SPEC-016 D-V6-69 / SPEC-018 D-18.9: an exported kWh is credited at the export tariff of the step
+            # (series 'export_price' of the trace, CityLearn electricity_export_pricing); a trace without it
+            # (datasets without export_tariff, trial14 and earlier) keeps net billing at the purchase price.
+            export = trace.series_by_building[building].get('export_price', price)
+            cost += sum(value*(price[t] if value >= 0.0 else export[t])*dt for t, value in enumerate(p))
         return cost
     if quantity == 'ci_weighted_import':
         intensity = _require(trace, 'carbon_intensity', district=True)

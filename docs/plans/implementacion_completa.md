@@ -6,7 +6,7 @@
 
 **Arquitectura:** cada módulo se cierra por separado con un ciclo fijo: spec, pruebas en rojo y luego en verde, puerta `-Scope Repository` sobre su commit, CI en verde, registros actualizados y publicación ([hoja de ruta](hoja_ruta_modulos.md)). Los módulos 3b, 5 y 8 son subsistemas grandes: antes de ejecutarlos, cada uno recibe su propio plan TDD detallado, derivado de la sección correspondiente de este documento.
 
-**Stack:** Python 3, pytest, CityLearn v3 (fork `Mac-Tapia/CityLearn`), backends nativos en `external/` (HARL, MARL, MATD3implementation y MAAC), PowerShell para las puertas y Colab para el módulo 8 (una H100 en `factura_v21`, SPEC-015 D-M3-27; el plan original preveía una A100 de 80 GB).
+**Stack:** Python 3, pytest, CityLearn v3 (fork `Mac-Tapia/CityLearn`), backends nativos en `external/` (HARL, MARL, MATD3implementation y MAAC), PowerShell para las puertas y Colab para el módulo 8 (una H100 desde `factura_v21`, SPEC-015 D-M3-27; la campaña vigente es `factura_v22`, SPEC-018; el plan original preveía una A100 de 80 GB).
 
 **Specs:** [STATUS](../../specs/STATUS.md), [SPEC-015](../../specs/015-modulo3-algoritmos/spec.md), [SPEC-016](../../specs/016-iquitos-v6/spec.md) y las carpetas `specs/000-…` a `specs/012-…`.
 
@@ -14,7 +14,7 @@
 
 - Antes de editar u operar con Git: `powershell -ExecutionPolicy Bypass -File scripts\verify_project_context.ps1`. Si falla, detenerse.
 - No leer ni usar `D:\madrl_lima`.
-- `resource_authorization.authorized_stages=[]` se mantiene vacío, porque ese archivo forma parte de la identidad de la campaña. Cada etapa necesita la autorización explícita del propietario y se lanza con `--owner-authorized`. Para `factura_v21` el propietario autorizó el 2026-12-03, de forma permanente, pilot, hpo_screen y hpo encadenados (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`, SPEC-015 D-M3-26); confirm y sensitivity exigen una autorización aparte.
+- `resource_authorization.authorized_stages=[]` se mantiene vacío, porque ese archivo forma parte de la identidad de la campaña. Cada etapa necesita la autorización explícita del propietario y se lanza con `--owner-authorized`. Para `factura_v21` el propietario autorizó el 2026-12-03, de forma permanente, pilot, hpo_screen y hpo encadenados (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`, SPEC-015 D-M3-26); confirm y sensitivity exigen una autorización aparte. Superado el 2026-12-04 (SPEC-018 D-18.1): `factura_v21` se retiró sin lanzarse; `factura_v22` no tiene ninguna etapa autorizada (FR-018.4).
 - `scientific_acceptance=false` e `implementation_ready_for_training=false` hasta que sus puertas lo acrediten.
 - Los MADRL conservan la capacidad nativa de sus autores (D-M3-5); la tesis tiene 3 MADRL (HAPPO, MATD3 y MAAC); MASAC se retiró y su backend se eliminó (SPEC-015 D-M3-26). Ninguna tarea encoge un búfer, un lote o una red.
 - Los ajustes de Colab no cambian salvo para mejorar (D-M3-4).

@@ -7,6 +7,8 @@ of the hours. All of it lives in citylearn/v3 (thermal, reward) and the v3 Dec-P
 SPEC-016 D-V6-62 took B01, B06 and B11 out of the site: the probes use B02 (the office of B01's schedule) and the
 large loads B10 and B12 that saturated with them.
 """
+import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +21,13 @@ from citylearn.v3.thermal import ISO13790Building
 REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 SCHEMA = REPO/CAMPAIGN['dataset_root']/'splits/train_2023/schema.json'
+sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
+
+# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
+_NAMES = json.loads(SCHEMA.read_text(encoding='utf-8')) if SCHEMA.is_file() else None
+B02, B10, B12 = ((bi.dataset_name(_NAMES, 2), bi.dataset_name(_NAMES, 10), bi.dataset_name(_NAMES, 12))
+                 if _NAMES else (None, None, None))
 
 
 def _env():
@@ -67,7 +76,7 @@ def test_full_cooling_changes_what_the_agent_observes():
         core, actions = _cooling(env, level)
         for _ in range(14):
             observations, *_ = env.step(actions)
-        seen[level] = dict(zip(env.observation_names('Building_2'), observations['Building_2']))[
+        seen[level] = dict(zip(env.observation_names(B02), observations[B02]))[
             'indoor_dry_bulb_temperature']
         env.close()
     assert seen[1.0] < seen[0.0] - 1.0
@@ -125,7 +134,7 @@ def test_each_building_reward_reference_follows_its_own_load_and_the_terms_stop_
     # on trial14 2026-12-03), so the D-M3-23 check "< 25 % at 0.5" no longer describes the reward.
     names, reward, sat_idle, norm_idle = _ci_import_run(0.0)
     scales = dict(zip(names, reward.metadata['building_reference_scales']))
-    assert scales['Building_10'] > 10 and scales['Building_12'] > 10 and min(scales.values()) >= 1.0
+    assert scales[B10] > 10 and scales[B12] > 10 and min(scales.values()) >= 1.0
     refs = np.asarray(reward._baseline_refs['carbon_import_term'], dtype=float)
     assert reward._baseline_refs['method'] == 'uncontrolled_mean_magnitude'
     assert refs.size == len(names) and (refs > 0).all() and refs.max() > 10*refs.min()   # each building its own

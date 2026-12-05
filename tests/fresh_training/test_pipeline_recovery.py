@@ -8,6 +8,7 @@ import pytest
 from tests.fresh_training.test_pipeline import (
     REPO, SPLIT, campaign as campaign, synthetic_evaluate,
 )
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.gate_fixture import synthetic_gate
 from uc3m.application import pipeline
 from uc3m.application.evaluation.fresh_analysis import FrozenProtocol
@@ -35,7 +36,7 @@ def test_analysis_recovers_without_overwriting_a_stale_partial(campaign):
     partial.mkdir(parents=True)
     sentinel = partial/'diagnostic.txt'
     sentinel.write_text('preserve previous cut', encoding='utf-8')
-    protocol = dataclasses.replace(FrozenProtocol.default(), seeds=(901,))
+    protocol = dataclasses.replace(FrozenProtocol.default(), seeds=tuple(configured_pilot().seeds))
     folder = pipeline.analyze_stage(campaign, stage='pilot', split=SPLIT, protocol=protocol)
     assert folder.is_dir() and sentinel.read_text(encoding='utf-8') == 'preserve previous cut'
     report = json.loads((folder/'scientific_report.json').read_text(encoding='utf-8'))
@@ -105,7 +106,8 @@ def test_a_killed_evaluation_worker_is_a_refusal_with_its_action(monkeypatch, ca
 def test_delivery_receives_the_explicit_gate_and_analysis(campaign, tmp_path):
     pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split=SPLIT, evaluate=synthetic_evaluate)
     folder = pipeline.analyze_stage(campaign, stage='pilot', split=SPLIT,
-                                    protocol=dataclasses.replace(FrozenProtocol.default(), seeds=(901,)))
+                                    protocol=dataclasses.replace(FrozenProtocol.default(),
+                                                                 seeds=tuple(configured_pilot().seeds)))
     result = pipeline.deliver(campaign, tmp_path/'delivery', stage='pilot', split=SPLIT,
                               gate_report=_gate(tmp_path, campaign), analysis_manifest=folder/'analysis_manifest.json')
     assert result['acceptance']['software_acceptance'] is True

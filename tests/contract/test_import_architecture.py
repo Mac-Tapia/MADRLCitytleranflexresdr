@@ -24,7 +24,7 @@ OUTER_LAYERS = (
     "uc3m.ports",
     "uc3m.presentation",
 )
-# Composition roots wire concrete adapters into application use cases.
+# Composition roots wire concrete adapters into application use cases (restored by SPEC-015 D-M3-47).
 COMPOSITION_ROOTS = {"uc3m/application/training/cli.py", "uc3m/application/pipeline.py"}
 
 

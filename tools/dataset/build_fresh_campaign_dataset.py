@@ -1,5 +1,6 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
-#   D-V6-9: PV with pvlib SAPM, roof area x 0.63 and PV/load <= 1.0
+#   D-V6-9: PV with pvlib SAPM, roof area x 0.63 and PV/load <= 1.0 (the PV/load bound: v5 only since D-V6-73)
+#   D-V6-73: v6 PV sized by the roof (modules on covered area x 0.63), LP kept as an audit, gate pv_roof_sized
 """Build the dataset of a fresh campaign from primary sources only (T2).
 
 Writes everything under data/campaigns/<storage_alias>/:
@@ -58,6 +59,7 @@ from uc3m.application.dataset import weather_correction as wc  # noqa: E402
 from uc3m.application.dataset.holidays import peru_holidays, runs_as_sunday  # noqa: E402
 from uc3m.application.dataset.site import load_default_site, site_buildings  # noqa: E402
 from site_time import hourly_index  # noqa: E402
+import building_ids as bi  # noqa: E402   SPEC-016 D-V6-74
 from uc3m.application.training.preflight import hash_files  # noqa: E402
 
 BUSBAR_CSV = ROOT/'data/tariffs/osinergmin/busbar_electro_oriente.csv'
@@ -471,7 +473,38 @@ def tariff_signals(index: pd.DatetimeIndex, sheets, details, modes, fx):
     return out
 
 
-def pricing_frame(price: np.ndarray) -> pd.DataFrame:
+EXPORT_TARIFF_PATH = Path(__file__).resolve().parent/'export_tariff_periods.yaml'
+EXPORT_SETTLEMENT = 'export_tariff_series'   # SPEC-016 D-V6-69; trial14 and earlier: net_billing_at_hourly_purchase_price
+
+
+def export_price_usd_kwh(index: pd.DatetimeIndex, fx, path: Path = EXPORT_TARIFF_PATH):
+    """SPEC-016 D-V6-69: export price per hour [USD/kWh] = PEMP of Electro Oriente MT in force (ctm S/kWh) / 100 /
+    PEN-per-USD of the hour's year; hours outside every declared period take the declared fallback.
+
+    Returns (prices, audit) with the hours covered by each resolution and by the fallback."""
+    table = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
+    for row in [*table['periods'], table['fallback']]:
+        if not str(row.get('source') or '').strip():
+            raise ValueError(f'{path}: export price {row.get("resolution")!r} has no source')
+    pen = np.full(len(index), float(table['fallback']['pemp_ctm_pen_kwh'])/100.0)
+    covered = np.zeros(len(index), dtype=bool)
+    audit = {'decision': table['decision'], 'column': table['column'], 'periods': [], 'file': _rel(Path(path))}
+    naive = index.tz_localize(None) if index.tz is not None else index
+    for row in table['periods']:
+        start, end = (pd.Timestamp(d) for d in row['in_force'])
+        mask = (naive >= start) & (naive < end + pd.Timedelta(days=1))
+        pen[mask] = float(row['pemp_ctm_pen_kwh'])/100.0
+        covered |= mask
+        audit['periods'].append({'resolution': row['resolution'], 'in_force': row['in_force'],
+                                 'pemp_ctm_pen_kwh': row['pemp_ctm_pen_kwh'], 'hours': int(mask.sum())})
+    audit['fallback'] = {**table['fallback'], 'hours': int((~covered).sum())}
+    rate = np.array([float(fx[int(y)]) for y in index.year])
+    audit['usd_kwh_by_year'] = {int(y): sorted({round(v, 6) for v in (pen/rate)[index.year == y]})
+                                for y in sorted(set(index.year))}
+    return pen/rate, audit
+
+
+def pricing_frame(price: np.ndarray, export_price: np.ndarray = None) -> pd.DataFrame:
     def shifted(values, k):
         result = np.empty_like(values)
         result[:-k], result[-k:] = values[k:], values[-1]
@@ -479,6 +512,8 @@ def pricing_frame(price: np.ndarray) -> pd.DataFrame:
     frame = pd.DataFrame({'electricity_pricing': price})
     for k in (1, 2, 3):  # kept for schema compatibility; the splits deactivate predicted fields
         frame[f'electricity_pricing_predicted_{k}'] = shifted(price, k)
+    if export_price is not None:      # D-V6-69: read by CityLearn (citylearn/v3/export_tariff.py), not observed
+        frame['electricity_export_pricing'] = np.asarray(export_price, dtype=float)
     return frame
 
 
@@ -647,10 +682,12 @@ def machine_baseline(frame: pd.DataFrame) -> np.ndarray:
 def as_billed_load(out: Path, building: int, schema, t_out) -> dict:
     """Hourly electricity of every bill component as CityLearn computes it."""
     import distill_building_loads as dl
-    frame = pd.read_csv(out/f'Building_{building}.csv')
-    attributes = schema['buildings'][f'Building_{building}']['cooling_device']['attributes']
+    name = bi.dataset_name(schema, building)            # SPEC-016 D-V6-74: by original ID
+    config = schema['buildings'][name]
+    frame = pd.read_csv(out/config.get('energy_simulation', f'{name}.csv'))
+    attributes = config['cooling_device']['attributes']
     cop = dl.citylearn_cooling_cop(t_out, attributes['efficiency'], attributes['target_cooling_temperature'])
-    dhw = schema['buildings'][f'Building_{building}'].get('dhw_device')
+    dhw = config.get('dhw_device')
     dhw_eff = float(dhw['attributes']['efficiency']) if dhw else DHW_HEATER_EFFICIENCY
     machine_csv = out/f'Washing_Machine_{building}.csv'
     # iquitos_v6 has no washing machines (their energy is base load, SPEC-016 D-V6-1)
@@ -713,13 +750,23 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
             out/'carbon_intensity.csv', index=False, float_format='%.9f')
         _, price_audit = hourly_pricing_usd(weather_full.index, measured, fx)  # bill-average audit only
         signals = design['tariff_signals']
+        export_price, design['export_tariff'] = export_price_usd_kwh(weather_full.index, fx)   # D-V6-69
+        _write_json(audit_dir/'export_tariff.json', design['export_tariff'])
         for building in request.buildings:  # official tariff: each building's own energy charge per hour
-            pricing_frame(signals[building]['energy_usd_kwh']).to_csv(
+            pricing_frame(signals[building]['energy_usd_kwh'], export_price).to_csv(
                 out/f'pricing_{building}.csv', index=False, float_format='%.9f')
         schema = gen.SchemaBuilder().build({}, {b: 0.0 for b in request.buildings}, {})
         # D-V6-62: SchemaBuilder writes every building of its constants table; the site keeps only its own.
         site = {f'Building_{b}' for b in request.buildings}
         schema['buildings'] = {key: value for key, value in schema['buildings'].items() if key in site}
+        # D-V6-69: the export price is the column electricity_export_pricing of every pricing CSV, with its source.
+        schema['export_tariff'] = {
+            'mode': 'series', 'column': 'electricity_export_pricing', 'unit': 'USD/kWh',
+            'kind': 'design assumption without a legal basis in force (draft DG regulation, RM 439-2024-MINEM/DM)',
+            'series_source': (f"{design['export_tariff']['decision']}; {design['export_tariff']['file']} "
+                              f"(Osinergmin PEMP Electro Oriente MT: 048-2025-OS/CD 30.71 and 070-2026-OS/CD 33.35 "
+                              f"ctm S/kWh; fallback 33.35 for hours without an obtained resolution), "
+                              f"PEN->USD World Bank annual")}
         chilled = float(registry['chilled_water_target_c']['value'])
         reference = (float(registry['reference_outdoor_temperature_c']) - chilled)/(chilled + 273.15)
         for building in request.buildings:
@@ -738,7 +785,10 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
         # Net billing (user decision): with the community market off CityLearn keeps
         # cost = net x electricity_pricing[t], so an export hour is credited at that hour's
         # purchase price. No local peer market exists in Iquitos, so none is simulated.
-        schema['community_market'] = {'enabled': False, 'export_settlement': 'net_billing_at_hourly_purchase_price'}
+        # SPEC-016 D-V6-69: no community market; the export is settled at the export_tariff series of the schema
+        # (column electricity_export_pricing). net_billing_at_hourly_purchase_price is the rule of datasets without
+        # export_tariff (trial14 and earlier).
+        schema['community_market'] = {'enabled': False, 'export_settlement': EXPORT_SETTLEMENT}
         _write_json(out/'schema.json', schema)
         if design['version'] == 'v6':
             import build_v6_parts as v6
@@ -844,6 +894,12 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
         ev_written = ('v6 EV fleet' if design['version'] == 'v6'
                       else 'B01 EV pilot' if 1 in request.buildings else 'no EV (B01 not in the site)')
         log(f'PV and BESS (MicroGrids), {ev_written} and cooling autosize margin written')
+        if design['version'] == 'v6':
+            # SPEC-016 D-V6-74 (owner, 2026-12-04): the dataset names its buildings 0..n-1 in inventory order, each
+            # with its original_id; everything after this point (orphans, CSV audit, balance, CityLearn gates) runs
+            # on the renumbered dataset.
+            mapping = bi.renumber_dataset(out, request.buildings)
+            log(f'buildings renumbered (D-V6-74): {mapping}')
         clean_orphans(out, audit_dir)
         import audit_citylearn_csv_integrity as integrity
         _write_json(audit_dir/'csv_integrity_manifest.json', integrity.audit(out))
@@ -868,6 +924,30 @@ def v6_bill_rates(signals, buildings, index):
     return rates
 
 
+def add_bidirectional_pickups(plans):
+    """SPEC-016 D-V6-63 (owner, 2026-12-04): every building has G2V and V2G. A building whose plan has vehicles
+    but no pickup receives pickups = max(1, round(m x its EVs)), m = median pickup share of the EVs of the
+    buildings that do have pickups in the same build (design assumption, not a measured fleet). The added
+    pickups are the existing class (battery, charger, efficiencies and trips of configs/dataset/ev_v6.yaml)."""
+    from dataclasses import replace as _replace
+
+    import numpy as _np
+    shares = [p.fleet.get('pickup', 0)/p.vehicles for p in plans.values() if p.vehicles and p.fleet.get('pickup', 0)]
+    if not shares:
+        return plans, {}
+    median = float(_np.median(shares))
+    added, out = {}, {}
+    for b, plan in plans.items():
+        if plan.vehicles and not plan.fleet.get('pickup', 0):
+            k = max(1, int(round(median*plan.vehicles)))
+            fleet = {**plan.fleet, 'pickup': k}
+            plan = _replace(plan, fleet=fleet, vehicles=sum(fleet.values()))
+            added[int(b)] = {'pickups': k, 'existing_evs': plan.vehicles - k, 'median_pickup_share': median,
+                             'rule': 'max(1, round(median pickup share x EVs)), SPEC-016 D-V6-63'}
+        out[b] = plan
+    return out, added
+
+
 def write_v6_fleet_and_bills(out, audit_dir, buildings, inventory, measured, targets, raw_dir, design, log):
     """SPEC-016 v6: EV queue fleet (D-V6-27 to D-V6-35), bill tariff files (D-V6-8), synthetic B01 bill (D-V6-36)."""
     from datetime import date as _date
@@ -882,6 +962,7 @@ def write_v6_fleet_and_bills(out, audit_dir, buildings, inventory, measured, tar
     schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
     rules = es.load_ev_rules(EV_V6_PATH)
     plans = {b: plan for b, plan in es.district_ev_plan(inventory, rules).items() if b in buildings}
+    plans, design['v2g_added_pickups'] = add_bidirectional_pickups(plans)
     first, last = _date(min(YEARS), 1, 1), _date(max(YEARS), 12, 31)
     days = [first + _timedelta(days=d) for d in range((last - first).days + 1)]
     fleet = wv.write_ev_fleet(out, schema, plans=plans, registry=design['registry'], rules=rules,
@@ -956,12 +1037,17 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
     base, scaled = {}, {s: {} for s in SENSITIVITY_SCALES}
     rows = {}
     weather_full = pd.concat([weather_frames[y] for y in YEARS])
-    max_ratio = float(economics['pv']['max_pv_to_load_ratio']['value'])
+    # SPEC-016 D-V6-73 (owner, 2026-12-04): v6 sizes the PV by the roof, the modules that fit on the covered area x
+    # usable_area_fraction, with no load bound; the surplus charges the BESS or is exported at the D-V6-69 export
+    # tariff. The LP is solved under the roof bound and kept only as an audit (pv_kwp_lp). v5 keeps PV/load <= 1.0.
+    roof_sized = design['version'] == 'v6'
+    max_ratio = None if roof_sized else float(economics['pv']['max_pv_to_load_ratio']['value'])
     for building in request.buildings:
         load = as_billed_load(out, building, schema, t_out)['total'][:8760]
         roof = sd.roof_bound_kwp(inventory[building].area_techada_m2, module, usable)
-        load_bound = sd.load_bound_kwp(load.sum(), per_kwp[:8760], max_ratio)
-        pv_bound = min(roof, load_bound)
+        roof_count = sd.roof_modules(inventory[building].area_techada_m2, module, usable)
+        load_bound = None if roof_sized else sd.load_bound_kwp(load.sum(), per_kwp[:8760], max_ratio)
+        pv_bound = roof if roof_sized else min(roof, load_bound)
         energy = signals[building]['energy_usd_kwh'][:8760]
         tariff = {'energy_price': energy, 'period_month': index_2023.month.to_numpy(), 'peak_period': peak_flag,
                   'demand_charge': {m: signals[building]['demand_usd_kw_month'][(DESIGN_YEAR, m)] for m in range(1, 13)}}
@@ -979,11 +1065,14 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
         no_demand = sd.solve_microgrids(load, per_kwp, price, pv_bound, economics, workroot/f'B{building:02d}_nodemand',
                                         tariff={**tariff, 'demand_charge': {m: 0.0 for m in range(1, 13)}})
         n_lp, _ = sd.round_pv(lp['pv_kwp'], module, pv_bound)
-        # Fitted with each real array's own inverter: the LP bound used a reference array's yield.
-        n_modules = sd.fit_pv_modules(
-            n_lp, load.sum(),
-            lambda n: float(sd.pv_ac_w_per_kw(weather_design, n, module).to_numpy(float).sum())*n*module_kwp/1000.0,
-            max_ratio)
+        if roof_sized:
+            n_modules = roof_count
+        else:
+            # Fitted with each real array's own inverter: the LP bound used a reference array's yield.
+            n_modules = sd.fit_pv_modules(
+                n_lp, load.sum(),
+                lambda n: float(sd.pv_ac_w_per_kw(weather_design, n, module).to_numpy(float).sum())*n*module_kwp/1000.0,
+                max_ratio)
         kwp = n_modules*module_kwp
         if n_modules:
             solar = sd.pv_ac_w_per_kw(weather_full, n_modules, module).to_numpy(float)
@@ -1045,9 +1134,14 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
             'demand_charge_usd_kw_month_2023': {str(m): tariff['demand_charge'][m] for m in range(1, 13)},
             'roof_bound_kwp': roof, 'usable_area_fraction': usable,
             'roof_bound_basis': f'Area_Techada_m2 x {usable} (user decision: covered area used as available roof)',
-            'roof_bound_binding': lp['pv_kwp'] >= roof - 1e-3,
+            'pv_sizing_rule': 'roof' if roof_sized else 'lp_load_bounded',
+            'pv_sizing_decision': 'SPEC-016 D-V6-73' if roof_sized else 'SPEC-014 D-M2-1',
+            'pv_modules_roof': roof_count,
+            # v6: the installed array is the roof; the LP optimum under the same bound is only an audit
+            'roof_bound_binding': True if roof_sized else lp['pv_kwp'] >= roof - 1e-3,
+            'lp_at_roof_bound': lp['pv_kwp'] >= roof - 1e-3,
             'load_bound_kwp': load_bound, 'max_pv_to_load_ratio': max_ratio,
-            'binding_pv_bound': sd.binding_pv_bound(lp['pv_kwp'], roof, load_bound),
+            'binding_pv_bound': 'area' if roof_sized else sd.binding_pv_bound(lp['pv_kwp'], roof, load_bound),
             'pv_kwp_lp': lp['pv_kwp'], 'pv_modules_lp': n_lp, 'pv_modules': n_modules, 'pv_kwp': kwp, 'module_kwp': module_kwp,
             'bess_kwh_lp': lp['bess_kwh'], 'bess_kwh': bess,
             # v6: the catalog model's nominal power, the one in the schema; the shaving check normalizes with it
@@ -1056,6 +1150,8 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
             'annual_load_kwh_2023': annual_load, 'peak_load_kw_2023': float(load.max()),
             'annual_pv_kwh_2023': float(pv_2023.sum()),
             'pv_to_load_ratio_2023': float(pv_2023.sum())/annual_load if annual_load else None,
+            # hourly PV above the building load in 2023, before the BESS and the EVs take any of it
+            'pv_surplus_over_load_kwh_2023': float(np.clip(pv_2023 - load, 0.0, None).sum()),
             'lp': {k: v for k, v in lp.items() if k not in ('solver', 'battery_net_out_kwh_series')},
             'demand_charge_status': design['tariff_validation']['capacity_component']['status'],
             'without_demand_charge': {k: no_demand.get(k) for k in ('termination_condition', 'pv_kwp', 'bess_kwh',
@@ -1064,7 +1160,8 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
             'prosumpy': check}
         if rule_size:
             rows[str(building)]['bess_rule'] = rule_size
-        log(f'B{building:02d}: PV {kwp:.1f} kWp (area {roof:.0f}, load {load_bound:.0f}), BESS {bess:.1f} kWh, '
+        bound_text = f'LP {lp["pv_kwp"]:.0f}' if roof_sized else f'load {load_bound:.0f}'
+        log(f'B{building:02d}: PV {kwp:.1f} kWp (area {roof:.0f}, {bound_text}), BESS {bess:.1f} kWh, '
             f'PV/load {rows[str(building)]["pv_to_load_ratio_2023"]:.2f}')
     _write_json(out/'schema.json', schema)
     threshold = float(economics['sensitivity']['material_change_threshold_relative'])
@@ -1140,8 +1237,9 @@ def citylearn_balance(campaign_root: Path, targets, log):
                                         '(2023-12-31 23:00) is not simulated, so December is compared on the '
                                         'simulated hours with the bill pro-rated by hours',
               'buildings': {}, 'peak_check': {}}
+    originals = bi.originals_by_name(json.loads((dataset/'schema.json').read_text(encoding='utf-8')))   # D-V6-74
     for building in env.buildings:
-        b = int(building.name.split('_')[1])
+        b = originals[building.name]
         series = sum(np.asarray(getattr(building, name), dtype=float)[:8760] for name in (
             'cooling_electricity_consumption', 'heating_electricity_consumption', 'dhw_electricity_consumption',
             'non_shiftable_load_electricity_consumption', 'washing_machines_electricity_consumption'))
@@ -1164,7 +1262,8 @@ def citylearn_balance(campaign_root: Path, targets, log):
                               'hourly_peak_kw': float(series[mask].max()),
                               'ratio_hourly_to_implied': float(series[mask].max())/implied})
         worst = max(abs(m['relative_error']) for m in months)
-        report['buildings'][str(b)] = {'months': months, 'max_relative_error': worst,
+        report['buildings'][str(b)] = {'dataset_building': building.name, 'original_id': bi.original_label(b),
+                                       'months': months, 'max_relative_error': worst,
                                        'passed': worst <= CITYLEARN_BALANCE_RTOL}
         ratios = [p['ratio_hourly_to_implied'] for p in peaks]
         report['peak_check'][str(b)] = {'months': peaks, 'ratio_min': min(ratios) if ratios else None,
@@ -1214,6 +1313,9 @@ def citylearn_peak_shaving(campaign_root: Path, der, log, design_rule=None):
     if scratch.exists():
         shutil.rmtree(scratch)
     sp.materialize_splits(dataset, scratch, campaign_id='peak_check', fixed_devices=fo.design_device_sizes(dataset))
+    # der rows are keyed by the original inventory number (SPEC-016 D-V6-74)
+    originals = {name: str(b) for name, b in
+                 bi.originals_by_name(json.loads((dataset/'schema.json').read_text(encoding='utf-8'))).items()}
     index = pd.date_range(f'{DESIGN_YEAR}-01-01', periods=8760, freq='h')
     results, uncontrolled = {}, {}
     ceiling = float(design_rule['soc_ceiling']['value']) if design_rule else 1.0
@@ -1239,7 +1341,7 @@ def citylearn_peak_shaving(campaign_root: Path, der, log, design_rule=None):
                     if name == 'cooling_device':           # D-V6-53: as billed
                         from citylearn.v3.thermal import as_billed_cooling_action
                         value = as_billed_cooling_action(building)
-                    key = building.name.split('_')[1]
+                    key = originals[building.name]
                     if name == 'electrical_storage' and mode == 'rule' and key in sized:
                         capacity, nominal = sized[key]['bess_kwh'], sized[key]['bess_kw']
                         hour, month = index[t].hour, index[t].month
@@ -1255,9 +1357,10 @@ def citylearn_peak_shaving(campaign_root: Path, der, log, design_rule=None):
             result = env.step(actions)
             done = bool(result[2]) if len(result) < 5 else bool(result[2] or result[3])
         for building in env.buildings:
-            key = building.name.split('_')[1]
+            key = originals[building.name]
             if key not in sized:
                 continue
+            results.setdefault(key, {})['dataset_building'] = building.name
             net = np.asarray(building.net_electricity_consumption, dtype=float)
             if mode == 'no_control':
                 uncontrolled[key] = net
@@ -1396,12 +1499,17 @@ def provenance_quantities(design, targets, campaign_root):
     q.append(_q('export_credit_rule', {'price_ratio_to_purchase': export['price_ratio_to_purchase'],
                                        'curtailment_allowed': export['curtailment_allowed']},
                 'user_decision', source=export['source'], reason=' '.join(export['reason'].split())))
-    q.append(_q('export_settlement_citylearn', 'net_billing_at_hourly_purchase_price', 'user_decision',
-                source='schema.json community_market.enabled = false',
-                reason='exported energy credited at the building purchase price of each hour (net billing); no such '
-                       'tariff scheme exists in Iquitos today; CityLearn keeps cost = net x electricity_pricing '
-                       '(citylearn/building.py update_variables) when the community market is disabled; no local '
-                       'peer market is simulated because none is documented for Iquitos'))
+    q.append(_q('export_settlement_citylearn', EXPORT_SETTLEMENT, 'user_decision',
+                source=('SPEC-016 D-V6-69 (owner 2026-12-04); tools/dataset/export_tariff_periods.yaml; schema.json '
+                        'export_tariff and community_market.enabled = false'),
+                reason='imported energy at the building purchase price of each hour, exported energy at the export '
+                       'price series electricity_export_pricing (generation component: Osinergmin PEMP of Electro '
+                       'Oriente MT, 048-2025-OS/CD and 070-2026-OS/CD), never at the purchase price; a design '
+                       'assumption without a legal basis in force (draft DG regulation RM 439-2024-MINEM/DM, art. '
+                       '13.2.c). CityLearn settles it in citylearn/building.py update_variables through '
+                       'citylearn/v3/export_tariff.py; no local peer market is simulated because none is documented '
+                       'for Iquitos. Datasets without export_tariff (trial14 and earlier) kept '
+                       'net_billing_at_hourly_purchase_price'))
     q.append(_q('grid_supply_mapping', economics['grid_supply_mapping']['description'], 'design_rule',
                 reason='MicroGrids generator stands for the public grid'))
     for b, row in design['der']['buildings'].items():
@@ -1465,6 +1573,46 @@ def quality_flags(targets, weather_gaps, bess_method='MicroGrids LP, verified wi
                  'method': method, 'fit_scope': 'documented_assumption', 'flags': '', 'inputs': ''}
                 for name, status, method in modeled_layers)
     return pd.DataFrame(rows)
+
+
+THERMAL_BOUND_DECISIONS_PATH = Path(__file__).resolve().parent/'thermal_bound_decisions.yaml'
+
+
+def _rel_or_abs(path: Path) -> str:
+    try:
+        return _rel(path)
+    except ValueError:
+        return str(path)
+
+
+def thermal_bounds_gate(calibration: dict, audit_dir: Path, decisions_path: Path = None) -> bool:
+    """SPEC-016 D-V6-65: True when every 5R1C parameter at a calibration bound is a physical limit or declared.
+
+    Writes audit/thermal_bounds_gate.json with the bounds, their sources, each hit and its classification."""
+    import distill_building_loads as dl
+
+    decisions_path = Path(decisions_path or THERMAL_BOUND_DECISIONS_PATH)
+    bounds, sources = dl.load_thermal_bounds()
+    declared = ((yaml.safe_load(decisions_path.read_text(encoding='utf-8')) or {}).get('buildings') or {}
+                if decisions_path.exists() else {})
+    declared = {str(k): v for k, v in declared.items()}
+    hits, physical, undeclared = {}, {}, {}
+    for building, row in calibration.items():
+        statistics = row.get('statistics', {})
+        sides = statistics.get('at_bound_side') or {name: None for name in statistics.get('at_bound', [])}
+        if not sides:
+            continue
+        hits[building] = sides
+        for name, side in sides.items():
+            if side is not None and (sources.get(name) or {}).get('physical_side') == side:
+                physical.setdefault(building, []).append(name)
+            elif name not in ((declared.get(str(building)) or {}).get('parameters') or []):
+                undeclared.setdefault(building, []).append(name)
+    _write_json(audit_dir/'thermal_bounds_gate.json', {
+        'bounds': {k: list(v) for k, v in bounds.items()}, 'bounds_sources': sources,
+        'at_bound': hits, 'physical_limit': physical, 'declared': {b: declared[b] for b in hits if b in declared},
+        'undeclared': undeclared, 'decisions_file': _rel_or_abs(decisions_path), 'passed': not undeclared})
+    return not undeclared
 
 
 def bess_rule_applies(args) -> bool:
@@ -1565,17 +1713,21 @@ def main(argv=None):
     generator_hash = hash_files(ROOT, [ROOT/'tools/dataset'/name for name in (
         'build_fresh_campaign_dataset.py', 'generate_iquitos_dataset.py', 'distill_building_loads.py',
         'buildingcsv_inputs.py', 'fix_solar_pvlib.py', 'dimension_ev_chargers.py', 'sync_controlled_machines.py',
-        'fix_schema_cooling.py', 'size_der_microgrids.py', 'osinergmin_pliegos.py')]
+        'fix_schema_cooling.py', 'size_der_microgrids.py', 'osinergmin_pliegos.py', 'building_ids.py')]
         + [ROOT/'uc3m/application/dataset/construction.py']
         + design_inputs
         + [MICROGRIDS/name for name in ('Model_Creation.py', 'Constraints.py', 'Initialize.py', 'Model_Resolution.py')],
         normalize_newlines=True)
+    # SPEC-016 D-V6-74: map dataset name -> original ID, fixed by the inventory order before the build
+    id_map_record = None
+    if design['version'] == 'v6':
+        map_path, map_sha = bi.write_map(audit_dir, BUILDINGS)
+        id_map_record = {'path': map_path.relative_to(campaign_root).as_posix(), 'sha256': map_sha,
+                         'decision': bi.DECISION}
     config = cn.DatasetBuildConfig(campaign_id=args.campaign_id, years=YEARS, buildings=BUILDINGS,
                                    generation_seed=0, currency='USD', time_zone=TZ, parameters={
                                        'seed_policy': 'fixed per building id in the generators',
-                                       'pv_capacity': 'MicroGrids LP (export credited, no curtailment) on pvlib '
-                                                      'SAPM AC per kWp, bound = min(covered built area x 0.63, '
-                                                      'capacity at the declared PV/load ratio)',
+                                       'pv_capacity': pv_capacity_parameter(design['version']),
                                        'bess': bess_parameter,
                                        'ev': ev_parameter(args.dataset_version, BUILDINGS),
                                        'carbon': 'constant (configs/dataset/grid_emissions.yaml)',
@@ -1584,12 +1736,18 @@ def main(argv=None):
                                        'weather': 'NASA POWER hourly UTC->America/Lima, observed years',
                                        'pricing': 'Osinergmin sheets sector IQUITOS, energy charge of each '
                                                   'building tariff per month, no IGV, PEN->USD (World Bank annual)',
-                                       'peak_to_offpeak_ratio': PEAK_TO_OFFPEAK_RATIO_ASSUMPTION})
+                                       'peak_to_offpeak_ratio': PEAK_TO_OFFPEAK_RATIO_ASSUMPTION,
+                                       **({'building_id_map': id_map_record} if id_map_record else {})})
     manifest = cn.build_dataset(sources, config, campaign_root/'dataset', project_root=ROOT,
                                 generator=make_generator(weather, measured, targets, tariffs, fx,
                                                          raw_dir, audit_dir, log, design),
                                 targets=targets, generator_hash=generator_hash,
                                 balance=balance_checks, limitations=limitations)
+    if id_map_record:   # D-V6-74: the map's sha256 in the build manifest (also inside its config_hash)
+        manifest_path = campaign_root/'dataset_build_manifest.json'
+        written = json.loads(manifest_path.read_text(encoding='utf-8'))
+        written['building_id_map'] = id_map_record
+        manifest_path.write_bytes(json.dumps(written, indent=2).encode('utf-8'))
     quality_flags(targets, weather_gaps, bess_method, version=design['version'], buildings=BUILDINGS,
                   fleet=_ev_fleet(campaign_root, design['version'])).to_csv(campaign_root/'quality_flags.csv', index=False)
     failed = [c for c in manifest.balance_checks if not c['passed']]
@@ -1624,7 +1782,10 @@ def main(argv=None):
         # v6 replaces the B01 pilot with the EV queue fleet: every building has the chargers of its plan.
         fleet = json.loads((audit_dir/'ev_fleet_v6.json').read_text(encoding='utf-8'))
         gates.pop('ev_pilot_only')
-        gates['ev_fleet_written'] = all(len(schema['buildings'][f'Building_{b}'].get('chargers', {}))
+        # SPEC-016 D-V6-73: PV sized by the roof; PV/load <= 1.0 (SPEC-014 D-M2-1) no longer applies to v6
+        gates.pop('pv_to_load_bounded')
+        gates['pv_roof_sized'] = sd.pv_roof_sized_gate(design['der']['buildings'])
+        gates['ev_fleet_written'] = all(len(schema['buildings'][bi.dataset_name(schema, b)].get('chargers', {}))
                                         == fleet[str(b)]['chargers'] for b in BUILDINGS)
         import distill_building_loads as dl
         contrast = v6_peak_contrast(campaign_root/'dataset', schema, dl.load_weather(campaign_root/'dataset'),
@@ -1641,6 +1802,16 @@ def main(argv=None):
                                             off_hours_excess_c=limits['off_hours_excess_c']['value'])
         _write_json(audit_dir/'indoor_temperature_gate.json', indoor)
         gates['indoor_temperature_in_range'] = bool(indoor['passed'])
+        # Audit 2026-12-04 (SPEC-016 D-V6-65): the 5R1C was fitted inside the declared bounds with their citation
+        # (tools/dataset/thermal_envelope_bounds.yaml). A parameter at a bound that the file marks as physical
+        # (conditioned fraction 1.0, aperture 0.0) is a physical limit; any other bound hit needs a declaration per
+        # building in tools/dataset/thermal_bound_decisions.yaml. None is invented by the build.
+        calibration = json.loads((audit_dir/'thermal_calibration.json').read_text(encoding='utf-8'))
+        gates['thermal_bounds_decided'] = thermal_bounds_gate(calibration, audit_dir)
+        gates['every_building_g2v_and_v2g'] = all(
+            any(c['hardware'].get('direction') == 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())
+            and any(c['hardware'].get('direction') != 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())
+            for name in schema['buildings'])
     if bess_rule_applies(args):          # a v6 build without the flag dropped this gate (trial6, 2026-11-07)
         gates['bess_rule_shaves_peak'] = (
             shaving['status'] == 'checked' and len(shaving['buildings']) == len(BUILDINGS)
@@ -1653,6 +1824,7 @@ def main(argv=None):
                   'measured_monthly_targets': sum(t.provenance == 'measured' for t in targets),
                   'gates': gates, 'dataset_verified': all(gates.values()), 'limitations': limitations,
                   'dataset_version': design['version'], 'pending_owner_decisions': pending_decisions,
+                  **({'building_id_map': id_map_record} if id_map_record else {}),
                   'checked_at': datetime.now(timezone.utc).isoformat()}
     _write_json(campaign_root/'dataset_acceptance.json', acceptance)
     log(f'dataset_hash={manifest.dataset_hash} gates={gates} dataset_verified={acceptance["dataset_verified"]}')
@@ -1676,6 +1848,24 @@ EV_PILOT_LIMITATION = 'EV: only a declared 2-motorcycle pilot at B01; all other 
 EV_V6_LIMITATION = ('EV (v6, SPEC-016 D-V6-27 to D-V6-35 and D-V6-45): a declared queue fleet with chargers in every '
                     'building, sized by configs/dataset/ev_v6.yaml; motorcycles and mototaxis charge grid-to-vehicle '
                     'only and pickups are bidirectional (V2L/V2B); arrivals and energy needs are modeled, not measured.')
+PV_LIMITATION = (
+    'PV and BESS are a declared design scenario sized by the MicroGrids LP with assumed economics and the '
+    'official tariff; in the sizing LP export is credited at the energy charge (net billing, not available in '
+    'Iquitos today), while the simulation of a dataset that declares export_tariff pays it the export price '
+    '(SPEC-016 D-V6-69: Osinergmin PEMP of Electro Oriente MT, a design assumption without a legal basis in force); '
+    'nothing is curtailed; the PV bound is the lower of the covered built area x 0.63 (user decision), not a roof '
+    'survey, and the capacity at PV/load = 1.0 (SPEC-014, a project criterion with no norm behind it).')
+V6_PV_LIMITATION = (
+    'PV (SPEC-016 D-V6-73, owner decision 2026-12-04) fills the roof of every building: the modules that fit on the '
+    'covered built area x 0.63 (user decision), not a roof survey, with no PV/load bound; the surplus charges the BESS '
+    'or is exported and paid the export price (SPEC-016 D-V6-69: Osinergmin PEMP of Electro Oriente MT, a design '
+    'assumption without a legal basis in force); nothing is curtailed. The MicroGrids LP (assumed economics, official '
+    'tariff, export credited at the energy charge) is kept only as an audit of the economic optimum under the roof '
+    'bound (audit/der_sizing_microgrids.json pv_kwp_lp). The BESS follows the v6 rule (D-V6-30) on that PV. '
+    'Arrays above 200 kW exceed the distributed-generation cap of the draft regulation prepublished by '
+    'RM 439-2024-MINEM/DM (25 Nov 2024: the lower of the contracted power and 10 kW single-phase LV or 200 kW '
+    'three-phase LV/MV, as reported by Garrigues and PPU; the draft text itself was not retrieved), a draft not in '
+    'force; those buildings are a design scenario beyond it.')
 LIMITATIONS = [
     'B01: measured monthly energy only for 2024-01..2025-10 (study workbook, sheet 8.ELOR) with the peak split '
     'from same-year Office peers; 2025-11/12 are modeled from B01 2025 months. B_01.csv is project-generated '
@@ -1693,10 +1883,7 @@ LIMITATIONS = [
     'contributions and multi-month demand averaging are not reproducible from a bill.',
     NO_DEMAND_CHARGE_LIMITATION,
     'Carbon intensity is one constant: IPCC 2006 gas/diesel oil factor over an assumed 0.40 plant efficiency.',
-    'PV and BESS are a declared design scenario sized by the MicroGrids LP with assumed economics and the '
-    'official tariff; export is credited at the energy charge (net billing, not available in Iquitos today) and '
-    'nothing is curtailed; the PV bound is the lower of the covered built area x 0.63 (user decision), not a roof '
-    'survey, and the capacity at PV/load = 1.0 (SPEC-014, a project criterion with no norm behind it).',
+    PV_LIMITATION,
     EV_PILOT_LIMITATION,
     MACHINES_LIMITATION,
 ]
@@ -1718,9 +1905,20 @@ def site_limitations(version, buildings, *, modeled_months=None):
         # write_v6_fleet_and_bills; the v5 limitation would contradict the schema of every v6 building.
         limitations = [EV_V6_LIMITATION if text == EV_PILOT_LIMITATION else text for text in limitations]
         # v6 ships the demand charge in the dataset (D-V6-8) and removes the shiftable machine (D-V6-1).
-        v6_texts = {NO_DEMAND_CHARGE_LIMITATION: V6_DEMAND_CHARGE_LIMITATION, MACHINES_LIMITATION: V6_MACHINES_LIMITATION}
+        # D-V6-73 sizes the PV by the roof.
+        v6_texts = {NO_DEMAND_CHARGE_LIMITATION: V6_DEMAND_CHARGE_LIMITATION, MACHINES_LIMITATION: V6_MACHINES_LIMITATION,
+                    PV_LIMITATION: V6_PV_LIMITATION}
         limitations = [v6_texts.get(text, text) for text in limitations]
     return limitations
+
+
+def pv_capacity_parameter(version):
+    """Build-config description of the PV sizing actually applied."""
+    if version == 'v6':
+        return ('roof (SPEC-016 D-V6-73): modules that fit on the covered built area x 0.63, pvlib SAPM; '
+                'MicroGrids LP under the same bound kept as an audit (pv_kwp_lp)')
+    return ('MicroGrids LP (export credited, no curtailment) on pvlib SAPM AC per kWp, bound = min(covered built '
+            'area x 0.63, capacity at the declared PV/load ratio)')
 
 
 def ev_parameter(version, buildings):
@@ -1743,7 +1941,8 @@ def ev_pilot_only_gate(schema, buildings, pilot_building=1, pilot_chargers=2):
 
 def dhw_buildings(schema):
     """Buildings whose schema has a DHW heater (the ElectricHeater written by the generator)."""
-    return sorted(int(key.split('_')[1]) for key, row in schema['buildings'].items() if 'dhw_device' in row)
+    originals = bi.originals_by_name(schema)        # original inventory numbers (SPEC-016 D-V6-74)
+    return sorted(originals[key] for key, row in schema['buildings'].items() if 'dhw_device' in row)
 
 
 _EV_UNITS = {'battery_kwh': 'kWh', 'charge_kw': 'kW', 'discharge_kw': 'kW', 'kwh_per_km': 'kWh/km',

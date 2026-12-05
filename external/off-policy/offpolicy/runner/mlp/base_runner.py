@@ -203,9 +203,15 @@ class MlpRunner(object):
 
             self.train_infos.append(train_info)
 
-        if self.use_soft_update and update_actor:
-            for pid in self.policy_ids:
-                self.policies[pid].soft_target_updates()
+        # WP-ALG (owner 2026-12-04, declared author departure): with soft updates the targets follow the delayed
+        # actor update only (TD3, Fujimoto et al. 2018, Algorithm 1). The author's `soft and update_actor ... else`
+        # would fall into the hard-update branch whenever the actor was not updated; the defect was latent there,
+        # because the author never advanced num_updates (maddpg.py), so update_actor was always True. It became
+        # reachable with the delayed-actor counter of WP-ALG item 1, hence this split.
+        if self.use_soft_update:
+            if update_actor:
+                for pid in self.policy_ids:
+                    self.policies[pid].soft_target_updates()
         else:
             if ((self.total_env_steps - self.last_hard_update_T) / self.hard_update_interval) >= 1:
                 for pid in self.policy_ids:
@@ -269,6 +275,7 @@ class MlpRunner(object):
         torch.save(self.trainer.mixer.state_dict(),
                    self.save_dir + '/mixer.pt')
 
+    # D-M3-35: restore() copies loaded weights to the targets.
     def restore(self):
         """Load policies policies from pretrained models specified by path in config."""
         for pid in self.policy_ids:
@@ -279,6 +286,10 @@ class MlpRunner(object):
 
             self.policies[pid].critic.load_state_dict(policy_critic_state_dict)
             self.policies[pid].actor.load_state_dict(policy_actor_state_dict)
+            # MADRLCitytleranflexresdr WP-ALG audit M4: the saved files hold no target networks; the author left the
+            # targets at the fresh initialization, so the first TD targets came from random networks. Start them
+            # from the loaded weights (the off-policy policies' hard_target_updates copies actor and critic).
+            self.policies[pid].hard_target_updates()
 
     def restore_q(self):
         """Load policies policies from pretrained models specified by path in config. Used for QMix and VDN."""

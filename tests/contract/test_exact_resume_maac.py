@@ -23,6 +23,9 @@ sys.path.insert(0, str(SCRIPTS))
 import episode_resume as er  # noqa: E402
 import maac_exact_resume as mer  # noqa: E402
 
+sys.path.insert(0, str(REPO))
+from tests.contract import resume_refusals as refusals  # noqa: E402
+
 LAUNCHER = SCRIPTS/'train_citylearn_v3_maac.py'
 # The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
 SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
@@ -107,10 +110,11 @@ def runs(tmp_path_factory):
     cut = _run(b, '--no-resume', stop_after=2)
     assert cut.returncode == er.INTERRUPTED_EXIT_CODE, cut.stdout[-3000:] + cut.stderr[-3000:]
     assert er.checkpoint_episode(b) == 2
+    refusals.append_stale_diagnostics(b)              # WP-ALG audit: the rewind must cut it back
     rewind = er.rewind_artifacts_to_checkpoint(b)
     resumed = _run(b, er.RESUME_FLAG)
     assert resumed.returncode == 0, resumed.stdout[-3000:] + resumed.stderr[-3000:]
-    return {'A': a, 'B': b, 'rewind': rewind, 'resumed_stdout': resumed.stdout}
+    return {'A': a, 'B': b, 'rewind': rewind, 'resumed_stdout': resumed.stdout, 'root': root}
 
 
 def test_resumed_attempt_ends_in_the_state_of_the_uninterrupted_one(runs):
@@ -201,3 +205,25 @@ def test_compact_chunks_rebuild_a_wrapped_buffer_exactly():
         _assert_same(getattr(live, attr), getattr(rebuilt, attr), attr)
     with pytest.raises(mer.MAACExactResumeError):
         mer.rebuild_replay_buffer(ReplayBuffer(7, 2, [3, 2], [4, 5]), chunks[-1:], total_transitions=total)
+
+
+def test_the_algorithm_diagnostics_are_rewound_and_continue_as_one_run(runs):
+    """WP-ALG item 9 and audit: the stale row is cut by the rewind; one identical row per training episode."""
+    assert refusals.DIAGNOSTICS in runs['rewind']['truncated']
+    rows_a, rows_b = refusals.diagnostics_rows(runs['A']), refusals.diagnostics_rows(runs['B'])
+    assert rows_a == rows_b
+    assert [r['training_episode'] for r in rows_a] == [1, 2, 3] and {r['phase'] for r in rows_a} == {'train'}
+    assert all(r['entropy_weight_per_branch_by_agent'] is not None for r in rows_a)
+
+
+def test_the_launcher_refuses_a_resume_with_another_gamma_or_other_code(runs):
+    """WP-ALG audit A1 through the real launcher (exact_config never held gamma, reward scale, tau or the rates)."""
+    root = runs['root']
+    other = refusals.copy_attempt(root/'B', root/'B_gamma')/'E1_s901'
+    refused = _run(other, er.RESUME_FLAG, '--gamma', '0.95')
+    assert refused.returncode != 0
+    assert "run arguments ['gamma']" in refused.stdout + refused.stderr
+    changed = refusals.with_changed_code(root/'B', root/'B_code')/'E1_s901'
+    refused = _run(changed, er.RESUME_FLAG)
+    assert refused.returncode != 0
+    assert "the code or the dataset changed since the checkpoint: ['backend']" in refused.stdout + refused.stderr

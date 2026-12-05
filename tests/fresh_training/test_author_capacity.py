@@ -80,8 +80,8 @@ def test_happo_keeps_the_author_update(author):
     # Automatic minibatches are ceil(n_rollout_threads / 8): one copy gives the author's single minibatch.
     assert _argparse_default(source, '--num-mini-batch') == 0
     assert author['HAPPO']['actor_num_mini_batch'] == author['HAPPO']['critic_num_mini_batch'] == 1
-    # SPEC-015 D-M3-24 (factura_v21): the plan passes 4 minibatches (~2190 steps each, 20 gradient steps per
-    # episode instead of 5) and the launcher clamps num_mini_batch to the rollout threads only for the RNN policy.
+    # SPEC-015 D-M3-24 (factura_v21): the plan passes 4 minibatches, and the launcher clamps num_mini_batch to the
+    # rollout threads only for the RNN policy. Since D-M3-31 each year is split into 12 PPO iterations.
     assert ALGORITHMS['HAPPO']['fixed']['num_mini_batch'] == 4
     assert ALGORITHMS['HAPPO']['fixed_flags']['num_mini_batch'] == '--num-mini-batch'
     assert EPISODE//ALGORITHMS['HAPPO']['fixed']['num_mini_batch'] == 2190

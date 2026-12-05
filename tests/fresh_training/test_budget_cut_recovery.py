@@ -8,15 +8,18 @@ from pathlib import Path
 
 import pytest
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, _stage_learner
 from tests.fresh_training.test_stage_phases import MAAC_RULE
 from uc3m.application.training import cli, drive_sync, fresh_campaign as fc
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
-# SPEC-015 D-M3-26/D-M3-27 (factura_v21): one phase HAPPO, MATD3, MAAC; the cut hits MAAC, the last one, after the
-# two others completed.
-COMPLETED_BEFORE_CUT = len(fc.load_campaign_config(CONFIG, REPO)['algorithms']) - 1
+# SPEC-015 D-M3-26/D-M3-27 (factura_v21): one phase HAPPO, MATD3, MAAC; with one worker the treatments run in that
+# order, each on the development seeds (SPEC-018 D-18.3). The cut hits the first MAAC treatment, after every HAPPO
+# and MATD3 treatment completed.
+_PILOT = configured_pilot(CONFIG)
+COMPLETED_BEFORE_CUT = _PILOT.treatments - len(_PILOT.scenarios)*len(_PILOT.seeds)
 
 
 def test_first_stage_cut_restores_and_reuses_completed_attempt_with_frozen_budget(tmp_path):
@@ -40,7 +43,7 @@ def test_first_stage_cut_restores_and_reuses_completed_attempt_with_frozen_budge
         fc.run_stage(manifest_path, 'pilot', cut_after_first_completed_treatment, REPO,
                      authorized=True, workers=1)
     assert not (source/'stages/pilot_result.json').exists()
-    assert len(list(source.rglob('completion.json'))) == COMPLETED_BEFORE_CUT == 2
+    assert len(list(source.rglob('completion.json'))) == COMPLETED_BEFORE_CUT == 2*len(_PILOT.seeds)
     assert not drive_sync.sync_finished_attempts(source, drive)['conflicts']
     restored = drive_sync.restore_finished_attempts(drive, target, manifest['campaign_id'])
     assert len(restored['restored_complete']) == COMPLETED_BEFORE_CUT and not restored['rejected'], restored

@@ -31,6 +31,8 @@ REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text
 EV_PILOT = yaml.safe_load((REPO/'configs/dataset/ev_pilot.yaml').read_text(encoding='utf-8'))
 # SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
 SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
+# SPEC-016 D-V6-74: from trial15 the dataset names are Building_0..13 with original_id; SITE stays the inventory IDs
+import building_ids as bi  # noqa: E402
 ORIGINS = {'measured', 'model', 'cited', 'assumption', 'design_rule', 'derived', 'user_decision'}
 
 
@@ -134,10 +136,11 @@ def test_pv_within_roof_bound():
     schema = _schema()
     for b in SITE:
         row = sizing['buildings'][str(b)]
-        kwp = schema['buildings'][f'Building_{b}']['pv']['attributes']['nominal_power']
+        config = schema['buildings'][bi.dataset_name(schema, b)]
+        kwp = config['pv']['attributes']['nominal_power']
         assert kwp == pytest.approx(row['pv_kwp'], abs=1e-6)
         assert kwp <= row['roof_bound_kwp'] + 1e-6, b
-        solar = [float(v) for v in _csv_column(DATASET/f'Building_{b}.csv', 'solar_generation')[:8760]]
+        solar = [float(v) for v in _csv_column(DATASET/config['energy_simulation'], 'solar_generation')[:8760]]
         assert sum(solar)*kwp/1000.0 == pytest.approx(row['annual_pv_kwh_2023'], rel=1e-3, abs=1.0)
 
 
@@ -150,7 +153,8 @@ def test_microgrids_optimal_and_prosumpy_check_recorded():
         check = row['prosumpy']
         for key in ('self_consumption_pct', 'grid_import_kwh', 'peak_import_kw'):
             assert set(check[key]) == {'no_der', 'pv_only', 'pv_bess'}, (b, key)
-        battery = _schema()['buildings'][f'Building_{b}'].get('electrical_storage')
+        schema = _schema()
+        battery = schema['buildings'][bi.dataset_name(schema, b)].get('electrical_storage')
         if row['bess_kwh'] > 0:
             assert battery['attributes']['capacity'] == pytest.approx(row['bess_kwh'])
     assert sizing['sensitivity']['capex_relative_change'] == [-0.3, 0.3]
@@ -212,10 +216,10 @@ def test_heat_pump_parameters_in_schema_equal_the_declared_and_the_frozen_ones()
     declared = {e['scope']: e['value'] for e in _json(CAMPAIGN/'provenance.json')['quantities']
                 if e['name'] == 'cooling_efficiency'}
     for b in SITE:
-        device = schema['buildings'][f'Building_{b}']['cooling_device']['attributes']
+        device = schema['buildings'][bi.dataset_name(schema, b)]['cooling_device']['attributes']
         assert device['efficiency'] == pytest.approx(declared[f'B{b:02d}']), b
     split = _json(CAMPAIGN/'split_manifest.json')['fixed_device_sizes']
-    assert set(split) == {f'Building_{b}' for b in SITE}
+    assert set(split) == {bi.dataset_name(schema, b) for b in SITE}
     for key, devices in split.items():
         attributes = schema['buildings'][key]['cooling_device']['attributes']
         assert devices['cooling_device']['efficiency'] == pytest.approx(attributes['efficiency'])
@@ -255,28 +259,36 @@ def test_acceptance_records_realism_gates():
         assert acceptance['gates'][gate] is True, gate
 
 
-def test_export_step_is_credited_at_the_hourly_purchase_price():
-    """No-control CityLearn step with PV surplus: net cost = -export x that hour's price (net billing)."""
+def test_export_step_is_credited_at_the_declared_export_price():
+    """No-control CityLearn step with PV surplus: net cost = -export x that hour's export price. SPEC-016 D-V6-69:
+    with export_tariff (trial15) the export price is the electricity_export_pricing series; without it (trial14 and
+    earlier) it is the hour's purchase price (net billing)."""
     schema = _schema()
+    declared = 'export_tariff' in schema
     assert schema['community_market']['enabled'] is False and 'grid_export_price' not in schema['community_market']
-    assert schema['community_market']['export_settlement'] == 'net_billing_at_hourly_purchase_price'
+    assert schema['community_market']['export_settlement'] == (
+        'export_tariff_series' if declared else 'net_billing_at_hourly_purchase_price')
     from citylearn.citylearn import CityLearnEnv
     env = CityLearnEnv(str(CAMPAIGN/'splits/train_2023/schema.json'))
     env.reset()
     assert env.community_market_enabled is False
-    building = next(b for b in env.buildings if b.name == 'Building_2')  # municipal office, roof PV >> load
+    office = bi.dataset_name(_json(CAMPAIGN/'splits/train_2023/schema.json'), 2)   # B02 municipal office, roof PV >> load
+    building = next(b for b in env.buildings if b.name == office)
     zero = [[0.0]*len(names) for names in env.action_names]
     for _ in range(48):
         env.step(zero)
         t = env.time_step - 1
         net = float(building.net_electricity_consumption[t])
         if net < 0:
-            price = float(building.pricing.electricity_pricing[t])
+            purchase = float(building.pricing.electricity_pricing[t])
+            price = float(building.electricity_export_pricing[t]) if declared else purchase
             # CityLearn stores the cost series as float32 (relative precision ~6e-8).
             assert float(building.net_electricity_consumption_cost[t]) == pytest.approx(net*price, rel=1e-6)
             assert net*price < 0
+            if declared:
+                assert price != pytest.approx(purchase)          # never the purchase price (D-V6-69)
             break
     else:
-        pytest.fail('no exporting step for Building_2 in the first 48 h')
+        pytest.fail(f'no exporting step for {office} (B02) in the first 48 h')
     rules = [e for e in _json(CAMPAIGN/'provenance.json')['quantities'] if e['name'] == 'export_settlement_citylearn']
     assert rules and rules[0]['origin'] == 'user_decision'

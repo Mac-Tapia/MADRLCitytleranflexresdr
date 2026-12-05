@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests.fresh_training.factories import configured_pilot
 from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS, TWO_PHASES, _stage_learner, two_phase_campaign
 from uc3m.application.training import fresh_campaign as fc
 
@@ -22,6 +23,13 @@ REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
 # SPEC-015 D-M3-26/D-M3-27 (factura_v21): the thesis's three MADRL in one phase.
 PHASES = [['HAPPO', 'MATD3', 'MAAC']]
+# SPEC-018 D-18.3 and SPEC-015 D-M3-36: the configured pilot trains each algorithm on E1 with the development seeds.
+PILOT = configured_pilot(CONFIG)
+
+
+def _fitted(phase) -> int:
+    """The workers the planner gives a phase: its treatments, capped by its CPU, RAM and VRAM bounds."""
+    return min(PILOT.treatments, *phase['bounds'].values())
 NATIVE = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']
 
 
@@ -29,6 +37,13 @@ NATIVE = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encodi
 def two_phase_manifest(tmp_path):
     """A synthetic layout {HAPPO, MATD3} then {MAAC}, prepared in tmp_path/'campaign'."""
     with two_phase_campaign(tmp_path/'campaign') as manifest_path:
+        yield manifest_path
+
+
+@pytest.fixture
+def one_seed_manifest(tmp_path):
+    """The campaign's one phase with one pilot treatment per algorithm (pool mechanics), in tmp_path/'campaign'."""
+    with two_phase_campaign(tmp_path/'campaign', phases=PHASES) as manifest_path:
         yield manifest_path
 
 
@@ -94,7 +109,8 @@ def test_second_phase_never_starts_after_a_failure(two_phase_manifest):
     assert [p['algorithms'] for p in result['phases']] == [['HAPPO', 'MATD3']]
 
 
-def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_the_stage_moves_on(tmp_path):
+def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_the_stage_moves_on(tmp_path,
+                                                                                                  monkeypatch):
     # SPEC-015 D-M3-23: a screening treatment whose supervision showed the constraint terms dominating was a
     # failed attempt, so the stage stayed 'incomplete', the CLI exited 1, cell 7.2 stopped the chain and every
     # relaunch trained it again from zero. It is an infeasible candidate: settled once, never trained again,
@@ -103,6 +119,8 @@ def test_a_screening_candidate_refused_by_a_scientific_criterion_is_settled_and_
     from uc3m.application import pipeline
     from uc3m.application.training.fresh_acceptance import verify_fresh_acceptance
     manifest_path = _prepared(tmp_path)
+    # The screen's own behaviour; its pilot gate (audit M3) is tested in test_wp_back_pilot_gate.py.
+    monkeypatch.setattr(fc, 'verify_pilot_gate', lambda artifacts, manifest: (True, None))
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
     rows = json.loads((manifest_path.parent/'stages/hpo_screen.json').read_text(encoding='utf-8'))['treatments']
     dominated = next(r['treatment_id'] for r in rows if r['algorithm'] == 'MATD3')
@@ -143,7 +161,7 @@ def test_outside_the_tuning_stages_a_scientific_refusal_is_retried_not_settled(t
         return _stage_learner(algorithm_config, CAMPAIGN_AGENTS, mutate)(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, max_attempts=2, workers=[2])
-    assert calls.count('MATD3') == 2
+    assert calls.count('MATD3') == 2*len(PILOT.seeds)          # each MATD3 treatment retried once
     assert result['status'] == 'incomplete' and result['settled_treatments'] == 0
 
 
@@ -154,16 +172,16 @@ def test_treatments_of_a_phase_run_in_parallel_with_unique_attempts(tmp_path):
     barrier = threading.Barrier(3, timeout=30)
 
     def learner(treatment, attempt_root):
-        barrier.wait()  # the three treatments of the phase are inside the learner at once (D-M3-27)
+        barrier.wait()  # three treatments of the phase are inside the learner at once (D-M3-27)
         return good(treatment, attempt_root)
 
     result = fc.run_stage(manifest_path, 'pilot', learner, REPO, authorized=True, workers=[3])
-    assert result['status'] == 'training_complete' and result['completed_treatments'] == 3
+    assert result['status'] == 'training_complete' and result['completed_treatments'] == PILOT.treatments
     roots = [t['attempts'][0]['path'] for t in result['treatments']]
-    assert len(set(roots)) == 3
+    assert len(set(roots)) == PILOT.treatments
     assert [p['workers'] for p in result['phases']] == [3]
     registry = json.loads((manifest_path.parent/'treatments.json').read_text(encoding='utf-8'))
-    assert len(registry['treatments']) == 3
+    assert len(registry['treatments']) == PILOT.treatments
 
 
 def test_no_worker_fits_means_no_training(tmp_path):
@@ -184,11 +202,11 @@ def test_prepare_prints_the_plan_per_phase(tmp_path, monkeypatch, capsys):
     plan = report['phase_plan']
     pilot = plan['pilot']
     assert [p['algorithms'] for p in pilot] == PHASES
-    assert [p['treatments'] for p in pilot] == [3]
+    assert [p['treatments'] for p in pilot] == [PILOT.treatments]
     # Owner 2026-11-29: each attempt reserves its own requirement. SPEC-015 D-M3-27 (factura_v21): the measured
     # peak x 1.10 of the factura_v20 pilot (HAPPO 4 / 1, MATD3 10 / 1, MAAC 5 / 4 GiB of RAM / VRAM); the three
-    # fit together on 100 / 100 GiB.
-    assert [p['workers'] for p in pilot] == [3]
+    # fit together on 100 / 100 GiB (all the treatments the CPU bound allows).
+    assert [p['workers'] for p in pilot] == [_fitted(pilot[0])] and pilot[0]['workers'] >= len(PHASES[0])
     for name in PHASES[0]:
         declared = NATIVE[name]['runtime_requirements']
         reserved = pilot[0]['reservations'][name]
@@ -210,7 +228,8 @@ def test_pilot_on_an_80_gb_gpu_trains_the_three_algorithms_together(tmp_path, mo
     assert cli.main(['--config', str(CONFIG), '--stage', 'prepare']) == 0
     pilot = json.loads(capsys.readouterr().out.strip().splitlines()[-1])['phase_plan']['pilot']
     from uc3m.application.training.phases import device_vram
-    assert len(pilot) == 1 and pilot[0]['reasons'] == [] and pilot[0]['workers'] == 3
+    assert len(pilot) == 1 and pilot[0]['reasons'] == [] and pilot[0]['workers'] == _fitted(pilot[0])
+    assert pilot[0]['workers'] >= len(PHASES[0])
     reserved = pilot[0]['reservations']
     assert sum(device_vram(reserved[name]['vram_gib']) for name in PHASES[0]) <= 74.5
 
@@ -267,7 +286,8 @@ def test_first_execute_freezes_buffers_and_records_adjustments(tmp_path, monkeyp
     assert matd3['reduced'] is True
     assert {'algorithm': 'MATD3', 'key': 'buffer_size', 'native': MATD3_NATIVE,
             'effective': matd3['effective']} in budget['adjustments']
-    assert len(budget['phases']) == 1 and budget['phases'][0]['workers'] == len(PHASES[0])
+    assert len(budget['phases']) == 1 and budget['phases'][0]['workers'] == _fitted(budget['phases'][0])
+    assert budget['phases'][0]['workers'] >= len(PHASES[0])
     _, _, tight = _stage_budget(tmp_path/'tight', monkeypatch, {'ram_gib': 6.0, 'vram_gib': 100.0, 'cpu_count': 8})
     assert tight['phases'][0]['workers'] == 0
     assert any(r.startswith('insufficient_resources') for r in tight['phases'][0]['reasons'])
@@ -352,15 +372,15 @@ def _vram():
             if 'min_vram_gib' in row['runtime_requirements']}
 
 
-def test_run_stage_trains_the_one_phase_in_one_pool_with_admission_ceilings(tmp_path):
+def test_run_stage_trains_the_one_phase_in_one_pool_with_admission_ceilings(one_seed_manifest):
     # SPEC-015 D-M3-27 (factura_v21): on the figures Colab measured (80 GB GPU) the three pilots are inside the
     # learner at once. The heaviest on the device (MAAC) enters first and holds what the two others (their VRAM
     # + their CUDA context) leave, minus its own context; each later one keeps at least its reservation.
     from uc3m.application.training import cli
     from uc3m.application.training.phases import CUDA_CONTEXT_GIB as ctx
-    manifest_path = _prepared(tmp_path)
-    config = fc.load_campaign_config(CONFIG, REPO)
+    manifest_path = one_seed_manifest
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    config = fc.load_campaign_config(REPO/manifest['inputs']['config']['path'], REPO)
     measured = {'ram_gib': 163.96, 'vram_gib': 78.83, 'cpu_count': 12}
     budget = cli._stage_budget(manifest, manifest_path.parent, config, measured, 'pilot', freeze=False)
     assert budget['pool']['workers'] == 3

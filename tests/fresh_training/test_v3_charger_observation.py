@@ -4,6 +4,8 @@ Each socket stays its own action, but an agent observes, per vehicle class of it
 occupied, the mean SOC connected, the pending energy, the next departure and the share incoming, instead of seven
 values per socket. The same for the 3 MADRL (every backend adapter goes through the v3 Dec-POMDP).
 """
+import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +17,11 @@ from citylearn.v3.environment import make_citylearn_v3_env
 REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 SCHEMA = REPO/CAMPAIGN['dataset_root']/'splits/train_2023/schema.json'
+sys.path.insert(0, str(REPO/'tools/dataset'))
+import building_ids as bi  # noqa: E402
+
+# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
+B03 = bi.dataset_name(json.loads(SCHEMA.read_text(encoding='utf-8')), 3) if SCHEMA.is_file() else None
 # B03 has the largest fleet of the site, with the three classes (B06 left the site, SPEC-016 D-V6-62)
 FEATURES = ('occupied_fraction', 'soc_mean', 'pending_kwh', 'next_departure_h', 'incoming_fraction')
 
@@ -29,12 +36,12 @@ def env():
 def test_every_agent_observes_its_classes_not_each_socket(env):
     sizes = [env.observation_space(a).shape[0] for a in env.possible_agents]
     assert max(sizes) <= 40, sizes                                   # 355 with one observation per socket
-    names = env.observation_names('Building_3')
+    names = env.observation_names(B03)
     assert not any('socket' in n for n in names)
     for kind in ('moto', 'mototaxi', 'pickup'):
         assert all(f'ev_{kind}_{f}' in names for f in FEATURES)
-    actions = env.action_space('Building_3').shape[0]
-    b3 = next(b for b in env.env.buildings if b.name == 'Building_3')
+    actions = env.action_space(B03).shape[0]
+    b3 = next(b for b in env.env.buildings if b.name == B03)
     assert actions >= len(b3.electric_vehicle_chargers)              # every socket is still an action
 
 
@@ -43,14 +50,14 @@ def test_aggregates_match_the_chargers_of_the_building(env):
     zero = {a: np.zeros(env.action_space(a).shape, dtype=np.float32) for a in env.possible_agents}
     for _ in range(10):                                              # into the morning arrivals
         observations, *_ = env.step(zero)
-    names = env.observation_names('Building_3')
-    values = dict(zip(names, observations['Building_3']))
-    b3 = next(b for b in env.env.buildings if b.name == 'Building_3')
+    names = env.observation_names(B03)
+    values = dict(zip(names, observations[B03]))
+    b3 = next(b for b in env.env.buildings if b.name == B03)
     sockets = [c for c in b3.electric_vehicle_chargers if '_moto_' in c.charger_id]
     t = b3.time_step
     connected = [c for c in sockets if c.charger_simulation.electric_vehicle_charger_state[t] == 1]
     expected = len(connected)/len(sockets)
-    normalized = env.observation_space('Building_3').high.max() <= 1.0 + 1e-6
+    normalized = env.observation_space(B03).high.max() <= 1.0 + 1e-6
     assert values['ev_moto_occupied_fraction'] == pytest.approx(expected, abs=1e-5)
     if connected and not normalized:
         socs = [float(c.connected_electric_vehicle.battery.soc[t - 1]) for c in connected]
@@ -66,9 +73,9 @@ def test_connected_vehicles_are_observed_with_their_simulated_soc(env):
     seen = 0
     for _ in range(20):
         observations, *_ = env.step(half)
-        b3 = next(b for b in env.env.buildings if b.name == 'Building_3')
+        b3 = next(b for b in env.env.buildings if b.name == B03)
         t = b3.time_step
-        values = dict(zip(env.observation_names('Building_3'), observations['Building_3']))
+        values = dict(zip(env.observation_names(B03), observations[B03]))
         for kind in ('moto', 'mototaxi', 'pickup'):
             sockets = [c for c in b3.electric_vehicle_chargers if f'_{kind}_' in c.charger_id]
             connected = [c for c in sockets if c.charger_simulation.electric_vehicle_charger_state[t] == 1

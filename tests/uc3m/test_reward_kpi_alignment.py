@@ -123,7 +123,8 @@ def test_peak_is_convex_and_ramp_linear_on_district_net_power():
     assert flex_at(20.0) >= 2*flex_at(10.0) - 1e-12      # peak increment linear, never concave
     ramp_small = _component(_reward(), [_obs(10.0)], previous=[_obs(5.0)])['norm_ramp']
     ramp_large = _component(_reward(), [_obs(15.0)], previous=[_obs(5.0)])['norm_ramp']
-    assert ramp_large == pytest.approx(4*ramp_small)   # cap2 §2.2.8: quadratic ramp
+    # SPEC-016 D-V6-64 (2026-12-04): the ramp is linear, |dP| / mean |dP| without control (cap2 §2.2.8 wrote it squared)
+    assert ramp_large == pytest.approx(2*ramp_small)
     # A building's export offsets another's import in the coincident district power.
     balanced = _reward().calculate([_obs(10.0), _obs(-10.0)])
     breakdown = _reward()

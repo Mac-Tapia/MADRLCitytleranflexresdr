@@ -71,6 +71,17 @@ def _code(notebook):
     return [_source(c) for c in notebook['cells'] if c['cell_type'] == 'code']
 
 
+def _helpers_of_1_1b():
+    """The functions cell 1.1b leaves in the kernel (1.5b reuses file_sha256 instead of defining it again)."""
+    cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.1b '))
+    tree = ast.parse(cell)
+    namespace = {}
+    exec('import hashlib\n' + '\n\n'.join(ast.get_source_segment(cell, node) for node in tree.body
+                                          if isinstance(node, ast.FunctionDef) and node.name == 'file_sha256'),
+         namespace)
+    return {'file_sha256': namespace['file_sha256']}
+
+
 def _uncommented(source):
     return [line for line in source.splitlines() if not line.lstrip().startswith(('#', '!', '%'))]
 
@@ -338,6 +349,140 @@ def test_tutorial_copies_the_bundle_from_drive_before_the_verified_checkout(tmp_
     bundle(drive_folder / f'{alias}_def67890_colab_modular_overlay.zip', alias, 'other')
     with pytest.raises(FileNotFoundError, match='BUNDLE_IN_DRIVE'):
         exec(patched, {'IN_COLAB': True})
+    # Audit 2026-12-04: a ZIP copied to /content by an earlier run no longer hides a newer upload of the same
+    # campaign. With two different SHA-256 the cell refuses; once the old copy is removed the upload is used.
+    bundle(target, alias, 'old-local')
+    bundle(content / f'{alias}_fedcba98_colab_modular_overlay.zip', alias, 'new-upload')
+    with pytest.raises(ValueError, match='SHA-256 distinto'):
+        exec(patched, {'IN_COLAB': True})
+    assert tag() == 'old-local'
+    target.unlink()
+    state = {'IN_COLAB': True}
+    exec(patched, state)
+    assert tag() == 'new-upload'
+    import hashlib
+    assert state['BUNDLE_SHA256'] == hashlib.sha256(target.read_bytes()).hexdigest()
+    exec(patched, {'IN_COLAB': True})   # the same ZIP under both names is not ambiguous
+    # VS Code's Colab kernel may fail drive.mount: the cell stops and asks for Colab web.
+    target.unlink()
+    (content / f'{alias}_fedcba98_colab_modular_overlay.zip').unlink()
+
+    def broken(path):
+        raise OSError('mount failed')
+    monkeypatch.setattr(colab, 'drive', types.SimpleNamespace(mount=broken))
+    with pytest.raises(RuntimeError, match='Colab web'):
+        exec(patched, {'IN_COLAB': True})
+
+
+def test_tutorial_drive_mount_failure_asks_for_colab_web(monkeypatch):
+    import sys
+    import types
+    cell = _code_cell('# 1.5 ')
+
+    def broken(path):
+        raise OSError('mount failed')
+    google = types.ModuleType('google')
+    colab = types.ModuleType('google.colab')
+    colab.drive = types.SimpleNamespace(mount=broken)
+    google.colab = colab
+    monkeypatch.setitem(sys.modules, 'google', google)
+    monkeypatch.setitem(sys.modules, 'google.colab', colab)
+    with pytest.raises(RuntimeError, match='Colab web'):
+        exec(cell, {'IN_COLAB': True})
+    header = _markdown_cell('## Paso 0. Conectar VS Code a Google Colab')
+    assert 'drive.mount' in header and 'Colab web' in header
+
+
+def _locked_py39(name):
+    """Version of ``name`` that uv.lock resolves for Python 3.9 (the project's pinned interpreter)."""
+    lock = (REPO/'uv.lock').read_text(encoding='utf-8')
+    blocks = re.findall(rf'\[\[package\]\]\nname = "{re.escape(name)}"\nversion = "([^"]+)"\n(.*?)(?=\n\[\[package\]\]|\Z)',
+                        lock, re.DOTALL)
+    found = [version for version, body in blocks if "python_full_version < '3.10'" in body.split('dependencies', 1)[0]]
+    return found[0] if found else (blocks[0][0] if len(blocks) == 1 else None)
+
+
+def test_tutorial_setup_pins_pytest_and_torch_and_shows_the_installed_torch():
+    # Audit 2026-12-04: 9.2b runs pytest with PROJECT_PYTHON, but 1.3 did not install it; torch/torchvision were
+    # unpinned. The pins follow uv.lock for Python 3.9 (torchvision is not in uv.lock: 0.23.0 pairs with torch 2.8.0).
+    setup = _code_cell('# 1.3 ')
+    deps = setup[setup.index('BASE_DEPS = ['):]
+    deps = deps[:deps.index(']')]
+    assert f"'pytest=={_locked_py39('pytest')}'" in deps
+    assert f"TORCH_VERSION = '{_locked_py39('torch')}'" in setup and "TORCHVISION_VERSION = '0.23.0'" in setup
+    assert "TORCH_PACKAGES = (f'torch=={TORCH_VERSION}', f'torchvision=={TORCHVISION_VERSION}')" in setup
+    assert 'torch_pinned()' in setup
+    gate = _code_cell('# 9.2b ')
+    assert "'pytest'" in gate or 'pytest' in gate
+    smoke = _code_cell('# 1.4 ')
+    assert "'torchvision': 'torchvision'" in smoke and 'TORCH_VERSIONS=' in smoke and 'PyTorch instalado' in smoke
+
+
+def test_tutorial_checkout_recovers_a_partial_clone(tmp_path, monkeypatch, capsys):
+    # Audit 2026-12-04: a clone or submodule update cut half way was not recovered by running 1.2 again.
+    import subprocess
+    import sys
+    import types
+    import zipfile
+
+    import tools.colab as colab_package
+
+    def git(*args, cwd):
+        return subprocess.run(['git', *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+    origin = tmp_path / 'origin'
+    origin.mkdir()
+    git('init', '-q', cwd=origin)
+    for key, value in (('user.email', 'test@example.invalid'), ('user.name', 'test'), ('commit.gpgsign', 'false')):
+        git('config', key, value, cwd=origin)
+    (origin / 'f.txt').write_text('first', encoding='utf-8')
+    git('add', 'f.txt', cwd=origin)
+    git('commit', '-q', '-m', 'first', cwd=origin)
+    commit = git('rev-parse', 'HEAD', cwd=origin)
+    content = tmp_path / 'content'
+    content.mkdir()
+    with zipfile.ZipFile(content / 'colab_modular_overlay.zip', 'w') as bundle:
+        bundle.writestr('colab_bundle_manifest.json', json.dumps({'commit': commit, 'submodules': {}, 'alias': 'a'}))
+    cell = _code_cell('# 1.2 ').replace("'/content/", f"'{content.as_posix()}/")
+    cell = re.sub(r"^REPO_URL = '[^']+'", lambda _: f'REPO_URL = {str(origin)!r}', cell, count=1, flags=re.MULTILINE)
+    session = types.SimpleNamespace(apply_overlay=lambda bundle, project: None, verify_checkout=lambda *a, **k: [])
+    monkeypatch.setattr(colab_package, 'colab_session', session, raising=False)
+    monkeypatch.setattr(sys, 'path', list(sys.path))
+    monkeypatch.chdir(tmp_path)
+    project = content / 'MADRLCitytleranflexresdr'
+    state = {'IN_COLAB': True, 'COLAB_READY': True}
+    # A folder whose HEAD cannot be read (the clone died before .git was usable) is removed and cloned again.
+    project.mkdir()
+    (project / 'partial.tmp').write_text('x', encoding='utf-8')
+    exec(cell, dict(state))
+    assert git('rev-parse', 'HEAD', cwd=project) == commit and not (project / 'partial.tmp').exists()
+    assert 'se vuelve a clonar' in capsys.readouterr().out
+    # Same revision: the rerun completes the submodules and verifies, without cloning again.
+    exec(cell, dict(state))
+    assert 'se vuelve a clonar' not in capsys.readouterr().out
+    # A clone stopped before its checkout (HEAD on the default branch, nothing installed yet) is cloned again.
+    (origin / 'f.txt').write_text('second', encoding='utf-8')
+    git('commit', '-q', '-am', 'second', cwd=origin)
+    import os
+    import shutil
+    import stat
+
+    def writable(function, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+
+    def half_clone():
+        monkeypatch.chdir(tmp_path)
+        shutil.rmtree(project, onerror=writable)
+        git('clone', '-q', '--no-checkout', str(origin), str(project), cwd=tmp_path)
+        assert git('rev-parse', 'HEAD', cwd=project) != commit
+    half_clone()
+    exec(cell, dict(state))
+    assert git('rev-parse', 'HEAD', cwd=project) == commit and 'se vuelve a clonar' in capsys.readouterr().out
+    # Another revision on a server that already installed the project (1.3) is never replaced silently.
+    half_clone()
+    (project / '.venv39-citylearn-v3').mkdir()
+    with pytest.raises(RuntimeError, match='otra revisión'):
+        exec(cell, dict(state))
 
 
 def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys):
@@ -381,15 +526,27 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
         touch(path)
     bundle(campaigns / f'{alias}_aaaaaaaa_colab_modular_overlay.zip', 'fresh_iquitos_old')
     bundle(campaigns / 'iquitos_factura_v8_b852bd52_colab_modular_overlay.zip', 'fresh_v8')
+    # Audit 2026-12-04: an earlier ZIP of the same campaign (another SHA-256) is not the one loaded in 1.1b.
+    bundle(campaigns / f'{alias}_0ldc0de0_colab_modular_overlay.zip', campaign_id)
+    with zipfile.ZipFile(campaigns / f'{alias}_0ldc0de0_colab_modular_overlay.zip', 'a') as archive:
+        archive.writestr('older.txt', 'older bundle')
+    import hashlib
+    loaded = hashlib.sha256((campaigns / f'{alias}_9b10130e_colab_modular_overlay.zip').read_bytes()).hexdigest()
     unrelated = [my_drive / 'outputs/otro_proyecto/n.txt', my_drive / 'MADRLCitytleranflexresdr/notas.txt',
                  my_drive / 'Colab Notebooks/t.ipynb']
     for path in unrelated:
         touch(path)
-    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns,
+    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'BUNDLE_SHA256': loaded,
              'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}}
+    # 1.5b reuses file_sha256 of 1.1b (no duplicated definition); without 1.1b it stops and asks for it.
+    with pytest.raises(RuntimeError, match='Ejecuta primero la celda 1.1b'):
+        exec(cell, dict(state))
+    assert all(p.exists() for p in old)
+    state.update(_helpers_of_1_1b())
     # Listing only: nothing is deleted while CLEAN_DRIVE is False.
     exec(cell, state)
-    assert len(state['plan']) == 8 and all(p.exists() for p in old)
+    assert len(state['plan']) == 9 and all(p.exists() for p in old)
+    assert campaigns / f'{alias}_0ldc0de0_colab_modular_overlay.zip' in state['plan']
     assert 'CLEAN_DRIVE = True' in capsys.readouterr().out
     exec(cell.replace('CLEAN_DRIVE = False', 'CLEAN_DRIVE = True', 1), state)
     assert 'Papelera' in capsys.readouterr().out
@@ -404,8 +561,10 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'ya está limpio' in out and 'GiB libres' in out and 'tras el piloto' in out
     # Finished pilot attempts in Drive give the per-algorithm size and the projection per stage.
     pilot = campaigns / alias / campaign_id / 'outputs/pilot'
-    for algorithm, size in (('HAPPO', 2**20), ('MAAC', 3 * 2**20)):
-        root = pilot / algorithm.lower()
+    # A drive_sync staging copy (.restoring_/.partial_/.old_) is not an attempt and is not measured.
+    for algorithm, size, folder in (('HAPPO', 2**20, 'happo'), ('MAAC', 3 * 2**20, 'maac'),
+                                    ('HAPPO', 50 * 2**20, 'happo.restoring_abc'), ('MAAC', 2**20, 'maac.old_1')):
+        root = pilot / folder
         root.mkdir(parents=True)
         for name in ('attempt.json', 'completion.json'):
             (root / name).write_text('{}', encoding='utf-8')
@@ -594,6 +753,9 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     stop.set()
     assert '[avance' in out and ('1 terminados, 0 infactibles, 0 fallidos, 1 entrenando, 0 en cola, '
                                  '1 sin actividad') in out
+    # Audit 2026-12-04: the monitor no longer reprints every closed attempt every 120 s; it counts them in the
+    # summary and lists only the attempts that are not finished or infeasible.
+    assert 'cerrado, duró' not in out and ' entrenando ' in out
     # The 2026-12-01 runtime stopped with no Python error and only the GPU on record: host RAM and local disk are
     # printed too (unreadable off Colab, never an exception).
     assert re.search(r'· GPU [^·]+· RAM (sin lectura|[\d.]+/[\d.]+ GiB), disco (sin lectura|libre \d+ GiB)', out)
@@ -660,7 +822,7 @@ def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attemp
         (attempt / 'child.log').write_text('action_space:', encoding='utf-8')
     (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
     state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'PROJECT_DIR': str(project),
-             'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}}
+             'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}, **_helpers_of_1_1b()}
     exec(cell, state)
     assert 'Arranques anteriores de esta campaña borrados' in capsys.readouterr().out
     assert not drive_campaign.exists() and not local_campaign.exists()
@@ -683,9 +845,13 @@ def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():
     for flag in ("'--capture'", "'--collect-only'", "'--gate-mode=collection'", "'--gate-mode=execution'",
                  "'--manifest'", "'uc3m.application.training.gate_pytest'", 'PYTEST_DISABLE_PLUGIN_AUTOLOAD'):
         assert flag in gate_source, flag
-    users = [i for i, s in enumerate(sources) if 'verify_fresh_acceptance(' in s or "'deliver'" in s]
-    assert users and all(i > gate for i in users)
-    assert all("gate_report=globals().get('GATE_REPORT')" in sources[i] for i in users if "'deliver'" not in sources[i])
+    # Acceptance runs with the project Python (campaign_acceptance of 8.0, audit 2026-12-04), which forwards the gate.
+    helpers = next(s for s in sources if s.startswith('# ── 8.0  Funciones de figuras'))
+    assert "verify_fresh_acceptance(Path(request['manifest']), gate_report=Path(gate) if gate else None)" in helpers
+    users = [i for i, s in enumerate(sources) if re.search(r'campaign_acceptance\((MANIFEST_PATH|_manifest)', s)
+             or "'deliver'" in s]
+    assert len(users) == 4 and all(i > gate for i in users)
+    assert all("globals().get('GATE_REPORT')" in sources[i] for i in users if "'deliver'" not in sources[i])
     delivery = next(s for s in sources if "'deliver'" in s)
     assert "'--gate-report', str(GATE_REPORT)" in delivery
 
@@ -758,10 +924,11 @@ def test_tutorial_reward_section_lists_every_weighted_term_of_the_profile():
     assert f'`{reward.CITYLEARN_V3_REWARD_PROFILE_VERSION}`' in section
     for key in ('flex_subweights', 'carbon_subweights', 'cost_subweights'):
         for term, weight in profile[key].items():
-            if weight > 0:
-                assert f'`{term}`' in section, term
-            else:
-                assert reward.CITYLEARN_V3_REWARD_TERMS[term][3] == 'pending_owner', term
+            # every term is named: the weighted ones with their formula, the weight-0 ones as computed but unweighted
+            assert f'`{term}`' in section, term
+            if weight == 0 and reward.CITYLEARN_V3_REWARD_TERMS[term][3] != 'pending_owner':
+                # SPEC-016 D-V6-64: a defined term left at weight 0 (the *_delta terms) is declared so in the section
+                assert term.endswith('_delta') and 'pesan 0 (SPEC-016 D-V6-64)' in section, term
     for key in ('ev_weight', 'bess_cycle_weight', 'comfort_weight'):
         assert f"{profile[key]:.2f}".replace('.', ',') in section, key
     assert 'sin crédito de exportación' not in section
@@ -858,8 +1025,12 @@ def test_tutorial_figure_cells_draw_every_kpi_of_the_report(tmp_path):
     assert namespace['kpi_summary'](frame).shape[0] == expected
     buildings = namespace['building_frame'](reports)
     assert sorted(buildings['building'].unique()) == sorted(site)   # SPEC-016 D-V6-62: the site's buildings
-    assert set(namespace['figure_buildings'](buildings, REPO/'configs/evaluation/kpis.yaml')) == {
-        'flexibility', 'co2_emissions', 'energy_cost'}
+    by_building = namespace['figure_buildings'](buildings, REPO/'configs/evaluation/kpis.yaml')
+    assert set(by_building) == {'flexibility', 'co2_emissions', 'energy_cost'}
+    # SPEC-016 D-V6-74: figure 3 names each building with its schema name and its inventory ID.
+    ticks = {t.get_text() for f in by_building.values() for p in f.axes if p.get_title() in algorithms
+             for t in p.get_yticklabels()}
+    assert ticks and all(re.fullmatch(r'Building_\d+ \(B\d\d\)', t) for t in ticks), ticks
     # SPEC-015 D-M3-28 (I1, m12): Figure 4 reads the hypervolume of the per-axis means and its CI from
     # model_selection.json (pipeline select); it no longer recomputes one hypervolume per seed.
     selection = {'winner': algorithms[0],
@@ -881,6 +1052,61 @@ def test_tutorial_figure_cells_draw_every_kpi_of_the_report(tmp_path):
     namespace['figure_learning_curves'](namespace['learning_curve_frame']([]), 'pilot')
 
 
+def test_tutorial_figure_statistics_run_with_the_project_python():
+    # Audit 2026-12-04: bootstrap_ci, hypervolume, topsis_rank, protocol_for_stage, verify_gate_report,
+    # verify_fresh_acceptance and settled_by_criterion ran in Colab's Python 3.12 kernel, not in the pinned project
+    # Python. No code cell of the tutorial imports uc3m in the kernel; project code runs in a subprocess with
+    # PROJECT_PYTHON (project_call of 8.0, or PYTHON in 7.2) and the kernel only draws and shows.
+    offenders = []
+    for index, source in enumerate(_code(_load(NOTEBOOKS[2]))):
+        tree = ast.parse('\n'.join('' if line.lstrip().startswith(('!', '%')) else line for line in source.splitlines()))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [node.module] if isinstance(node, ast.ImportFrom) and node.module else [a.name for a in node.names]
+                offenders += [(index, source.splitlines()[0][:40], name) for name in names if name.split('.')[0] == 'uc3m']
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'import_module'
+                    and node.args and isinstance(node.args[0], ast.Constant) and str(node.args[0].value).startswith('uc3m')):
+                offenders.append((index, source.splitlines()[0][:40], node.args[0].value))
+    assert offenders == []
+    helpers = _code_cell('# ── 8.0  Funciones de figuras')
+    assert "FIGURES_PYTHON = str(globals().get('PROJECT_PYTHON') or sys.executable)" in helpers
+    for op in ("'protocol'", "'reports'", "'attempts'", "'axis_summary'", "'topsis'", "'kpi_summary'",
+               "'acceptance'", "'gate_verify'", "'stage_protocol'", "'hv_reference'"):
+        assert f"project_call({op}" in helpers or f"op == {op}" in helpers, op
+    assert 'curve_attempts(MANIFEST_PATH, CURVES_STAGE)' in _code_cell('# ── 8.2  Figura 5')
+    users = {'# ── 9.1': "project_call('stage_protocol'", '# 9.2b ': 'valid_gate_report(',
+             '# Verifica la aceptacion': 'campaign_acceptance(', '# 9.4 ': "project_call('stage_protocol'",
+             '# ── 9b.1': "project_call('hv_reference')", '# ── 10.': 'campaign_acceptance(',
+             '# ── INFORME TECNICO': 'campaign_acceptance('}
+    for prefix, call in users.items():
+        assert call in _code_cell(prefix), prefix
+
+
+def test_tutorial_project_cells_run_through_the_project_python(tmp_path, capsys):
+    # The cells of section 9 and 10 and the final report run against an unprepared campaign with project_call of 8.0
+    # (the test interpreter plays PROJECT_PYTHON).
+    import matplotlib
+    matplotlib.use('Agg')
+    namespace = {'PROJECT_ROOT': REPO, 'ARTIFACT_ROOT': tmp_path, 'MANIFEST_PATH': tmp_path / 'campaign_manifest.json',
+                 'CONFIG': yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))}
+    exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), namespace)
+    for prefix in ('# ── 9.1', '# 9.4 ', '# ── 9b.1', '# Verifica la aceptacion'):
+        exec(compile(_code_cell(prefix), prefix, 'exec'), namespace)
+    out = capsys.readouterr().out
+    assert 'Campaña no preparada' in out and 'Pesos TOPSIS congelados' in out
+    assert 'Sin informe estadístico de confirm' in out
+    reference = namespace['project_call']('hv_reference')
+    from uc3m.application.evaluation.fresh_analysis import HV_REFERENCE, FrozenProtocol
+    assert tuple(reference['hv_reference']) == tuple(HV_REFERENCE)
+    assert tuple(reference['topsis_weights']) == tuple(FrozenProtocol.default().topsis_weights)
+    endpoints = namespace['project_call']('stage_protocol', manifest=str(tmp_path / 'none.json'), stage='confirm',
+                                          split='test_2025')['protocol']['confirmatory_endpoints']
+    assert [tuple(e) for e in endpoints] == [tuple(e) for e in FrozenProtocol.default().confirmatory_endpoints]
+    # Without 8.0 the cells stop with a message instead of importing uc3m in the kernel.
+    with pytest.raises(RuntimeError, match='Ejecuta primero 8.0'):
+        exec(_code_cell('# ── 9b.1'), {})
+
+
 def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     # 4.2 reads each agent's action and observation names from the environment and checks D-V6-45.
     import os
@@ -899,21 +1125,30 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert len(rows) == 14 and '14 edificios verificados' in capsys.readouterr().out   # SPEC-016 D-V6-62
     for row in rows:
         assert {'electrical_storage', 'cooling_device'} <= set(row['actions'])
-        assert row['observations'][-3:] == ['bill_month_block_peak_kw', 'bill_in_peak_block',
-                                            'bill_demand_usd_kw_month']
+        # SPEC-016 D-V6-75: the bill state plus the pending demand charge of the spread reward.
+        assert row['observations'][-4:] == ['bill_month_block_peak_kw', 'bill_in_peak_block',
+                                            'bill_demand_usd_kw_month', 'bill_demand_charge_debt']
         classes = [n.split('_')[1] for n in row['observations'] if n.startswith('ev_') and n.endswith('_soc_mean')]
-        assert len(row['observations']) == 21 + 5*len(classes) + 3
+        assert len(row['observations']) == 21 + 5*len(classes) + 4
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     assert '21 valores propios' in section and '5 valores por clase' in section
-    assert '3 del estado de factura' in section
+    assert '3 del estado de factura y 1 de la deuda del cargo por potencia' in section
 
 
-def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot'):
-    """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked')."""
+def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None):
+    """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked').
+
+    ``gate`` mounts stages/pilot_learning_gate.json before the run (None: no file). As the real CLI does, a pilot
+    that exits 0 writes a passed gate and one that exits 3 a failed one. ``preset`` seeds the kernel globals."""
     from types import SimpleNamespace
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     stage = stage.replace("RUN_STAGE = 'pilot'", f"RUN_STAGE = '{run_stage}'", 1)
     launched = []
+    gate_path = tmp_path / 'stages' / 'pilot_learning_gate.json'
+    gate_path.parent.mkdir(parents=True, exist_ok=True)
+    gate_path.unlink(missing_ok=True)
+    if gate is not None:
+        gate_path.write_text(json.dumps({'passed': gate}), encoding='utf-8')
 
     def run_cli(argv, **kwargs):
         name = argv[argv.index('--stage') + 1]
@@ -924,6 +1159,8 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot'):
     def run_stage_with_sync(argv, sync, **kwargs):
         name = argv[argv.index('--stage') + 1]
         launched.append((name, argv[argv.index('--owner-authorized') + 1]))
+        if name == 'pilot' and outcomes[name] in (0, 3):
+            gate_path.write_text(json.dumps({'passed': outcomes[name] == 0}), encoding='utf-8')
         return SimpleNamespace(returncode=outcomes[name], report={'stage': name}, final_sync_failed=False)
 
     namespace = {'CAMPAIGN_ID': campaign, 'IN_COLAB': True, 'PROJECT_ROOT': tmp_path, 'PYTHON': 'python',
@@ -931,6 +1168,7 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot'):
                  'cs': SimpleNamespace(run_cli=run_cli, phase_plan_lines=lambda *a: [],
                                        stage_result_lines=lambda *a: ['resumen de la etapa'],
                                        run_stage_with_sync=run_stage_with_sync)}
+    namespace.update(preset or {})
     try:
         exec(compile(stage, 'tutorial-7.2', 'exec'), namespace)
     except RuntimeError as stopped:
@@ -947,10 +1185,30 @@ def test_tutorial_pilot_continues_with_the_screen_and_the_hpo_without_a_cut(tmp_
     assert 'Piloto' in launched[0][1] and 'Cribado' in launched[1][1] and 'HPO de' in launched[2][1]
     assert namespace['RUN_STAGE'] == 'hpo' and namespace['STAGE_TRAINING_COMPLETE'] is True
     # A relaunch from the screening continues with the HPO; from the HPO it runs the HPO alone.
-    _, launched = _chained_stage_cell(campaign, {'hpo_screen': 0, 'hpo': 0}, tmp_path, run_stage='hpo_screen')
+    _, launched = _chained_stage_cell(campaign, {'hpo_screen': 0, 'hpo': 0}, tmp_path, run_stage='hpo_screen',
+                                      gate=True)
     assert [name for name, _ in launched] == ['hpo_screen', 'hpo']
-    _, launched = _chained_stage_cell(campaign, {'hpo': 0}, tmp_path, run_stage='hpo')
+    _, launched = _chained_stage_cell(campaign, {'hpo': 0}, tmp_path, run_stage='hpo', gate=True)
     assert [name for name, _ in launched] == ['hpo']
+
+
+@pytest.mark.parametrize('run_stage', ['hpo_screen', 'hpo'])
+def test_tutorial_screen_and_hpo_require_a_passed_pilot_gate(tmp_path, run_stage):
+    # Audit 2026-12-04 (SPEC-015 D-M3-24): the standing authorization of hpo_screen/hpo used to launch them without
+    # the pilot's learning gate. Without stages/pilot_learning_gate.json saying "passed": true nothing is launched.
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    outcomes = {'hpo_screen': 0, 'hpo': 0}
+    for gate in (None, False):
+        namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path, run_stage=run_stage, gate=gate)
+        assert launched == [] and 'no se lanza' in namespace['stopped'] and 'pilot_learning_gate.json' in namespace['stopped']
+    # A pilot that failed the gate in this kernel blocks the later stages even if the file says otherwise.
+    namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path, run_stage=run_stage, gate=True,
+                                              preset={'PILOT_GATE_FAILED': True})
+    assert launched == [] and 'PILOT_GATE_FAILED' in namespace['stopped']
+    # A local kernel without the gate only reports it; it never calls the CLI.
+    namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path, run_stage=run_stage,
+                                              preset={'IN_COLAB': False})
+    assert launched == [] and 'stopped' not in namespace and namespace['STAGE_TRAINING_COMPLETE'] is False
 
 
 def test_tutorial_a_stage_never_starts_after_an_incomplete_or_blocked_one(tmp_path):
@@ -959,18 +1217,42 @@ def test_tutorial_a_stage_never_starts_after_an_incomplete_or_blocked_one(tmp_pa
     assert [name for name, _ in launched] == ['pilot'] and 'Etapa sin completar' in namespace['stopped']
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 'blocked', 'hpo_screen': 0, 'hpo': 0}, tmp_path)
     assert launched == [] and namespace['RUN_STAGE'] == 'pilot' and namespace['STAGE_TRAINING_COMPLETE'] is False
+    # Audit 2026-12-04: with the execution requested, a phase without resources stops the cell with an error.
+    assert 'sin iniciar' in namespace['stopped'] and 'MAAC' in namespace['stopped']
     # An incomplete screening never starts the HPO (no promotion from partial evidence).
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 1, 'hpo': 0}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen'] and 'Etapa sin completar' in namespace['stopped']
     # A refused promotion (exit code 2) stops the cell with the stage summary.
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 0, 'hpo': 2}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo'] and 'Etapa sin completar' in namespace['stopped']
-    # A pilot that fails the learning gate (exit code 3, D-M3-24) stops the cell before the screening.
+    # A pilot that fails the learning gate (exit code 3, D-M3-24) stops the campaign: explicit message, and
+    # PILOT_GATE_FAILED blocks the screening and the HPO in this kernel.
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 3, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
-    assert [name for name, _ in launched] == ['pilot'] and 'Etapa sin completar' in namespace['stopped']
+    assert [name for name, _ in launched] == ['pilot'] and namespace['PILOT_GATE_FAILED'] is True
+    assert 'NO superada' in namespace['stopped'] and 'decisión del propietario' in namespace['stopped']
+    assert 'identidad nueva' in namespace['stopped']
+    again, launched = _chained_stage_cell(campaign, {'hpo_screen': 0, 'hpo': 0}, tmp_path, run_stage='hpo_screen',
+                                          gate=True, preset={'PILOT_GATE_FAILED': True})
+    assert launched == [] and 'no se lanza' in again['stopped']
     # Another campaign has no standing authorization: nothing is launched or chained.
     namespace, launched = _chained_stage_cell('fresh_other_campaign', {'pilot': 0, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
     assert launched == []
+
+
+def test_tutorial_failed_stage_prints_the_errors_of_each_treatment(tmp_path, capsys):
+    # Audit 2026-12-04: when a stage ends incomplete the cell shows the CLI summary and the treatments with an error
+    # in stages/<stage>_result.json, each once.
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    (tmp_path / 'stages').mkdir()
+    (tmp_path / 'stages' / 'pilot_result.json').write_text(json.dumps({'treatments': [
+        {'treatment_id': 'pilot/happo/e1/seed_901', 'error': 'child exited 1'},
+        {'treatment_id': 'pilot/maac/e1/seed_901'}]}), encoding='utf-8')
+    namespace, launched = _chained_stage_cell(campaign, {'pilot': 1}, tmp_path)
+    out = capsys.readouterr().out
+    assert [name for name, _ in launched] == ['pilot'] and 'Etapa sin completar' in namespace['stopped']
+    assert out.count('ERROR pilot/happo/e1/seed_901: child exited 1') == 1 and 'resumen de la etapa' in out
+    assert 'pilot/maac' not in out.split('resumen de la etapa', 1)[1]
+    assert namespace['stage_error_lines'](tmp_path, 'hpo') == []
 
 
 # Remnants of factura_v20 and earlier (4 algorithms, two phases, 288 HPO candidates and 108 promoted, 18 + 12
@@ -982,6 +1264,13 @@ RETIRED_CURRENT_TEXT = (
     r"show_pilot_treatments\('MASAC'\)", r"madrl_algorithm='MASAC'", r'madrl_citylearn_v3_modular_colab',
     r'HPO, confirmación y sensibilidad se lanzan', r'se lanza con su autorización explícita',
     r'hpo, confirm y sensitivity exigen', r'Tras un intento fallido no entra ninguno nuevo',
+    # SPEC-018 D-18.3 and SPEC-015 D-M3-36 (owner 2026-12-04): pilot and screen on the 3 development seeds (9 and
+    # 72 attempts) and the robust gate; D-M3-31: HAPPO does 240 gradient steps per year; D-M3-46: the trace is no
+    # longer provisional; D-V6-64: the uncontrolled run never saturates; D-V6-69: bill_cost reads export_price.
+    r'\b24 intentos\b', r'\b24 candidatos(?! ×)', r'\bcribado 24\b', r'\bsemilla 901\b', r'último episodio > primero',
+    r'del primer al último episodio del piloto', r'\(una semilla\)', r'tiene una semilla', r'sus 3 intentos',
+    r'piloto 3 tratamientos', r'20 pasos de gradiente por año', r'minilotes de 2 190', r'D-18\.6 provisional',
+    r'satura en el 11 %', r'aún no publica el nombre del campo',
 )
 
 
@@ -1038,7 +1327,9 @@ def test_tutorial_launch_text_describes_one_phase_and_the_failure_rule():
     assert 'una sola fase' in launch and 'fase 1' not in launch and 'fase 2' not in launch
     assert f'{phases.STOP_AFTER_CONSECUTIVE_FAILURES} fallos seguidos' in launch
     guide = _markdown_cell('## Guía rápida de lanzamiento')
-    pilot = len(campaign['algorithms'])*len(campaign['stages']['pilot']['seeds'])*len(campaign['stages']['pilot']['scenarios'])
+    seeds = campaign['stages']['pilot']['seeds']
+    seeds = seeds if isinstance(seeds, list) else campaign['seeds'][seeds]   # a named group (SPEC-018 D-18.3)
+    pilot = len(campaign['algorithms'])*len(seeds)*len(campaign['stages']['pilot']['scenarios'])
     assert f'los {pilot} intentos del piloto en **8.3**' in guide
 
 
@@ -1060,6 +1351,59 @@ def test_cli_and_quickstart_read_the_campaign_from_its_configuration(relative, m
         assert "for stage in CONFIG['stages']" in stages
 
 
+@pytest.mark.parametrize('relative', NOTEBOOKS[:2] + (LOAD_ENVIRONMENT,))
+def test_secondary_notebooks_never_install_in_the_colab_kernel(relative, tmp_path, monkeypatch, capsys):
+    # Audit 2026-12-04: these notebooks cloned the default branch with 'git clone --recursive' (failing on a rerun)
+    # and pip-installed into Colab's Python 3.12 kernel, where numpy 1.23.5 / pandas<2.1 do not install. In Colab they
+    # now require the server prepared by the tutorial (0.verify -> 1.4) or stop with a message naming it.
+    import sys
+    import types
+    code = _code(_load(relative))
+    setup = next(s for s in code if 'COLAB_PYTHON' in s)
+    assert code.index(setup) == 0 and 'RUN_COLAB_INSTALL' not in setup
+    for source in code:
+        live = '\n'.join(_uncommented(source))
+        assert "'git', 'clone'" not in live and "[sys.executable, '-m', 'pip'" not in live, relative
+    google = types.ModuleType('google')
+    colab = types.ModuleType('google.colab')
+    google.colab = colab
+    monkeypatch.setitem(sys.modules, 'google', google)
+    monkeypatch.setitem(sys.modules, 'google.colab', colab)
+    monkeypatch.chdir(tmp_path)
+    patched = setup.replace("Path('/content/", f"Path('{(tmp_path / 'content').as_posix()}/")
+    with pytest.raises(RuntimeError, match='0.verify → 1.4 de madrl_citylearn_v3_tutorial.ipynb'):
+        exec(patched, {})
+    venv = tmp_path / 'content' / 'MADRLCitytleranflexresdr' / '.venv39-citylearn-v3' / 'bin'
+    venv.mkdir(parents=True)
+    (venv / 'python').write_text('', encoding='utf-8')
+    namespace = {}
+    if relative == NOTEBOOKS[0]:
+        # The CLI notebook runs every project command in a subprocess with the tutorial's Python 3.9.
+        exec(patched, namespace)
+        assert namespace['PROJECT_PYTHON'] == str(venv / 'python') and namespace['IN_COLAB'] is True
+    else:
+        # The QuickStart and load_environment run CityLearn in the kernel: a 3.12 kernel stops.
+        monkeypatch.setattr(sys, 'version_info', (3, 12, 0))
+        monkeypatch.setattr(sys, 'version', '3.12.0 (fake)')
+        with pytest.raises(RuntimeError, match='Python 3.9 del proyecto'):
+            exec(patched, namespace)
+    monkeypatch.delitem(sys.modules, 'google.colab')
+    monkeypatch.delitem(sys.modules, 'google')
+    local = {}
+    exec(setup, local)
+    assert local['IN_COLAB'] is False and 'Kernel local' in capsys.readouterr().out
+
+
+def test_cli_notebook_refuses_to_train_in_colab():
+    # Audit 2026-12-04: the CLI notebook ran a stage with capture_output=True, no live output and no Drive copy.
+    stage = next(s for s in _code(_load(NOTEBOOKS[0])) if 'EXECUTE_STAGE = False' in s)
+    stage = stage.replace('EXECUTE_STAGE = False', 'EXECUTE_STAGE = True', 1)
+    with pytest.raises(RuntimeError, match='En Colab ejecuta la etapa con la celda 7.2 del tutorial'):
+        exec(stage, {'IN_COLAB': True, 'PYTHON': 'python'})
+    acceptance = next(s for s in _code(_load(NOTEBOOKS[0])) if 'verify_fresh_acceptance' in s)
+    assert not re.search(r'^\s*(from|import) uc3m', acceptance, re.MULTILINE) and 'subprocess.run([PYTHON' in acceptance
+
+
 def test_load_environment_reads_the_campaign_dataset_catalog_and_algorithms(monkeypatch):
     import os
     config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
@@ -1075,3 +1419,434 @@ def test_load_environment_reads_the_campaign_dataset_catalog_and_algorithms(monk
     # Every environment of the notebook is built inside the recorded tariff of its scenario (native_entrypoint).
     builders = [s for s in _code(_load(LOAD_ENVIRONMENT)) if 'make_citylearn_v3_env(' in s or 'CityLearnEnv(' in s]
     assert builders and all('with recorded_tariff(SCENARIO_CATALOG' in s for s in builders)
+
+
+_DEFINITIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+def _qualified_definitions(tree):
+    """Every function and class of a module, nested ones under their enclosing def or class (an ``if`` or a
+    ``try`` is no scope: a helper defined under ``if name not in globals()`` counts as a module helper)."""
+    found = []
+
+    def visit(node, scope):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, _DEFINITIONS):
+                found.append('.'.join(scope + (child.name,)))
+                visit(child, scope + (child.name,))
+            else:
+                visit(child, scope)
+    visit(tree, ())
+    assert len(found) == sum(isinstance(n, _DEFINITIONS) for n in ast.walk(tree))   # ast.walk sees no more
+    return found
+
+
+def _subprocess_sources(tree):
+    """Python code held in string literals of a cell (run with PROJECT_PYTHON -c); an f-string keeps its literal
+    parts with each placeholder replaced by 0. A literal that is not Python with a def or a class is skipped."""
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            text = node.value
+        elif isinstance(node, ast.JoinedStr):
+            text = ''.join(part.value if isinstance(part, ast.Constant) else '0' for part in node.values)
+        else:
+            continue
+        if 'def ' not in text and 'class ' not in text:
+            continue
+        try:
+            inner = ast.parse(text)
+        except SyntaxError:
+            continue
+        if any(isinstance(n, _DEFINITIONS) for n in ast.walk(inner)):
+            yield inner
+
+
+def _normalized_body(function):
+    """Body of a function without names of the function itself, line numbers or docstring (copies compare equal)."""
+    body = function.body[1:] if (function.body and isinstance(function.body[0], ast.Expr)
+                                 and isinstance(getattr(function.body[0], 'value', None), ast.Constant)
+                                 and isinstance(function.body[0].value.value, str)) else function.body
+    return ast.dump(ast.Module(body=list(body), type_ignores=[]), annotate_fields=False, include_attributes=False)
+
+
+# Simple names legitimately defined more than once in one notebook (none so far): add with the reason.
+_NAMES_ALLOWED_TWICE = frozenset()
+
+
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
+def test_notebook_cells_are_never_duplicated(relative):
+    """Owner request 2026-12-04 (hardened by the WP-TRACE audit, D-18.11): every cell is synchronized once; no
+    copy of a cell or of a helper survives, nested or guarded helpers and the code run in subprocesses included."""
+    cells = _load(relative)['cells']
+    ids = [c.get('id') for c in cells]
+    assert len(ids) == len(set(ids)), f'{relative}: repeated cell ids'
+    seen, defined, simple_names, bodies = {}, {}, {}, {}
+    for index, cell in enumerate(cells):
+        source = _source(cell).strip()
+        if source:
+            assert (cell['cell_type'], source) not in seen, (relative, seen.get((cell['cell_type'], source)), index)
+            seen[(cell['cell_type'], source)] = index
+        if cell['cell_type'] != 'code':
+            continue
+        body = '\n'.join(line for line in source.splitlines() if not line.lstrip().startswith(('!', '%')))
+        tree = ast.parse(body)
+        names = [('kernel', name) for name in _qualified_definitions(tree)]
+        names += [('subprocess', name) for inner in _subprocess_sources(tree) for name in _qualified_definitions(inner)]
+        for key in names:
+            assert key not in defined, (relative, key, defined.get(key), index)
+            defined[key] = index
+        # Second audit 2026-12-04 (M-5): the same helper copied under another scope (a nested copy, or one per
+        # sibling function) is caught by its simple name and by its normalized body.
+        for kind, module in [('kernel', tree)] + [('subprocess', inner) for inner in _subprocess_sources(tree)]:
+            for node in ast.walk(module):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                simple = (kind, node.name)
+                if node.name not in _NAMES_ALLOWED_TWICE:
+                    assert simple not in simple_names, (relative, simple, simple_names.get(simple), index)
+                    simple_names[simple] = index
+                body = _normalized_body(node)
+                if len(node.body) > 1 or len(body) > 200:
+                    assert body not in bodies, (relative, node.name, bodies.get(body), index)
+                    bodies[body] = (node.name, index)
+
+
+# --- WP-TRACE (owner decision 2026-12-04): step traces, dataset preview and pedagogical text ---------------------
+
+def test_tutorial_trace_cells_say_there_is_no_trace_and_draw_nothing(tmp_path, capsys):
+    # 8.6 and 8.7 on a campaign that was never evaluated: they say so and draw no figure.
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    namespace = {'PROJECT_ROOT': REPO, 'MANIFEST_PATH': tmp_path/'campaign_manifest.json',
+                 'CONFIG': yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))}
+    exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), namespace)
+    plt.close('all')
+    for prefix in ('# ── 8.6  Figuras 6-10', '# ── 8.7  Ganancia por eje'):
+        exec(compile(_code_cell(prefix), prefix, 'exec'), namespace)
+    out = capsys.readouterr().out
+    assert 'Sin traza por paso de confirm en test_2025 (E1): campaign_not_prepared' in out
+    assert 'Traza por paso tomada de la etapa confirm (test_2025, E1); etapas que la guardan: confirm, sensitivity' in out
+    assert 'Tabla y panel de la etapa confirm (test_2025, E1)' in out
+    assert 'Sin informes verificados de confirm en test_2025' in out
+    assert 'Sin supervision.json de intentos aceptados de confirm (E1): campaign_not_prepared' in out
+    assert plt.get_fignums() == [] and 'TRACE_FIGURES' not in namespace
+    helpers = _code_cell('# ── 8.0  Funciones de figuras')
+    for op in ("'step_traces'", "'reference_gains'", "'reward_terms'"):
+        assert f'op == {op}' in helpers, op
+    # Audit B9: without 2.1 (MANIFEST_PATH) and without 8.0 (project_call) both cells stop with a message.
+    for prefix in ('# ── 8.6  Figuras 6-10', '# ── 8.7  Ganancia por eje'):
+        with pytest.raises(RuntimeError, match='Ejecuta primero la celda 2.1'):
+            exec(_code_cell(prefix), {})
+        with pytest.raises(RuntimeError, match='Ejecuta primero 8.0'):
+            exec(_code_cell(prefix), {'MANIFEST_PATH': tmp_path/'campaign_manifest.json'})
+
+
+def test_tutorial_section_8_lists_the_trace_figures_and_the_primary_kpi_formulas():
+    import importlib
+    section = _markdown_cell('## Sección 8: KPIs de la campaña nueva')
+    for figure in ('6', '7', '8', '9', '10'):
+        assert f'| {figure} | 8.6 |' in section, figure
+    assert _code_cell('# ── 8.6  Figuras 6-10') and _code_cell('# ── 8.7  Ganancia por eje')
+    formulas = _markdown_cell('### 8.A Fórmulas de los KPI primarios')
+    assert '**La recompensa es la señal de aprendizaje; los KPI juzgan el episodio.**' in formulas
+    catalog = yaml.safe_load((REPO/'configs/evaluation/kpis.yaml').read_text(encoding='utf-8'))
+    primary = [d['name'] for d in catalog['definitions'] if d.get('primary')]
+    assert len(primary) == 5 and all(f'`{name}`' in formulas for name in primary)
+    assert [name for members in catalog['axes'].values() for name in members] == primary
+    comparable = importlib.import_module('uc3m.application.evaluation.kpi_contract').comparable_kpi_names()
+    counts = [len(comparable[axis][1]) for axis in ('flexibility', 'co2_emissions', 'energy_cost')]
+    assert f'Los **{sum(counts)} KPI comparables**' in formulas
+    assert f'{counts[0]} de flexibilidad, {counts[1]} de CO2 y {counts[2]} de costo' in formulas
+    assert r'$g=\frac{b-c}{\lvert b\rvert}$' in formulas and r'10^{-12}' in formulas   # oriented_gain, ZERO_BASELINE
+    assert 'determinista y congelada' in formulas and 'deterministic=True' in formulas
+    figures = _markdown_cell('### 8.6 Figuras 6 a 10')
+    assert 'step_trace_<candidato>.npz' in figures and 'evaluation_manifest.json' in figures
+
+
+def test_tutorial_section_0_has_the_glossary_and_the_citylearn_version_note():
+    glossary = _markdown_cell('### 0.A Glosario y versión de CityLearn')
+    for term in ('Dec-POMDP', 'CTDE', 'BESS', 'G2V / V2G / V2B', 'SOC', 'Bloque de punta', 'IQM', 'Holm'):
+        assert f'| **{term}** |' in glossary, term
+    version = re.search(r"__version__ = '([^']+)'", (REPO/'CityLearn/citylearn/__init__.py').read_text(encoding='utf-8'))
+    assert f'`{version.group(1)}`' in glossary and 'CityLearn v3 no es CityLearn 3.x' in glossary
+
+
+def test_tutorial_dataset_cells_read_the_configured_dataset(capsys):
+    # 3.1, 3.2, 4.1 and 4.2 take DATASET_ROOT from 2.1 (or the configuration); none fixes a trial in its code.
+    import os
+    import sys as _sys
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    prefixes = ('# ── 3.1', '# ── 3.2', '# ── 4.1', '# ── 4.2')
+    for prefix in prefixes:
+        assert not re.search(r'iquitos_v6_trial\d+', _code_cell(prefix)), prefix
+        assert 'DATASET_ROOT' in _code_cell(prefix), prefix
+    namespace = {'PROJECT_ROOT': REPO, 'PROJECT_PYTHON': _sys.executable}
+    previous = os.environ.get('PYTHONPATH')
+    try:
+        exec(compile(_code_cell('# ── 3.2'), 'cell 3.2', 'exec'), namespace)
+    finally:
+        plt.close('all')
+        if previous is None:
+            os.environ.pop('PYTHONPATH', None)
+    preview = namespace['DATASET_PREVIEW']
+    schema = json.loads((REPO/config['dataset_root']/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
+    active = [name for name, value in schema['buildings'].items() if value.get('include', True)]
+    assert namespace['DATASET_ROOT'] == REPO/config['dataset_root']
+    assert preview['building'] == active[0] and preview['buildings'] == active and preview['rows'] == 8760
+    assert len(preview['non_shiftable_load']) == len(preview['carbon_intensity']) == 8760
+    classes = {c['hardware']['vehicle_class'] for b in schema['buildings'].values() for c in (b.get('chargers') or {}).values()}
+    assert set(preview['ev_availability']) == classes
+    assert sum(row['tomas'] for row in preview['ev_availability'].values()) == sum(
+        len(b.get('chargers') or {}) for b in schema['buildings'].values())
+    assert set(namespace['DATASET_DESCRIBE'].index.get_level_values(0)) == set(active)
+    assert 'edificio ' + active[0] in capsys.readouterr().out
+
+
+def test_tutorial_building_control_shows_bess_efficiency_initial_soc_and_socket_power(capsys):
+    # 4.2 on the real environment: BESS efficiency and initial SOC, nominal power of every socket of the schema.
+    import os
+    import sys as _sys
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    schema = json.loads((REPO/config['dataset_root']/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
+    namespace = {'PROJECT_PYTHON': _sys.executable, 'REPO': str(REPO)}
+    previous = os.environ.get('PYTHONPATH')
+    os.environ['PYTHONPATH'] = os.pathsep.join([str(REPO), str(REPO/'CityLearn')] + ([previous] if previous else []))
+    try:
+        exec(compile(_code_cell('# ── 4.2  Control, acciones y observaciones'), 'cell 4.2', 'exec'), namespace)
+    finally:
+        if previous is None:
+            os.environ.pop('PYTHONPATH', None)
+        else:
+            os.environ['PYTHONPATH'] = previous
+    for row in namespace['BUILDING_CONTROL']:
+        bess = schema['buildings'][row['building']]['electrical_storage']['attributes']
+        text = next(item for item in row['controlled'] if item.startswith('BESS '))
+        assert f"eficiencia {bess['efficiency']:.2f}, SOC inicial {bess['initial_soc']:.2f}" in text, text
+    sockets = namespace['SOCKET_POWER']
+    declared = {charger: value['attributes'] for b in schema['buildings'].values()
+                for charger, value in (b.get('chargers') or {}).items()}
+    assert sorted(sockets['toma']) == sorted(declared)
+    for _, socket in sockets.iterrows():
+        assert socket['potencia_nominal_kw'] == pytest.approx(declared[socket['toma']]['nominal_power'])
+        assert socket['descarga_max_kw'] == pytest.approx(declared[socket['toma']]['max_discharging_power'])
+    assert f'Potencia nominal de cada toma ({len(declared)} tomas)' in capsys.readouterr().out
+    # SPEC-016 D-V6-74: every row and socket carries the inventory ID (original_id, or the number of the name).
+    from tools.dataset.building_ids import original_label, originals_by_name
+    originals = {name: original_label(number) for name, number in originals_by_name(schema).items()}
+    assert {row['building']: row['original_id'] for row in namespace['BUILDING_CONTROL']} == originals
+    assert all(originals[b] == i for b, i in zip(sockets['edificio'], sockets['id_original']))
+
+
+# --- WP-TRACE audit corrections (2026-12-04) -----------------------------------------------------------------------
+
+def test_tutorial_cell_1_4_needs_cell_1_3_and_keeps_no_copy_of_its_helpers():
+    # Audit M1 (D-18.11): 1.4 used to redefine same_executable and restart_runtime under `if ... not in globals()`.
+    cell = _code_cell('# 1.4 Configurar sys.path')
+    tree = ast.parse(cell)
+    defined = {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ClassDef))}
+    assert not defined & {'same_executable', 'restart_runtime'}
+    setup = _code_cell('# 1.3 Instalar dependencias')
+    assert {'same_executable', 'restart_runtime'} <= {n.name for n in ast.parse(setup).body
+                                                      if isinstance(n, ast.FunctionDef)}
+    with pytest.raises(RuntimeError, match='ejecuta primero la celda 1.3'):
+        exec(compile(cell, 'cell 1.4', 'exec'), {})
+    with pytest.raises(RuntimeError, match='Falta restart_runtime de la celda 1.3'):
+        exec(compile(cell, 'cell 1.4', 'exec'), {'same_executable': lambda left, right: True})
+
+
+def test_tutorial_ev_discharge_is_v2b_and_v2g_with_export_under_d_18_4():
+    # Audit M5: the pickups discharge to the building (V2B) and export to the grid (V2G); D-V6-45 is superseded.
+    glossary = _markdown_cell('### 0.A Glosario y versión de CityLearn')
+    section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
+    control = _markdown_cell('### 4.2 Control, acciones y observaciones')
+    code = _code_cell('# ── 4.2  Control, acciones y observaciones')
+    for text in (glossary, section, control, code):
+        assert 'D-18.4' in text
+        for mention in re.finditer('D-V6-45', text):
+            assert 'sustituye a D-V6-45' in text[max(0, mention.start() - 20):mention.end()], text[mention.start() - 80:]
+    for text in (glossary, section):
+        assert 'V2B' in text and 'V2G con exportación' in text
+    assert 'V2L' not in section
+    assert '-1, -0.25, 0, 0.25, 1' in section and '-0.5' not in section       # D-V6-66 BESS levels
+
+
+def test_tutorial_bill_formula_separates_import_and_export_at_the_export_price():
+    # Audit M6: import at the energy tariff, export credited at p_exp (D-18.9), never netted inside the hour.
+    formulas = _markdown_cell('### 8.A Fórmulas de los KPI primarios')
+    bill = next(line for line in formulas.splitlines() if '`bill_cost_total`' in line and line.startswith('| E3'))
+    assert r'P^{+}_{b,t}' in bill and r'p^{\mathrm{exp}}_{t}\,P^{-}_{b,t}' in bill and r'-\Delta t' in bill
+    assert r'P^{+}_{b,t}=\max(P_{b,t},0)' in formulas and r'P^{-}_{b,t}=\max(-P_{b,t},0)' in formulas
+    assert 'D-18.9' in formulas and '0,3335 S/kWh' in formulas and 'componente de generación' in formulas
+    # SPEC-016 D-V6-69: bill_cost.py credits the export with the trace series export_price; without it (trial14) the
+    # export is net billing at the energy rate. The pending-integration note is gone.
+    assert "`export_price`" in formulas and '`bill_cost.py`' in formulas and 'trial14' in formulas
+    assert '<!--' not in formulas and 'se alinea con esta fórmula' not in formulas
+
+
+def test_tutorial_trace_text_states_the_measured_size_and_the_departure_rule():
+    # Audit M3 and M2: one size estimate (to be measured) and the KPI departures in the 8.6 text.
+    figures = _markdown_cell('### 8.6 Figuras 6 a 10')
+    assert 'estimación por medir' in figures and 'al menos unos 5,4 GB' in figures and 'unos 7-9 GB' in figures
+    assert '1,5 GB' not in figures and '7,5 GB' not in figures
+    assert '`ev_departure_success_rate`' in figures and 'episodio truncado' in figures
+    assert 'un nombre mal escrito es un error' in figures
+    cell = _code_cell('# ── 8.6  Figuras 6-10')
+    assert "'Acción enviada (unidades del canal)'" in cell and "set_xlabel('Edificio')" in cell
+
+
+def test_tutorial_campaign_status_cell_does_not_repeat_its_docstring():
+    # Audit B12.
+    cell = _code_cell('# 2.1b  Estado de la campaña')
+    function = next(n for n in ast.parse(cell).body if isinstance(n, ast.FunctionDef))
+    docstring = ast.get_docstring(function)
+    assert cell.count(docstring) == 1
+
+
+# --- WP-NB, decisions of 2026-12-04 (SPEC-016 D-V6-74, SPEC-018 D-18.3 and D-18.13, SPEC-015 D-M3-29..46) ----------
+
+def _configured_schema():
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    return json.loads((REPO/config['dataset_root']/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
+
+
+def _stage_attempts(stage):
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    spec = campaign['stages'][stage]
+    seeds = spec['seeds'] if isinstance(spec['seeds'], list) else campaign['seeds'][spec['seeds']]
+    native = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))
+    if stage == 'hpo_screen':
+        grid = dict(native['hyperparameter_grid'])
+        sizes = []
+        for name in campaign['algorithms']:
+            override = (native['algorithms'][name].get('hyperparameter_grid_override') or {})
+            size = 1
+            for key, values in grid.items():
+                size *= len(override.get(key, values))
+            sizes.append(size)
+        return sum(sizes)*len(seeds)*len(spec['scenarios'])
+    return len(campaign['algorithms'])*len(seeds)*len(spec['scenarios'])
+
+
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
+def test_notebook_code_never_hard_codes_a_building_name(relative):
+    # SPEC-016 D-V6-74: trial15 names the buildings Building_0..13 and trial14 Building_2..17; the code reads the
+    # names from the schema (or resolves an inventory ID with tools.dataset.building_ids), never a literal. The agent
+    # diagram 0.3 is the one cell that shows the map on purpose.
+    offenders = [(index, match.group(0)) for index, source in enumerate(_code(_load(relative)))
+                 if not source.startswith('# ── 0.3') for match in re.finditer(r'Building_\d+', source)]
+    assert offenders == []
+
+
+def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
+    # SPEC-016 D-V6-74 (coordinator, 2026-12-04): agent k is Building_k, with its inventory ID next to it; the
+    # dataset configured today keeps the original names until step 2 (SPEC-018 D-18.13).
+    from tools.dataset.building_ids import id_map, originals_by_name
+    mapping = list(id_map(originals_by_name(_configured_schema()).values()).items())
+    diagram = _code_cell('# ── 0.3')
+    for k in (0, 1, len(mapping) - 1):
+        name, label = mapping[k]
+        assert f'Agente {k} · {name} ({label})' in diagram, (k, name, label)
+    assert 'Agente 1 · B02' not in diagram and f'Agente {len(mapping)} ' not in diagram
+    assert 'π₀(a₀|o₀)' in diagram and 'π₁₃(a₁₃|o₁₃)' in diagram and 'π₁₄' not in diagram
+    assert 'concat(o₀,...,o₁₃)' in diagram
+    assert 'trial14' in diagram and 'paso 2' in diagram and 'D-18.13' in diagram
+
+
+def test_tutorial_dataset_preview_resolves_an_inventory_id_and_labels_every_building(capsys):
+    # SPEC-016 D-V6-74: PREVIEW_BUILDING may be an inventory number (dataset_name finds its schema key in trial14 and
+    # trial15) and every building is shown with its original ID.
+    import os
+    import sys as _sys
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from tools.dataset.building_ids import dataset_name, original_label, originals_by_name
+    schema = _configured_schema()
+    source = _code_cell('# ── 3.2')
+    assert source.count('PREVIEW_BUILDING = None') == 1
+    number = sorted(originals_by_name(schema).values())[2]
+    namespace = {'PROJECT_ROOT': REPO, 'PROJECT_PYTHON': _sys.executable}
+    previous = os.environ.get('PYTHONPATH')
+    try:
+        exec(compile(source.replace('PREVIEW_BUILDING = None', f'PREVIEW_BUILDING = {number}'), 'cell 3.2', 'exec'),
+             namespace)
+    finally:
+        plt.close('all')
+        if previous is None:
+            os.environ.pop('PYTHONPATH', None)
+    preview = namespace['DATASET_PREVIEW']
+    labels = {name: f'{name} ({original_label(n)})' for name, n in originals_by_name(schema).items()}
+    assert preview['building'] == dataset_name(schema, number)
+    assert preview['labels'] == {name: labels[name] for name in preview['buildings']}
+    assert 'id_original' in namespace['DATASET_DESCRIBE'].index.names
+    assert f"edificio {labels[preview['building']]}" in capsys.readouterr().out
+
+
+def test_tutorial_figure_helpers_label_buildings_with_the_schema_of_the_campaign(tmp_path):
+    # SPEC-016 D-V6-74: building_label of 8.0 reads original_id from the schema of DATASET_ROOT (trial15) or the
+    # number of the name (trial14); an unknown name is shown as it is.
+    import matplotlib
+    matplotlib.use('Agg')
+    split = tmp_path/'dataset'/'splits'/'train_2023'
+    split.mkdir(parents=True)
+    (split/'schema.json').write_text(json.dumps({'buildings': {'Building_0': {'original_id': 'B02'},
+                                                               'Building_1': {'original_id': 'B07'}}}),
+                                     encoding='utf-8')
+    renumbered = {'PROJECT_ROOT': REPO, 'DATASET_ROOT': tmp_path/'dataset'}
+    exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), renumbered)
+    assert renumbered['building_label']('Building_1') == 'Building_1 (B07)'
+    assert renumbered['building_label']('otro') == 'otro'
+    configured = {'PROJECT_ROOT': REPO}
+    exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), configured)
+    first = next(iter(_configured_schema()['buildings']))
+    assert re.fullmatch(rf'{first} \(B\d\d\)', configured['building_label'](first))
+    for prefix in ('# ── 8.5', '# ── 8.6  Figuras 6-10'):
+        assert 'building_label' in _code_cell(prefix), prefix
+
+
+def test_load_environment_lists_the_buildings_with_their_original_id(capsys):
+    from tools.dataset.building_ids import original_label, originals_by_name
+    cell = next(s for s in _code(_load(LOAD_ENVIRONMENT)) if s.startswith('# Configuracion portable'))
+    namespace = {}
+    exec(compile(cell, 'load_env-04', 'exec'), namespace)
+    schema = _configured_schema()
+    assert namespace['buildings'] == list(schema['buildings'])
+    expected = {name: original_label(n) for name, n in originals_by_name(schema).items()}
+    assert namespace['BUILDING_IDS'] == expected
+    first = next(iter(expected))
+    assert f'{first} ({expected[first]})' in capsys.readouterr().out
+
+
+def test_tutorial_text_states_the_decisions_of_2026_12_04():
+    heading = _source(_load(NOTEBOOKS[2])['cells'][0])
+    # SPEC-018 D-18.13: factura_v22 is prepared once trial15 is verified; the configuration stays on v21 meanwhile.
+    assert 'factura_v22' in heading and 'trial15' in heading and 'D-18.13' in heading
+    for decision in ('D-M3-29', 'D-M3-31', 'D-M3-32', 'D-M3-35', 'D-M3-36', 'D-V6-69', 'D-V6-70', 'D-V6-73',
+                     'D-V6-74'):
+        assert decision in heading, decision
+    pilot, screen = _stage_attempts('pilot'), _stage_attempts('hpo_screen')
+    assert f'{pilot} intentos' in heading and f'{screen} intentos' in heading
+    grid = _markdown_cell('### 6.1 Fuente única de hiperparámetros')
+    assert f'piloto {pilot} tratamientos, cribado {screen}' in grid
+    rows = {name: next(line for line in grid.splitlines() if line.startswith(f'| **{name}**'))
+            for name in ('HAPPO', 'MATD3', 'MAAC')}
+    assert 'D-M3-31' in rows['HAPPO'] and '240' in rows['HAPPO']
+    assert 'D-M3-29' in rows['MATD3'] and 'D-M3-32' in rows['MAAC']
+    launch = _markdown_cell('### 7.2 Ejecutar la etapa autorizada')
+    assert 'D-M3-36' in launch and f'Si los {pilot} intentos' in launch
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    namespace = {'CAMPAIGN_ID': None, 'IN_COLAB': False}
+    exec(stage[:stage.index('stage_command =')], namespace)
+    config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+    assert f'{screen} intentos' in namespace['STANDING_AUTHORIZATION'][(config['campaign_id'], 'hpo_screen')]
+    assert 'D-M3-36' in _code_cell('# ── 0.5  Diagrama 5')
+    reward = _markdown_cell('## Sección 5: Función de recompensa multiobjetivo')
+    assert 'D-V6-70' in reward and '`critic_day_max_abs_power`' in reward
+    assert 'D-M3-46' in _markdown_cell('### 8.6 Figuras 6 a 10')
+    for relative in NOTEBOOKS[:2]:
+        text = '\n'.join(_source(c) for c in _load(relative)['cells'])
+        assert f'{screen} intentos' in text and 'D-M3-36' in text, relative

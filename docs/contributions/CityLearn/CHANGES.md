@@ -1,5 +1,26 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-04 — Auditoría de cinco lentes y campaña factura_v22 (SPEC-018)
+
+Decisión del propietario tras las auditorías del 2026-12-04: corregir todos los hallazgos confirmados del entorno, el dataset y los algoritmos antes de preparar `factura_v22` (SPEC-018). Cada cambio está en SPEC-016 o SPEC-015 con su identificador, en `governance/decision_traceability.yaml` y con pruebas. Rige sobre las entradas anteriores donde estas lo contradigan.
+
+- **Recompensa (D-V6-64).** La rampa es lineal, |ΔP| / media |ΔP| sin control (antes β1·ΔP², cap2 §2.2.8). Los términos `carbon_delta` y `cost_delta` siguen calculados como KPI pero pesan 0: la potencia neta sin control es exógena y solo restaban una constante. Los exógenos son los del paso actual (D-V6-68).
+- **Exportación pagada a la tarifa de exportación (D-V6-69).** Nuevo `citylearn/v3/export_tariff.py`, con la columna `electricity_export_pricing` y el bloque `export_tariff` del schema. La exportación cobra el componente de generación (Osinergmin 048-2025 y 070-2026), nunca el precio de compra. Lo usan la recompensa, el costo del edificio y los KPI. Un dataset sin `export_tariff` conserva la facturación neta.
+- **Referencia sin control con carga de VE sin gestión (D-V6-70).** `citylearn/v3/baseline.py` (`uncontrolled_ev_charging`, `attach_uncontrolled_ev_charging`): cada VE conectado carga a la potencia nominal de su enchufe hasta llenarse o partir, sin V2G, con su autodescarga.
+- **Primer paso de cada episodio.** `CityLearnEnv.reset()` revisa el paso 0→1 para los VE con llegada endógena; antes un VE que llegaba en la primera hora aparecía lleno y su viaje se perdía. Simulación y referencia coinciden en los 14 edificios con error menor de 1e-3 kWh. Prueba: `tests/test_wp_env_ev_reference_20261204.py`.
+- **Atributos declarados de la batería de los VE (D-V6-71).** El coeficiente de pérdida por hora sale de la configuración y no del muestreo aleatorio de CityLearn.
+- **Envolvente 5R1C con límites citados (D-V6-65, P-V6-26, SPEC-018 D-18.12).** H_tr/A_piso y la apertura solar (cota 0,32: ASHRAE 90.1-2022 addendum am, CZ1, y NBR 15220-3, zona 8) se leen de un archivo declarado. La compuerta de 8 °C de temperatura interior no se relaja.
+- **Niveles no uniformes del BESS (D-V6-66):** −1, −0,25, 0, 0,25 y 1.
+- **Intensidad de carbono constante (D-V6-67).** Limitación declarada.
+- **Algoritmos (scripts de la librería, SPEC-015):**
+  - MATD3 es TD3: actor retardado, acotado y con ruido del objetivo recortado (D-M3-29);
+  - el fin del *split* es un límite de tiempo, con *bootstrap*, en los 3 MADRL (D-M3-30);
+  - HAPPO hace 12 iteraciones PPO por año simulado (D-M3-31);
+  - MAAC pondera la entropía por rama (D-M3-32);
+  - las acciones y observaciones siguen el modelo matemático (D-M3-33, D-M3-42);
+  - fases y diagnósticos por episodio (D-M3-34);
+  - huellas de corrida y de código para la reanudación exacta (D-M3-35, D-M3-43). Los puntos de control anteriores ya no se pueden reanudar.
+
 ## 2026-12-03 — Retiro total de MASAC
 
 - **Orden del propietario (2026-12-03):** la tesis tiene exactamente 3 MADRL, HAPPO, MATD3 y MAAC (SPEC-015 D-M3-26). MASAC sale del código y del texto vigente.
@@ -71,16 +92,16 @@ instalado; ya no es autónomo para estos lanzadores.
 
 Charbonnier, F. (2023). *Multi-agent reinforcement learning for the coordination
 of residential energy flexibility* [Tesis doctoral, University of Oxford].
-https://doi.org/10.5287/ora-ovzyxredj
+<https://doi.org/10.5287/ora-ovzyxredj>
 
 Costea, C. C. (2026). *Multi-Agent Reinforcement Learning Building Energy
 Optimization: Taxonomy and Experimental Evaluation in CityLearn* [Tesis de
-maestría, Politecnico di Torino]. https://webthesis.biblio.polito.it/40396/
+maestría, Politecnico di Torino]. <https://webthesis.biblio.polito.it/40396/>
 
 Charbonnier, F., Morstyn, T., & McCulloch, M. (2022). Scalable multi-agent
 reinforcement learning for distributed control of residential energy flexibility.
 *Applied Energy*. Registro institucional y manuscrito:
-https://ora.ox.ac.uk/objects/uuid:e5bfd168-d8ca-4462-a0a3-6ccd1f97376c
+<https://ora.ox.ac.uk/objects/uuid:e5bfd168-d8ca-4462-a0a3-6ccd1f97376c>
 
 Estos trabajos sustentan comparación experimental y evaluación de coordinación
 energética. La extracción de módulos es una decisión de ingeniería para mantener
@@ -90,7 +111,7 @@ específica ni validación del código local.
 ## Hallazgo de procedencia
 
 HARL declara MIT en su `setup.py` local y en
-https://github.com/PKU-MARL/HARL/blob/main/setup.py . La auditoría conservadora
+<https://github.com/PKU-MARL/HARL/blob/main/setup.py> . La auditoría conservadora
 anterior solo inspecciona LICENSE/LICENCE/COPYING de raíz. La declaración es
 evidencia adicional, no un texto de licencia recuperado ni una resolución de
 las otras dependencias. No se ha añadido una licencia ajena por conjetura.
@@ -161,6 +182,7 @@ Instrucción del propietario: «los MADRL entrenan a su máxima potencia y su na
 restricciones … entrenamiento largo colab pro con los recursos ya definidos en el notebook».
 
 `scripts/train_citylearn_v3_masac.py`:
+
 - se eliminaron los recortes aplicados cuando `episode_limit >= 1000` (`critic_batch_size → 1`,
   `critic_train_steps → 1`, anchos `rnn/qmix/hyper → 64/32/64`) y el bucle que reducía
   `buffer_size` hasta caber bajo `--max-replay-buffer-gib`;

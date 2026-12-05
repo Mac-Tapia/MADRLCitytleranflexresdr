@@ -16,7 +16,7 @@ outputs/
     <alias>_<commit8>_colab_modular_overlay.zip   # tools/colab/build_colab_bundle.py
 ```
 
-- Campaña configurada: `configs/experiments/iquitos.yaml` (`storage_alias` = `iquitos_factura_v22`; dataset `iquitos_v6_trial15`, 14 edificios; preparada el 2026-12-05 sobre `54050783`, SPEC-018). Sustituye a `factura_v21` (`iquitos_v6_trial14`, `50d28535`), retirada sin lanzarse el 2026-12-04; su ZIP está en `MADRL_campaigns/_retired/`. En trial15 los edificios se llaman Building_0 … Building_13 y su `original_id` va en `audit/building_id_map.json` (D-V6-74).
+- Campaña configurada: `configs/experiments/iquitos.yaml` (`storage_alias` = `iquitos_factura_v22`; dataset `iquitos_v6_trial15`, 14 edificios; preparada el 2026-12-05 sobre `e13ac711`, SPEC-018). Sustituye a `factura_v21` (`iquitos_v6_trial14`, `50d28535`), retirada sin lanzarse el 2026-12-04; su ZIP está en `MADRL_campaigns/_retired/`. En trial15 los edificios se llaman Building_0 … Building_13 y su `original_id` va en `audit/building_id_map.json` (D-V6-74).
   La v20 (`iquitos_factura_v20`, `iquitos_v6_trial13`, 17 edificios) queda como corte anterior.
 - Único cuaderno de entrenamiento: `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`.
   Piloto y etapas oficiales usan el mismo cuaderno; no se guardan copias por etapa aquí.

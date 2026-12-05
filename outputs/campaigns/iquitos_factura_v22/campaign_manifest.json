@@ -3,21 +3,21 @@
   "campaign_id": "fresh_iquitos_20261204_factura_v22",
   "storage_alias": "iquitos_factura_v22",
   "status": "planned",
-  "spec_hash": "e1cd69f085ac0d46af37771a811b442467590435bb6aef9a341aecefff3117eb",
+  "spec_hash": "c57f9291b30c0832e728dd8306b3b972292ba0363307c5b3f815fe107bc1c64a",
   "identity": {
     "config_sha256": "f122634a26f7c3dae1b5aa4405974456b356ae2c089365b9f5dceb4bf06ebbbb",
     "algorithm_config_sha256": "725b55b22a029595519a5b736341e4db3b4ec2c8f5bdd8df1a954c9633b83e11",
     "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
     "dataset_hash": "c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f",
     "normalizer_sha256": "931b9511bdf5859069da242233497cf8a220fefe6845baa0a21759077492f576",
-    "source_sha256": "8215061e1e8a1d1ba7dec69d277a61e4fe4021f0d9ab03b4ce9424f54f6f63cb",
-    "input_manifest_sha256": "b5ee7607de8ec920a6a3407827b2ccdeba882a0fe091ac9501ef6105ef9fb5b1",
+    "source_sha256": "04e1bd841908f5d3b4d8e8a8e2db80c6bdf3d343891c6a449d6428e70fcf9a8a",
+    "input_manifest_sha256": "b9018fd067cee9893112924561819029258d74c8a45a4f1b07ad5b390dc99803",
     "algorithm_contract_sha256": "d33b0c584577271e27af5df208a96259c1f4d607943994fc7e7f4eda364e9c9a",
     "endpoint_applicability_sha256": "f7529f8ced91463f0de9d4f532a28982da49dc9948b2c4231d317df5e4258489",
     "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
     "optimizer_owners_sha256": "a48326090dd949084ccf38ca9c338285b2e22c0b8b860223652d15b4813ab1ce",
-    "source_git_head": "54050783198a96400747daf7a6a3c95f0bd1633a",
-    "test_source_sha256": "ca8c7aa3307194d257eb128b582e7e75ad04c109adbf00439fcfbe8d1783d1d3",
+    "source_git_head": "e13ac711ae02f4dfa32b85d19b6801bdea473399",
+    "test_source_sha256": "b4fda834a6abb604b232f7aad448a779d7e919852dd651815727ff3a479d33a8",
     "stage_plan_sha256": "ec498fa0e6f07abb793f5ef1ae14285246f64e492de9f64b8fd0fde81515f151",
     "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
   },
@@ -70,7 +70,7 @@
     "source": {
       "kind": "source",
       "path": ".",
-      "sha256": "8215061e1e8a1d1ba7dec69d277a61e4fe4021f0d9ab03b4ce9424f54f6f63cb"
+      "sha256": "04e1bd841908f5d3b4d8e8a8e2db80c6bdf3d343891c6a449d6428e70fcf9a8a"
     },
     "bill_tariffs": {
       "kind": "file",
@@ -1500,5 +1500,5 @@
   },
   "launch_authorized": {},
   "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
-  "prepared_at": "2026-12-05T09:55:08.476898+00:00"
+  "prepared_at": "2026-12-05T10:51:03.752063+00:00"
 }

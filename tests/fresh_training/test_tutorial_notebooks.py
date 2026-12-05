@@ -1742,8 +1742,8 @@ def test_notebook_code_never_hard_codes_a_building_name(relative):
 
 
 def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
-    # SPEC-016 D-V6-74 (coordinator, 2026-12-04): agent k is Building_k, with its inventory ID next to it; the
-    # dataset configured today keeps the original names until step 2 (SPEC-018 D-18.13).
+    # SPEC-016 D-V6-74 (coordinator, 2026-12-04): agent k is Building_k, with its inventory ID next to it; since step 2
+    # of SPEC-018 D-18.13 (2026-12-05) the configured dataset is trial15, already renamed.
     from tools.dataset.building_ids import id_map, originals_by_name
     mapping = list(id_map(originals_by_name(_configured_schema()).values()).items())
     diagram = _code_cell('# ── 0.3')
@@ -1753,7 +1753,7 @@ def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
     assert 'Agente 1 · B02' not in diagram and f'Agente {len(mapping)} ' not in diagram
     assert 'π₀(a₀|o₀)' in diagram and 'π₁₃(a₁₃|o₁₃)' in diagram and 'π₁₄' not in diagram
     assert 'concat(o₀,...,o₁₃)' in diagram
-    assert 'trial14' in diagram and 'paso 2' in diagram and 'D-18.13' in diagram
+    assert 'trial15' in diagram and 'building_id_map.json' in diagram and 'trial14' not in diagram
 
 
 def test_tutorial_dataset_preview_resolves_an_inventory_id_and_labels_every_building(capsys):
@@ -1823,8 +1823,8 @@ def test_load_environment_lists_the_buildings_with_their_original_id(capsys):
 
 def test_tutorial_text_states_the_decisions_of_2026_12_04():
     heading = _source(_load(NOTEBOOKS[2])['cells'][0])
-    # SPEC-018 D-18.13: factura_v22 is prepared once trial15 is verified; the configuration stays on v21 meanwhile.
-    assert 'factura_v22' in heading and 'trial15' in heading and 'D-18.13' in heading
+    # SPEC-018 D-18.13 step 2 (2026-12-05): factura_v22 is prepared on trial15; the campaign history is in the README.
+    assert 'factura_v22' in heading and 'trial15' in heading and 'factura_v21' not in heading.split('## Protocolo')[0]
     for decision in ('D-M3-29', 'D-M3-31', 'D-M3-32', 'D-M3-35', 'D-M3-36', 'D-V6-69', 'D-V6-70', 'D-V6-73',
                      'D-V6-74'):
         assert decision in heading, decision

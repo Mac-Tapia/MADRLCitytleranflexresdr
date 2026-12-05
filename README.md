@@ -8,7 +8,7 @@ CityLearn aporta el simulador base y el fork incorpora la capa experimental v3; 
 
 La implementación y sus verificaciones actuales se registran en [el informe de ejecución integrada](docs/audits/ejecucion_remediacion_20261101/informe.md). El plan y los dictámenes originales preservan sus cortes documentales anteriores.
 
-Corte documental: 2026-12-04. La campaña en preparación es `factura_v22` ([SPEC-018](specs/018-campana-factura-v22/spec.md)). `factura_v21` se retiró sin lanzarse tras las auditorías del 2026-12-04, que confirmaron fallos de algoritmo, física y robustez. La publicación va en dos pasos (D-18.13): primero el código corregido y después, con `iquitos_v6_trial15` verificado, la preparación de `factura_v22`. La implementación está en remediación. **No se acredita una campaña nueva científicamente completa, un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
+Corte documental: 2026-12-05. La campaña vigente es `factura_v22` ([SPEC-018](specs/018-campana-factura-v22/spec.md)), preparada el 2026-12-05 sobre `54050783` con el dataset `iquitos_v6_trial15`; su ZIP `iquitos_factura_v22_54050783_colab_modular_overlay.zip` (sha256 `025cd6ca…`, 2578 archivos) está en `MyDrive/MADRL_campaigns/` y el piloto está pendiente de lanzarse en Colab. `factura_v21` se retiró sin lanzarse tras las auditorías del 2026-12-04, que confirmaron fallos de algoritmo, física y robustez. La publicación se hizo en dos pasos (D-18.13): primero el código corregido y después la preparación de `factura_v22`. La implementación está en remediación. **No se acredita una campaña nueva científicamente completa, un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
 
 El propietario decidió conservar el contrato **v1** y documentar sus diferencias con el PT. La fuente metodológica vigente es el [registro de contrato v1](docs/decisions/contrato_v1_pt.md), junto con la configuración ejecutable. Las medidas del adaptador, los controles activos y las variantes de acciones por backend deben declararse: no hay equivalencia automática de capacidad entre los métodos.
 
@@ -72,7 +72,7 @@ Después del entrenamiento autorizado, `python -m uc3m.application.pipeline` ofr
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/skills/validate_skills.py
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m pytest tests/contract/test_spec_kit_consistency.py -q -p no:cacheprovider
-powershell -ExecutionPolicy Bypass -File scripts/quality/run_fresh_training_gates.ps1 -CampaignManifest outputs/campaigns/iquitos_factura_v21/campaign_manifest.json
+powershell -ExecutionPolicy Bypass -File scripts/quality/run_fresh_training_gates.ps1 -CampaignManifest outputs/campaigns/iquitos_factura_v22/campaign_manifest.json
 ```
 
 La última orden ejecuta el perfil fresh completo, incluidos microaprendizajes nativos; usarla sobre un corte estable y con sus dependencias reales. El reporte vincula campaña, especificación, commit, código, pruebas y JUnit. Una omisión, alteración o evidencia incompleta impide promover. La aceptación científica exige además cobertura y análisis verificables de la campaña; los contratos sintéticos son pruebas del verificador.

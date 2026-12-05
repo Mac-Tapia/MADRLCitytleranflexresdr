@@ -1,9 +1,9 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261203_factura_v21`, alias de almacenamiento `iquitos_factura_v21`, sobre el dataset
-`data/campaigns/iquitos_v6_trial14` (14 edificios; B01, B06 y B11 retirados por tener datos modelados, SPEC-016 D-V6-62) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
-Preparada el 2026-12-04 sobre el commit `50d28535`; ZIP `iquitos_factura_v21_50d28535_colab_modular_overlay.zip`
-(sha256 `0a855227…`, 2529 archivos, publicado en Drive).
+Campaña `fresh_iquitos_20261204_factura_v22`, alias de almacenamiento `iquitos_factura_v22`, sobre el dataset
+`data/campaigns/iquitos_v6_trial15` (14 edificios Building_0 … Building_13 con su `original_id` B02 … B17, SPEC-016 D-V6-62 y D-V6-74; SPEC-018) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Preparada el 2026-12-05 sobre el commit `54050783`; ZIP `iquitos_factura_v22_54050783_colab_modular_overlay.zip`
+(sha256 `025cd6ca…`, 2578 archivos, publicado en Drive). El ZIP de `factura_v21` se movió a `MADRL_campaigns/_retired/`.
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
 Estado vigente: `specs/STATUS.md`.
@@ -40,12 +40,12 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 ## 1. Dataset nuevo (T2)
 
 El dataset activo ya está construido y no hay que rehacerlo:
-`data/campaigns/iquitos_v6_trial14/dataset_acceptance.json` tiene
-`dataset_verified=true`, 13 de 13 puertas y hash `6b0625aa23e4e692…`.
+`data/campaigns/iquitos_v6_trial15/dataset_acceptance.json` tiene
+`dataset_verified=true`, 15 de 15 puertas y hash `c427cd73744ffed6…`.
 
 Un dataset nuevo lleva otro alias y otra campaña. Estas son las opciones del
 constructor; `dataset_build_manifest.json` no guarda la línea exacta usada en
-`iquitos_v6_trial14`:
+`iquitos_v6_trial15`:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
@@ -55,8 +55,8 @@ powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
 Si la API del Banco Mundial no responde (ocurrió el 2026-12-03), `--fx-from
 data/campaigns/<alias anterior>/raw/fx/worldbank_pa_nus_fcrf_per.json` reutiliza la respuesta oficial que
 descargó una construcción anterior desde la misma URL: se copia byte a byte y `provenance.json` registra su
-origen, su sha256 y la fecha `lastupdated` del Banco Mundial. `iquitos_v6_trial14` se construyó así, con el
-archivo de `iquitos_v6_trial13` (2023-2025, `lastupdated` 2026-10-08).
+origen, su sha256 y la fecha `lastupdated` del Banco Mundial. `iquitos_v6_trial15` se construyó así, con el
+archivo de `iquitos_v6_trial14` (el mismo de `iquitos_v6_trial13`: 2023-2025, `lastupdated` 2026-10-08).
 
 Escribe `data/campaigns/<alias>/{raw,dataset,audit}`, `provenance.json`,
 `quality_flags.csv`, `dataset_build_manifest.json` y `dataset_acceptance.json`.
@@ -79,7 +79,7 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v21/campaign_manifest.json` y
+Crea `outputs/campaigns/iquitos_factura_v22/campaign_manifest.json` y
 `stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Compiten los 3 MADRL de la tesis: HAPPO,
 MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 9
 tratamientos (3 MADRL × semillas de desarrollo 901-903, SPEC-018 D-18.3) × 3 episodios de 8760 pasos /
@@ -157,8 +157,8 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   El piloto, el cribado y la HPO de `factura_v21` tienen autorización vigente (`STANDING_AUTHORIZATION`,
-   propietario 2026-12-03): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado,
+   El piloto, el cribado y la HPO de `factura_v22` tienen autorización vigente (`STANDING_AUTHORIZATION`,
+   propietario 2026-12-04): en Colab la celda 7.2 lanza el piloto sin editar nada y, si termina verificado,
    sincronizado y supera la compuerta de aprendizaje, sigue sin cortar con el cribado y la HPO
    (`CONTINUE_AFTER_PILOT = ('hpo_screen', 'hpo')`). Compiten HAPPO, MATD3 y MAAC (D-M3-26);
    `confirm` y `sensitivity` siguen los pasos 3 y 4.

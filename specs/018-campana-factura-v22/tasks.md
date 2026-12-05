@@ -45,8 +45,8 @@ Cada tarea se marca solo cuando su evidencia (pytest real, hash o URL) está en 
 - [ ] Suite completa en serie: `tests/fresh_training`, `tests/contract`, `tests/unit`, `tests/integration`, `tests/ops` y las pruebas de `CityLearn/tests`.
 - [ ] `python tools/skills/validate_skills.py`.
 - [x] Reanudación exacta en trial15 (auditoría 2026-12-05, D-M3-48): la caché de CSV perdía la tarifa de exportación al reanudar; corregido en CityLearn `2f8f0a43` con su prueba, y `tests/contract/test_exact_resume_*.py` en verde.
-- [ ] Commit y push de los forks CityLearn y `external/MAAC` (HARL no cambia) antes de actualizar el repositorio padre. MAAC publicado: `d40003a` en `chore/integrar-limpieza-diagnosticos`.
-- [ ] Commit del padre con rutas explícitas, sin `.agents/` ni `scripts/thesis_doctoral_sections.py`.
-- [ ] `prepare` de `factura_v22`, ZIP con `tools/colab/build_colab_bundle.py` y publicación con `tools/colab/publish_bundle_to_drive.py`, retirando el ZIP de v21 a `_retired/`.
-- [ ] Tutorial, STATUS, runbook y `outputs/README.md` con el commit y el ZIP de v22; commit de registro y push.
+- [x] Commit y push de los forks CityLearn y `external/MAAC` (HARL no cambia) antes de actualizar el repositorio padre. MAAC publicado: `d40003a` en `chore/integrar-limpieza-diagnosticos`.
+- [x] Commit del padre con rutas explícitas, sin `.agents/` ni `scripts/thesis_doctoral_sections.py`.
+- [x] `prepare` de `factura_v22` (2026-12-05, sobre `54050783`; CityLearn `460507aa`), ZIP con `tools/colab/build_colab_bundle.py` y publicación con `tools/colab/publish_bundle_to_drive.py`, retirando el ZIP de v21 a `_retired/`.
+- [x] Tutorial, STATUS, runbook y `outputs/README.md` con el commit y el ZIP de v22 (`iquitos_factura_v22_54050783_colab_modular_overlay.zip`, sha256 `025cd6ca…`, 2578 archivos); commit de registro y push. Una preparación previa sobre `dab0b624` no pasaba la trazabilidad de D-M3-48 y se apartó sin lanzarse; su ZIP quedó en `MADRL_campaigns/_retired/`.
 - [ ] CI de GitHub en verde sobre el commit de registro.

@@ -1,0 +1,1504 @@
+{
+  "schema_version": 1,
+  "campaign_id": "fresh_iquitos_20261204_factura_v22",
+  "storage_alias": "iquitos_factura_v22",
+  "status": "planned",
+  "spec_hash": "e1cd69f085ac0d46af37771a811b442467590435bb6aef9a341aecefff3117eb",
+  "identity": {
+    "config_sha256": "f122634a26f7c3dae1b5aa4405974456b356ae2c089365b9f5dceb4bf06ebbbb",
+    "algorithm_config_sha256": "725b55b22a029595519a5b736341e4db3b4ec2c8f5bdd8df1a954c9633b83e11",
+    "scenario_catalog_sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717",
+    "dataset_hash": "c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f",
+    "normalizer_sha256": "931b9511bdf5859069da242233497cf8a220fefe6845baa0a21759077492f576",
+    "source_sha256": "8215061e1e8a1d1ba7dec69d277a61e4fe4021f0d9ab03b4ce9424f54f6f63cb",
+    "input_manifest_sha256": "b5ee7607de8ec920a6a3407827b2ccdeba882a0fe091ac9501ef6105ef9fb5b1",
+    "algorithm_contract_sha256": "d33b0c584577271e27af5df208a96259c1f4d607943994fc7e7f4eda364e9c9a",
+    "endpoint_applicability_sha256": "f7529f8ced91463f0de9d4f532a28982da49dc9948b2c4231d317df5e4258489",
+    "supervision_sha256": "5e903aeb6417153feb7f23b544e3d89114d3592f054208555fadeb3940374ad6",
+    "optimizer_owners_sha256": "a48326090dd949084ccf38ca9c338285b2e22c0b8b860223652d15b4813ab1ce",
+    "source_git_head": "54050783198a96400747daf7a6a3c95f0bd1633a",
+    "test_source_sha256": "ca8c7aa3307194d257eb128b582e7e75ad04c109adbf00439fcfbe8d1783d1d3",
+    "stage_plan_sha256": "ec498fa0e6f07abb793f5ef1ae14285246f64e492de9f64b8fd0fde81515f151",
+    "input_policy_sha256": "61cb1892ca3b8332684ea62462fd8cb262906e16c280283a7a3bb282742f3341"
+  },
+  "inputs": {
+    "config": {
+      "kind": "file",
+      "path": "configs/experiments/iquitos.yaml",
+      "sha256": "f122634a26f7c3dae1b5aa4405974456b356ae2c089365b9f5dceb4bf06ebbbb"
+    },
+    "algorithm_config": {
+      "kind": "file",
+      "path": "configs/algorithms/native.yaml",
+      "sha256": "adf1b04751ce167bd5fedc8ef8b868ec913fc505c41e7f07f2a0fdab903e8c40"
+    },
+    "scenario_catalog": {
+      "kind": "file",
+      "path": "configs/scenarios_recorded.yaml",
+      "sha256": "89165052315fe547a1ccbbfb80653c35b63352720194da46465efcd78021f717"
+    },
+    "objective_policies": {
+      "kind": "file",
+      "path": "configs/objective_policies.yaml",
+      "sha256": "c20e4fc3472e6f552ec091794158ce2da6beafdc5d1735c9f460b8301e8a5821"
+    },
+    "kpi_catalog": {
+      "kind": "file",
+      "path": "configs/evaluation/kpis.yaml",
+      "sha256": "fc3ed88f0d72cd348cd406f1f003a5b2f84de9baac9e8b7897b7e59075a00bf1"
+    },
+    "dataset": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial15/dataset",
+      "sha256": "c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f"
+    },
+    "dataset_acceptance": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/dataset_acceptance.json",
+      "sha256": "e6a1b5aaa48606958edb5c67de999c4f65721199fabcecad8ae4bf1002f42843"
+    },
+    "split_manifest": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/split_manifest.json",
+      "sha256": "7bbf0bc24ee8247d4820df95533c62e5c9e24385a272258d77e036719c0dfac9"
+    },
+    "normalizer": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/normalizer.json",
+      "sha256": "87e1ed8f945490d221cd2836bec9a56f987fb172e6d75c946c4ddefc5b51309c"
+    },
+    "source": {
+      "kind": "source",
+      "path": ".",
+      "sha256": "8215061e1e8a1d1ba7dec69d277a61e4fe4021f0d9ab03b4ce9424f54f6f63cb"
+    },
+    "bill_tariffs": {
+      "kind": "file",
+      "path": "data/tariffs/osinergmin/bill_tariffs.csv",
+      "sha256": "4f87d805ffba77433ad8291a16b6240c6c47e64dcc8bf326bb3c0c12a650199d"
+    },
+    "split:train_2023": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023",
+      "sha256": "b0d6c9b52eb56f8ee60c183caff5828b9445cd5aa8071ec630815f6a0eba5d46"
+    },
+    "split:validation_2024": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024",
+      "sha256": "0935edae4931a4fc195eef574a937c5a03026428e43ffe6d7f0460396340d872"
+    },
+    "split:test_2025": {
+      "kind": "tree",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025",
+      "sha256": "c96e66d4310ec929e5e6c5eeb339ed3d50ad95e622195c7dd89865b69b09a445"
+    },
+    "endpoint_price:0": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_0.csv",
+      "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101"
+    },
+    "endpoint_price:1": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_1.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:2": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_10.csv",
+      "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101"
+    },
+    "endpoint_price:3": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_11.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:4": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_12.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:5": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_13.csv",
+      "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101"
+    },
+    "endpoint_price:6": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_2.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:7": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_3.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:8": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_4.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:9": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_5.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:10": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_6.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:11": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_7.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:12": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_8.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:13": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_9.csv",
+      "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d"
+    },
+    "endpoint_price:14": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_0.csv",
+      "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9"
+    },
+    "endpoint_price:15": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_1.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:16": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_10.csv",
+      "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9"
+    },
+    "endpoint_price:17": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_11.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:18": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_12.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:19": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_13.csv",
+      "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9"
+    },
+    "endpoint_price:20": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_2.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:21": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_3.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:22": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_4.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:23": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_5.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:24": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_6.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:25": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_7.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:26": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_8.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:27": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_9.csv",
+      "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e"
+    },
+    "endpoint_price:28": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_0.csv",
+      "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9"
+    },
+    "endpoint_price:29": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_1.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:30": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_10.csv",
+      "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9"
+    },
+    "endpoint_price:31": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_11.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:32": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_12.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:33": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_13.csv",
+      "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9"
+    },
+    "endpoint_price:34": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_2.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:35": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_3.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:36": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_4.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:37": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_5.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:38": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_6.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:39": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_7.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:40": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_8.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    },
+    "endpoint_price:41": {
+      "kind": "file",
+      "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_9.csv",
+      "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292"
+    }
+  },
+  "optimizer_owners": {
+    "HAPPO": [
+      "actor_agent0",
+      "actor_agent1",
+      "actor_agent2",
+      "actor_agent3",
+      "actor_agent4",
+      "actor_agent5",
+      "actor_agent6",
+      "actor_agent7",
+      "actor_agent8",
+      "actor_agent9",
+      "actor_agent10",
+      "actor_agent11",
+      "actor_agent12",
+      "actor_agent13",
+      "critic"
+    ],
+    "MATD3": [
+      "policy_0/actor",
+      "policy_0/critic",
+      "policy_1/actor",
+      "policy_1/critic",
+      "policy_2/actor",
+      "policy_2/critic",
+      "policy_3/actor",
+      "policy_3/critic",
+      "policy_4/actor",
+      "policy_4/critic",
+      "policy_5/actor",
+      "policy_5/critic",
+      "policy_6/actor",
+      "policy_6/critic",
+      "policy_7/actor",
+      "policy_7/critic",
+      "policy_8/actor",
+      "policy_8/critic",
+      "policy_9/actor",
+      "policy_9/critic",
+      "policy_10/actor",
+      "policy_10/critic",
+      "policy_11/actor",
+      "policy_11/critic",
+      "policy_12/actor",
+      "policy_12/critic",
+      "policy_13/actor",
+      "policy_13/critic"
+    ],
+    "MAAC": [
+      "maac_agent0_policy",
+      "maac_agent1_policy",
+      "maac_agent2_policy",
+      "maac_agent3_policy",
+      "maac_agent4_policy",
+      "maac_agent5_policy",
+      "maac_agent6_policy",
+      "maac_agent7_policy",
+      "maac_agent8_policy",
+      "maac_agent9_policy",
+      "maac_agent10_policy",
+      "maac_agent11_policy",
+      "maac_agent12_policy",
+      "maac_agent13_policy",
+      "maac_critic"
+    ]
+  },
+  "input_policy": {
+    "retired_roots": [
+      "outputs/_drive_madrl",
+      "outputs/citylearn_v3_madrl_full_20260615_074011_v4",
+      "outputs/madrl_v3_20260627_164047",
+      "outputs/modular_smoke",
+      "outputs/thesis_objective_evidence",
+      "outputs/dataset_cache",
+      "outputs/orchestration-tests.xml",
+      "CityLearn/data/datasets/citylearn_iquitos_2023_2025",
+      "outputs/modular_training",
+      "outputs/citylearn_v3_madrl",
+      "outputs/colab_delivery",
+      "data/dataset_audit"
+    ]
+  },
+  "algorithm_contract": {
+    "schema_version": 1,
+    "runtime_flags": [
+      "--cuda"
+    ],
+    "hyperparameter_grid": {
+      "learning_rate": [
+        0.0003,
+        0.0005,
+        0.001
+      ],
+      "hidden_dimension": [
+        128,
+        256
+      ],
+      "gamma": [
+        0.99,
+        0.999
+      ]
+    },
+    "algorithms": {
+      "HAPPO": {
+        "mapping": {
+          "learning_rate": [
+            "--actor-lr",
+            "--critic-lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0005,
+            0.001
+          ]
+        },
+        "fixed_flags": {
+          "action_grid_levels": "--action-grid-levels",
+          "action_aggregation": "--action-aggregation",
+          "max_grad_norm": "--max-grad-norm",
+          "num_mini_batch": "--num-mini-batch",
+          "rollout_fragments_per_episode": "--rollout-fragments-per-episode"
+        },
+        "fixed": {
+          "action_grid_levels": 5,
+          "action_aggregation": "prod",
+          "max_grad_norm": 10.0,
+          "num_mini_batch": 4,
+          "rollout_fragments_per_episode": 12
+        },
+        "optimizer_owners": {
+          "per_agent": [
+            "actor_agent{i}"
+          ],
+          "shared": [
+            "critic"
+          ]
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/happo/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 2.67,
+          "vram_reserved_gib": 0.264
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 4,
+          "min_vram_gib": 1,
+          "applies_from_episode_time_steps": 1000
+        },
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
+          "D-M3-31, one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed. With 12 rollout fragments (WP-ALG item 4) each PPO update sees 730 environment steps (1 thread x 730), fewer than the author's 20 x 200 = 4000 per update (declared departure): minibatches of about 182 steps instead of the author's one minibatch of 4000, and the 730 consecutive steps of one district are more correlated than 20 independent MPE rollouts.",
+          "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+          "D-M3-31, WP-ALG item 4 (owner 2026-12-04, departure from one rollout per episode): 12 PPO iterations per 8760-step episode (rollout_fragments_per_episode 12, 730-step fragments, HARL episode_length 730) with the critic bootstrapping between fragments (HARL compute on the last share_obs). The author's episode_length 200 x 20 threads is also a fragment of a longer MPE task; episode counting, the per-episode evidence and the exact resume (D-M3-14) stay per environment episode (happo_exact_resume fragments_per_episode).",
+          "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML, Time Limits in RL): the end of the split is a time limit, not a terminal state; CityLearnHARLEnv marks it bad_transition and the author's use_proper_time_limits (happo.yaml train) zeroes the advantage of that one transition instead of treating it as terminal (HARL on-policy masks it, it does not bootstrap from the final state).",
+          "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid, a' = low + (a + 1) / 2 (high - low); the [0, 1] channels (air conditioning, motorcycle and mototaxi sockets) were clipped, which put half the policy range on level 0.",
+          "D-M3-42: the rescale is only for the policy output (step_continuous); reference controllers and trace replays step in each channel's units through CityLearnV3BackendAdapter.step_env_units (clip, grid, _step, as step_continuous before the rescale), and every step keeps the actions the environment receives in _last_sent_actions.",
+          "D-M3-33, critic input (WP-ALG item 5): the EP state of CityLearnDecPOMDPEnv.state(), the agents' observations plus its 3 critic-only day accumulators (SPEC-016 D-V6-64: critic_day_max_abs_power, critic_day_mean_abs_power, critic_day_step_fraction, low 0, high 10, 10 and 1), with those bounds; the actors see only their observations.",
+          "D-M3-33, WP-ALG audit B7 / WP-ENV D-V6-66: ActionGrid(action_spaces, action_names) gives the BESS the owner's levels -1, -0.25, 0, 0.25, 1; after the rescale a uniform output over [-1, 1] lands on them 18.75 %, 25 %, 12.5 %, 25 %, 18.75 % of the time (an evenly spaced channel: 12.5 %, 25 %, 25 %, 25 %, 12.5 %).",
+          "D-M3-33, training trace (WP-ALG, WP-ENV 2026-12-04): each row has requested__<equipment> (the rescaled policy output), action__<equipment> (the grid level sent) and applied__<equipment> (CityLearnDecPOMDPEnv.applied_actions: delivered power over the equipment's scale after the SOC, charger, nominal power and thermostat limits, in [-1, 1]; empty for equipment without a power scale)."
+        ]
+      },
+      "MATD3": {
+        "mapping": {
+          "learning_rate": [
+            "--lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0003,
+            0.0005
+          ]
+        },
+        "fixed_flags": {
+          "batch_size": "--batch-size",
+          "buffer_size": "--buffer-size",
+          "action_grid_levels": "--action-grid-levels",
+          "train_interval": "--train-interval",
+          "max_grad_norm": "--max-grad-norm",
+          "num_random_episodes": "--num-random-episodes",
+          "act_noise_std": "--act-noise-std"
+        },
+        "fixed": {
+          "batch_size": 256,
+          "buffer_size": 613200,
+          "action_grid_levels": 5,
+          "train_interval": 1,
+          "max_grad_norm": 10.0,
+          "num_random_episodes": 2,
+          "act_noise_std": 0.25
+        },
+        "uncounted_warmup_episodes": 3,
+        "optimizer_owners": {
+          "per_agent": [
+            "policy_{i}/actor",
+            "policy_{i}/critic"
+          ],
+          "shared": []
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/matd3/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 9.02,
+          "vram_reserved_gib": 0.189
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 10,
+          "min_vram_gib": 1,
+          "applies_from_episode_time_steps": 1000
+        },
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+          "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of the 25000 start_timesteps of the official TD3 code (github.com/sfujim/TD3 main.py, Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+          "one update per environment step (train_interval 1, SPEC-015 D-M3-24; UTD 1 of the official TD3 code, github.com/sfujim/TD3) instead of the author's train_interval 100 with one thread (train_mpe_matd3.sh, config.py n_rollout_threads 1); exploration noise 0.25 instead of 0.1 (std in the [-1, 1] actor output: half the 0.5 level spacing of the evenly spaced channels; on the uneven BESS levels -1/-0.25/0/0.25/1 the whole inner spacing 0.25 and a third of the outer spacing 0.75). The update budget per environment step differs from the other backends (declared confound).",
+          "D-M3-29, WP-ALG item 1 (owner 2026-12-04): delayed policy updates of TD3 (Fujimoto et al. 2018, Algorithm 1). The author never advanced num_updates in maddpg.py, so the actor updated after every critic update. num_updates now advances in shared_train_policy_on_batch and the targets follow the actor update only (actor_update_interval 2). The author's batch_train (soft and update_actor ... else hard update) would have hard-copied the targets whenever the actor was not updated; that defect was latent (update_actor was always True without the counter) and became reachable with the counter, so batch_train now separates the soft and the hard branch.",
+          "D-M3-29, WP-ALG audit B3: use_popart and cent_train_policy_on_batch (use_same_share_obs False) raise NotImplementedError: the author's PopArt branches read an undefined p_id and the centralized branch fails on the list of Q heads; the project never uses them.",
+          "D-M3-29, WP-ALG audit B1: the exploration noise (act_noise_std), the target noise and its clip are fractions of each output's half-range (high - low) / 2, as the TD3 code scales them by max_action; the launchers declare the [-1, 1] Box, so the values are unchanged in the campaign.",
+          "D-M3-35, WP-ALG audit M4 (heuristic resume, legacy path): MlpRunner.restore loads actor and critic and now copies them into the target networks (the author left the targets at their random initialization). The campaign never takes this path: native_entrypoint passes --no-resume or --resume-exact, and a heuristic resume under its registered state providers fails (episode_resume.refuse_heuristic_resume_with_providers).",
+          "D-M3-29, WP-ALG audit B8: the frozen evaluation (uc3m policy_inference Matd3FrozenPolicy) builds MATD3Policy without real_action_mask; its actions on the padded outputs may be non-zero, but the adapter cuts every output beyond the building's action count before the simulator (D03), so the simulator receives the same actions as with the mask (tests/fresh_training/test_algorithm_fixes_dec_pomdp.py, training/evaluation parity).",
+          "D-M3-29, WP-ALG item 2: bounded actor and TD3 target policy smoothing. The author's head was linear (utils/act.py) and its clip was commented out (MADDPGPolicy.py). The action is tanh-squashed onto the Box bounds, the target noise N(0, 0.2) is clipped to +-0.5 (target_action_noise_clip, sfujim/TD3 noise_clip) and target and exploration actions are clipped to the bounds.",
+          "D-M3-29, WP-ALG item 6: the padded outputs without equipment (D03) are 0 in every action the policy emits (real_action_mask from continuous_action_map), so the replay, the target actions and the actor update of the centralized critic carry no noise on them.",
+          "D-M3-29, policy pairing (author runner, found by the WP-ALG evaluation parity test 2026-12-04): the policies are named policy_<agent index>, but MlpRunner sorts the names as strings and MPERunner pairs agent i with the i-th, so with 14 buildings agent 2 acts with (and trains) policy_10. The pairing is consistent between acting, replay and training, and the frozen evaluation uses the same one; the real_action_mask of each policy is the one of the building it acts for (train_citylearn_v3_matd3.matd3_agent_policy_map, recorded as agent_policy_map in results.json).",
+          "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay keeps the real final observation (the author stored the reset one) and dones_env 0, so the target bootstraps; a terminal state without bad_transition still cuts it (mpe_runner.terminal_flags).",
+          "D-M3-34, WP-ALG item 8: the 3 random warm-up episodes are tagged phase warmup (adapter.set_training_phase, data/algorithm_diagnostics.jsonl) so the supervision can leave them out of constraint_dominance_ratio, kpi_trend and saturation_fraction.",
+          "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid (a' = low + (a + 1) / 2 (high - low)); the [0, 1] channels were clipped and half of the range fell on level 0.",
+          "D-M3-33, WP-ALG audit B7 (HAPPO and MATD3, the continuous learners): with a uniform output over [-1, 1] and nearest-level rounding, the BESS levels -1, -0.25, 0, 0.25, 1 (SPEC-016 D-V6-66) take 18.75 %, 25 %, 12.5 %, 25 % and 18.75 % of the range (midpoints -0.625, -0.125, 0.125, 0.625) and an evenly spaced channel 12.5 %, 25 %, 25 %, 25 %, 12.5 %. A grid run whose BESS channel is not [-1, 1] fails (adapter _check_bess_levels) instead of ActionGrid falling back to evenly spaced levels.",
+          "D-M3-33, critic input (WP-ALG item 5, departure): the centralized critic reads CityLearnDecPOMDPEnv.state() (the agents' observations plus 3 critic-only day accumulators, SPEC-016 D-V6-64) through CityLearnOffPolicyVecEnv.share_observation, instead of the author runner's concatenation of the padded observations; it also gets the joint action of all agents.",
+          "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
+        ]
+      },
+      "MAAC": {
+        "mapping": {
+          "learning_rate": [
+            "--pi-lr",
+            "--q-lr"
+          ],
+          "hidden_dimension": [
+            "--hidden-size"
+          ],
+          "gamma": [
+            "--gamma"
+          ]
+        },
+        "hyperparameter_grid_override": {
+          "learning_rate": [
+            0.0005,
+            0.001
+          ]
+        },
+        "fixed_flags": {
+          "batch_size": "--batch-size",
+          "buffer_length": "--buffer-length",
+          "steps_per_update": "--steps-per-update",
+          "num_updates": "--num-updates",
+          "discrete_action_mode": "--discrete-action-mode",
+          "reward_scale": "--reward-scale",
+          "norm_rews": "--norm-rews"
+        },
+        "fixed": {
+          "batch_size": 1024,
+          "buffer_length": 1000000,
+          "steps_per_update": 100,
+          "num_updates": 4,
+          "discrete_action_mode": "grid",
+          "reward_scale": 100.0,
+          "norm_rews": "true"
+        },
+        "optimizer_owners": {
+          "per_agent": [
+            "maac_agent{i}_policy"
+          ],
+          "shared": [
+            "maac_critic"
+          ]
+        },
+        "measured_peaks": {
+          "source": "factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json",
+          "path": "pilot/maac/e1/seed_901/try_01",
+          "episodes": 3,
+          "ram_gib": 2.71,
+          "vram_reserved_gib": 3.076
+        },
+        "runtime_requirements": {
+          "min_ram_gib": 5,
+          "min_vram_gib": 4,
+          "applies_from_episode_time_steps": 1000
+        },
+        "ram_growth_gib_per_episode": 0.083,
+        "declared_limitations": [
+          "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+          "D-M3-31, one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's.",
+          "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound).",
+          "D-M3-32, WP-ALG item 5 (owner 2026-12-04): with the multi-discrete head (D-M3-9, action branching, Tavakoli et al. 2018, AAAI) Q is the mean of the K branch values and log pi the sum of the K branch log-probabilities, so the entropy weighed K times the scale of Q. The soft target and the policy loss divide log pi by K (mean entropy per branch, the per-dimension temperature of discrete SAC, Christodoulou 2019, arXiv:1910.07207); K = 1 keeps the author's terms. The temperature is then per branch, alpha = 1/reward_scale on standardized rewards (std/reward_scale in reward units, entropy_weight_per_branch_by_agent in data/algorithm_diagnostics.jsonl), and over an agent's joint policy it is 1/(reward_scale K) (joint_entropy_temperature_by_agent), different between agents with different equipment counts. As in the author's code, the soft target subtracts the entropy term outside gamma, r + gamma Q'(s', a') - alpha log pi(a'|s'), instead of SAC's r + gamma (Q' - alpha log pi').",
+          "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay stores done 0 with the real final observation (the environment does not auto-reset), so the target bootstraps.",
+          "critic input: MAAC's attention critic is the authors' (Iqbal and Sha 2019): each agent's own observation and action plus attention over the other agents' encodings; it does not read CityLearnDecPOMDPEnv.state() and so does not get its critic-only day accumulators (SPEC-016 D-V6-64).",
+          "reward normalization (author's behaviour kept, Dec-POMDP audit item 6): every sampled reward is standardized with the mean and std of the whole filled replay (utils/buffer.py sample, norm_rews True), statistics that move while the replay fills; reward_scale 100 is 1/alpha on standardized rewards, so the entropy weight in reward units is std / 100. Kept because the replay holds the whole run (lossless bound), so the statistics converge as the replay fills, a frozen early estimate would come from the first near-random episode, and the v20 pilot that learned used the author's rule. Each episode records the replay reward mean, std and the effective weight (data/algorithm_diagnostics.jsonl)."
+        ]
+      }
+    }
+  },
+  "endpoint_applicability": {
+    "schema_version": 1,
+    "rule": "district price response requires one shared, variable recorded price series per split",
+    "not_applicable_endpoints": [
+      [
+        "E3",
+        "price_signal_deviation"
+      ]
+    ],
+    "price_files": [
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_0.csv",
+        "split": "train_2023",
+        "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_1.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_10.csv",
+        "split": "train_2023",
+        "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_11.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_12.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_13.csv",
+        "split": "train_2023",
+        "sha256": "d555cd4ad0e91be9f219644c57d79caae7eecd82b8674e5739066bac8a66f101",
+        "rows": 8760,
+        "minimum": 0.093316642,
+        "maximum": 0.116549977,
+        "series_sha256": "2e07acf970df3edf7dfc7da93bdb60e571a4414737979f99e57dcd764fac6a50"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_2.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_3.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_4.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_5.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_6.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_7.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_8.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/train_2023/pricing_9.csv",
+        "split": "train_2023",
+        "sha256": "a8b8b1e6d6b3cf79cd8ebb795838f5528d5cd21eccc1e786098794c2e4db841d",
+        "rows": 8760,
+        "minimum": 0.085706694,
+        "maximum": 0.110415115,
+        "series_sha256": "7e52b62521eca67178f1ea4552dba2787f6bf4b108e8863522827349c06a5850"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_0.csv",
+        "split": "validation_2024",
+        "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_1.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_10.csv",
+        "split": "validation_2024",
+        "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_11.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_12.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_13.csv",
+        "split": "validation_2024",
+        "sha256": "b49feda450ff0bf2e829067ba92a6d8b62f947184c6d37bec97e1c82a3206fc9",
+        "rows": 8784,
+        "minimum": 0.077844104,
+        "maximum": 0.090233178,
+        "series_sha256": "694cf87b108b9c2128a513189c6c2a7917b5716d4d88089db4f7b50e601d8a31"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_2.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_3.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_4.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_5.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_6.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_7.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_8.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/validation_2024/pricing_9.csv",
+        "split": "validation_2024",
+        "sha256": "3d6cc5e6ea16b33804162d4fbf3606c69211f77bed4cbc9190d712f2f3b4627e",
+        "rows": 8784,
+        "minimum": 0.071506995,
+        "maximum": 0.082851432,
+        "series_sha256": "07f125c541049e59c68a2a85e34c790988034e584915810a97f2f3ed67ce2925"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_0.csv",
+        "split": "test_2025",
+        "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_1.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_10.csv",
+        "split": "test_2025",
+        "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_11.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_12.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_13.csv",
+        "split": "test_2025",
+        "sha256": "57afdb7db1d0933489f945427d65b7b22d8af4b8d0d929915a4b5df0aa0c48f9",
+        "rows": 8760,
+        "minimum": 0.088167753,
+        "maximum": 0.107146948,
+        "series_sha256": "2476bc6e1312e2f335b986ced01afa72c047c26eb3d1d45cef45c1b9d58acc2d"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_2.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_3.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_4.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_5.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_6.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_7.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_8.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      },
+      {
+        "path": "data/campaigns/iquitos_v6_trial15/splits/test_2025/pricing_9.csv",
+        "split": "test_2025",
+        "sha256": "1a2c03a4f527b55fda937eebf16c1344989b9d10e731ac03c6cd55addc947292",
+        "rows": 8760,
+        "minimum": 0.080968555,
+        "maximum": 0.098400258,
+        "series_sha256": "ce5464e0277bff1f812b15422a8f0c769dd2b5ec60323b741b17ec6ec381ecad"
+      }
+    ],
+    "effective_tariff": {
+      "policy_id": "billed",
+      "mode": "recorded",
+      "multiplier": 1.0,
+      "fingerprint": "f7a2685e289f0abef677cb8a57e93a2f638c6f73829ca13b2cb4edef783cede4"
+    }
+  },
+  "scenario_catalog": "configs/scenarios_recorded.yaml",
+  "algorithm_config": "configs/algorithms/native.yaml",
+  "supervision": {
+    "max_constraint_dominance_ratio": 1.0
+  },
+  "training_phases": [
+    [
+      "HAPPO",
+      "MATD3",
+      "MAAC"
+    ]
+  ],
+  "budget": {
+    "pilot": {
+      "treatments": 9,
+      "episodes": 27,
+      "env_steps": 236520,
+      "warmup_episodes": 9,
+      "simulated_env_steps": 315360
+    },
+    "hpo_screen": {
+      "treatments": 72,
+      "episodes": 504,
+      "env_steps": 4415040,
+      "warmup_episodes": 72,
+      "simulated_env_steps": 5045760
+    },
+    "hpo": {
+      "treatments": 81,
+      "episodes": 1620,
+      "env_steps": 14191200,
+      "warmup_episodes": 81,
+      "simulated_env_steps": 14900760,
+      "grid_treatments": 216,
+      "promotion": {
+        "from": "hpo_screen",
+        "eta": 3
+      }
+    },
+    "confirm": {
+      "treatments": 108,
+      "episodes": 2160,
+      "env_steps": 18921600,
+      "warmup_episodes": 108,
+      "simulated_env_steps": 19867680
+    },
+    "sensitivity": {
+      "treatments": 54,
+      "episodes": 1080,
+      "env_steps": 9460800,
+      "warmup_episodes": 54,
+      "simulated_env_steps": 9933840
+    }
+  },
+  "hpo_candidates": {
+    "c1": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c2": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c3": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c4": {
+      "learning_rate": 0.0003,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    },
+    "c5": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c6": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c7": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c8": {
+      "learning_rate": 0.0005,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    },
+    "c9": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 128,
+      "gamma": 0.99
+    },
+    "c10": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 128,
+      "gamma": 0.999
+    },
+    "c11": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 256,
+      "gamma": 0.99
+    },
+    "c12": {
+      "learning_rate": 0.001,
+      "hidden_dimension": 256,
+      "gamma": 0.999
+    }
+  },
+  "hpo_candidates_by_algorithm": {
+    "HAPPO": {
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c9": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c10": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c11": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c12": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    },
+    "MATD3": {
+      "c1": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c2": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c3": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c4": {
+        "learning_rate": 0.0003,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    },
+    "MAAC": {
+      "c5": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c6": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c7": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c8": {
+        "learning_rate": 0.0005,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      },
+      "c9": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.99
+      },
+      "c10": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 128,
+        "gamma": 0.999
+      },
+      "c11": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.99
+      },
+      "c12": {
+        "learning_rate": 0.001,
+        "hidden_dimension": 256,
+        "gamma": 0.999
+      }
+    }
+  },
+  "collapsed_candidates": {
+    "hpo_screen": {
+      "HAPPO": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      },
+      "MATD3": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MAAC": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      }
+    },
+    "hpo": {
+      "HAPPO": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      },
+      "MATD3": {
+        "c1": [
+          "c1"
+        ],
+        "c2": [
+          "c2"
+        ],
+        "c3": [
+          "c3"
+        ],
+        "c4": [
+          "c4"
+        ],
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ]
+      },
+      "MAAC": {
+        "c5": [
+          "c5"
+        ],
+        "c6": [
+          "c6"
+        ],
+        "c7": [
+          "c7"
+        ],
+        "c8": [
+          "c8"
+        ],
+        "c9": [
+          "c9"
+        ],
+        "c10": [
+          "c10"
+        ],
+        "c11": [
+          "c11"
+        ],
+        "c12": [
+          "c12"
+        ]
+      }
+    }
+  },
+  "promotion": {
+    "stage": "hpo",
+    "from": "hpo_screen",
+    "eta": 3
+  },
+  "declared_limitations": {
+    "HAPPO": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning.",
+      "D-M3-31, one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed. With 12 rollout fragments (WP-ALG item 4) each PPO update sees 730 environment steps (1 thread x 730), fewer than the author's 20 x 200 = 4000 per update (declared departure): minibatches of about 182 steps instead of the author's one minibatch of 4000, and the 730 consecutive steps of one district are more correlated than 20 independent MPE rollouts.",
+      "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+      "D-M3-31, WP-ALG item 4 (owner 2026-12-04, departure from one rollout per episode): 12 PPO iterations per 8760-step episode (rollout_fragments_per_episode 12, 730-step fragments, HARL episode_length 730) with the critic bootstrapping between fragments (HARL compute on the last share_obs). The author's episode_length 200 x 20 threads is also a fragment of a longer MPE task; episode counting, the per-episode evidence and the exact resume (D-M3-14) stay per environment episode (happo_exact_resume fragments_per_episode).",
+      "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML, Time Limits in RL): the end of the split is a time limit, not a terminal state; CityLearnHARLEnv marks it bad_transition and the author's use_proper_time_limits (happo.yaml train) zeroes the advantage of that one transition instead of treating it as terminal (HARL on-policy masks it, it does not bootstrap from the final state).",
+      "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid, a' = low + (a + 1) / 2 (high - low); the [0, 1] channels (air conditioning, motorcycle and mototaxi sockets) were clipped, which put half the policy range on level 0.",
+      "D-M3-42: the rescale is only for the policy output (step_continuous); reference controllers and trace replays step in each channel's units through CityLearnV3BackendAdapter.step_env_units (clip, grid, _step, as step_continuous before the rescale), and every step keeps the actions the environment receives in _last_sent_actions.",
+      "D-M3-33, critic input (WP-ALG item 5): the EP state of CityLearnDecPOMDPEnv.state(), the agents' observations plus its 3 critic-only day accumulators (SPEC-016 D-V6-64: critic_day_max_abs_power, critic_day_mean_abs_power, critic_day_step_fraction, low 0, high 10, 10 and 1), with those bounds; the actors see only their observations.",
+      "D-M3-33, WP-ALG audit B7 / WP-ENV D-V6-66: ActionGrid(action_spaces, action_names) gives the BESS the owner's levels -1, -0.25, 0, 0.25, 1; after the rescale a uniform output over [-1, 1] lands on them 18.75 %, 25 %, 12.5 %, 25 %, 18.75 % of the time (an evenly spaced channel: 12.5 %, 25 %, 25 %, 25 %, 12.5 %).",
+      "D-M3-33, training trace (WP-ALG, WP-ENV 2026-12-04): each row has requested__<equipment> (the rescaled policy output), action__<equipment> (the grid level sent) and applied__<equipment> (CityLearnDecPOMDPEnv.applied_actions: delivered power over the equipment's scale after the SOC, charger, nominal power and thermostat limits, in [-1, 1]; empty for equipment without a power scale)."
+    ],
+    "MATD3": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names.",
+      "warm-up of 2 random-action episodes instead of the author's 5 (SPEC-015 D-M3-24, factura_v21): the author's runner simulates int(2 // 1) + 1 = 3 of them before training (mpe_runner.py:16, base_runner.py:307), 26280 random steps, the order of the 25000 start_timesteps of the official TD3 code (github.com/sfujim/TD3 main.py, Fujimoto et al. 2018); the author's 5 gave 52560 steps on 8760-step episodes. They are outside the training budget, counted as warmup_episodes and simulated_env_steps.",
+      "one update per environment step (train_interval 1, SPEC-015 D-M3-24; UTD 1 of the official TD3 code, github.com/sfujim/TD3) instead of the author's train_interval 100 with one thread (train_mpe_matd3.sh, config.py n_rollout_threads 1); exploration noise 0.25 instead of 0.1 (std in the [-1, 1] actor output: half the 0.5 level spacing of the evenly spaced channels; on the uneven BESS levels -1/-0.25/0/0.25/1 the whole inner spacing 0.25 and a third of the outer spacing 0.75). The update budget per environment step differs from the other backends (declared confound).",
+      "D-M3-29, WP-ALG item 1 (owner 2026-12-04): delayed policy updates of TD3 (Fujimoto et al. 2018, Algorithm 1). The author never advanced num_updates in maddpg.py, so the actor updated after every critic update. num_updates now advances in shared_train_policy_on_batch and the targets follow the actor update only (actor_update_interval 2). The author's batch_train (soft and update_actor ... else hard update) would have hard-copied the targets whenever the actor was not updated; that defect was latent (update_actor was always True without the counter) and became reachable with the counter, so batch_train now separates the soft and the hard branch.",
+      "D-M3-29, WP-ALG audit B3: use_popart and cent_train_policy_on_batch (use_same_share_obs False) raise NotImplementedError: the author's PopArt branches read an undefined p_id and the centralized branch fails on the list of Q heads; the project never uses them.",
+      "D-M3-29, WP-ALG audit B1: the exploration noise (act_noise_std), the target noise and its clip are fractions of each output's half-range (high - low) / 2, as the TD3 code scales them by max_action; the launchers declare the [-1, 1] Box, so the values are unchanged in the campaign.",
+      "D-M3-35, WP-ALG audit M4 (heuristic resume, legacy path): MlpRunner.restore loads actor and critic and now copies them into the target networks (the author left the targets at their random initialization). The campaign never takes this path: native_entrypoint passes --no-resume or --resume-exact, and a heuristic resume under its registered state providers fails (episode_resume.refuse_heuristic_resume_with_providers).",
+      "D-M3-29, WP-ALG audit B8: the frozen evaluation (uc3m policy_inference Matd3FrozenPolicy) builds MATD3Policy without real_action_mask; its actions on the padded outputs may be non-zero, but the adapter cuts every output beyond the building's action count before the simulator (D03), so the simulator receives the same actions as with the mask (tests/fresh_training/test_algorithm_fixes_dec_pomdp.py, training/evaluation parity).",
+      "D-M3-29, WP-ALG item 2: bounded actor and TD3 target policy smoothing. The author's head was linear (utils/act.py) and its clip was commented out (MADDPGPolicy.py). The action is tanh-squashed onto the Box bounds, the target noise N(0, 0.2) is clipped to +-0.5 (target_action_noise_clip, sfujim/TD3 noise_clip) and target and exploration actions are clipped to the bounds.",
+      "D-M3-29, WP-ALG item 6: the padded outputs without equipment (D03) are 0 in every action the policy emits (real_action_mask from continuous_action_map), so the replay, the target actions and the actor update of the centralized critic carry no noise on them.",
+      "D-M3-29, policy pairing (author runner, found by the WP-ALG evaluation parity test 2026-12-04): the policies are named policy_<agent index>, but MlpRunner sorts the names as strings and MPERunner pairs agent i with the i-th, so with 14 buildings agent 2 acts with (and trains) policy_10. The pairing is consistent between acting, replay and training, and the frozen evaluation uses the same one; the real_action_mask of each policy is the one of the building it acts for (train_citylearn_v3_matd3.matd3_agent_policy_map, recorded as agent_policy_map in results.json).",
+      "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay keeps the real final observation (the author stored the reset one) and dones_env 0, so the target bootstraps; a terminal state without bad_transition still cuts it (mpe_runner.terminal_flags).",
+      "D-M3-34, WP-ALG item 8: the 3 random warm-up episodes are tagged phase warmup (adapter.set_training_phase, data/algorithm_diagnostics.jsonl) so the supervision can leave them out of constraint_dominance_ratio, kpi_trend and saturation_fraction.",
+      "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid (a' = low + (a + 1) / 2 (high - low)); the [0, 1] channels were clipped and half of the range fell on level 0.",
+      "D-M3-33, WP-ALG audit B7 (HAPPO and MATD3, the continuous learners): with a uniform output over [-1, 1] and nearest-level rounding, the BESS levels -1, -0.25, 0, 0.25, 1 (SPEC-016 D-V6-66) take 18.75 %, 25 %, 12.5 %, 25 % and 18.75 % of the range (midpoints -0.625, -0.125, 0.125, 0.625) and an evenly spaced channel 12.5 %, 25 %, 25 %, 25 %, 12.5 %. A grid run whose BESS channel is not [-1, 1] fails (adapter _check_bess_levels) instead of ActionGrid falling back to evenly spaced levels.",
+      "D-M3-33, critic input (WP-ALG item 5, departure): the centralized critic reads CityLearnDecPOMDPEnv.state() (the agents' observations plus 3 critic-only day accumulators, SPEC-016 D-V6-64) through CityLearnOffPolicyVecEnv.share_observation, instead of the author runner's concatenation of the padded observations; it also gets the joint action of all agents.",
+      "one policy per building (share_policy False) instead of the author's shared policy (external/off-policy/offpolicy/config.py share_policy True, owner 2026-11-29): the author shares it among identical MPE agents; the buildings of the configured site (14 in iquitos_v6_trial14) differ in loads and equipment, and HAPPO and MAAC also keep one actor per agent."
+    ],
+    "MAAC": [
+      "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head.",
+      "D-M3-31, one parallel environment instead of the author's 12 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed; the schedule of 4 updates per 100 environment steps is the author's.",
+      "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound).",
+      "D-M3-32, WP-ALG item 5 (owner 2026-12-04): with the multi-discrete head (D-M3-9, action branching, Tavakoli et al. 2018, AAAI) Q is the mean of the K branch values and log pi the sum of the K branch log-probabilities, so the entropy weighed K times the scale of Q. The soft target and the policy loss divide log pi by K (mean entropy per branch, the per-dimension temperature of discrete SAC, Christodoulou 2019, arXiv:1910.07207); K = 1 keeps the author's terms. The temperature is then per branch, alpha = 1/reward_scale on standardized rewards (std/reward_scale in reward units, entropy_weight_per_branch_by_agent in data/algorithm_diagnostics.jsonl), and over an agent's joint policy it is 1/(reward_scale K) (joint_entropy_temperature_by_agent), different between agents with different equipment counts. As in the author's code, the soft target subtracts the entropy term outside gamma, r + gamma Q'(s', a') - alpha log pi(a'|s'), instead of SAC's r + gamma (Q' - alpha log pi').",
+      "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay stores done 0 with the real final observation (the environment does not auto-reset), so the target bootstraps.",
+      "critic input: MAAC's attention critic is the authors' (Iqbal and Sha 2019): each agent's own observation and action plus attention over the other agents' encodings; it does not read CityLearnDecPOMDPEnv.state() and so does not get its critic-only day accumulators (SPEC-016 D-V6-64).",
+      "reward normalization (author's behaviour kept, Dec-POMDP audit item 6): every sampled reward is standardized with the mean and std of the whole filled replay (utils/buffer.py sample, norm_rews True), statistics that move while the replay fills; reward_scale 100 is 1/alpha on standardized rewards, so the entropy weight in reward units is std / 100. Kept because the replay holds the whole run (lossless bound), so the statistics converge as the replay fills, a frozen early estimate would come from the first near-random episode, and the v20 pilot that learned used the author's rule. Each episode records the replay reward mean, std and the effective weight (data/algorithm_diagnostics.jsonl)."
+    ]
+  },
+  "stages": {
+    "pilot": {
+      "path": "stages/pilot.json",
+      "sha256": "590b019526a3c9da6fbbe67612146970545214bb5c9a16d4960266511fa6308e",
+      "treatments": 9
+    },
+    "hpo_screen": {
+      "path": "stages/hpo_screen.json",
+      "sha256": "1d9774a632776505109de2fa89aea2938dfa44598f0d58a5e1050716bf89a1a8",
+      "treatments": 72
+    },
+    "hpo": {
+      "path": "stages/hpo.json",
+      "sha256": "9a5c5ccf8078da24b69049bfe6b38884533e4ff05d6afc1db6a2c053ceb62686",
+      "treatments": 216
+    },
+    "confirm": {
+      "path": "stages/confirm.json",
+      "sha256": "73a60e07c6467e70c8ec6c5cb66f25d15664613af92d9784f22cc9564b3f9017",
+      "treatments": 108
+    },
+    "sensitivity": {
+      "path": "stages/sensitivity.json",
+      "sha256": "e136a282b1f9c72dcc753537db2a0f72c3fbe47784a788f69faef20ce03e1333",
+      "treatments": 54
+    }
+  },
+  "launch_authorized": {},
+  "resume": "exact at episode boundaries (SPEC-015 D-M3-14): an attempt cut before its completion continues from its last verified episode checkpoint; a finished attempt never resumes",
+  "prepared_at": "2026-12-05T09:55:08.476898+00:00"
+}

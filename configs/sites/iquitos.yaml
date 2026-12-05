@@ -36,6 +36,9 @@ location:
 files:   # site-specific configurations, each with its own origins
   hvac_norms: configs/dataset/hvac_norms.yaml
   ev_fleet: configs/dataset/ev_v6.yaml
-  building_types: configs/dataset/building_types.yaml
+  # SPEC-016 D-V6-76 (owner 2026-12-05): no building type; each building's own operation block (its schedule
+  # inferred from its bills) replaces the type registry. The holiday calendar is a site file too (FR-017.1).
+  building_operation: configs/dataset/building_operation.yaml
+  holidays: configs/dataset/peru_holidays.yaml
   grid_emissions: configs/dataset/grid_emissions.yaml
   bill_tariffs: data/tariffs/osinergmin/bill_tariffs.csv

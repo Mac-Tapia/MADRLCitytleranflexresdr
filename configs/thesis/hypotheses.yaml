@@ -6,14 +6,16 @@
 # Replication unit: one independent training per seed (12 seeds, 1001-1012), never a KPI, an hour, an episode or
 # a building (uc3m/application/evaluation/fresh_analysis.py, SPEC-015 D-M3-28). The statistics are the ones of
 # scientific_report.json, recomputed by uc3m.application.pipeline.read_verified_analysis; this rule computes no
-# test, it only reads them.
+# test, it only reads them. Owner decisions of 2026-12-05 (P-18.1..P-18.4) are written in docs/chapters/cap5.md
+# section 5.2 and in `owner_decisions` below.
 schema: madrl.thesis_hypotheses.v1
 decision: D-18.17
 source: docs/chapters/cap1_objetivos.md
 alpha: 0.05
 algorithms: [HAPPO, MATD3, MAAC]          # SPEC-015 D-M3-26
 seeds: [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1009, 1010, 1011, 1012]
-buildings: 14                             # iquitos_v6_trial15 (SPEC-016 D-V6-62)
+# No fixed building count (SPEC-019 D-19.5, FR-019.6, owner 2026-12-05: N buildings, any site of Peru): C4 expects every
+# building included in the test_2025 schema of the campaign's own dataset.
 kpis:                                     # comparable KPIs by objective (kpi_contract.comparable_kpi_names)
   OE1: 12
   OE2: 5
@@ -41,8 +43,8 @@ specific:
     axis: flexibility
     kpi_family: kpi_OE1
     family: confirmatory
-    test: "Friedman omnibus of the seed gains of the three MADRL on (E1, flexibility); p by within-block permutation; Holm over the 3 confirmatory omnibus tests"
-    criterion: "HE11 is supported and HE10 rejected iff p_holm < alpha; otherwise HE10 is not rejected"
+    test: "C2: Friedman omnibus of the seed gains of HAPPO, MATD3 and MAAC on (E1, flexibility), p by within-block permutation, Holm over the 3 confirmatory omnibus tests; C1: one-sample paired Wilcoxon (signed rank) of the seed gain of each algorithm against the no-control reference (flexibility_vs_no_storage_reference), Holm over its family"
+    criterion: "HE11 is supported and HE10 rejected iff C2 (omnibus p_holm < alpha) and C1 (at least one algorithm with p_holm < alpha and rank_biserial > 0 against the no-control reference); otherwise HE10 is not rejected; a missing C1 or C2 makes the decision incomplete"
   - objective: OE.2
     section: "5.4"
     h0: HE20
@@ -51,8 +53,8 @@ specific:
     axis: co2_emissions
     kpi_family: kpi_OE2
     family: confirmatory
-    test: "Friedman omnibus of the seed gains of the three MADRL on (E2, co2_emissions); p by within-block permutation; Holm over the 3 confirmatory omnibus tests"
-    criterion: "HE21 is supported and HE20 rejected iff p_holm < alpha; otherwise HE20 is not rejected"
+    test: "C2: Friedman omnibus of the seed gains of HAPPO, MATD3 and MAAC on (E2, co2_emissions), p by within-block permutation, Holm over the 3 confirmatory omnibus tests; C1: one-sample paired Wilcoxon (signed rank) of the seed gain of each algorithm against the no-control reference (co2_emissions_vs_no_storage_reference), Holm over its family"
+    criterion: "HE21 is supported and HE20 rejected iff C2 (omnibus p_holm < alpha) and C1 (at least one algorithm with p_holm < alpha and rank_biserial > 0 against the no-control reference); otherwise HE20 is not rejected; a missing C1 or C2 makes the decision incomplete"
   - objective: OE.3
     section: "5.5"
     h0: HE30
@@ -61,24 +63,42 @@ specific:
     axis: energy_cost
     kpi_family: kpi_OE3
     family: confirmatory
-    test: "Friedman omnibus of the seed gains of the three MADRL on (E3, energy_cost); p by within-block permutation; Holm over the 3 confirmatory omnibus tests"
-    criterion: "HE31 is supported and HE30 rejected iff p_holm < alpha; otherwise HE30 is not rejected"
+    test: "C2: Friedman omnibus of the seed gains of HAPPO, MATD3 and MAAC on (E3, energy_cost), p by within-block permutation, Holm over the 3 confirmatory omnibus tests; C1: one-sample paired Wilcoxon (signed rank) of the seed gain of each algorithm against the no-control reference (energy_cost_vs_no_storage_reference), Holm over its family"
+    criterion: "HE31 is supported and HE30 rejected iff C2 (omnibus p_holm < alpha) and C1 (at least one algorithm with p_holm < alpha and rank_biserial > 0 against the no-control reference); otherwise HE30 is not rejected; a missing C1 or C2 makes the decision incomplete"
 
 general:
   objective: OG
   section: "5.6"
   h0: H0G
   h1: H1G
-  rule: any_specific_alternative
-  criterion: "H1G is supported and H0G rejected iff at least one of HE11, HE21, HE31 is supported (Holm already applied to the 3 omnibus); H0G is not rejected when none is; any specific decision incomplete makes the general one incomplete"
+  rule: closed_testing
+  criterion: "closed testing: H0G is the intersection of HE10, HE20 and HE30; H1G is supported and H0G rejected iff at least one HEk1 is supported (Holm already applied to the 3 omnibus; Holm, 1979; Marcus et al., 1976); no Friedman over the 26 KPI; any specific decision incomplete makes the general one incomplete"
 
-# Supporting evidence reported with every decision; it never decides a hypothesis (cap. 5 section 5.2).
+# Supporting evidence: C1 and C2 decide together; the rest never decides a hypothesis (cap. 5 section 5.2).
 supporting:
-  C1: "versus_baseline (one-sample paired Wilcoxon of the gain against the RBC, Holm within its family) and versus_no_storage_reference (second reference, SPEC-015 D-M3-28 I5)"
-  C2: "kendall_w of the omnibus; pairwise paired Wilcoxon with Holm, confirmatory only when its omnibus is significant after Holm; rank_biserial decides the direction, cliffs_delta descriptive; battery (Kruskal-Wallis, Nemenyi, Quade) exploratory"
-  C3: "kpi_families kpi_OE1/kpi_OE2/kpi_OE3 (26 comparable KPI, Holm per objective family): district KPI, descriptive support"
-  C4: "citylearn_v3_building_kpis of the verified kpi_report.json of every attempt (14 buildings): descriptive"
-  C5: "service_gate of the verified kpi_report.json (comfort and EV departure success against the RBC): attributability, descriptive"
+  C1: "versus_no_storage_reference: one-sample paired Wilcoxon of the seed gain against the no-control reference, Holm within its family, positive rank_biserial favours the algorithm (decides with C2)"
+  C2: "Friedman omnibus with p by within-block permutation, Holm over the 3 omnibus; kendall_w; pairwise paired Wilcoxon with Holm, confirmatory only when its omnibus is significant after Holm, rank_biserial gives the direction, cliffs_delta descriptive (decides with C1)"
+  practical_relevance: "versus_baseline: the same contrast against the RBC, reported as practical relevance; never decides"
+  C3: "kpi_families kpi_OE1/kpi_OE2/kpi_OE3 (26 comparable KPI, Holm per objective family): descriptive support, never n"
+  C4: "citylearn_v3_building_kpis of the verified kpi_report.json of every attempt (every building of the test_2025 schema, SPEC-019 FR-019.6; 14 in Iquitos; by dataset name and original_id): descriptive"
+  C5: "energy balance of the trained policies on the dataset from the verified step traces of confirm/test_2025 (uc3m/application/evaluation/thesis_energy.py): attributability, descriptive"
+
+# C5 (owner, 2026-12-05): energy balance; formulas in the docstring of uc3m/application/evaluation/thesis_energy.py.
+energy_balance:
+  split: test_2025
+  stage: confirm
+  roles: [control, baseline, no_control]   # trained policy, RBC, battery never dispatched
+  difference: control_minus_no_control
+  seconds_per_step: 3600
+  aggregation: "mean of the 12 seeds with the Student t interval (fresh_analysis.t_interval)"
+  operating_hours: "D-V6-60 operating_hours of tools/dataset/build_v6_parts.py with the occupied_hours and day factors the dataset used for each building; reported as hours and open days, never as a building class"
+  bill: "kpi_report.json values bill_cost_total, bill_energy_cost, bill_demand_charge (control and RBC), not recomputed"
+
+owner_decisions:
+  - "P-18.1: the replication unit is the seed (12 confirm seeds per algorithm and scenario); the 26 KPI are descriptive support (C3), never n."
+  - "P-18.2: the differential effect is the conjunction of C1 (against the no-control reference) and C2 (omnibus between algorithms); the RBC contrast is practical relevance."
+  - "P-18.3: H0G/H1G by closed testing over HE10, HE20 and HE30 (Holm, 1979; Marcus et al., 1976); no Friedman over the 26 KPI."
+  - "P-18.4: C5 is the energy balance of the trained policies evaluated on the dataset (step traces of confirm/test_2025), by building (dataset name and original_id, with its operating hours) and district."
 
 hypotheses:
   H0G: "Los algoritmos HAPPO, MATD3 y MAAC no producen efectos diferenciales estadísticamente significativos en la coordinación energética multiobjetivo de la comunidad inteligente heterogénea de Iquitos, considerando conjuntamente la flexibilidad energética, las emisiones de CO₂ y los costos energéticos."
@@ -89,9 +109,3 @@ hypotheses:
   HE21: "Al menos uno de los algoritmos HAPPO, MATD3 y MAAC produce un efecto diferencial estadísticamente significativo sobre las emisiones de CO₂ (eje E2) de la comunidad inteligente heterogénea de Iquitos."
   HE30: "Los algoritmos HAPPO, MATD3 y MAAC no producen efectos diferenciales estadísticamente significativos sobre los costos energéticos (eje E3) de la comunidad inteligente heterogénea de Iquitos."
   HE31: "Al menos uno de los algoritmos HAPPO, MATD3 y MAAC produce un efecto diferencial estadísticamente significativo sobre los costos energéticos (eje E3) de la comunidad inteligente heterogénea de Iquitos."
-
-# Points where this rule departs from docs/chapters/cap5.md (retired run) and that the owner must confirm.
-open_questions:
-  - "cap5 section 5.2 takes the KPI-gain of each KPI as the primary unit of HE (n = 12/5/9, GLOBAL n = 26); this rule takes the seed (n = 12) on the axis gain and keeps the 26 KPI as C3 support, as the fresh analysis (SPEC-015 D-M3-28) prescribes."
-  - "cap5 section 5.2 defines the differential effect as the conjunction (i)-(v), including the change against the baseline (C1); this rule decides HE only by C2 (omnibus between algorithms) and reports C1 as support."
-  - "cap5 section 5.6.3 decided H0G/H1G with a GLOBAL Friedman over the 26 KPI; this rule supports H1G when any HEk1 is supported, with no separate global test."

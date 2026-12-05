@@ -89,7 +89,9 @@ def test_thesis_results_decide_on_test_2025_only_and_keep_the_mirror_read_only(t
     for heading in ('## 5.1 ', '## 5.1-bis', '## 5.2 ', '## 5.3 ', '### 5.3.13', '## 5.4 ', '### 5.4.9', '## 5.5 ',
                     '### 5.5.11', '## 5.6 ', '### 5.6.4', '## 5.7 ', '## 5.8 '):
         assert heading in text, heading
-    assert 'No se rechaza HE10' in text and '14 edificios' in text and 'INCOMPLETO' in text
+    assert 'No se rechaza HE10' in text and 'INCOMPLETO' in text
+    # SPEC-019 FR-019.6: the count comes from the campaign's test_2025 schema, never a fixed 14.
+    assert f"{results['buildings_expected'] or '—'} edificios" in text
     assert 'MASAC' not in text
 
 
@@ -123,3 +125,54 @@ def test_thesis_results_flag_a_protocol_with_other_algorithms(tmp_path):
     results = tr.interpret_mirror(mirror, tmp_path/'o', tr.load_rule(), verifier=other_algorithms)
     assert results['hypotheses']['status'] == 'incomplete'
     assert 'algorithms' in str(results['missing'])
+
+
+def test_thesis_results_energy_c5_from_traces_and_buildings_only_by_name_and_original_id(tmp_path):
+    from tests.unit import test_thesis_energy_balance as eb
+    dataset = tmp_path/'repo'
+    split = dataset/'data/campaigns/x/splits/test_2025'
+    split.mkdir(parents=True)
+    (split/'schema.json').write_text(json.dumps(eb.SCHEMA), encoding='utf-8')
+    mirror = _mirror(tmp_path)
+    manifest = json.loads((mirror/'campaign_manifest.json').read_text(encoding='utf-8'))
+    manifest['inputs'] = {'split:test_2025': {'kind': 'tree', 'path': 'data/campaigns/x/splits/test_2025'}}
+    (mirror/'campaign_manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+    attempts = []
+    for seed in (1001, 1002):
+        root = mirror/'confirm'/'MATD3'/'E1'/f'seed_{seed}'/'try_01'
+        eb._evaluation(root/'evaluation'/'test_2025')
+        attempts.append(SimpleNamespace(stage='confirm', accepted=True, algorithm='MATD3', scenario='E1', seed=seed,
+                                        treatment_id=f't{seed}', attempt_root=root))
+    rule = tr.load_rule()
+    energy = tr._energy(mirror, attempts, rule, lambda folder, schema: dict(eb._hours(), _source={'rule': 'x'}),
+                        dataset)
+    assert energy['evaluations_used'] == 2 and energy['status'] == 'incomplete' and '2 de 108' in energy['reason']
+    assert energy['hours_source'] == {'rule': 'x'}
+    assert energy['buildings']['Building_0'] == {'original_id': 'B02', 'hours_status': 'resuelto',
+                                                 'hours': {'opening': 8, 'closing': 18, 'open_days': 'lunes a viernes'}}
+    lines = '\n'.join(tr._energy_section(energy, 'E1', 'flexibility'))
+    assert 'Importación en punta' in lines and 'Política − sin control' in lines and 'flexibilidad (E1)' in lines
+    without = tr._energy(mirror, attempts, rule, None, dataset)
+    assert without['buildings']['Building_0']['hours'] is None
+    assert 'sin horario' in without['buildings']['Building_0']['hours_status']
+
+
+def test_thesis_results_report_lists_c1_c2_separately_and_no_building_class(tmp_path):
+    import yaml
+    mirror = _mirror(tmp_path)
+    reports = {'confirm:test_2025': synthetic_report([0.001, 0.2, 0.5], reference_p={'flexibility': 0.5}),
+               'confirm:validation_2024': synthetic_report([0.2, 0.3, 0.5])}
+    out = tmp_path/'out'
+    results = tr.interpret_mirror(mirror, out, tr.load_rule(), verifier=_verifier(reports))
+    he1 = results['hypotheses']['specific'][0]
+    assert he1['c2']['met'] is True and he1['c1']['met'] is False and he1['decision'] == 'null_not_rejected'
+    text = (out/tr.RESULTS_MD).read_text(encoding='utf-8')
+    assert 'C1: no se cumple; C2: se cumple.' in text and 'relevancia práctica' in text
+    assert '(Holm, 1979; Marcus et al., 1976)' in text and 'C5:' in str(results['missing'])
+    assert 'Preguntas abiertas' not in text and 'P-18.4' in text
+    # SPEC-016 D-V6-76: the operation registry has no class; the report never prints a building type.
+    registry = yaml.safe_load((tr.REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
+    assert all(set(row) <= {'operation', 'dhw'} for row in registry['buildings'].values())
+    written = text + (out/tr.RESULTS_JSON).read_text(encoding='utf-8')
+    assert not any(label in written for label in ('canonical_type', 'peer_group', 'use_type', 'office_daytime',
+                                                  'industrial_shift', 'Tipo_Uso_CityLearn'))

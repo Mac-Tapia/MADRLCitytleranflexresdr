@@ -218,6 +218,25 @@
         "references/task-decomposition.md": "c8b382e0b0a1eda3277ecdc39a7fa7f1394fecc3f16271f1b23c2199c597ba9d",
         "references/dependency-graphs.md": "0631ea5ef35a6d348b3f8959b039682cdf817a404bda16a319afe0168fe4319f"
       }
+    },
+    {
+      "name": "madrl-citylearn-thesis-plan",
+      "path": "tools/skills/madrl-citylearn-thesis-plan",
+      "license": "MIT",
+      "status": "installed",
+      "source": {
+        "repo": "this-repository",
+        "version": 1
+      },
+      "local_adaptation": null,
+      "sha256": {
+        "LICENSE.txt": "747933dcfce17fd71e8eedcc2c52471477ea2baeb3aec4f841a3ecd73d4a7317",
+        "references/informe-tesis-uni.md": "402a85583bab2de1c09fad4429f26d725baf96c460e8e37fed19451f8110801d",
+        "references/matrices-y-calidad.md": "bd67a8ddf95b972f76297bf1fea2ddb3eb45a12f98a650302e7b135d2608db39",
+        "references/nivel-doctoral.md": "aa9eb4cb8ee1fc03038069e0076603584e296664ab778f08cd4f8eab8c60a962",
+        "references/plan-guia-01.md": "498ceb8cc932a7ddd2f70229b38c93b713164f42d70c196ac96a56d59f2c4089",
+        "SKILL.md": "d8ee4cf0e3a29ab2f91e86b3922acc8a5765de023ab4db78324f67fd2f6bce1b"
+      }
     }
   ],
   "legacy_skills_review": {

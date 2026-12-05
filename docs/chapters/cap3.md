@@ -144,6 +144,79 @@ El submódulo `CityLearn/` conserva, además del dataset Iquitos, el **árbol de
 
 Detalle de retención e integración: `docs/INTEGRACION_CITYLEARN_THESIS_2026-07-29.md`. **No** se atribuyen KPIs ni pruebas estadísticas a barrios o challenges upstream en ausencia de artefactos en `outputs/`.
 
+### 3.4.7 Capa de vehículos eléctricos del próximo dataset (piloto; SPEC-016, decisiones del 2026-12-05)
+
+> Estado: las reglas del dataset están implementadas y probadas. La cola en línea (D-V6-90 a D-V6-93, D-V6-96) y el KPI de CO₂ directo (D-V6-97) están en implementación. El trial nuevo no se ha construido: las cifras de esta sección son el cálculo previo sobre los 14 edificios del sitio y se reemplazan por las del dataset construido. La tabla de decisión → código → GitHub → prueba está en SPEC-016, «Nueva construcción del dataset».
+
+**Por qué un piloto.** Iquitos no tiene vehículos eléctricos en los estacionamientos del inventario. Su parque es de vehículos menores: el 91 % según el PDUS 2011-2021; 62,29 % motos y 27,37 % mototaxis en el inventario de CONAM (2006). Por eso la capa de VE es un piloto con dos factores declarados: la penetración (PE), que dice cuántos vehículos estacionados son eléctricos, y los puntos de carga (PC), que dicen cuánta infraestructura se admite.
+
+**Penetración (D-V6-94).** La PE de cada clase sigue la política pública vigente y es igual en todos los edificios.
+- **Camioneta (vehículo liviano), 5 %.** La medida ECM30 de la NDC del Perú espera 171 359 vehículos livianos y 6 707 ómnibus eléctricos a 2030 (MINAM, catálogo de medidas de mitigación; sector líder MINEM). MINEM/GIZ (2023) la expresa como el 5 % del parque automotor.
+- **Moto y mototaxi, 1 % (supuesto del propietario).** Ninguna norma ni plan peruano fija meta para la categoría L: ni la NDC, ni el D.S. 022-2020-EM, ni el D.S. 036-2023-EM, ni la RM 571-2025-MTC. El 1 % extrapola el escenario tendencial nacional a 2030 de Robinson et al. (2022), preparado para el Banco Mundial y Osinergmin. Ese escenario se calcula sobre livianos, buses y camiones, no sobre motos ni mototaxis, así que el valor es un supuesto declarado y no una cifra citada para la categoría L.
+- **El uso del edificio no cambia la PE.** El propietario descartó los escalones por uso que tenía D-V6-85.
+
+**Composición (D-V6-95).** Los VE de cada edificio se reparten con las cuotas del parque de Iquitos: moto 0,6229, mototaxi 0,2737 y camioneta 0,1034 (CONAM, 2006, 47 107 vehículos). Este reparto sustituye al 80/20 por tipo predominante (D-V6-26). El tipo predominante del inventario conserva solo dos usos: la clase de plaza (moto o auto, RNE A.010) y la clase del VE mínimo.
+
+**Vehículos (D-V6-83).** VE de la clase *c* = plazas × 0,85 × cuota_c × PE_c, con el total redondeado una vez y repartido por mayor resto.
+- **Plazas:** área de estacionamiento del inventario ÷ el menor área de plaza A.010 de su clase.
+- **Ocupación 0,85:** capacidad práctica de un estacionamiento (Shoup, 2005; adoptada por Portland, 2018).
+- **Camionetas añadidas:** D-V6-63 añade las camionetas bidireccionales de los edificios que no tienen ninguna.
+- **Mínimo:** todo edificio tiene al menos 1 VE y 2 tomas (D-V6-89).
+
+**Llegadas y SOC (D-V6-84, D-V6-86).**
+- **Llegadas diarias:** el número de VE de cada clase es la media de llegadas diarias. Cada día abierto llega min(Poisson(media), reserva) vehículos, donde la reserva es el cuantil 99,9 % de la Poisson.
+- **Horario:** sigue el horario propio de cada edificio (D-V6-76).
+- **Conexión:** cada VE trae su SOC del último viaje y se conecta solo si está bajo su umbral de inicio de carga, sorteado de la distribución medida por Franke y Krems (2013), con una reserva de SOC de 0,10.
+
+**Tomas instaladas (D-V6-87, D-V6-88).** Un cargador carga varios VE al día por turnos, según el SOC de cada uno.
+- **Fórmula por clase:** tomas = ⌈energía diaria por SOC ÷ (potencia de la clase × horas abiertas × FC)⌉, expresadas en equipos modo 3 de dos tomas (IEC 61851-1; D-V6-82, D-V6-38).
+- **Potencias:** moto 0,6 kW, mototaxi 3,52 kW y camioneta 7,04 kW. Las fija el vehículo, no el equipo.
+- **FC:** es el factor de demanda del D.S. 036-2023-EM art. 13.3.1, iterado a punto fijo; vale 1,00 en los 14 edificios porque la potencia instalada no supera 100 kW.
+- **Tope:** las tomas no superan el PC (D-V6-85; EPBD 2024 art. 14(1): 1 punto por cada 2 plazas en oficinas, 1 por cada 5 en el resto).
+- **Día de diseño:** el percentil 95 de conexiones simultáneas se informa, pero no dimensiona.
+- **Espera:** los VE que no encuentran toma esperan en la cola.
+
+**Tabla 3.4.7 — Cálculo previo por edificio (14 edificios; antes de construir el trial).**
+
+| Edificio | VE moto / mototaxi / camioneta | Tomas (equipos de dos tomas) | PC permitido | Llegadas sin toma |
+|---|---:|---:|---:|---:|
+| Building_0 | 1 / 0 / 1 | 4 (2) | 54 | 0,0 % |
+| Building_1 | 3 / 2 / 3 | 6 (3) | 133 | 3,9 % |
+| Building_2 | 2 / 1 / 1 | 6 (3) | 60 | 2,7 % |
+| Building_3 | 1 / 0 / 1 | 4 (2) | 4 | 0,1 % |
+| Building_4 | 1 / 0 / 1 | 4 (2) | 30 | 0,0 % |
+| Building_5 | 1 / 0 / 1 | 4 (2) | 31 | 0,0 % |
+| Building_6 | 1 / 0 / 1 | 4 (2) | 39 | 0,2 % |
+| Building_7 | 2 / 1 / 1 | 6 (3) | 151 | 4,2 % |
+| Building_8 | 1 / 0 / 1 | 4 (2) | 20 | 0,0 % |
+| Building_9 | 1 / 0 / 1 | 4 (2) | 18 | 0,2 % |
+| Building_10 | 1 / 0 / 1 | 4 (2) | 39 | 0,2 % |
+| Building_11 | 1 / 0 / 1 | 4 (2) | 24 | 0,0 % |
+| Building_12 | 1 / 1 / 1 | 6 (3) | 52 | 0,8 % |
+| Building_13 | 1 / 0 / 1 | 4 (2) | 41 | 0,0 % |
+| **Distrito** | **18 / 5 / 16 (39)** | **64 (32)** | | **1,9 %** |
+
+**Lo que decide el MADRL (D-V6-90 a D-V6-93, D-V6-96; en implementación).**
+- **Asignación:** el dataset no fija qué VE ocupa cada toma. CityLearn v3 lleva una cola en línea por clase con la tabla de llegadas de cada edificio.
+- **Decisión del agente:** cada agente decide cuánto carga cada toma y, en las tomas bidireccionales, cuándo descargar. La camioneta libera la toma cuando ya alcanzó el SOC requerido y el agente no la descarga, así que la toma bidireccional opera solo cuando se requiere.
+- **Servicio:** el número de VE atendidos es un resultado del control y se mide con los KPI de servicio.
+- **Observación:** los agentes ven los VE en espera y la energía pendiente por clase.
+
+**CO₂ directo (D-V6-97).** El eje CO₂ suma dos partes:
+- **Reducción indirecta:** las emisiones de la red, el KPI vigente.
+- **Reducción directa:** el CO₂ de escape que evita cada VE frente al vehículo de combustión de su clase:
+
+$$E^{\mathrm{dir}}=\sum_c \frac{E^{\mathrm{VE}}_c}{\eta_c}\,f_c,$$
+
+donde $E^{\mathrm{VE}}_c$ es la energía neta entregada a los VE de la clase (carga − descarga V2G), $\eta_c$ su consumo (kWh/km) y $f_c$ el CO₂ de escape (kg/km).
+- **Combustible:** gasolina 2,1602 y diésel 2,6426 kg CO₂/L, del RAGEI 2019 Combustión Móvil (MTC/MINAM), que usa los valores por defecto del IPCC 2006 porque el Perú aún no tiene factores propios.
+- **Moto, 0,0481 kg/km:** UPME (2026), mediana de unos 170 km/gal para 101-125 cc.
+- **Mototaxi, 0,0831 kg/km:** Rodríguez-Perez y Estrada-Ramírez (2024), 26 km/L. Es evidencia débil, declarada: no hay dato oficial ni del fabricante, y otro pasaje del mismo artículo da una cifra incoherente con esta (26 km con 9 litros).
+- **Camioneta, 0,249 kg/km:** Toyota (2025), Hilux 2.4 D, WLTP 241-257 g/km.
+- **KPI nuevos:** `ev_co2_avoided_direct` y `co2_net_direct_indirect`. Se añaden a los 26 sin quitar ninguno.
+- **Recompensa:** el eje CO₂ se divide en dos mitades, indirecta (red: `carbon_net` 0,25 y `carbon_ci_import` 0,25) y directa (`carbon_ev_direct` 0,5), normalizadas por su magnitud sin control. Los pesos E1/E2/E3 entre ejes no cambian (perfil `thesis_indicators_v9`).
+- **Límite:** no se encontró un factor de emisión publicado para el sistema aislado de Iquitos. El 0,6669 kg CO₂/kWh de la parte indirecta (D-V6-67) es un cálculo del proyecto, no un factor oficial: diésel del IPCC 2006 (74 100 kg CO₂/TJ) con una eficiencia de generación supuesta del 40 % (`configs/dataset/grid_emissions.yaml`).
+
 ## 3.5 Técnicas e instrumentos
 
 ### 3.5.1 Técnicas de recolección

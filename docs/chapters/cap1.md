@@ -114,6 +114,14 @@ HE31. Al menos uno de los algoritmos HAPPO, MATD3 y MAAC produce un efecto difer
 
 #### 1.3.2.3 Resumen de contrastación (Cap. 5)
 
+**Campaña vigente.** El bloque siguiente se llena desde los resultados del entrenamiento descargados de Drive con `python tools/thesis/campaign_results.py all` (SPEC-018 D-18.18); no se edita a mano.
+
+<!-- campana:resultados:inicio -->
+*Pendiente: la campaña vigente aún no tiene resultados en Drive.*
+<!-- campana:resultados:fin -->
+
+**Histórico (corrida `madrl_v3_20260627_164047`, retirada el 2026-11-01; no es resultado vigente):**
+
 | Hipótesis | Decisión (KPI-gains Capa A, α = 0,05; omnibus principal = Friedman pareado) | Líder descriptivo |
 |---|---|---|
 | **H0G / H1G** | Se rechaza H0G y se respalda H1G (Friedman χ² = 9,2911, p = 0,0096; Kendall W = 0,1787); sin ganador global único | MAAC (score E1–E3) / MATD3 (mediana KPI / score 0,6667) |

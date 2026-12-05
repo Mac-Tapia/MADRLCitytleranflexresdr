@@ -96,7 +96,13 @@ Se propone como trabajo futuro, sin afirmar resultados no obtenidos:
 
 ## 7.8 Recomendación algorítmica final
 
-Bajo las condiciones experimentales estudiadas:
+**Algoritmo adecuado de la campaña vigente.** Bloque generado desde los resultados del entrenamiento en Drive con `python tools/thesis/campaign_results.py all` (SPEC-018 D-18.18): el algoritmo que elige la selección en validación y las decisiones confirmatorias en `test_2025`. Es la política que la guía de puesta en funcionamiento (SPEC-019 D-19.4) lleva al despliegue físico, que es trabajo futuro.
+
+<!-- campana:resultados:inicio -->
+_Pendiente: la campaña vigente aún no tiene resultados en Drive._
+<!-- campana:resultados:fin -->
+
+**Histórico (corrida retirada el 2026-11-01):** bajo las condiciones experimentales estudiadas:
 
 | Eje | Recomendación descriptiva | Alcance |
 |---|---|---|

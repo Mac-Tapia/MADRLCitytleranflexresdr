@@ -82,6 +82,22 @@ def test_bill_credits_export_at_the_export_tariff_of_the_step():
     assert parts['energy_usd'] > netted     # the export earns less than the purchase price it used to offset
 
 
+def test_bill_reports_purchase_and_export_credit_apart():
+    # SPEC-018 D-18.19: energy = purchase - credit, both reported, with and without the export price series.
+    power = [3.0, -2.0]*24
+    export_price = [0.03 + 0.001*t for t in range(48)]
+    parts = bill_components(export_trace(power, export_price), RATES)
+    purchase = sum(p*(0.10 if t < 24 else 0.20) for t, p in enumerate(power) if p > 0)
+    credit = sum(-p*export_price[t] for t, p in enumerate(power) if p < 0)
+    assert parts['energy_purchase_usd'] == pytest.approx(purchase)
+    assert parts['export_credit_usd'] == pytest.approx(credit) and parts['export_credit_usd'] > 0
+    assert parts['energy_usd'] == pytest.approx(purchase - credit)
+    netted = bill_components(trace(power), RATES)
+    assert netted['export_credit_usd'] == pytest.approx(sum(-p*(0.10 if t < 24 else 0.20)
+                                                            for t, p in enumerate(power) if p < 0))
+    assert netted['energy_usd'] == pytest.approx(netted['energy_purchase_usd'] - netted['export_credit_usd'])
+
+
 def test_energy_cost_kpi_settles_export_at_the_export_tariff():
     from uc3m.application.evaluation.kpi_contract import _quantity
     power, export_price = [4.0, -3.0]*24, [0.09]*48
@@ -112,7 +128,8 @@ def test_the_bill_reads_the_rate_of_the_inventory_building_not_of_the_dataset_na
     origin = PhysicalTrace(zero.timestamps, 3600, zero.building_ids, zero.series_by_building, zero.district_series,
                            UNITS, 'USD', 'test', 'hash', building_origins={'Building_0': 1})
     assert bill_components(zero, RATES) is None                 # no rate for building 0: unavailable, never zero
-    assert bill_components(origin, RATES) == bill_components(plain, RATES)
+    district = lambda parts: {k: v for k, v in parts.items() if k != 'buildings'}   # names differ per building
+    assert district(bill_components(origin, RATES)) == district(bill_components(plain, RATES))
     assert origin.as_dict()['building_origins'] == {'Building_0': 1}
     assert 'building_origins' not in plain.as_dict()           # trial14 traces keep their hash
     with pytest.raises(ValueError, match='building_origins'):
@@ -192,7 +209,7 @@ def test_table_agrees_with_what_sized_the_dataset():
 def test_table_energy_agrees_with_the_dataset_price_files():
     rates = load_bill_tariffs(TABLE)
     # SPEC-016 D-V6-62: the versioned table keeps the 17 supplies; the active dataset prices only its 14 buildings
-    site = sorted(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))['buildings'])
+    site = sorted(yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))['buildings'])
     assert site == [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17]
     # SPEC-016 D-V6-74: the pricing file of a building carries its dataset name (pricing_<k> for Building_k), and
     # its inventory number comes from original_id.
@@ -226,3 +243,10 @@ def test_paired_delta_reports_the_bill():
     delta = tool.paired_delta(control, base)
     assert delta['bill_usd'] == pytest.approx(-10.0) and delta['bill_percent'] == pytest.approx(-10.0)
     assert delta['bill_demand_usd'] == pytest.approx(-10.0)
+
+
+def test_the_bill_of_each_building_adds_up_to_the_district():
+    """Audit 2026-12-05: the same bill per building (here one building), so C5 can report it per building."""
+    parts = bill_components(trace(profile({18: 7.0, 12: 30.0}, {22: 3.0})), RATES)
+    for key in ('energy_usd', 'demand_usd', 'fixed_usd', 'total_usd', 'energy_purchase_usd', 'export_credit_usd'):
+        assert sum(b[key] for b in parts['buildings'].values()) == pytest.approx(parts[key])

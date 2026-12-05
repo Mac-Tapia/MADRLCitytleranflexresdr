@@ -1,6 +1,7 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-4: occupants = area x ASHRAE 62.1 default density
-#   P-V6-7: EM.030 row assignment of the military school and health buildings
+#   P-V6-7: EM.030 row assignment of the military school and health buildings (replaced by D-V6-76: no row by type)
+#   D-V6-76: one occupancy density and outdoor-air rate per area for every building, modulated by its own schedule
 #   P-V6-10: calculation values (air density, ceiling height, occupant gain, ...)
 # SPEC-016 FR-016.3, D-V6-16 and D-V6-17: air-conditioning capacity of iquitos_v6.
 # Every value declares its origin: measured, cited (with source), design_rule or assumption.
@@ -68,22 +69,19 @@ natural_ventilation_ach:
 ceiling_height_m:
   value: 3.0
   origin: assumption
-  note: "Converts the NTS 110 air changes per hour to a flow in health buildings."
+  note: "Height of the conditioned zone; converts the natural-ventilation air changes per hour to a flow (D-V6-61)."
 
-use_types:
-  # EM.030 as amended by RM 232-2020-VIVIENDA (El Peruano 2020-09-23), art. 6, Table 01:
-  # rp l/s per person, ra l/s per m2, rd people per 100 m2 (Rd column sourced from ASHRAE 62.1-2016).
-  Office: {row: "Ambiente de oficinas, zonas de trabajo", rp: 2.5, ra: 0.3, rd: 5, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Office_Critical: {row: "Ambiente de oficinas, zonas de trabajo", rp: 2.5, ra: 0.3, rd: 5, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Retail: {row: "Supermercados", rp: 3.8, ra: 0.3, rd: 8, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Commercial_Mall: {row: "Areas comunes de centros comerciales", rp: 3.8, ra: 0.3, rd: 40, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  MultiFamily_Hotel: {row: "Hoteles, salas de estar", rp: 2.5, ra: 0.3, rd: 10, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Education: {row: "Aulas (mas de 9 anos)", rp: 5.0, ra: 0.6, rd: 35, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Assembly: {row: "Areas de espera transporte publico y privado", rp: 3.8, ra: 0.3, rd: 100, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01 (airport)"}
-  Assembly_Military: {row: "Aulas (mas de 9 anos)", rp: 5.0, ra: 0.6, rd: 35, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01; the row choice for a military school is an assumption"}
-  Laboratory: {row: "Laboratorios universitarios", rp: 5.0, ra: 0.9, rd: 25, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Industrial: {row: "Manufactura en general", rp: 5.0, ra: 0.9, rd: 7, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  Industrial_Port: {row: "Manufactura en general", rp: 5.0, ra: 0.9, rd: 7, origin: cited, source: "EM.030 RM 232-2020-VIVIENDA, art. 6, Table 01"}
-  # Health care is not in Table 01; EM.030 art. 13.5 refers to the MINSA norms.
-  Healthcare: {air_changes_per_hour: 3, rd: 5, origin: cited, source: "NTS 110 MINSA, section 6.2.5.10, Table 6, general and treatment areas: 2-3 air changes per hour (3 taken); rd from the office row of EM.030 Table 01 (assumption)"}
-  Healthcare_Hospital: {air_changes_per_hour: 3, rd: 5, origin: cited, source: "NTS 110 MINSA, section 6.2.5.10, Table 6, general and treatment areas: 2-3 air changes per hour (3 taken); rd from the office row of EM.030 Table 01 (assumption)"}
+occupancy:
+  # SPEC-016 D-V6-76 (2) (owner 2026-12-05): one density per area for every building, without a type of space,
+  # modulated by the building's own schedule (occupants only in its open hours). Applied to every building: people =
+  # rd/100 x area x occupied_fraction; outdoor air = rp x people + ra x area (EM.030 art. 6, Vbz = Rp Pz + Ra Az).
+  # The repository cites no density that is not a row of a type of space: every density of EM.030 Table 01 (Rd
+  # column, sourced from ASHRAE 62.1-2016) belongs to a space type. This row is used until the owner chooses the
+  # citation (pending, see the D-V6-76 report): it was the row of 3 of the 14 buildings in trial15 (B02, B09, B10)
+  # and the density the NTS 110 row of B12 already borrowed (D-V6-4).
+  row: "Ambiente de oficinas, zonas de trabajo"
+  rp: 2.5
+  ra: 0.3
+  rd: 5
+  origin: assumption_pending_user_verification
+  source: "EM.030 RM 232-2020-VIVIENDA (El Peruano 2020-09-23), art. 6, Table 01: rp l/s per person, ra l/s per m2, rd people per 100 m2 (Rd column sourced from ASHRAE 62.1-2016)"

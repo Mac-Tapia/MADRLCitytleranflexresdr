@@ -1,7 +1,8 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   FR-016.2: base load above 0 in every hour
 #   P-V6-1: DHW inside the base load, at most half of it
-#   P-V6-2: base load shape from building_types.yaml with a 0.05 floor
+#   P-V6-2: base load shape with a 0.05 floor, from the building's own schedule (D-V6-76, no building type)
+#   D-V6-76: open hours, occupants and set point of every building come from its own operation block
 #   P-V6-3: COP with the schema's refrigerant target
 """
 Component-based load distillation for citylearn_iquitos_2023_2025.
@@ -78,28 +79,10 @@ from uc3m.application.dataset.site import load_default_site  # noqa: E402  (SPEC
 
 PEAK_HOURS = set(load_default_site().peak_block_hours)  # site configuration
 
-# The eta values are COP_design / 14.44, matching the previous engineering
-# convention in this repository. They are only fallbacks when schema.json does
-# not define cooling_device.attributes.efficiency.
-ETA_BY_USE = {
-    "office": 2.8 / 14.44,
-    "office_critical": 2.8 / 14.44,
-    "assembly": 3.0 / 14.44,
-    "assembly_military": 2.5 / 14.44,
-    "retail": 3.0 / 14.44,
-    "multifamily_hotel": 3.0 / 14.44,
-    "commercial_mall": 3.0 / 14.44,
-    "education": 2.5 / 14.44,
-    "healthcare": 2.5 / 14.44,
-    "healthcare_hospital": 2.5 / 14.44,
-    "industrial_port": 2.5 / 14.44,
-    "industrial": 2.8 / 14.44,
-    "laboratory": 2.5 / 14.44,
-}
-
-
-def _normalise_use(value: str) -> str:
-    return str(value or "").strip().lower()
+# SPEC-016 D-V6-76: one fallback efficiency for every building (no value by use type). It is only used when
+# schema.json does not define cooling_device.attributes.efficiency; the v6 builder always writes it from the single
+# design COP of configs/dataset/building_operation.yaml.
+DEFAULT_ETA = 2.8 / 14.44
 
 
 def _load_default_inventory() -> dict[int, BuildingInventory]:
@@ -109,15 +92,7 @@ def _load_default_inventory() -> dict[int, BuildingInventory]:
         return {}
 
 
-def _eta_by_building(inventory: dict[int, BuildingInventory]) -> dict[int, float]:
-    eta: dict[int, float] = {}
-    for bid, meta in inventory.items():
-        eta[bid] = ETA_BY_USE.get(_normalise_use(meta.tipo_uso_citylearn), 2.8 / 14.44)
-    return eta
-
-
 DEFAULT_INVENTORY = _load_default_inventory()
-ETA_BY_BLDG = _eta_by_building(DEFAULT_INVENTORY)
 
 def _with_source_columns(measurements: pd.DataFrame) -> pd.DataFrame:
     out = measurements.copy()
@@ -288,12 +263,7 @@ def get_cop_params(
     if eta is not None:
         eta = float(eta)
     else:
-        inventory = DEFAULT_INVENTORY if inventory is None else inventory
-        if bldg_id in inventory:
-            use_key = _normalise_use(inventory[bldg_id].tipo_uso_citylearn)
-            eta = ETA_BY_USE.get(use_key, 2.8 / 14.44)
-        else:
-            eta = ETA_BY_BLDG.get(bldg_id, 2.8 / 14.44)
+        eta = DEFAULT_ETA
 
     dhw = bdata.get("dhw_device", {})
     dattr = dhw.get("attributes", {}) if isinstance(dhw, dict) else {}
@@ -326,19 +296,17 @@ def citylearn_cooling_cop(t_out: np.ndarray, eta: float, t_target: float) -> np.
     return cop
 
 
-# Canonical building types and schedules (configs/dataset/building_types.yaml).
-# Empty: the legacy inventory-use rules below; set by configure_building_types.
-BUILDING_TYPES: dict[int, str] = {}
-BUILDING_SCHEDULES: dict[int, dict] = {}
+# SPEC-016 D-V6-76: hourly open flags of each building's own schedule (uc3m.application.dataset.operation), set by
+# configure_operation from the operation registry and the site calendar. No building type is read.
+BUILDING_OPEN: dict[int, np.ndarray] = {}
+COOLING_SET_POINT_C: list = []
 
 
-def configure_building_types(registry: dict) -> None:
-    """Use the registry type and schedule of each building (one source for all modules)."""
-    BUILDING_TYPES.clear()
-    BUILDING_SCHEDULES.clear()
-    for bid, row in registry["buildings"].items():
-        BUILDING_TYPES[int(bid)] = row["canonical_type"]
-        BUILDING_SCHEDULES[int(bid)] = registry["schedules"][row["schedule"]]
+def configure_operation(open_masks: dict, set_point_c: float) -> None:
+    """Use each building's open hours (bool per row of its CSV) and the one set point of every building."""
+    BUILDING_OPEN.clear()
+    BUILDING_OPEN.update({int(b): np.asarray(m, dtype=bool) for b, m in open_masks.items()})
+    COOLING_SET_POINT_C[:] = [float(set_point_c)]
 
 
 def compute_managed_energy(df: pd.DataFrame, cop_act: np.ndarray, cop_acs: float) -> np.ndarray:
@@ -372,65 +340,20 @@ def _weekday_scale(day_type: np.ndarray, saturday: float, sunday: float) -> np.n
 
 
 def operational_factor(meta: BuildingInventory, hours: np.ndarray, day_type: np.ndarray) -> np.ndarray:
-    """Deterministic operating schedule by inventory use type."""
-    h = np.asarray(hours, dtype=int)
-    day = np.asarray(day_type, dtype=int)
-    schedule = BUILDING_SCHEDULES.get(meta.building_id)
-    if schedule is not None:
-        profile = np.asarray(schedule["hourly_profile"], dtype=float)[h % 24]
-        weekday, saturday, sunday = schedule["day_factors_weekday_saturday_sunday"]
-        return profile*np.where(day <= 5, weekday, np.where(day == 6, saturday, sunday))
-    use = _normalise_use(meta.tipo_uso_citylearn)
-
-    if "healthcare" in use:
-        profile = np.where((h >= 7) & (h <= 18), 1.0, 0.72)
-        return profile
-
-    if "hotel" in use:
-        profile = np.where((h >= 6) & (h <= 10), 0.95, 0.70)
-        profile = np.where((h >= 17) & (h <= 23), 1.0, profile)
-        return profile
-
-    if "mall" in use or "retail" in use:
-        profile = np.where((h >= 10) & (h <= 22), 1.0, 0.18)
-        profile = np.where((h >= 7) & (h < 10), 0.45, profile)
-        return profile * _weekday_scale(day, 1.05, 1.00)
-
-    if "assembly" in use:
-        profile = np.where((h >= 6) & (h <= 22), 0.90, 0.45)
-        return profile * _weekday_scale(day, 0.95, 0.85)
-
-    if "education" in use:
-        profile = np.where((h >= 7) & (h <= 17), 1.0, 0.08)
-        profile = np.where((h >= 18) & (h <= 21), 0.30, profile)
-        return profile * _weekday_scale(day, 0.35, 0.12)
-
-    if "port" in use or "industrial" in use:
-        profile = np.where((h >= 7) & (h <= 18), 1.0, 0.45)
-        return profile * _weekday_scale(day, 0.70, 0.55)
-
-    if "laboratory" in use:
-        profile = np.where((h >= 8) & (h <= 18), 1.0, 0.55)
-        return profile * _weekday_scale(day, 0.55, 0.40)
-
-    profile = np.where((h >= 8) & (h <= 17), 1.0, 0.12)
-    profile = np.where((h >= 18) & (h <= 21), 0.35, profile)
-    return profile * _weekday_scale(day, 0.35, 0.15)
+    """1 in the building's own open hours and 0 outside (D-V6-76); the floor is applied by the caller (D-V6-5)."""
+    mask = BUILDING_OPEN.get(meta.building_id)
+    if mask is None:
+        raise KeyError(f'B{meta.building_id}: no operating schedule configured (configure_operation, D-V6-76)')
+    if len(mask) != len(np.asarray(hours)):
+        raise ValueError(f'B{meta.building_id}: schedule rows={len(mask)} != CSV rows={len(np.asarray(hours))}')
+    return mask.astype(float)
 
 
 def cooling_setpoint(meta: BuildingInventory) -> float:
-    if meta.building_id in BUILDING_SCHEDULES:
-        return float(BUILDING_SCHEDULES[meta.building_id]["cooling_setpoint_c"])
-    use = _normalise_use(meta.tipo_uso_citylearn)
-    if "healthcare" in use:
-        return 22.0
-    if "hotel" in use or "mall" in use or "retail" in use:
-        return 23.0
-    if "education" in use or "laboratory" in use:
-        return 25.0
-    if "assembly" in use:
-        return 24.0
-    return 24.0
+    """The one set point of every building (D-V6-76 (4)); configured from hvac_norms indoor_design."""
+    if not COOLING_SET_POINT_C:
+        raise KeyError('no set point configured (configure_operation, D-V6-76)')
+    return COOLING_SET_POINT_C[0]
 
 
 def large_system_proxies(meta: BuildingInventory) -> tuple[float, float, str]:
@@ -482,29 +405,10 @@ def cooling_fraction(meta: BuildingInventory, t_out: np.ndarray, op_factor: np.n
 
 
 def dhw_electric_driver(df: pd.DataFrame, meta: BuildingInventory, cop_acs: float) -> np.ndarray:
+    """DHW electricity of the CSV's own dhw_demand; no hot water is assumed by building type (D-V6-76)."""
     if "dhw_demand" in df.columns and float(df["dhw_demand"].sum()) > 0.0:
         return df["dhw_demand"].to_numpy(dtype=float) / max(cop_acs, 0.1)
-
-    use = _normalise_use(meta.tipo_uso_citylearn)
-    if "hotel" not in use and "healthcare" not in use:
-        return np.zeros(len(df), dtype=float)
-
-    h = df["hour"].to_numpy(dtype=int)
-    if "hotel" in use:
-        hourly = np.array([
-            0.020, 0.015, 0.012, 0.012, 0.020, 0.045,
-            0.080, 0.090, 0.075, 0.045, 0.030, 0.028,
-            0.030, 0.032, 0.035, 0.040, 0.055, 0.075,
-            0.085, 0.075, 0.055, 0.040, 0.030, 0.021,
-        ])
-    else:
-        hourly = np.array([
-            0.030, 0.025, 0.025, 0.025, 0.030, 0.040,
-            0.060, 0.070, 0.070, 0.060, 0.050, 0.045,
-            0.045, 0.045, 0.050, 0.055, 0.060, 0.060,
-            0.055, 0.045, 0.040, 0.035, 0.030, 0.030,
-        ])
-    return hourly[h] * max(meta.oficinas_locales, 1)
+    return np.zeros(len(df), dtype=float)
 
 
 def component_drivers(
@@ -739,7 +643,6 @@ def calibrate_building(
         rows.append({
             "building_id": bldg_id,
             "building_name": inventory[bldg_id].name,
-            "building_type": BUILDING_TYPES.get(bldg_id, inventory[bldg_id].tipo_uso_citylearn),
             "cooling_efficiency": float(eta),
             "cooling_target_c": float(t_target),
             "cooling_cop_model": "citylearn_heat_pump" if "target_cooling_temperature" in cooling_attributes
@@ -874,8 +777,8 @@ def calibrate_building_physical(
     h_out = np.array([hc.moist_air_enthalpy_kj_per_kg(t, rh, pressure) for t, rh in zip(t_out, rh_out)])
     percentile = norms["outdoor_design"]["percentile"]
     h_design = float(np.percentile(h_out, percentile))
-    capacity = hc.hvac_capacity_kw(area_m2=meta.area_techada_m2, use_type=meta.tipo_uso_citylearn,
-                                   split_units=meta.split_units, has_large_system=meta.has_large_refrigeration,
+    capacity = hc.hvac_capacity_kw(area_m2=meta.area_techada_m2, split_units=meta.split_units,
+                                   has_large_system=meta.has_large_refrigeration,
                                    norms=norms, outdoor_enthalpy=h_design, indoor_enthalpy=h_in)
 
     eta, t_target = physical_cop_params(schema, bldg_id)
@@ -958,7 +861,7 @@ def thermal_inputs(meta, weather: pd.DataFrame, *, schedule, base_kwh, norms, pr
     from citylearn.v3 import thermal as th
     from uc3m.application.dataset import hvac_capacity as hc
 
-    people, flow = hc.zone_occupancy(area_m2=meta.area_techada_m2, use_type=meta.tipo_uso_citylearn, norms=norms)
+    people, flow = hc.zone_occupancy(area_m2=meta.area_techada_m2, norms=norms)
     inputs = th.ThermalInputs(
         theta_e=weather["outdoor_dry_bulb_temperature"].to_numpy(dtype=float),
         rh_e=weather["outdoor_relative_humidity"].to_numpy(dtype=float),

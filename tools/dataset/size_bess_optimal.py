@@ -99,32 +99,14 @@ MIN_PEAK_SHAVING_PCT = 0.10
 MIN_CAPACITY_KWH = 10
 MIN_POWER_KW = 5
 VALLEY_CHARGE_HOURS = (0, 1, 2, 3, 4, 5, 22, 23)
-BUILDING_OPERATION_WINDOWS: dict[int, tuple[tuple[int, ...], tuple[int, ...], str]] = {
-    1: (tuple(range(7, 19)), tuple(range(1, 6)), "electro_oriente_lun_vie_07_18"),
-    2: (tuple(range(8, 16)), tuple(range(1, 6)), "municipalidad_lun_vie_08_15"),
-    3: (tuple(range(24)), tuple(range(1, 8)), "aeropuerto_24h"),
-    4: (tuple(range(8, 23)), tuple(range(1, 8)), "tottus_lun_dom_08_22"),
-    5: (tuple(range(24)), tuple(range(1, 8)), "hotel_24h"),
-    6: (tuple(range(10, 23)), tuple(range(1, 8)), "mall_lun_dom_10_22"),
-    7: (tuple(range(7, 15)), tuple(range(1, 6)), "unap_lun_vie_07_14"),
-    8: (tuple(range(7, 19)), tuple(range(1, 6)), "pnp_ets_academico_lun_vie_07_18"),
-    9: (tuple(range(24)), tuple(range(1, 8)), "coer_24h"),
-    10: (tuple(range(7, 16)), tuple(range(1, 6)), "gorel_lun_vie_07_15"),
-    11: (tuple(range(24)), tuple(range(1, 8)), "hospital_regional_24h"),
-    12: (tuple(range(24)), tuple(range(1, 8)), "essalud_24h"),
-    13: (tuple(range(7, 15)), tuple(range(1, 6)), "unap_lun_vie_07_14"),
-    14: (tuple(range(24)), tuple(range(1, 8)), "apn_operativo_24h"),
-    15: (tuple(range(7, 19)), tuple(range(1, 6)), "cni_lun_vie_07_18"),
-    16: (tuple(range(7, 18)), tuple(range(1, 6)), "sima_lun_vie_07_17"),
-    17: (tuple(range(24)), tuple(range(1, 8)), "acsa_salud_24h"),
-}
-
-
 def _operating_window(building_id: Optional[int]) -> tuple[tuple[int, ...], tuple[int, ...], str]:
-    """Return active discharge hours/days for realistic peak shaving."""
-    if building_id in BUILDING_OPERATION_WINDOWS:
-        return BUILDING_OPERATION_WINDOWS[building_id]
-    return tuple(range(7, 19)), tuple(range(1, 6)), "office_weekday_07_18"
+    """Active discharge hours and CityLearn day types of a building: its own schedule from the operation registry of
+    the site (SPEC-016 D-V6-76), the same one the loads and the EV queue use. No fixed window, name or type."""
+    from uc3m.application.dataset.operation import daily_window, site_operations
+    operations = site_operations()
+    if building_id not in operations:
+        raise KeyError(f'building {building_id} has no operation block in the site registry (D-V6-76)')
+    return daily_window(operations[building_id])
 
 
 def _operating_mask(df: pd.DataFrame, building_id: Optional[int]) -> tuple[np.ndarray, str]:

@@ -32,7 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from buildingcsv_inputs import load_building_inventory  # noqa: E402
-from size_bess_optimal import BUILDING_OPERATION_WINDOWS  # noqa: E402
+from size_bess_optimal import _operating_window  # noqa: E402   SPEC-016 D-V6-76: own schedule
 from uc3m.application.dataset.site import load_default_site  # noqa: E402  (SPEC-017 FR-017.1)
 from site_time import hourly_index  # noqa: E402
 
@@ -511,12 +511,10 @@ def _find_row(ts):
         return None
 
 def _charging_window_for_building(bldg_id: int) -> tuple[tuple[int, ...], tuple[int, ...], str]:
-    """Return BESS/EV synchronized active hours and pandas day-of-week values."""
-    hours, day_types, label = BUILDING_OPERATION_WINDOWS.get(
-        bldg_id,
-        (tuple(range(24)), tuple(range(1, 8)), "fallback_24h"),
-    )
-    # BUILDING_OPERATION_WINDOWS uses CityLearn day_type 1..7; pandas uses 0..6.
+    """Return BESS/EV synchronized active hours and pandas day-of-week values: the building's own schedule from the
+    site operation registry (SPEC-016 D-V6-76), the one size_bess_optimal reads."""
+    hours, day_types, label = _operating_window(bldg_id)
+    # The window uses CityLearn day_type 1..7; pandas uses 0..6.
     pandas_dows = tuple(int(day_type) - 1 for day_type in day_types)
     return tuple(int(hour) for hour in hours), pandas_dows, label
 
@@ -770,13 +768,7 @@ def build_legacy_scenario_charger_config(return_summary=False):
 
 PILOT_CONFIG_PATH = ROOT / "configs" / "dataset" / "ev_pilot.yaml"
 PILOT_EV_TYPE = "service_motorcycle"
-BUILDING_TYPES: dict = {}  # canonical registry types (configs/dataset/building_types.yaml)
 _PILOT: dict = {}
-
-
-def configure_building_types(registry: dict) -> None:
-    BUILDING_TYPES.clear()
-    BUILDING_TYPES.update({int(b): row["canonical_type"] for b, row in registry["buildings"].items()})
 
 
 def load_pilot_config(path: Path = None) -> dict:
@@ -879,7 +871,7 @@ def build_charger_config(return_summary=False, pilot: dict = None):
         chargers = [PILOT_EV_TYPE]*vehicles if bid == pilot_building else []
         config[bid] = chargers
         rows.append({'B': bid, 'name': BUILDING_NAMES[bid],
-                     'type': BUILDING_TYPES.get(bid, ''), 'total_chargers': len(chargers),
+                     'total_chargers': len(chargers),
                      'n_moto_stalls': 0, 'n_mototaxi_stalls': 0, 'n_cam_stalls': 0,
                      'n_service_motorcycle_sockets': len(chargers),
                      'electric_vehicle_pool_count': len(chargers),

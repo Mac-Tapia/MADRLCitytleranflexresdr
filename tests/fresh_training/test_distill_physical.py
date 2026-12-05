@@ -20,9 +20,25 @@ import distill_building_loads as dl  # noqa: E402
 from uc3m.application.dataset import hvac_capacity as hc  # noqa: E402
 
 SPLIT = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023'
-# Retail without capping, hotel with DHW, healthcare capped in every month. B12 (healthcare_24h) stands for the
-# B11 hospital, which left the site (SPEC-016 D-V6-62).
+# B04 without capping, B05 with DHW, B12 capped in every month; B12 stands for the B11 hospital, which left the site
+# (SPEC-016 D-V6-62). D-V6-76: the buildings are named by their inventory number, never by a type.
 BUILDINGS = (4, 5, 12)
+
+
+def _configure_own_operation(buildings, year=2023):
+    """SPEC-016 D-V6-76: each building's own open hours (operation registry) and the one set point, as the builder
+    configures them; replaces the building-type registry."""
+    from site_time import hourly_index
+    import build_v6_parts as v6
+    from uc3m.application.dataset import holidays as hd
+    from uc3m.application.dataset import operation as op
+    from uc3m.application.dataset import site as st
+    site = st.load_site(REPO/'configs/sites/iquitos.yaml')
+    index = hourly_index((year,), site.time_zone_name)
+    holidays = hd.site_holidays((year,))
+    operations = op.site_operations()
+    set_point = yaml.safe_load((REPO/'configs/dataset/hvac_norms.yaml').read_text(encoding='utf-8'))['indoor_design']['t_c']
+    dl.configure_operation({b: v6.operating_mask(index, operations[b], holidays) for b in buildings}, set_point)
 
 
 @pytest.fixture(scope='module')
@@ -40,7 +56,7 @@ def distilled(tmp_path_factory):
     shutil.copyfile(SPLIT/'weather.csv', out/'weather.csv')
     for b in BUILDINGS:
         shutil.copyfile(SPLIT/f'{bi.dataset_name(schema, b)}.csv', out/f'Building_{b}.csv')
-    dl.configure_building_types(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8')))
+    _configure_own_operation(BUILDINGS)
     norms = hc.load_hvac_norms(REPO/'configs/dataset/hvac_norms.yaml')
     weather = pd.read_csv(out/'weather.csv')
     original = {b: pd.read_csv(out/f'Building_{b}.csv') for b in BUILDINGS}
@@ -81,14 +97,18 @@ def test_base_load_is_positive_every_hour_and_dhw_never_exceeds_it(distilled, bu
     assert (dhw <= 0.5*(frame['non_shiftable_load'] + dhw) + 1e-5).all()  # 6-decimal CSV rounding
 
 
-def test_capped_healthcare_is_declared_and_uncapped_retail_keeps_its_physics(distilled):
+def test_a_capped_block_is_always_declared_and_an_uncapped_building_keeps_its_physics(distilled):
+    # D-V6-76: with its own schedule and the one occupancy density B12 is no longer capped (in trial15, as
+    # healthcare_24h with the NTS 110 air changes, it was); the contract is that a cap is never silent.
     _, _, results = distilled
-    assert len(results[12].capped_blocks) > 0
-    assert any('capacity overestimated' in note for note in results[12].declarations)
-    assert results[4].capped_blocks == [] and results[4].declarations == []
+    for result in results.values():
+        declared = any('capacity overestimated' in note for note in result.declarations)
+        assert bool(result.capped_blocks) == declared
+        if not result.capped_blocks:
+            assert result.declarations == []
 
 
-def test_hotel_dhw_is_kept_modelled(distilled):
+def test_declared_dhw_of_b05_is_kept_modelled(distilled):
     out, original, _ = distilled
     assert pd.read_csv(out/'Building_5.csv')['dhw_demand'].sum() > 0 and original[5]['dhw_demand'].sum() > 0
 

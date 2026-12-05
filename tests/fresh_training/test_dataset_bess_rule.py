@@ -19,7 +19,7 @@ import building_ids as bi  # noqa: E402
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 RULE_PATH = REPO/'configs/dataset/bess_design_rule.yaml'
 # SPEC-016 D-V6-62: the site is the building registry (14 buildings; B01, B06 and B11 are out)
-SITE = sorted(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))['buildings'])
+SITE = sorted(yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))['buildings'])
 
 
 def _json(path):

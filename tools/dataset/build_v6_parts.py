@@ -6,6 +6,12 @@
   cooling power is fixed at capacity / design COP instead of being autosized from the modelled demand
   (FR-016.3).
 - ``capped_block_flags``: the bill blocks where physics exceeded the bill, declared without blocking (D-V6-19).
+- ``initial_frame``: the hourly CSV a building starts from, without any building type (D-V6-76): calendar columns,
+  its own open hours, its declared hot water shaped by its own schedule; the loads are filled by the distillation.
+
+SPEC-016 D-V6-60, amended by D-V6-76 (owner 2026-12-05): the operating hours of a building are its own open hours
+(uc3m.application.dataset.operation), not those of a building function, and its set point is the one of every
+building (hvac_norms indoor_design, 24 C).
 """
 from __future__ import annotations
 
@@ -61,28 +67,56 @@ def distill_v6(dataset_dir: Path, schema: dict, weather: pd.DataFrame, *, norms:
 THERMAL_OBSERVATIONS = ('indoor_dry_bulb_temperature_cooling_set_point', 'occupant_count')
 
 
-def operating_hours(frame: pd.DataFrame, schedule):
-    """D-V6-60: hours the function of the building runs: its occupied hours on the days its schedule works."""
-    import numpy as np
-    opening, closing = (int(h) for h in schedule['occupied_hours'])
-    weekday, saturday, sunday = schedule['day_factors_weekday_saturday_sunday']
-    day = frame['day_type'].to_numpy(dtype=int)
-    factor = np.where(day <= 5, weekday, np.where(day == 6, saturday, sunday))
-    clock = frame['hour'].to_numpy(dtype=int) % 24     # 0..23 in this dataset, as the schedule profiles
-    return (clock >= opening) & (clock < closing) & (factor >= OPEN_DAY_FACTOR)
-
-
 MIN_BASE_SHARE = 0.05   # D-V6-5: the base load never stops; same 5 % as the base shape of the distillation
-OPEN_DAY_FACTOR = 0.5   # D-V6-60: a day counts as open when the schedule keeps at least half its weekday activity
+
+
+def operating_mask(index: pd.DatetimeIndex, operation, holidays) -> "np.ndarray":
+    """D-V6-60 / D-V6-76: the hours the building is open, from its own schedule and the site's holidays."""
+    import numpy as np
+
+    from uc3m.application.dataset.operation import open_mask
+    holiday = np.array([d in holidays for d in index.date], dtype=bool)
+    return open_mask(operation, weekday=index.dayofweek.to_numpy(), hour=index.hour.to_numpy(), holiday=holiday,
+                     dates=index.date)   # D-V6-79: closed periods of the building's own calendar
+
+
+def initial_frame(index: pd.DatetimeIndex, weather: pd.DataFrame, *, open_hours, holidays, holidays_open: bool,
+                  set_point_c: float, dhw_kwh_thermal_day: float = 0.0, floor: float = MIN_BASE_SHARE) -> pd.DataFrame:
+    """D-V6-76: the CSV a building starts from, with no building type. Loads are zero until the distillation fills
+    them from the bills; the indoor temperature starts at the set point and is rewritten by the 5R1C. Hot water, only
+    where the operation registry declares it, follows the building's own schedule: daily energy x the 1/floor shape
+    over its mean daily sum (closed days keep the floor share). A holiday the building closes is day_type 7, as
+    before (D-V6-60)."""
+    import numpy as np
+
+    open_hours = np.asarray(open_hours, dtype=bool)
+    holiday = np.array([d in holidays for d in index.date], dtype=bool)
+    day_type = index.dayofweek.to_numpy() + 1
+    if not holidays_open:
+        day_type = np.where(holiday, 7, day_type)
+    shape = np.where(open_hours, 1.0, float(floor))
+    dhw = (float(dhw_kwh_thermal_day)*shape/(shape.sum()/(len(shape)/24.0))) if dhw_kwh_thermal_day else \
+        np.zeros(len(index))
+    zeros = np.zeros(len(index))
+    return pd.DataFrame({
+        'month': index.month.to_numpy(), 'hour': index.hour.to_numpy(), 'day_type': day_type,
+        'daylight_savings_status': np.zeros(len(index), dtype=int),
+        'indoor_dry_bulb_temperature': np.full(len(index), float(set_point_c)),
+        'average_unmet_cooling_setpoint_difference': zeros,
+        'indoor_relative_humidity': weather['RH2M'].to_numpy(dtype=float),
+        'non_shiftable_load': zeros, 'dhw_demand': dhw, 'cooling_demand': zeros, 'heating_demand': zeros,
+        'solar_generation': zeros})
 
 
 def hold_temperature_by_schedule(dataset_dir: Path, schema: dict, weather: pd.DataFrame, *, buildings: Iterable[int],
-                                 schedules, cooling_cop, max_set_point_c: float, natural_ach: float = 0.0,
+                                 operating, set_point_c: float, cooling_cop, max_set_point_c: float,
+                                 natural_ach: float = 0.0,
                                  height: float = 3.0, peak_hours=(), fit_zone: bool = True, peak_caps=None) -> dict:
     """D-V6-60, as the CityLearn dataset citylearn_challenge_2023_phase_1: the temperature follows the set point
     because the cooling of the CSV is the load that holds it.
 
-    The set point and the hours come from the function of the building. The conditioned zone is the area the billed
+    The hours are the building's own open hours (``operating[b]``, D-V6-76) and the set point the one of every
+    building (``set_point_c``), capped at ``max_set_point_c``. The conditioned zone is the area the billed
     cooling pays for, and each hour's electricity is kept: what cooling stops using moves to the base load of that
     hour, so bills and hourly peaks do not change, and any shortfall moves within the same block of the same month
     (the bill separates peak and off-peak). ``fit_zone=False`` keeps the zone already written in the schema: it
@@ -97,13 +131,12 @@ def hold_temperature_by_schedule(dataset_dir: Path, schema: dict, weather: pd.Da
         dynamics = building_schema.get('dynamics')
         if not dynamics:
             continue
-        schedule = schedules[int(building)]
         path = Path(dataset_dir)/f'Building_{building}.csv'
         frame = pd.read_csv(path)
-        operating = operating_hours(frame, schedule)
-        set_point = min(float(schedule['cooling_setpoint_c']), float(max_set_point_c))
+        is_open = np.asarray(operating[int(building)], dtype=bool)
+        set_point = min(float(set_point_c), float(max_set_point_c))
         attributes = dict(dynamics['attributes'], set_point=set_point)
-        points = np.where(operating, set_point, 99.0)    # no load is ever needed at 99 C: the equipment is off
+        points = np.where(is_open, set_point, 99.0)    # no load is ever needed at 99 C: the equipment is off
         old_cooling = frame['cooling_demand'].to_numpy(dtype=float)
         target = float(old_cooling.sum())
         cop = np.asarray(cooling_cop(building), dtype=float)
@@ -132,7 +165,7 @@ def hold_temperature_by_schedule(dataset_dir: Path, schema: dict, weather: pd.Da
             series = th.ideal_cooling_series(model.params, inputs, set_point=points, ventilation_m3_s=model.ventilation_m3_s,
                                              w_in=model.w_in, theta_m0=set_point,
                                              natural_ventilation_m3_s=model.natural_ventilation_m3_s)
-            return (series['sensible_w'] + np.where(operating, series['latent_w'], 0.0))/1000.0, series['theta_air'], a
+            return (series['sensible_w'] + np.where(is_open, series['latent_w'], 0.0))/1000.0, series['theta_air'], a
 
         def affordable(scale, base_kwh):
             # The area the bills pay for: no more cooling than billed in the year, nor than any month's electricity.
@@ -161,12 +194,12 @@ def hold_temperature_by_schedule(dataset_dir: Path, schema: dict, weather: pd.Da
         frame['cooling_demand'] = cooling
         frame['non_shiftable_load'] = new_base
         frame['occupant_count'] = people*scale
-        frame['indoor_relative_humidity'] = _indoor_humidity(theta, operating, weather, final, th)
+        frame['indoor_relative_humidity'] = _indoor_humidity(theta, is_open, weather, final, th)
         frame.to_csv(path, index=False, float_format='%.6f')
         dynamics['attributes'] = {key: (round(value, 6) if isinstance(value, float) else value) for key, value in final.items()}
         report[int(building)] = {
             'set_point_c': set_point, 'conditioned_area_m2': round(final['floor_area_m2'], 1), 'zone_scale': round(scale, 4),
-            'operating_share': round(float(operating.mean()), 4),
+            'operating_share': round(float(is_open.mean()), 4),
             'cooling_annual_change_pct': round(100.0*(float(cooling.sum())/target - 1.0), 3) if target else 0.0,
             'electric_change_max_kwh': round(float(np.abs(frame['non_shiftable_load'].to_numpy() + cooling/cop - electric).max()), 3)}
     return report
@@ -223,10 +256,10 @@ def _indoor_humidity(theta, operating, weather, attributes, th):
     return np.clip(out, 0.0, 100.0)
 
 
-def indoor_temperature_gate(dataset_dir: Path, schema: dict, *, buildings: Iterable[int], schedules, low_c: float,
+def indoor_temperature_gate(dataset_dir: Path, schema: dict, *, buildings: Iterable[int], operating, low_c: float,
                             high_c: float, outdoor_c=None, off_hours_excess_c: float = None) -> dict:
-    """D-V6-60 and D-V6-61: inside the owner's range in the operating hours of each function, never below it, and
-    with the equipment off no hotter than the outdoor air plus a margin."""
+    """D-V6-60 and D-V6-61: inside the owner's range in the open hours of each building (its own schedule,
+    D-V6-76), never below it, and with the equipment off no hotter than the outdoor air plus a margin."""
     import numpy as np
 
     import building_ids as bi
@@ -235,9 +268,9 @@ def indoor_temperature_gate(dataset_dir: Path, schema: dict, *, buildings: Itera
         name = bi.dataset_name(schema, building)
         frame = pd.read_csv(Path(dataset_dir)/schema['buildings'][name].get('energy_simulation', f'{name}.csv'))
         theta = frame['indoor_dry_bulb_temperature'].to_numpy(dtype=float)
-        operating = operating_hours(frame, schedules[int(building)])
-        excess = float((theta - np.asarray(outdoor_c, dtype=float))[~operating].max()) if outdoor_c is not None and (~operating).any() else None
-        rows[int(building)] = {'dataset_building': name, 'original_id': bi.original_label(building), 'operating_min_c': float(theta[operating].min()), 'operating_max_c': float(theta[operating].max()),
+        is_open = np.asarray(operating[int(building)], dtype=bool)
+        excess = float((theta - np.asarray(outdoor_c, dtype=float))[~is_open].max()) if outdoor_c is not None and (~is_open).any() else None
+        rows[int(building)] = {'dataset_building': name, 'original_id': bi.original_label(building), 'operating_min_c': float(theta[is_open].min()), 'operating_max_c': float(theta[is_open].max()),
                                'overall_min_c': float(theta.min()), 'overall_max_c': float(theta.max()),
                                'off_hours_excess_over_outdoor_c': excess}
     tolerance = 0.05     # rounding of the CSV and the one-step mass update of the 5R1C
@@ -284,6 +317,10 @@ def write_indoor_temperature(dataset_dir: Path, schema: dict, weather: pd.DataFr
         reference = model.set_point if comfort_limit_c is None else min(model.set_point, float(comfort_limit_c) - band_c)
         frame['indoor_dry_bulb_temperature_cooling_set_point'] = np.where(
             occupied, np.maximum(reference, theta - band_c), reference)
+        # D-V6-76: the unmet difference of the final temperature, not the one of a typed generator
+        frame['average_unmet_cooling_setpoint_difference'] = np.where(
+            occupied, np.maximum(theta - frame['indoor_dry_bulb_temperature_cooling_set_point'].to_numpy(float), 0.0),
+            0.0)
         frame.to_csv(path, index=False, float_format='%.6f')
         report[int(building)] = {
             'comfort_reference': 'max(24 C + band, temperature as billed) (D-V6-54)',

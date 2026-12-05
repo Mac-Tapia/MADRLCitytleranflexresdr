@@ -42,7 +42,8 @@ def test_nested_native_report_extracts_new_kpis():
     by_endpoint = {r['endpoint']: r['value'] for r in rows}
     # E1 is scored on flexibility only: its axis gain, its gain against the no-control reference (missing here:
     # the report has no axis_gains_by_reference) and its 12 comparable KPI gains (SPEC-015 D-M3-28).
-    assert set(by_endpoint) == {'flexibility', 'flexibility' + fa.REFERENCE_SUFFIX, *e1_kpis}
+    factorial = {fa.FACTORIAL_PREFIX + axis for axis in fa.AXES}     # D-M3-49: every axis for the 3x3 factorial
+    assert set(by_endpoint) == {'flexibility', 'flexibility' + fa.REFERENCE_SUFFIX, *e1_kpis, *factorial}
     assert by_endpoint['flexibility'] == 0.12 and by_endpoint['flexibility' + fa.REFERENCE_SUFFIX] is None
     assert by_endpoint[e1_kpis[0]] is None and by_endpoint[e1_kpis[1]] == pytest.approx(0.01)
     assert all(r['kpi_report_sha256'] == 'c'*64 for r in rows)
@@ -55,7 +56,7 @@ def test_the_26_comparable_kpis_come_from_citylearn_v3():
         'flexibility': ('E1', 12), 'co2_emissions': ('E2', 5), 'energy_cost': ('E3', 9)}
     assert {'peak_average', 'ramping_average', 'one_minus_load_factor_average'} <= set(comparable['flexibility'][1])
     assert 'price_signal_deviation' in comparable['energy_cost'][1]
-    assert len(fa.FrozenProtocol.default().endpoints) == 3 + 3 + 26
+    assert len(fa.FrozenProtocol.default().endpoints) == 3 + 3 + 26 + 9    # + 3 axes x 3 scenarios (D-M3-49)
 
 
 def test_every_kpi_gets_descriptives_normality_and_the_full_nonparametric_battery():

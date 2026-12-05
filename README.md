@@ -29,9 +29,42 @@ La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml). El d
 - **Nombres:** los edificios se llaman `Building_0` … `Building_13` en el orden del inventario, con su `original_id` (B02 … B17) y el mapa `audit/building_id_map.json` (D-V6-74).
 - **Cargo por potencia:** el cargo del mes se reparte en los pasos siguientes, como mucho 10 veces la referencia del edificio por paso; su deuda pendiente es una observación local (D-V6-75).
 
+### Capa de vehículos eléctricos del próximo dataset (SPEC-016, decisiones del 2026-12-05)
+
+El próximo trial de `iquitos_v6` sustituye a trial15 y todavía no se ha construido. Su capa de VE es un **piloto**, porque Iquitos no tiene VE hoy. La metodología completa, con sus fuentes, está en [cap3.md §3.4.7](docs/chapters/cap3.md). La tabla de decisión → código → GitHub → prueba está en [SPEC-016](specs/016-iquitos-v6/spec.md) («Nueva construcción del dataset»).
+
+- **Penetración (PE) por clase, igual en todo edificio (D-V6-94):**
+  - camioneta: 5 %, de la meta oficial de la NDC (medida ECM30: 171 359 vehículos livianos eléctricos a 2030) y MINEM/GIZ 2023;
+  - moto y mototaxi: 1 %, **supuesto declarado del propietario**. Ninguna norma peruana fija meta para la categoría L; el valor extrapola el escenario tendencial nacional del 1 % a 2030 de Robinson et al. (2022, para el Banco Mundial y Osinergmin), que no cubre motos ni mototaxis.
+- **Composición de clases (D-V6-95):** el parque de Iquitos según CONAM 2006, con 62,29 % motos, 27,37 % mototaxis y 10,34 % otros vehículos, contados como camionetas. Sustituye el reparto 80/20 por tipo predominante.
+- **Puntos de carga (PC) por uso declarado (D-V6-85):** EPBD 2024 art. 14(1); 1 por cada 2 plazas en oficinas y 1 por cada 5 en el resto. Es un tope de infraestructura, no la cantidad instalada.
+- **VE y llegadas (D-V6-83, D-V6-86):**
+  - VE = plazas × ocupación pico 0,85 (Shoup 2005) × Σ (cuota de clase × PE).
+  - Las llegadas varían por día (Poisson), cada VE llega con su propio SOC y se conecta solo bajo su umbral de carga (Franke y Krems 2013; D-V6-84).
+- **Tomas instaladas (D-V6-87, D-V6-88):**
+  - Por turnos: ⌈energía diaria según SOC ÷ (potencia de la clase × horas abiertas × FC)⌉, en equipos de dos tomas.
+  - FC es el factor de demanda del D.S. 036-2023-EM art. 13.3.1, que vale 1 por debajo de 100 kW.
+  - Todo edificio tiene al menos 1 VE y 2 tomas (D-V6-89).
+- **Cálculo previo** (14 edificios, antes de construir):
+  - 39 VE: 18 motos, 5 mototaxis y 16 camionetas, de ellas 6 bidireccionales añadidas por D-V6-63.
+  - 64 tomas (32 equipos dobles); el 1,9 % de las llegadas del año queda sin toma.
+- **Lo que decide cada MADRL (en implementación, D-V6-90 a D-V6-93, D-V6-96):**
+  - una cola en línea en CityLearn v3 asigna los VE en espera;
+  - el agente decide cuánto carga cada toma y cuándo opera una toma bidireccional;
+  - la toma se libera cuando el VE ya no la requiere;
+  - los agentes observan la cola por clase;
+  - KPI de servicio: sesiones atendidas y sin toma, horas de espera, energía no entregada y uso de cargadores.
+- **CO₂ directo (D-V6-97):** CO₂ de escape evitado = energía entregada ÷ kWh/km × kg CO₂/km del vehículo de combustión.
+  - Factores de combustible: RAGEI 2019 (MTC/MINAM, valores por defecto IPCC 2006).
+  - Por clase: moto 0,0481 (UPME); mototaxi 0,0831 (*Enfoque UTE* 2024, evidencia débil declarada); camioneta 0,249 kg/km (Toyota, WLTP).
+  - Se suma al CO₂ indirecto de la red en el eje CO₂ como KPI nuevo, sin quitar ninguno de los 26.
+  - En la recompensa, el eje CO₂ se reparte en dos mitades: indirecta (red, 0,25 + 0,25) y directa (VE, 0,5). Los pesos E1/E2/E3 entre ejes no cambian (perfil `thesis_indicators_v9`).
+
+Código: [ev_v6.yaml](configs/dataset/ev_v6.yaml), [ev_pilot_by_use.yaml](configs/dataset/ev_pilot_by_use.yaml), [ev_sizing.py](uc3m/application/dataset/ev_sizing.py), [ev_queue.py](uc3m/application/dataset/ev_queue.py), [write_ev_v6.py](tools/dataset/write_ev_v6.py) y, en el fork de CityLearn, [`citylearn/v3/ev_queue.py`](https://github.com/Mac-Tapia/CityLearn/blob/fix/iquitos-distillation-madrl-docs/citylearn/v3/ev_queue.py) (visible en GitHub cuando se publique el submódulo), que extiende [`electric_vehicle_charger.py`](https://github.com/citylearn-project/CityLearn/blob/599a970669daf77f8409ce970aca79e9f03d9047/citylearn/electric_vehicle_charger.py) del CityLearn original.
+
 La campaña usa splits `train_2023`, `validation_2024`, `test_2025` y normalizador ajustado en entrenamiento. Las prioridades E1/E2/E3 proceden exclusivamente de [objective_policies.yaml](configs/objective_policies.yaml); son compensatorias. La tarifa de [scenarios.yaml](configs/scenarios.yaml) es media plana, por lo que no se anuncian resultados de arbitraje TOU.
 
-La formulación distingue estado latente, observación local, información del crítico, distribución inicial, acciones físicas y decodificación específica de backend. El pago común `team_mean` corresponde al perfil `thesis_indicators_v8`: cada término y cada eje se normalizan por su magnitud media en la corrida sin control, de modo que sin control cada eje aporta su peso de la matriz (SPEC-015 D-M3-25). Desde el 2026-12-04 la rampa es lineal, `carbon_delta` y `cost_delta` pesan 0, y el crítico centralizado recibe los acumuladores diarios (SPEC-016 D-V6-64). La representación discreta de MAAC restringe combinaciones frente a los actores continuos. Las diferencias con el PT y los límites de interpretación quedan explícitos en el contrato.
+La formulación distingue estado latente, observación local, información del crítico, distribución inicial, acciones físicas y decodificación específica de backend. El pago común `team_mean` corresponde al perfil `thesis_indicators_v9`: cada término y cada eje se normalizan por su magnitud media en la corrida sin control, de modo que sin control cada eje aporta su peso de la matriz (SPEC-015 D-M3-25). Desde el 2026-12-04 la rampa es lineal, `carbon_delta` y `cost_delta` pesan 0, y el crítico centralizado recibe los acumuladores diarios (SPEC-016 D-V6-64). La representación discreta de MAAC restringe combinaciones frente a los actores continuos. Las diferencias con el PT y los límites de interpretación quedan explícitos en el contrato.
 
 HPO selecciona en validación. La unidad de réplica estadística es la semilla de entrenamiento independiente; horas, edificios, episodios y KPI no añaden réplicas. La campaña termina con un solo ganador (SPEC-015 D-M3-24): el `winner` inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado. Un estudio completo puede no detectar diferencias.
 

@@ -4,8 +4,8 @@ Owner criteria (2026-11-01): every dataset calculation is realistic and traceabl
 Iquitos has no charging stations and no mass EV fleet (only a 2-motorcycle pilot at
 B01); rooftop PV and BESS are sized by the MicroGrids LP on pvlib AC per kWp; every
 building is grid-connected, nothing is curtailed and export is credited at the
-building's purchase price (user decision, net billing scenario); one building type
-per building across modules; heat pumps frozen at
+building's purchase price (user decision, net billing scenario); one schedule per building
+across modules (SPEC-016 D-V6-76: its own, inferred from its bills, no building type); heat pumps frozen at
 the calibration values; controlled machines inside the bills; constant carbon
 factor; the bills close against what CityLearn actually simulates.
 
@@ -27,10 +27,11 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 DATASET = CAMPAIGN/'dataset'
-REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
+REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
 EV_PILOT = yaml.safe_load((REPO/'configs/dataset/ev_pilot.yaml').read_text(encoding='utf-8'))
 # SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
-SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
+# SPEC-019 D-19.5: the site's N buildings come from its registry, never a fixed list
+SITE = tuple(sorted(int(b) for b in REGISTRY['buildings']))
 # SPEC-016 D-V6-74: from trial15 the dataset names are Building_0..13 with original_id; SITE stays the inventory IDs
 import building_ids as bi  # noqa: E402
 ORIGINS = {'measured', 'model', 'cited', 'assumption', 'design_rule', 'derived', 'user_decision'}
@@ -52,16 +53,14 @@ def _csv_column(path, column):
 
 # ── registry and configuration (unit) ───────────────────────────────────────
 
-def test_registry_declares_required_types():
-    types = {int(b): row['canonical_type'] for b, row in REGISTRY['buildings'].items()}
-    assert set(types) == set(SITE)
-    assert types[16] == 'industrial_shipyard' and types[17] == 'laboratory_24h'
-    assert types[2] == 'municipal_office' and types[9] == 'emergency_operations_office_24h'
-    assert types[8] == 'police_school'
-    for row in REGISTRY['buildings'].values():
-        assert row['schedule'] in REGISTRY['schedules'] and row['justification']
-    assert REGISTRY['schedules']['laboratory_24h']['occupied_hours'] == [0, 24]
-    assert REGISTRY['schedules']['office_24h']['occupied_hours'] == [0, 24]
+def test_registry_declares_each_buildings_own_operation():
+    # SPEC-016 D-V6-76: every site building has its own operation block with origin, method and fit error
+    from uc3m.application.dataset.operation import OperatingSchedule
+    assert {int(b) for b in REGISTRY['buildings']} == set(SITE) and 'schedules' not in REGISTRY
+    for b, row in REGISTRY['buildings'].items():
+        assert set(row) <= {'operation', 'dhw'}, (b, set(row))
+        OperatingSchedule.from_block(row['operation'])
+        assert row['operation']['method'] and 'passes_criteria' in row['operation']['fit_error'], b
 
 
 def test_der_economics_declares_source_and_status():
@@ -196,19 +195,21 @@ def test_every_provenance_quantity_has_an_origin_class():
         assert all('D-V6-1' in e['reason'] for e in machine), 'v6 keeps the machine energy in the base load'
 
 
-def test_one_building_type_per_building_across_modules():
-    # The modules that still record a type: the distillation report and the EV audit no longer carry one,
-    # and the controlled machines left the dataset (D-V6-1).
-    expected = {str(b): row['canonical_type'] for b, row in REGISTRY['buildings'].items()}
-    seen = {}
+def test_one_own_schedule_per_building_across_modules():
+    # SPEC-016 D-V6-76: no module records a building type; the schedule inside the dataset (building_metadata.json,
+    # covered by dataset_hash) equals the audit of the fit, and the audit's sha256 is the one recorded.
+    import hashlib
+    audit_path = CAMPAIGN/'audit/building_operation.json'
+    audit = _json(audit_path)
+    metadata = _json(DATASET/'building_metadata.json')
+    assert 'building_types' not in metadata
+    inside = metadata['building_operation']
+    assert inside['audit_sha256'] == hashlib.sha256(audit_path.read_bytes()).hexdigest()
+    assert set(inside['buildings']) == set(audit['buildings']) and len(audit['buildings']) == len(SITE)
+    for name, row in inside['buildings'].items():
+        assert all(audit['buildings'][name][key] == value for key, value in row.items()), name
     for b, row in _json(CAMPAIGN/'audit/der_sizing_microgrids.json')['buildings'].items():
-        seen.setdefault(('der', b), set()).add(row['building_type'])
-    for b, row in _json(DATASET/'building_metadata.json')['building_types'].items():
-        seen.setdefault(('generator', b), set()).add(row)
-    assert {module for module, _ in seen} == {'der', 'generator'}
-    assert {b for _, b in seen} == set(expected)
-    for (module, b), values in seen.items():
-        assert values == {expected[b]}, (module, b, values)
+        assert 'building_type' not in row, b
 
 
 def test_heat_pump_parameters_in_schema_equal_the_declared_and_the_frozen_ones():

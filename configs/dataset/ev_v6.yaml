@@ -2,7 +2,18 @@
 #   D-V6-10: 220 V charging voltage
 #   D-V6-44: daily km per vehicle class unchanged (assumption)
 #   D-V6-45: unidirectional charging for motos and mototaxis, bidirectional only for pickups
-#   P-V6-8: demand-factor row assignment (airport, laboratory, military school)
+#   P-V6-8: demand-factor row assignment (airport, laboratory, military school); replaced by D-V6-76 (no type row)
+#   D-V6-82: every class charges on a mode 3 Type 2 wallbox with two sockets; the vehicle limits the power
+#   D-V6-83: EVs = spaces x peak parking occupancy (practical capacity) x penetration
+#   D-V6-94: official PE per class (pickup 5 % NDC ECM30; moto and mototaxi 1 %, no target, BAU)
+#   D-V6-97: direct CO2 avoided per class (fuel_co2, classes.<class>.tailpipe_co2_kg_per_km)
+#   D-V6-95: class composition of Iquitos (CONAM 2006) replaces the 80/20 split by predominant type
+#   D-V6-89: every building has at least one EV and one dual-socket charger
+#   D-V6-86: random daily EV arrivals (Poisson) and design-day sockets
+#   D-V6-85: EV pilot, PC by the declared use (configs/dataset/ev_pilot_by_use.yaml); its PE by use retired by D-V6-94
+#   D-V6-84: a vehicle plugs in only below its driver's charge level at start of charge (cited distribution)
+#   D-V6-76: no use type; spaces and coincidence cap from the legal tables only as declared bounds; arrivals by the
+#            building's own schedule
 #   P-V6-9: demand factor at the lower end of each range
 #   P-V6-11: daily trip 40 km (motos, pickups), 38.25 km (mototaxis)
 #   P-V6-12: moto charging power 0.6 kW
@@ -19,14 +30,40 @@ space_m2:
   moto_public: {value: 8.625, origin: design_rule, source: "A.010 art. 57.2, Cuadro 06: 1.50 x (2.50 m + 6.50/2 m aisle)"}
   moto_private: {value: 8.25, origin: design_rule, source: "A.010 art. 57.2, Cuadro 06: 1.50 x (2.50 m + 6.00/2 m aisle)"}
 
-private_use_types: [Office, Office_Critical, MultiFamily_Hotel]   # A.010 art. 54.1; every other type is public use (54.2)
+# D-V6-76 (owner 2026-12-05): no building has a use type, so no space is chosen as private or public use. The A.010
+# dimensions enter only as a declared bound: the spaces = parking area of the inventory / the smallest A.010 area of
+# the space class (the most spaces the parking can legally hold).
+space_bound:
+  rule: smallest_area_of_the_class
+  origin: implementation_rule
+  note: "D-V6-76 (3): spaces = Area_Estacionamiento_m2 // min(space_m2 of the class); the public/private choice by building type of A.010 art. 54 is not made; chosen under the owner's delegation"
 
-charging_points:
-  per_spaces: 10
-  minimum_spaces: 20
-  origin: cited
-  source: "Directive (EU) 2024/1275 (EPBD recast), art. 14(2): existing non-residential buildings with more than 20 parking spaces, at least one recharging point for every 10 spaces. Peru sets no minimum (D.S. 036-2023-EM, D.S. 022-2020-EM)."
+# D-V6-83 (owner 2026-12-05): the vehicles parked at the same time are the spaces times the peak occupancy of the
+# parking; the EVs are that concurrent fleet times the Iquitos share of each class (D-V6-95) and its official PE (D-V6-94).
+parking_occupancy:
+  peak: {value: 0.85, origin: cited, source: "practical capacity of a parking supply, the peak-hour occupancy at
+    which it is effectively full (Shoup 2005, The High Cost of Free Parking); applied as the planning target in
+    Portland Bureau of Transportation, Performance Based Parking Management Manual, April 2018
+    (https://www.portland.gov/sites/default/files/2020-04/portland-parking-management-manual-digital-version-april-2018_v3_reduced.pdf)
+    and MWCOG/DDOT, Parking Management with Variable Pricing (https://www.mwcog.org/assets/1/6/DDOT-report.pdf);
+    one value for every building, no type (D-V6-76); no measured occupancy of the site exists"}
+  presence: "hour by hour the parked vehicles follow the building's own schedule (arrivals of D-V6-29)"
 
+# D-V6-85 (owner 2026-12-05): the EV layer is a pilot (Iquitos has no EV today); its charging points (PC) depend on
+# each building's declared use, in their own file so that no other layer reads it. D-V6-94: the PE is per class only.
+pilot_by_use:
+  file: configs/dataset/ev_pilot_by_use.yaml
+  origin: design_rule
+  source: "D-V6-85: PC (EPBD 2024 art. 14(1)) by the inventory's declared use; replaces the single 1-per-10-spaces
+    rule of EPBD art. 14(2). Its PE steps by use were retired by D-V6-94 (owner 2026-12-05)"
+
+
+# D-V6-89 (owner 2026-12-05): every building of the site has EVs and sockets; the pilot never leaves a building out.
+pilot_minimum:
+  vehicles: 1
+  sockets: 2
+  origin: design_rule
+  source: "D-V6-89 (owner 2026-12-05, 'todos deben tener tomas; en los edificios debe haber EV'): at least one EV (of the first class the predominant type names) and one dual-socket charger (D-V6-38) per building, whatever the PE and PC give"
 
 # D-V6-24: each word of the inventory's predominant vehicle type names a class; Students and Buses add none.
 vehicle_type_tokens_origin: design_rule
@@ -49,43 +86,56 @@ vehicle_type_tokens:
   Cargo: pickup
   Industrial: pickup
 
+# D-V6-95 (owner 2026-12-05, option 'Composicion de Iquitos'): the vehicles parked at a building follow the vehicle
+# fleet of Iquitos, replacing the 80/20 split by the predominant inventory type of D-V6-26. The predominant type still
+# sets the space class (moto or car space) and the class of the D-V6-89 minimum EV.
 fleet_split:
-  named_share: 0.80
-  origin: design_rule
-  source: "D-V6-26 (owner 2026-11-07): the classes named by the predominant inventory type share 80 % of the building's EVs, the others 20 %, largest-remainder rounding"
+  composition: {moto: 0.6229, mototaxi: 0.2737, pickup: 0.1034}
+  origin: cited
+  source: "CONAM, Plan Integral de Saneamiento Atmosferico 'A Limpiar el Aire' de Iquitos, 2006: 47 107 vehicles, '29 342 son motocicletas (62,29%) y 12 780 son Motocarros (27,37%)'; the remaining 4 985 (10,34 %, computed) are the larger vehicles (cars, pickups, trucks, buses), counted as the pickup class. Consistent with the 91 % 'vehiculos menores' of the Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021 (cited in Congreso, Informe de Investigacion 79/2014-2015, p. 4). The only Iquitos split by class found; dated, declared"
+
+# D-V6-97 (owner 2026-12-05): the CO2 axis counts the direct CO2 an EV avoids, the tailpipe CO2 of the combustion
+# vehicle of its class per km, over the km its delivered energy drives (energy / kwh_per_km). Fuel factors: Peru's
+# official GHG inventory of mobile combustion uses the IPCC 2006 defaults (no country factor yet).
+fuel_co2:
+  gasoline_kg_per_l: {value: 2.1602, origin: cited, source: "MTC / MINAM INFOCARBONO, RAGEI 2019 Energia - Combustion Movil (https://infocarbono.minam.gob.pe/wp-content/uploads/2023/05/Informe-_RAGEI-Energia_CM_2019_VF.pdf), table 22 p. 44: gasolina para motores 69 300 kg CO2/TJ (IPCC 2006 vol. 2 ch. 3 p. 3.16), table 25 p. 45: gasolina 1.18E-04 TJ/gal; 8.1774 kg/gal / 3.785411 L/gal = 2.1602 kg/L (computed). Table 26 p. 47 lists country-specific factors as pending"}
+  diesel_kg_per_l: {value: 2.6426, origin: cited, source: "RAGEI 2019 Combustion Movil (MTC / MINAM), table 22: gas/diesel oil 74 100 kg CO2/TJ; table 25: diesel 1.35E-04 TJ/gal; 10.0035 kg/gal / 3.785411 = 2.6426 kg/L (computed); the 5 % biodiesel of B5 is biogenic and not deducted, declared"}
 
 # D-V6-23, D-V6-27 and D-V6-28. Sources audited: docs/audits/cargadores_vehiculos_20261107/clases_vehiculo.md
 classes:
   moto:
     v2g: false
-    charging: {standard: IEC 61851-1, current: AC, mode: 2, connector: "socket base 220 V 16 A (D.S. 036-2023-EM annex 5) with the vehicle's portable off-board charger", category: slow, direction: unidirectional, origin: design_rule,
-               source: "D-V6-33 (owner 2026-11-07): mode 2 at the buildings' parking; D.S. 036-2023-EM arts. 29.3-29.9 allow mode 2 there and art. 4.27 leaves motorcycles out of micromobility (mode 1). Unidirectional in every datasheet reviewed (Vmoto Soco CPx, Motocorp E1). Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
+    charging: {standard: IEC 61851-1, current: AC, mode: 3, connector: "Type 2 AC wallbox with two sockets (D-V6-38), 220 V single phase up to 32 A (D.S. 036-2023-EM annex 6); the vehicle's own charger limits the power", category: slow, direction: unidirectional, origin: design_rule,
+               source: "D-V6-82 (owner 2026-12-05), replaces the mode 2 of D-V6-33: every class charges on the same mode 3 dual-socket wallbox; the control pilot of IEC 61851-1 mode 3 sets the current the agent chooses (D-V6-35). The motorcycles reviewed charge from a domestic socket through a portable charger, so a 2030 fleet with a Type 2 inlet or adapter is a declared assumption. Unidirectional in every datasheet reviewed (Vmoto Soco CPx, Motocorp E1). Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
     battery_kwh: {value: 2.7, origin: cited, source: "Super Soco CPx official sheet: 60 V x 45 Ah per pack (V x Ah computed), one pack"}
-    charge_kw: {value: 0.6, origin: cited, source: "Super Soco CPx official sheet: 60 V 10 A on-board charger (V x A computed); the vehicle limits the mode 2 socket of D.S. 036-2023-EM"}
+    charge_kw: {value: 0.6, origin: cited, source: "Super Soco CPx official sheet: 60 V 10 A on-board charger (V x A computed); the vehicle limits the mode 3 wallbox (D-V6-82)"}
     discharge_kw: {value: 0.0, origin: design_rule, source: "D-V6-23: motorcycles only charge"}
     kwh_per_km: {value: 0.039, origin: cited, source: "Super Soco CPx official sheet: 140 km with 2 packs (5.4 kWh), computed"}
     km_per_day: {value: 40.0, origin: assumption_pending_user_verification, note: "No Peruvian or Latin American source for e-motorcycle daily distance"}
-    penetration: {value: 0.05, origin: assumption_pending_user_verification, note: "PE of D-V6-27; no official source per class (the MINEM 5 % is press-only, the NDC excludes motorcycles)"}
+    penetration: {value: 0.01, origin: assumption, declared_by: owner, source: "D-V6-94 (owner 2026-12-05, option 'Livianos 5 %, motos/mototaxis 1 %'): no Peruvian norm or plan sets a target for electric motorcycles (NDC ECM30, D.S. 022-2020-EM, D.S. 036-2023-EM and RM 571-2025-MTC set none for L-category vehicles). The 1 % extrapolates to motorcycles the business-as-usual national fleet penetration in 2030 of Robinson, Gomez, Tennican and Perez-Bravo (2022), Propuesta regulatoria y tarifaria para las estaciones de recarga publica de vehiculo electrico en Peru, Informe final v1.1 IIT-22-130I, prepared for World Bank and OSINERGMIN (IIT Comillas), pp. 29-30, table 1-3: 'una penetracion del vehiculo electrico en el parque del 1% y del 5% respectivamente', tendencial 1 % in 2030 over a fleet of light vehicles, buses and trucks (taken from the AAP Plan Nacional de Electromovilidad); that scenario does not cover L-category vehicles, so the value is an owner assumption, not a cited figure for motorcycles"}
+    tailpipe_co2_kg_per_km: {value: 0.0481, origin: cited, source: "D-V6-97 (owner 2026-12-05): direct CO2 of the gasoline motorcycle the EV replaces. UPME / MinEnergia Colombia, Etiquetado energetico de motocicletas (2026, WMTC-normalised ANLA homologation data, Universidad Tecnologica de Pereira), p. 5: for 101-125 cc 'una mediana intermedia (~170 km/gal)'; 8.1774 kg CO2/gal (fuel_co2.gasoline) / 170 km/gal = 0.0481 kg/km (computed). No Peruvian measured consumption of motorcycles exists; the Colombian label is the closest official source, declared"}
   mototaxi:
     v2g: false
-    charging: {standard: IEC 61851-1, current: AC, mode: 2, connector: "socket base 220 V 16 A (D.S. 036-2023-EM annex 5); on-board (Bajaj RE E-TEC 9.0) or off-board (Piaggio Ape E-City) charger by model", category: slow, direction: unidirectional, origin: design_rule,
-               source: "D-V6-33 (owner 2026-11-07): mode 2; B03 airport, absent from the decree, keeps mode 2 as a declared assumption. Unidirectional in every datasheet reviewed (Bajaj, Mahindra Treo, Piaggio Ape E-City). Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
+    charging: {standard: IEC 61851-1, current: AC, mode: 3, connector: "Type 2 AC wallbox with two sockets (D-V6-38), 220 V single phase up to 32 A (D.S. 036-2023-EM annex 6); on-board (Bajaj RE E-TEC 9.0) or off-board (Piaggio Ape E-City) charger by model, which limits the power", category: slow, direction: unidirectional, origin: design_rule,
+               source: "D-V6-82 (owner 2026-12-05), replaces the mode 2 of D-V6-33: every class charges on the same mode 3 dual-socket wallbox; the control pilot of IEC 61851-1 mode 3 sets the current the agent chooses (D-V6-35). The mototaxis reviewed charge from a 16 A socket, so a 2030 fleet with a Type 2 inlet or adapter is a declared assumption. Unidirectional in every datasheet reviewed (Bajaj, Mahindra Treo, Piaggio Ape E-City). Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
     battery_kwh: {value: 8.6, origin: cited, source: "Piaggio Ape E-City MAXX official page (Piaggio India): 8.6 kWh Li-ion, 51.2 V"}
-    charge_kw: {value: 3.52, origin: cited, source: "D.S. 036-2023-EM annex 5, mode 2 at 220 V 16 A (V x A computed); below the 4.8 kW on-board charger of Abaya et al. (2019) table 1.1"}
+    charge_kw: {value: 3.52, origin: cited, source: "the vehicle limits the mode 3 wallbox (D-V6-82): the Bajaj RE E-TEC 9.0 on-board charger takes a 16 A socket (Bajaj Auto; trucks.cardekho.com), 220 V x 16 A (V x A computed); below the 4.8 kW on-board charger of Abaya et al. (2019) table 1.1"}
     discharge_kw: {value: 0.0, origin: design_rule, source: "D-V6-23: mototaxis only charge"}
     kwh_per_km: {value: 0.125, origin: cited, source: "Abaya et al. (2019), Proc. EASTS 12, table 2.5: 7.99 km/kWh, e-trike in public transport, high demand"}
     km_per_day: {value: 38.25, origin: cited, source: "Abaya et al. (2019) table 2.5: 4.78 kWh/day at 0.125 kWh/km (computed), within the 34-45 km/day reported"}
-    penetration: {value: 0.05, origin: assumption_pending_user_verification, note: "PE of D-V6-27; no official source per class"}
+    penetration: {value: 0.01, origin: assumption, declared_by: owner, source: "D-V6-94 (owner 2026-12-05, option 'Livianos 5 %, motos/mototaxis 1 %'): no Peruvian target for electric mototaxis (L5); only pilots (MINAM GEF-7: 20 e-mototaxis; MINEM NAMA TransElectrico 2017 'moto-taxis electricas en zonas prioritarias'). The 1 % extrapolates to mototaxis the business-as-usual national fleet penetration in 2030 of Robinson, Gomez, Tennican and Perez-Bravo (2022), Propuesta regulatoria y tarifaria para las estaciones de recarga publica de vehiculo electrico en Peru, Informe final v1.1 IIT-22-130I, prepared for World Bank and OSINERGMIN (IIT Comillas), pp. 29-30, table 1-3: 'una penetracion del vehiculo electrico en el parque del 1% y del 5% respectivamente', tendencial 1 % in 2030 over a fleet of light vehicles, buses and trucks (taken from the AAP Plan Nacional de Electromovilidad); that scenario does not cover L-category vehicles, so the value is an owner assumption, not a cited figure for mototaxis"}
+    tailpipe_co2_kg_per_km: {value: 0.0831, origin: cited, source: "D-V6-97 (owner 2026-12-05): direct CO2 of the gasoline mototaxi the EV replaces. Rodriguez-Perez, M. A. and Estrada-Ramirez, A. P. (2024), Enfoque UTE 15(3): 25-34, https://doi.org/10.29019/enfoqueute.1021, Nuevo Chimbote, Peru, 124 cc mototaxi: 'one liter of gasoline yielded 26 kilometers' (section II; another passage of section III.B, 'to travel 26 kilometers, which is 9 liters', is inconsistent with it); 2.1602 kg CO2/L (fuel_co2.gasoline) / 26 km/L = 0.0831 kg/km (computed). Weak evidence, declared: one peer-reviewed field figure, no official or manufacturer km/L for the Honda Motokar or Bajaj RE was found; within the 54-93 g/km of the press and Chinese GB 15744 limits reviewed"}
   pickup:
     v2g: true
     charging: {standard: IEC 61851-1, current: AC, mode: 3, connector: "Type 2 AC wallbox (SAVE), 220 V single phase 32 A (D.S. 036-2023-EM annex 6)", category: semi_fast, direction: v2b_through_v2l, origin: design_rule,
-               source: "D-V6-33 (owner 2026-11-07): semi-fast mode 3 only, no DC fast charger. D-V6-32: a Type 2 mode-3 wallbox cannot discharge; the pickup discharges to the building through its V2L outlet and a transfer panel (assumption, no product documents it), without export. Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
+               source: "D-V6-33 (owner 2026-11-07): semi-fast mode 3 only, no DC fast charger. D-V6-32: a Type 2 mode-3 wallbox cannot discharge; the pickup discharges to the building through its V2L outlet and a transfer panel (assumption, no product documents it); since D-V6-63 (owner 2026-12-04) it also exports the surplus to the grid (no export until then, D-V6-28/32). Categories from catalogues, not from the decree (D.S. 036-2023-EM defines none): slow below 3.7 kW, semi-fast 3.7-22 kW AC (changing-transport.org business-model guide; Kia Peru: semi-fast 7.4-22 kW AC, fast from 50 kW DC). Audit: docs/audits/cargadores_vehiculos_20261107/modo_y_cargador.md"}
     battery_kwh: {value: 98.4, origin: cited, source: "Maxus eTerron 9 datasheet, Maxus Espana, Dec 2024: 98.40 kWh net"}
     charge_kw: {value: 7.04, origin: cited, source: "D.S. 036-2023-EM annex 6, mode 3 Type 2 at 220 V 32 A single-phase (V x A computed); the eTerron 9 accepts 11 kW AC three-phase"}
-    discharge_kw: {value: 6.6, origin: cited, source: "D-V6-32 (owner 2026-11-07): V2L of the Maxus eTerron 9, 6.6 kW (e-mobileo distributor https://www.e-mobileo.de/?p=38297; carz.com.my; paultan, press), to the building only (V2B behind the meter, D-V6-28)"}
+    discharge_kw: {value: 6.6, origin: cited, source: "D-V6-32 (owner 2026-11-07): V2L of the Maxus eTerron 9, 6.6 kW (e-mobileo distributor https://www.e-mobileo.de/?p=38297; carz.com.my; paultan, press), to the building and, since D-V6-63 (owner 2026-12-04), the surplus exported to the grid (V2B only behind the meter until then, D-V6-28)"}
     kwh_per_km: {value: 0.267, origin: cited, source: "Maxus eTerron 9 datasheet: 26.7 kWh/100 km WLTP combined"}
     km_per_day: {value: 40.0, origin: assumption_pending_user_verification, note: "No Peruvian source for the daily distance of pickups"}
-    penetration: {value: 0.05, origin: assumption_pending_user_verification, note: "PE of D-V6-27; the NDC (MINAM 2023) gives 171 359 light EVs by 2030 but no share"}
+    penetration: {value: 0.05, origin: cited, source: "D-V6-94 (owner 2026-12-05): NDC mitigation measure ECM30 'Promocion de vehiculos electricos a nivel nacional' (MINAM, Catalogo de Medidas de Mitigacion, measure 30, p. 74; lead sector MINEM): 'Al 2030, se espera que circulen 6707 omnibus electricos y 171 359 vehiculos livianos electricos'; read as 'la electrificacion del 5% de su parque automotor al 2030' (MINEM-DGEE/GIZ, Integracion de electromovilidad en Peru, 2023, p. 8). The figures are confirmed by MINAM, OFICIO N. 00383-2023-MINAM/DM, Informe N. 00232-2023-MINAM/SG/OGAJ (https://api.congreso.gob.pe/spley-portal-service/archivo/OTU0MjU=/pdf): 'Se espera que al 2030 circulen 6,707 omnibus electricos y 171,359 vehiculos livianos electricos', and by Robinson et al. (2022, IIT Comillas for World Bank and OSINERGMIN), p. 29, whose 5 % optimistic scenario is 'alineado con las NDC'; the catalogue page (p. 74) and its edition year (2019, https://sinia.minam.gob.pe/sites/default/files/sinia/archivos/public/docs/catalogo_mm.pdf) are pending verification"}
+    tailpipe_co2_kg_per_km: {value: 0.249, origin: cited, source: "D-V6-97 (owner 2026-12-05): direct CO2 of the diesel pickup the EV replaces. Toyota GB, Toyota Hilux Technical Specifications (21 March 2025, https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf), 2.4 diesel 6AT, CO2 combined WLTP 241-257 g/km; the midpoint 249 g/km (computed), consistent with 28.9-30.1 mpg x 2.6426 kg CO2/L (fuel_co2.diesel). Peruvian-market units may differ (B5 diesel, emission standard), declared"}
 
 # D-V6-34 (owner 2026-11-07): battery and charger parameters of every class, carried from the B01 pilot
 # (configs/dataset/ev_pilot.yaml) until datasheets per class exist. D-V6-35: the agent modulates the charging
@@ -107,14 +157,31 @@ battery_and_charger:
 charging_unit:
   sockets_per_unit: {value: 2, origin: design_rule, source: "D-V6-38 (owner 2026-11-07): dual-socket chargers"}
 
-# D-V6-29: arrival rules by class (owner 2026-11-07). Opening hours come from the building's schedule in
-# configs/dataset/building_types.yaml (occupied_hours).
+# D-V6-29: arrival rules by class (owner 2026-11-07). D-V6-76: opening, closing and open days come from the
+# building's own operation block (configs/dataset/building_operation.yaml); a vehicle comes on every open day and
+# never on a closed day; a mototaxi stop happens only in the open hours of its window.
 arrivals:
   origin: assumption
   source: "D-V6-29 (owner 2026-11-07): motorcycles and pickups of the staff arrive in the 2 first hours after opening and leave at closing; mototaxis make 2 short stops, 12-14 h and 18-20 h"
   moto: {kind: opening, window_h: 2}
   pickup: {kind: opening, window_h: 2}
   mototaxi: {kind: stops, stops: [[12, 14], [18, 20]]}
+
+# D-V6-84 (owner 2026-12-05): a vehicle does not charge every day. Each driver has a charge level at start of
+# charge, drawn once per vehicle from the field distribution below; on each arrival the vehicle plugs in only at
+# or below it, or when it could not make the next mean trip without charging; otherwise it stays parked without a
+# socket and its trips add up to its next connection. The agents learn how much to charge (D-V6-35).
+plug_in:
+  origin: cited
+  source: "Franke, T. and Krems, J. F. (2013). Understanding charging behaviour of electric vehicle users.
+    Transportation Research Part F 21, 75-89, doi:10.1016/j.trf.2013.09.002; 79 users, 6-month field trial:
+    3.1 charging events per week (2.8 from the car data loggers), 38.0 km per day, 66 % of users charged above
+    40 % SOC, peaks just above 30 % and 15 % (section 3.2). Users counts per 5 % bin digitized from Figure 3
+    (average charge level at start of charge, charging diary, n = 70); the counts reproduce the 66 % above 40 %.
+    Field trial of private cars in Germany: applied to every class, no study of motorcycles or mototaxis exists"
+  bins_pct: [[10, 15], [15, 20], [20, 25], [25, 30], [30, 35], [35, 40], [40, 45], [45, 50], [50, 55], [55, 60],
+             [60, 65], [65, 70], [70, 75], [75, 80], [80, 85], [85, 90]]
+  users: [1, 6, 1, 3, 10, 3, 7, 6, 7, 6, 7, 6, 2, 3, 1, 1]
 
 # Rules the implementation chose for the queue (SPEC-016 P-V6-15, P-V6-16), pending the owner.
 queue_rules:
@@ -127,7 +194,17 @@ queue_rules:
 # serve every session (planning practice at 95 %: University of Twente master thesis; Graber et al. 2017).
 socket_sizing:
   seeds: {value: 20, origin: design_rule, source: "D-V6-43"}
-  percentile: {value: 95, origin: design_rule, source: "D-V6-43"}
+  percentile: {value: 95, origin: design_rule, source: "D-V6-43; D-V6-86 (owner 2026-12-05): the 95th percentile of the most vehicles connected at the same time over the open days (design day), no longer the sockets that serve every session"}
+
+# D-V6-86 (owner 2026-12-05, option 'Aleatorio por dia'): the number of EVs that come is unknown to the agent. The
+# planned EVs of a class (spaces x peak occupancy x PE of its declared use) are its mean daily arrivals; each open day
+# a Poisson number of vehicles comes from a pool that covers the busiest day.
+daily_arrivals:
+  distribution: poisson
+  mean: planned_evs_of_the_class
+  origin: design_rule
+  source: "D-V6-86 (owner 2026-12-05): Poisson daily count, the standard model of independent arrivals; no measured EV arrivals exist in Iquitos (pilot, D-V6-85)"
+  pool_quantile: {value: 0.999, origin: design_rule, source: "D-V6-86: the pool holds the Poisson 99.9 % quantile of the daily arrivals, so the busiest days are almost never cut by the pool"}
 
 # D-V6-40 (owner 2026-11-07): daily km lognormal around km_per_day, truncated to the autonomy
 # (battery x depth of discharge / kWh per km). Method: Ploetz, Jakobsson and Sprei (2017), Transp. Res. B 101;
@@ -141,24 +218,18 @@ demand_factor:
   # D-V6-27 (FC). D.S. 036-2023-EM art. 13.3.1: with a charge-management system (SGC) the demand factor of the
   # table applies "como minimo"; the lower end of each range is taken (0.6 and 0.5). Factor 1 up to the first
   # threshold, the middle factor up to 150 kW, the last one above.
+  # D-V6-76 (owner 2026-12-05): no building is assigned to a row of the table (no installation type). The cap is a
+  # declared bound: the table evaluated with the largest first threshold of its rows, the highest combined charging
+  # power any row allows. It is reported (audit/ev_fleet_v6.json), not simulated.
   origin: cited
   source: "D.S. 036-2023-EM (El Peruano 2023-12-31), art. 13.3.1, demand factor table by installation type"
   middle_factor: 0.6
   upper_factor: 0.5
   upper_threshold_kw: 150.0
-  use_types:   # first threshold (kW) of the table row each inventory type belongs to
-    Office: 40.0             # oficinas, hoteles
-    Office_Critical: 40.0
-    MultiFamily_Hotel: 40.0
-    Commercial_Mall: 100.0   # centros comerciales, deportivos, recreativos
-    Retail: 100.0
-    Education: 20.0          # edificaciones dedicadas a la educacion
-    Assembly_Military: 20.0  # escuela tecnica: educacion
-    Assembly: 20.0           # aeropuerto: via publica, zonas de parqueo publico
-    Healthcare: 20.0         # IPRESS
-    Healthcare_Hospital: 20.0
-    Laboratory: 20.0         # parqueo privado (row choice declared)
-    Industrial: 20.0         # locales industriales
-    Industrial_Port: 20.0
+  first_thresholds_kw: [20.0, 40.0, 100.0]   # first threshold of each row of the art. 13.3.1 table
+  bound_rule:
+    rule: largest_first_threshold
+    origin: implementation_rule
+    note: "D-V6-76 (3): the table only as an upper bound, without a type row; chosen under the owner's delegation"
 
 heavy_vehicle_types: [Military_Vehicles, Emergency_Trucks, Heavy_Cargo_Trucks, Heavy_Industrial_Cranes]

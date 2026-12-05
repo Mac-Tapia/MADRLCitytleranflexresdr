@@ -93,7 +93,7 @@ Red neuronal πᵢ: oᵢ → aᵢ   (MLP o RNN según el backend)
 | Mecanismo | Qué hace | Algoritmo |
 | --------- | -------- | --------- |
 | **Crítico centralizado** `Q(s, a₁,…,a₁₄)` o `V(s)` | Ve estado global `s = [o₁,…,o₁₄]` — evalúa si la acción conjunta es buena para el distrito (Lowe et al., 2017) | HAPPO, MATD3, MAAC |
-| **team_reward** `= (1/N) Σᵢ reward_i` (`team_mean`) | Recompensa común: cada agente recibe la misma señal colectiva del distrito; perfil `thesis_indicators_v8`, con cada término y eje normalizados por su magnitud sin control (D-M3-25) | Todos |
+| **team_reward** `= (1/N) Σᵢ reward_i` (`team_mean`) | Recompensa común: cada agente recibe la misma señal colectiva del distrito; perfil `thesis_indicators_v9`, con cada término y eje normalizados por su magnitud sin control (D-M3-25) | Todos |
 | **Actualización secuencial (HAPPO)** | Actualiza π₁, luego π₂ condicionado al nuevo π₁, ..., π₁₄ al final. Garantiza que ninguna actualización individual deteriora la política conjunta (Kuba et al., 2021; Hu et al., 2023) | HAPPO |
 | **Mecanismo de atención (MAAC)** | Crítico de cada agente pondera contribuciones de los otros 13 con 4 cabezas de atención (Iqbal & Sha, 2019) | MAAC |
 
@@ -121,7 +121,7 @@ district_import(t) = Σᵢ max(0, net_load_i(t))
 peak_share(t)      = district_import(t) / N
 ramp_share(t)      = |district_import(t) − district_import(t−1)| / N
 ```
-Esquema del diseño anterior (`/ 17`); el perfil vigente `thesis_indicators_v8` normaliza con referencias por edificio y por la corrida sin control (D-M3-23, D-M3-25).
+Esquema del diseño anterior (`/ 17`); el perfil vigente `thesis_indicators_v9` normaliza con referencias por edificio y por la corrida sin control (D-M3-23, D-M3-25).
 Si 13 edificios descargan BESS y reducen `district_import(t)`, el edificio restante recibe menor penalización flex vía `team_reward`. Este es el único "mensaje" entre agentes en ejecución: el estado compartido de la red eléctrica.
 
 ---
@@ -141,7 +141,7 @@ No hay controlador central, no hay maestro enviando setpoints, no hay jerarquía
 4. Entorno computa:
      net_load_i(t)       = import_i(t) − export_i(t)
      district_import(t)  = Σᵢ max(0, net_load_i(t))   ← señal distrital
-5. reward_function computa reward_i(t) (thesis_indicators_v8)
+5. reward_function computa reward_i(t) (thesis_indicators_v9)
      → el eje de flexibilidad usa el pico y la rampa del distrito,
        normalizados por la corrida sin control (D-M3-25)  ← efecto distrital entra aquí
 6. team_reward(t) = mean(reward_i(t))                  ← promedia los 14 (team_mean)

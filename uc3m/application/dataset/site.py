@@ -1,5 +1,6 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   P-017-5: equivalences of the old origin vocabulary
+#   D-V6-76: the site's buildings come from their own operation blocks, never from a type registry
 """Site configuration (SPEC-017 FR-017.1 and FR-017.5): every site value comes from a file, not the code.
 
 The default site is configs/sites/iquitos.yaml; ``UC3M_SITE_CONFIG`` selects another one. A value without
@@ -111,18 +112,31 @@ def unknown_origins(raw, path: str = '') -> list:
     return found
 
 
-def site_buildings(registry: Mapping, norms: Mapping) -> tuple:
-    """FR-017.2: the site's buildings, from its registry. A schedule or use type without its row is rejected."""
+def site_buildings(registry: Mapping, norms: Mapping = None) -> tuple:
+    """FR-017.2: the site's buildings, from its operation registry (SPEC-016 D-V6-76).
+
+    Every building needs its own operation block (open_h, close_h, open_days, holidays_open and their origin); no
+    building type, peer group or shared schedule is accepted. ``norms`` is kept for the callers' signature: since
+    D-V6-76 one occupancy density applies to every building, so no per-building norm row is looked up."""
+    from uc3m.application.dataset.operation import OperatingSchedule
     buildings = registry.get('buildings') or {}
     if not buildings:
         raise ValueError('the building registry declares no buildings')
-    schedules, use_types = registry.get('schedules') or {}, norms.get('use_types') or {}
+    if 'schedules' in registry:
+        raise ValueError('D-V6-76: the registry declares shared schedules; each building has its own operation block')
     for building, row in buildings.items():
-        if row.get('schedule') not in schedules:
-            raise ValueError(f"building {building}: schedule {row.get('schedule')!r} is not declared in the registry")
-        if row.get('peer_group') not in use_types:
-            raise ValueError(f"building {building}: use type {row.get('peer_group')!r} has no climate norm row")
+        for key in TYPE_KEYS:
+            if key in (row or {}):
+                raise ValueError(f'building {building}: {key!r} classifies the building (D-V6-76 forbids it)')
+        try:
+            OperatingSchedule.from_block((row or {}).get('operation'))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f'building {building}: operation block invalid: {error}') from error
     return tuple(sorted(int(b) for b in buildings))
+
+
+# SPEC-016 D-V6-76: keys that classify a building; none may appear in a building's registry row.
+TYPE_KEYS = ('canonical_type', 'peer_group', 'schedule', 'use_type', 'building_type', 'justification')
 
 
 def hours_in_years(years) -> int:

@@ -54,6 +54,11 @@ def load_rule(path: Optional[Path] = None) -> Dict[str, object]:
     ids |= {general.get('h0'), general.get('h1')}
     if ids != set(rule.get('hypotheses') or {}) or len(rule.get('specific') or []) != 3:
         problems.append('every hypothesis of the rule needs its literal text and the three OE need a rule')
+    energy = rule.get('energy_balance') or {}
+    if energy.get('split') != 'test_2025' or energy.get('stage') != 'confirm' or energy.get('seconds_per_step') != 3600:
+        problems.append('C5 is the energy balance of confirm/test_2025 with hourly steps')
+    if (rule.get('general') or {}).get('rule') != 'closed_testing' or len(rule.get('owner_decisions') or []) != 4:
+        problems.append('H0G/H1G by closed testing and the owner decisions P-18.1..P-18.4 are required')
     if problems:
         raise ValueError('invalid hypothesis rule: ' + '; '.join(problems))
     return rule
@@ -72,15 +77,30 @@ def _fmt(value, digits=4) -> str:
     return str(value)
 
 
-def _check_holm(omnibus: List[Mapping]) -> None:
+def _check_holm(rows: List[Mapping], family: str = 'confirmatory omnibus') -> None:
+    """The p_holm of the report equal Holm recomputed over the whole family (fresh_analysis.holm)."""
     from uc3m.application.evaluation.fresh_analysis import holm
-    expected = holm([row.get('p_value') for row in omnibus])
-    for row, adjusted in zip(omnibus, expected):
+    expected = holm([row.get('p_value') for row in rows])
+    for row, adjusted in zip(rows, expected):
         recorded = row.get('p_holm')
         if (adjusted is None) != (recorded is None) or (
                 adjusted is not None and abs(float(recorded) - adjusted) > HOLM_TOLERANCE):
-            raise ValueError(f"Holm not applied to the confirmatory omnibus of {row.get('scenario')}/"
+            raise ValueError(f"Holm not applied to the {family} of {row.get('scenario')}/"
                              f"{row.get('endpoint')}: p_holm {recorded} != {adjusted}")
+
+
+def _c1(rows: List[Mapping], alpha: float) -> Dict[str, object]:
+    """C1: an algorithm improves the axis against the no-control reference (one-sample paired Wilcoxon of the seed
+    gain, fresh_analysis versus_no_storage_reference): p_holm < alpha and rank_biserial > 0 (positive favours the
+    algorithm against its reference, fresh_analysis module docstring)."""
+    def significant(row):
+        return row.get('p_holm') is not None and row['p_holm'] < alpha and row.get('rank_biserial') is not None
+    favourable = sorted(r['algorithm'] for r in rows if significant(r) and r['rank_biserial'] > 0)
+    unfavourable = sorted(r['algorithm'] for r in rows if significant(r) and r['rank_biserial'] < 0)
+    return {'criterion': 'C1', 'reference': 'no_storage_reference', 'met': bool(favourable),
+            'algorithms': favourable, 'significant_unfavourable': unfavourable,
+            'rows': [{k: r.get(k) for k in ('algorithm', 'p_value', 'p_holm', 'rank_biserial', 'median_difference')}
+                     for r in rows]}
 
 
 def _descriptive_leader(report: Mapping, scenario: str, axis: str) -> Optional[str]:
@@ -130,6 +150,9 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
             missing.append(f'confirmatory omnibus family {found} is not the three axes {axes}')
         else:
             _check_holm(omnibus)
+            reference_rows = list(families.get('versus_no_storage_reference') or [])
+            if reference_rows:
+                _check_holm(reference_rows, 'no-control reference family (C1)')
     by_axis = {(r.get('scenario'), r.get('endpoint')): r for r in omnibus}
     specific = []
     for item in rule['specific']:
@@ -138,16 +161,25 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
         entry = {'objective': item['objective'], 'section': item['section'], 'null': null, 'alternative': alternative,
                  'scenario': scenario, 'axis': axis, 'test': item['test'], 'criterion': item['criterion'],
                  'status': 'incomplete', 'decision': None}
-        if not complete_report or row is None or row.get('p_holm') is None:
+        reference = [r for r in families.get('versus_no_storage_reference') or []
+                     if r.get('scenario') == scenario and r.get('axis') == axis]
+        if not complete_report or row is None or row.get('p_holm') is None or not reference:
             reason = ('the report is not complete' if not complete_report
-                      else f'no confirmatory omnibus with p_holm for {scenario}/{axis}')
+                      else f'C2: no confirmatory omnibus with p_holm for {scenario}/{axis}' if row is None
+                      or row.get('p_holm') is None
+                      else f'C1: no contrast against the no-control reference for {scenario}/{axis}')
             if complete_report:
                 missing.append(reason)
             entry['wording'] = f'Incompleto: no se decide {null}/{alternative} ({reason}).'
             specific.append(entry)
             continue
         p_holm = float(row['p_holm'])
-        supported = p_holm < alpha
+        c2 = {'criterion': 'C2', 'test': 'Friedman omnibus (within-block permutation), Holm over the 3 omnibus',
+              'met': p_holm < alpha, 'p_value': row.get('p_value'), 'p_holm': p_holm,
+              'kendall_w': row.get('kendall_w')}
+        c1 = _c1(reference, alpha)
+        supported = c2['met'] and c1['met']
+        entry.update({'c1': c1, 'c2': c2})
         entry.update({
             'status': 'decided', 'decision': 'alternative_supported' if supported else 'null_not_rejected',
             'p_value': row.get('p_value'), 'p_value_asymptotic': row.get('p_value_asymptotic'), 'p_holm': p_holm,
@@ -156,15 +188,22 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
                         if r.get('scenario') == scenario and r.get('endpoint') == axis],
             'versus_baseline': [r for r in families.get('versus_baseline') or []
                                 if r.get('scenario') == scenario and r.get('endpoint') == axis],
-            'versus_no_storage_reference': [r for r in families.get('versus_no_storage_reference') or []
-                                            if r.get('scenario') == scenario and r.get('axis') == axis],
+            'versus_no_storage_reference': reference,
+            'versus_baseline_role': 'relevancia práctica frente al RBC; no decide',
             'descriptive_leader': _descriptive_leader(report, scenario, axis),
             'inferential_best': _inferential_best(families, scenario, axis, algorithms),
             'kpi_support': _kpi_support(report, item['kpi_family'], alpha)})
+        c2_text = (f"C2 {'se cumple' if c2['met'] else 'no se cumple'} (Friedman confirmatorio, p_Holm = "
+                   f"{_fmt(p_holm)} {'<' if c2['met'] else '≥'} α = {_fmt(alpha)})")
+        c1_text = (f"C1 se cumple ({', '.join(c1['algorithms'])} mejora el eje frente a la referencia sin control, "
+                   f"p_Holm < α, dirección favorable)" if c1['met'] else
+                   'C1 no se cumple (ningún algoritmo mejora el eje frente a la referencia sin control con p_Holm < α '
+                   'en la dirección favorable'
+                   + (f"; desfavorable y significativo: {', '.join(c1['significant_unfavourable'])})"
+                      if c1['significant_unfavourable'] else ')'))
         entry['wording'] = (
-            f'Se rechaza {null}; se respalda {alternative} (Friedman confirmatorio, p_Holm = {_fmt(p_holm)} < '
-            f'α = {_fmt(alpha)}).' if supported else
-            f'No se rechaza {null}; {alternative} no se respalda (p_Holm = {_fmt(p_holm)} ≥ α = {_fmt(alpha)}). '
+            f'Se rechaza {null}; se respalda {alternative}: {c2_text} y {c1_text}.' if supported else
+            f'No se rechaza {null}; {alternative} no se respalda: {c2_text}; {c1_text}. '
             'La ausencia de significancia no prueba equivalencia (n = 12 semillas, potencia limitada).')
         specific.append(entry)
     general_rule = rule['general']
@@ -175,11 +214,13 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
         supported_by = [e['alternative'] for e in specific if e['decision'] == 'alternative_supported']
         general.update({'status': 'decided', 'supported_by': supported_by,
                         'decision': 'alternative_supported' if supported_by else 'null_not_rejected'})
+        closed = ('Prueba cerrada: H0G es la intersección de HE10, HE20 y HE30; Holm sobre los tres ómnibus controla '
+                  'el error de familia (Holm, 1979; Marcus et al., 1976).')
         general['wording'] = (
             f"Se rechaza {general['null']}; se respalda {general['alternative']} por "
-            f"{', '.join(supported_by)} (Holm ya aplicado a los tres ómnibus)." if supported_by else
+            f"{', '.join(supported_by)}. {closed}" if supported_by else
             f"No se rechaza {general['null']}; {general['alternative']} no se respalda: ningún HE alternativo "
-            'se respalda tras Holm.')
+            f"se respalda con C1 y C2. {closed}")
     else:
         general['wording'] = (f"Incompleto: no se decide {general['null']}/{general['alternative']} mientras "
                               'falte alguna decisión específica.')
@@ -270,7 +311,7 @@ def _stage_inventory(manifest_path: Path, manifest: Mapping) -> Dict[str, object
 
 
 def _physical_evidence(attempts, split: str) -> Dict[str, object]:
-    """C4 (14 buildings) and C5 (service gate) from the verified kpi_report.json of the confirm attempts."""
+    """C4 (every building of the test_2025 schema, FR-019.6) and C5 (service gate) from the verified kpi_report.json of the confirm attempts."""
     from uc3m.application.evaluation.results_catalog import read_evaluation_report
     buildings = defaultdict(list)
     service = defaultdict(list)
@@ -384,9 +425,75 @@ def public_view(check: Mapping) -> Dict[str, object]:
     return clean
 
 
+def _split_schema(manifest_path: Path, split: str, dataset_root: Path):
+    """(split folder, schema) of the split the campaign recorded (campaign_manifest inputs 'split:<split>')."""
+    manifest = _read(manifest_path)
+    entry = (manifest.get('inputs') or {}).get(f'split:{split}') or {}
+    if not entry.get('path'):
+        raise ValueError(f'the campaign manifest records no input split:{split}')
+    folder = Path(dataset_root)/entry['path']
+    schema_path = folder/'schema.json'
+    if not schema_path.is_file():
+        raise FileNotFoundError(f'{schema_path} is not available locally (dataset of the campaign)')
+    return folder, _read(schema_path)
+
+
+def _expected_buildings(mirror: Path, rule: Mapping, dataset_root: Path) -> Optional[int]:
+    """Buildings included in the decision split of the campaign's own dataset (SPEC-019 D-19.5, FR-019.6: N buildings, no fixed
+    count in the rule); None when the manifest or the schema is not available."""
+    manifest_path = mirror/'campaign_manifest.json'
+    if not manifest_path.is_file():
+        return None
+    try:
+        _, schema = _split_schema(manifest_path, rule['decision_analysis']['split'], dataset_root)
+    except (OSError, ValueError):
+        return None
+    return sum(1 for spec in (schema.get('buildings') or {}).values() if (spec or {}).get('include', True))
+
+
+def _energy(mirror: Path, attempts, rule: Mapping, hours_resolver, dataset_root: Path) -> Dict[str, object]:
+    """C5 (owner 2026-12-05): energy balance of the trained policies on test_2025 from the verified step traces."""
+    from uc3m.application.evaluation import thesis_energy as te
+    from uc3m.application.evaluation.results_catalog import read_evaluation_report
+    split = rule['energy_balance']['split']
+    expected = len(rule['algorithms'])*len(rule['specific'])*len(rule['seeds'])
+    base = {'decision': DECISION, 'split': split, 'status': 'incomplete', 'rows': [], 'bill': [], 'buildings': {},
+            'expected_evaluations': expected}
+    manifest_path = mirror/'campaign_manifest.json'
+    if not manifest_path.is_file():
+        return dict(base, reason='sin campaign_manifest.json en el espejo')
+    try:
+        folder, schema = _split_schema(manifest_path, split, dataset_root)
+    except (OSError, ValueError) as exc:
+        return dict(base, reason=f'{type(exc).__name__}: {exc}')
+    if int(schema.get('seconds_per_time_step') or 0) != te.SECONDS_PER_STEP:
+        return dict(base, reason=f"seconds_per_time_step {schema.get('seconds_per_time_step')} != 3600 en el schema")
+    names = [b for b, spec in (schema.get('buildings') or {}).items() if (spec or {}).get('include', True)]
+    source = None
+    if hours_resolver is None:
+        hours = {b: {'mask': None, 'reason': 'sin horario: no se suministró el resolvedor de horarios'} for b in names}
+    else:
+        hours = dict(hours_resolver(folder, schema))
+    source = hours.pop('_source', None)
+
+    def bill(attempt, split_name):
+        found = read_evaluation_report(attempt, split_name, require_full_split=True)
+        return None if found is None else te.bill_from_report(found[0])
+    energy = te.campaign_energy(attempts, split, schema, hours, expected_attempts=expected, bill_reader=bill)
+    energy['schema'] = {'path': (folder/'schema.json').as_posix(), 'sha256': _sha256(folder/'schema.json')}
+    energy['hours_source'] = source if hours_resolver is not None else None
+    return energy
+
+
 def interpret_mirror(mirror_root: Path, output_dir: Path, rule: Mapping, *, verifier: Callable = None,
-                     code_commit: Optional[str] = None) -> Dict[str, object]:
-    """Check the mirror, decide the hypotheses on test_2025 and write the JSON and Markdown outside the mirror."""
+                     code_commit: Optional[str] = None, hours_resolver: Callable = None,
+                     dataset_root: Optional[Path] = None) -> Dict[str, object]:
+    """Check the mirror, decide the hypotheses on test_2025 and write the JSON and Markdown outside the mirror.
+
+    ``hours_resolver(split_folder, schema)`` gives each building's operating hours (mask, opening, closing, open
+    days); without it C5 marks every building "sin horario". ``dataset_root`` is where the repo-relative dataset
+    paths of the campaign manifest are read (the repository by default).
+    """
     mirror, output = Path(mirror_root).resolve(), Path(output_dir).resolve()
     if output == mirror or output.is_relative_to(mirror):
         raise ValueError('the results are written outside the read-only mirror')
@@ -426,17 +533,24 @@ def interpret_mirror(mirror_root: Path, output_dir: Path, rule: Mapping, *, veri
     physical = _physical_evidence(attempts, rule['decision_analysis']['split']) if attempts else {
         'split': rule['decision_analysis']['split'], 'buildings_found': [], 'building_kpis': [], 'service': [],
         'errors': {}}
+    energy = _energy(mirror, attempts, rule, hours_resolver, Path(dataset_root or REPO))
     missing = list(check['missing'])
-    if len(physical['buildings_found']) != rule['buildings']:
+    if energy['status'] != 'complete':
+        missing.append(f"C5: {energy.get('reason')}")
+    expected_buildings = _expected_buildings(mirror, rule, Path(dataset_root or REPO))
+    if expected_buildings is None:
+        missing.append(f"C4: número de edificios desconocido (sin el schema de {physical['split']} de la campaña)")
+    elif len(physical['buildings_found']) != expected_buildings:
         missing.append(f"C4: {len(physical['buildings_found'])} edificios con KPI verificados en "
-                       f"{physical['split']}, se esperan {rule['buildings']}")
+                       f"{physical['split']}, se esperan {expected_buildings}")
     missing += [m for m in hypotheses['missing'] if m not in missing]
     decision_report = decision_entry['_verified'].report if decision_entry.get('status') == 'verified' else {}
     results = {
         'decision': DECISION, 'schema': 'madrl.thesis_results.v1',
         'status': 'complete' if not missing and hypotheses['status'] == 'complete' else 'incomplete',
         'missing': missing, 'rule': {k: rule[k] for k in ('alpha', 'decision_analysis', 'robustness_analyses',
-                                                          'descriptive_stages', 'open_questions')},
+                                                          'descriptive_stages', 'owner_decisions',
+                                                          'energy_balance')},
         'provenance': {'campaign_id': check['campaign'].get('campaign_id'),
                        'storage_alias': check['campaign'].get('storage_alias'),
                        'campaign_source_git_head': check['campaign'].get('source_git_head'),
@@ -452,10 +566,15 @@ def interpret_mirror(mirror_root: Path, output_dir: Path, rule: Mapping, *, veri
         'decision_report': {k: decision_report.get(k) for k in ('coverage', 'seed_statistics', 'test_families',
                                                                 'kpi_families', 'decisions', 'limitations')}
         if decision_report else None,
-        'physical': physical, 'selection': check.get('selection')}
+        'physical': physical, 'energy': energy, 'selection': check.get('selection'),
+        'buildings_expected': expected_buildings}
     output.mkdir(parents=True, exist_ok=True)
+    # The text is rendered before anything is written, and the JSON (written last) names the sha256 of its text, so a
+    # failed render never leaves a new JSON beside an old text (audit 2026-12-05; thesis_chapters checks the pair).
+    text = render_markdown(results, rule)
+    _write_atomic(output/RESULTS_MD, text)
+    results['markdown_sha256'] = hashlib.sha256((output/RESULTS_MD).read_bytes()).hexdigest()
     _write_atomic(output/RESULTS_JSON, json.dumps(results, indent=2, ensure_ascii=False, default=str))
-    _write_atomic(output/RESULTS_MD, render_markdown(results, rule))
     return results
 
 
@@ -510,11 +629,20 @@ def _section(results: Mapping, item: Mapping, rule: Mapping) -> List[str]:
     lines += ['La normalidad es informativa: la inferencia es no paramétrica.', '',
               f'### {number}.3 Cambio frente a baseline', '']
     lines += _table(['Algoritmo', 'Mediana de la ganancia vs RBC'], [[r['algorithm'], r.get('median')] for r in stats])
-    lines += [f'### {number}.4 Prueba inferencial frente a baseline (C1, apoyo)', '']
-    lines += _table(['Algoritmo', 'Referencia', 'p', 'p Holm', 'Rank-biserial'],
-                    [[r['algorithm'], r.get('reference'), r.get('p_value'), r.get('p_holm'), r.get('rank_biserial')]
-                     for r in versus + reference])
-    lines += [f'### {number}.5 Comparación entre HAPPO, MATD3 y MAAC (C2, decide)', '']
+    c1, c2 = decided.get('c1') or {}, decided.get('c2') or {}
+    met = {True: 'se cumple', False: 'no se cumple', None: 'incompleto'}
+    lines += [f'### {number}.4 Prueba inferencial frente a la referencia sin control (C1, decide junto con C2)', '',
+              f"C1 {met[c1.get('met')]}: Wilcoxon de rangos con signo pareado por semilla de la ganancia del eje "
+              'frente a la referencia sin control, Holm en su familia; cuenta solo un p_Holm < α con rank-biserial '
+              f"> 0. Algoritmos que lo cumplen: {', '.join(c1.get('algorithms') or []) or 'ninguno'}.", '']
+    lines += _table(['Algoritmo', 'p', 'p Holm', 'Rank-biserial', 'Mediana de la diferencia'],
+                    [[r['algorithm'], r.get('p_value'), r.get('p_holm'), r.get('rank_biserial'),
+                      r.get('median_difference')] for r in reference])
+    lines += ['Frente al RBC (relevancia práctica; no decide):', '']
+    lines += _table(['Algoritmo', 'p', 'p Holm', 'Rank-biserial'],
+                    [[r['algorithm'], r.get('p_value'), r.get('p_holm'), r.get('rank_biserial')] for r in versus])
+    lines += [f'### {number}.5 Comparación entre HAPPO, MATD3 y MAAC (C2, decide junto con C1)', '',
+              f"C2 {met[c2.get('met')]}.", '']
     lines += _table(['Prueba', 'p (permutación)', 'p asintótica', 'p Holm', 'W de Kendall'],
                     [['Friedman ómnibus', r.get('p_value'), r.get('p_value_asymptotic'), r.get('p_holm'),
                       r.get('kendall_w')] for r in omnibus])
@@ -531,17 +659,20 @@ def _section(results: Mapping, item: Mapping, rule: Mapping) -> List[str]:
               f"{rule['kpis'][item['objective'].replace('.', '')]}; ómnibus significativos tras Holm: "
               f"{', '.join(support.get('omnibus_significant_after_holm') or []) or 'ninguno'}.", '']
     count = len({r['building'] for r in physical.get('building_kpis') or [] if r['scenario'] == scenario})
-    lines += [f"### {number}.9 Resultados de los {rule['buildings']} edificios (C4, descriptivo)", '',
-              f"{count} de {rule['buildings']} edificios con KPI por edificio verificados en {scenario}; la tabla "
+    total = results.get('buildings_expected') or '—'
+    lines += [f"### {number}.9 Resultados por edificio (C4, descriptivo)", '',
+              f"{count} de {total} edificios con KPI por edificio verificados en {scenario}; la tabla "
               'completa (mediana entre semillas por algoritmo, edificio y KPI) está en `thesis_results.json` '
               '(`physical.building_kpis`).', '',
-              f'### {number}.10 BESS, EV/V2G y cargas desplazables (C5, atribuibilidad)', '']
-    lines += _table(['Algoritmo', 'Semillas', 'Compuerta de servicio superada', 'Disconfort cálido (mediana)',
+              f'### {number}.10 Balance energético: FV, BESS, red, VE/V2G y cargas (C5, atribuibilidad)', '']
+    lines += _energy_section(results.get('energy') or {}, scenario, axis)
+    lines += ['Compuerta de servicio frente al RBC (confort y salida de VE):', '']
+    lines += _table(['Algoritmo', 'Semillas', 'Compuerta superada', 'Disconfort cálido (mediana)',
                      'Éxito de salida EV (mediana)'],
                     [[r['algorithm'], r['n_seeds'], r['passed'], r.get('discomfort_hot_proportion_median'),
                       r.get('ev_departure_success_rate_median')]
                      for r in physical.get('service') or [] if r['scenario'] == scenario])
-    lines += ['El desglose de throughput BESS y energía V2G no tiene aún un agregador acordado: pendiente.', '',
+    lines += [
               f'### {number}.11 Identificación del MADRL de mejor desempeño', '',
               f"- Descriptivo (mayor IQM): {decided.get('descriptive_leader') or 'sin líder único / sin datos'}.",
               f"- Inferencial (domina a los otros dos en post hoc confirmatorio): "
@@ -552,7 +683,57 @@ def _section(results: Mapping, item: Mapping, rule: Mapping) -> List[str]:
                f"{'es' if decided['decision'] == 'alternative_supported' else 'no es'} estadísticamente "
                'significativo tras Holm.'), '',
               f"### {number}.13 Decisión {item['h0']} / {item['h1']}", '',
-              f"- {decided['wording']}", '']
+              f"- C1: {met[c1.get('met')]}; C2: {met[c2.get('met')]}.", f"- {decided['wording']}", '']
+    return lines
+
+
+def _hours_text(info: Mapping) -> str:
+    hours = info.get('hours')
+    if not hours:
+        return info.get('hours_status') or 'sin horario'
+    return f"{hours['opening']:02d}:00–{hours['closing']:02d}:00; días abiertos: {hours['open_days']}"
+
+
+ENERGY_ES = {'grid_import_kwh': 'Importación de la red', 'grid_export_kwh': 'Exportación a la red',
+             'pv_generation_kwh': 'FV generada', 'pv_self_consumed_kwh': 'FV autoconsumida (límite inferior)',
+             'bess_charge_kwh': 'BESS carga', 'bess_discharge_kwh': 'BESS descarga',
+             'bess_throughput_kwh': 'BESS energía que lo atraviesa', 'ev_g2v_kwh': 'VE G2V',
+             'ev_v2g_kwh': 'VE V2G (≤ 0)', 'cooling_kwh': 'Climatización', 'non_shiftable_kwh': 'Carga no desplazable',
+             'grid_import_peak_kwh': 'Importación en punta (18–23 h)',
+             'grid_import_offpeak_kwh': 'Importación fuera de punta',
+             'grid_import_open_kwh': 'Importación dentro del horario de atención',
+             'grid_import_closed_kwh': 'Importación fuera del horario de atención'}
+
+
+def _energy_section(energy: Mapping, scenario: str, axis: str) -> List[str]:
+    if energy.get('status') != 'complete':
+        lines = [f"C5 incompleto: {energy.get('reason') or 'sin evaluaciones con traza verificada'}.", '']
+        if not energy.get('rows'):
+            return lines
+    else:
+        lines = []
+    rows = [r for r in energy.get('rows') or [] if r['scenario'] == scenario and r['building'] == 'district']
+    index = {(r['algorithm'], r['role'], r['quantity']): r for r in rows}
+    algorithms = sorted({r['algorithm'] for r in rows})
+    lines += ['Distrito, kWh, media de las semillas (IC 95 % t en `thesis_results.json`); diferencia = control − '
+              'sin control:', '']
+    table = []
+    for algorithm in algorithms:
+        for quantity, label in ENERGY_ES.items():
+            cells = [index.get((algorithm, role, quantity), {}).get('mean')
+                     for role in ('control', 'baseline', 'no_control', 'control_minus_no_control')]
+            table.append([algorithm, label] + cells)
+    lines += _table(['Algoritmo', 'Magnitud', 'Política', 'RBC', 'Sin control', 'Política − sin control'], table)
+    if axis == 'flexibility':
+        lines += ['Lectura de la flexibilidad (E1) frente a la referencia sin control: la energía desplazada se lee '
+                  'en las diferencias de importación en punta y fuera de punta, y dentro y fuera del horario de '
+                  'atención de cada edificio (tabla anterior y `energy.rows` por edificio).', '']
+    bills = [r for r in energy.get('bill') or [] if r['scenario'] == scenario]
+    lines += ['Factura (USD, del kpi_report.json verificado, sin recalcular):', '']
+    lines += _table(['Algoritmo', 'KPI', 'Lado', 'Semillas', 'Media USD'],
+                    [[r['algorithm'], r['kpi'], r['side'], r['n_seeds'], r['mean_usd']] for r in bills])
+    if energy.get('bill_note'):
+        lines += [energy['bill_note'] + '.', '']
     return lines
 
 
@@ -580,12 +761,18 @@ def render_markdown(results: Mapping, rule: Mapping) -> str:
     inventory = (results['check'].get('inventory') or {}).get('stages') or {}
     lines += ['## 5.1 Auditoría inicial de resultados', '',
               f"Diseño: {', '.join(rule['algorithms'])} × E1, E2, E3 × {len(rule['seeds'])} semillas "
-              f"({rule['seeds'][0]}–{rule['seeds'][-1]}); {rule['buildings']} edificios; "
+              f"({rule['seeds'][0]}–{rule['seeds'][-1]}); {results.get('buildings_expected') or '—'} edificios "
+              "(los del dataset de la campaña); "
               f"{rule['kpis']['total']} KPI comparables ({rule['kpis']['OE1']}/{rule['kpis']['OE2']}/"
               f"{rule['kpis']['OE3']}).", '']
     lines += _table(['Etapa', 'Tratamientos planificados', 'Intentos listados', 'Aceptados'],
                     [[s, v.get('planned_treatments'), v.get('attempts_listed'), v.get('accepted')]
                      for s, v in inventory.items()])
+    buildings = (results.get('energy') or {}).get('buildings') or {}
+    lines += ['Edificios del sitio, identificados por su nombre en el dataset y su original_id, con su horario de '
+              'operación (D-V6-60):', '']
+    lines += _table(['Edificio', 'original_id', 'Horario de operación'],
+                    [[name, info.get('original_id') or '—', _hours_text(info)] for name, info in buildings.items()])
     lines += ['## 5.1-bis Entrenamiento (pilot, hpo_screen, hpo: descriptivo)', '']
     lines += _table(['Etapa', 'Aceptados por algoritmo/escenario'],
                     [[s, ', '.join(f'{c}: {n}' for c, n in (inventory.get(s) or {}).get('accepted_by_cell', {}).items())
@@ -596,9 +783,9 @@ def render_markdown(results: Mapping, rule: Mapping) -> str:
     for item in rule['specific']:
         lines.append(f"- **{item['h0']}/{item['h1']}**: {item['test']}. Criterio: {item['criterion']}.")
     lines += [f"- **{rule['general']['h0']}/{rule['general']['h1']}**: {rule['general']['criterion']}.", '']
-    lines += _table(['Id', 'Medida', 'Rol'], [[k, v, 'decide' if k == 'C2' else 'apoyo']
+    lines += _table(['Id', 'Medida', 'Rol'], [[k, v, 'decide (C1 ∧ C2)' if k in ('C1', 'C2') else 'apoyo']
                                              for k, v in rule['supporting'].items()])
-    lines += ['**Preguntas abiertas para el dueño:**', ''] + [f'- {q}' for q in rule['open_questions']] + ['']
+    lines += ['**Decisiones del propietario (2026-12-05):**', ''] + [f'- {q}' for q in rule['owner_decisions']] + ['']
     for item in rule['specific']:
         lines += _section(results, item, rule)
     general = hyp['general']

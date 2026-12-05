@@ -1,10 +1,11 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-4: occupants = area x ASHRAE 62.1 default density
+#   D-V6-76: one occupancy density for every building, no row by use type
 """Air-conditioning capacity of iquitos_v6 from the inventory and EM.030 (SPEC-016 D-V6-16, FR-016.3).
 
 Peruvian norms give no AC capacity: EM.050 has no figures. Capacity = splits x 18 000 BTU/h plus,
 for a building with a large system, the outdoor-air load of EM.030 art. 6 (Vbz = Rp*Pz + Ra*Az)
-and the occupant gain. Health buildings ventilate with the air changes of MINSA NTS 110 Table 6.
+and the occupant gain, with the one density per area of every building (SPEC-016 D-V6-76; no row by type).
 The bill calibration (D-V6-14) checks the result.
 """
 from __future__ import annotations
@@ -55,23 +56,24 @@ class CapacityEstimate:
     source: Mapping[str, str] = field(default_factory=dict)
 
 
-def hvac_capacity_kw(*, area_m2: float, use_type: str, split_units: int, has_large_system: bool, norms: Mapping,
+def occupancy_row(norms: Mapping) -> Mapping:
+    """D-V6-76 (2): the one occupancy density and outdoor-air rate of every building (hvac_norms.yaml occupancy)."""
+    row = norms.get('occupancy')
+    if not row or 'use_types' in norms:     # D-V6-76: a table by use type is refused
+        raise ValueError('hvac_norms needs one occupancy entry and no rows by use type (SPEC-016 D-V6-76)')
+    return row
+
+
+def hvac_capacity_kw(*, area_m2: float, split_units: int, has_large_system: bool, norms: Mapping,
                      outdoor_enthalpy: float, indoor_enthalpy: float) -> CapacityEstimate:
     if area_m2 <= 0 or split_units < 0:
         raise ValueError(f'area must be positive and splits non-negative (area={area_m2}, splits={split_units})')
-    rows = norms['use_types']
-    if use_type not in rows:
-        raise ValueError(f'no norm row for use type {use_type!r}')
-    row = rows[use_type]
+    row = occupancy_row(norms)
     split_kw = split_units*norms['split_unit']['btu_per_h']*W_PER_BTU_H/1000
     people = outdoor_l_s = ventilation_kw = occupants_kw = 0.0
     if has_large_system:
-        occupied = area_m2*norms['occupied_fraction']['value']
-        people = row['rd']/100*occupied
-        if 'air_changes_per_hour' in row:
-            outdoor_l_s = row['air_changes_per_hour']*occupied*norms['ceiling_height_m']['value']*1000/3600
-        else:
-            outdoor_l_s = row['rp']*people + row['ra']*occupied
+        people, flow_m3_s = zone_occupancy(area_m2=area_m2, norms=norms)
+        outdoor_l_s = flow_m3_s*1000.0
         delta_h = max(float(outdoor_enthalpy) - float(indoor_enthalpy), 0.0)
         ventilation_kw = norms['air_density_kg_m3']['value']*outdoor_l_s/1000*delta_h
         occupants_kw = people*norms['occupant_gain_w']['value']/1000
@@ -84,23 +86,19 @@ def hvac_capacity_kw(*, area_m2: float, use_type: str, split_units: int, has_lar
                 'ventilation': row['source'] if has_large_system else 'no large system'})
 
 
-
-def zone_occupancy(*, area_m2: float, use_type: str, norms: Mapping) -> tuple:
-    """(design occupants, outdoor-air flow in m3/s) of a building from the same norm rows as its capacity
-    (EM.030 art. 6 Vbz = Rp*Pz + Ra*Az, or the NTS 110 air changes), for any AC system (SPEC-016 D-V6-53)."""
-    row = norms['use_types'][use_type]
+def zone_occupancy(*, area_m2: float, norms: Mapping) -> tuple:
+    """(design occupants, outdoor-air flow in m3/s) of a building from the one density of every building (EM.030
+    art. 6 Vbz = Rp*Pz + Ra*Az; SPEC-016 D-V6-53 and D-V6-76), for any AC system."""
+    row = occupancy_row(norms)
     occupied = float(area_m2)*norms['occupied_fraction']['value']
     people = row['rd']/100*occupied
-    if 'air_changes_per_hour' in row:
-        flow_l_s = row['air_changes_per_hour']*occupied*norms['ceiling_height_m']['value']*1000/3600
-    else:
-        flow_l_s = row['rp']*people + row['ra']*occupied
+    flow_l_s = row['rp']*people + row['ra']*occupied
     return people, flow_l_s/1000.0
 
 
 def district_capacity(inventory: Mapping[int, object], norms: Mapping, *, outdoor_enthalpy: float,
                       indoor_enthalpy: float) -> dict[int, CapacityEstimate]:
-    return {bid: hvac_capacity_kw(area_m2=b.area_techada_m2, use_type=b.tipo_uso_citylearn,
-                                  split_units=b.split_units, has_large_system=b.has_large_refrigeration,
-                                  norms=norms, outdoor_enthalpy=outdoor_enthalpy, indoor_enthalpy=indoor_enthalpy)
+    return {bid: hvac_capacity_kw(area_m2=b.area_techada_m2, split_units=b.split_units,
+                                  has_large_system=b.has_large_refrigeration, norms=norms,
+                                  outdoor_enthalpy=outdoor_enthalpy, indoor_enthalpy=indoor_enthalpy)
             for bid, b in inventory.items()}

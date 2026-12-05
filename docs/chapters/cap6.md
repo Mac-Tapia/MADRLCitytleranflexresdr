@@ -8,6 +8,16 @@
 
 ---
 
+## Decisiones de la campaña vigente (vinculadas a Drive)
+
+Bloque generado desde los resultados del entrenamiento en Drive con `python tools/thesis/campaign_results.py all` (SPEC-018 D-18.18); no se edita a mano. Las conclusiones 6.1 a 6.6 se redactan sobre este bloque; mientras esté pendiente, describen la corrida retirada el 2026-11-01.
+
+<!-- campana:resultados:inicio -->
+_Pendiente: la campaña vigente aún no tiene resultados en Drive._
+<!-- campana:resultados:fin -->
+
+---
+
 ## 6.1 Conclusión general
 
 Respecto del objetivo general (OG) —determinar el impacto de los algoritmos MADRL en la gestión coordinada de la flexibilidad energética, las emisiones de CO₂ y los costos energéticos en comunidades inteligentes de Iquitos, e identificar el algoritmo de mejor desempeño global—, la evidencia de Cap. 5 permite concluir lo siguiente.

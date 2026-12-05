@@ -25,6 +25,19 @@ def test_short_path_retains_real_seed_and_scenario(tmp_path):
     assert layout.treatment_path(tmp_path, 'hpo', 'HAPPO', 'E1', 901, 2, 'config_01').relative_to(tmp_path).as_posix() == 'hpo/happo/e1/config_01/seed_901/try_02'
 
 
+def test_any_registered_backend_and_declared_scenario_has_a_path(tmp_path):
+    # SPEC-017 FR-017.6: the layout is universal; the campaign configuration chooses the algorithms and scenarios.
+    path = layout.treatment_path(tmp_path, 'confirm', 'MY_BACKEND', 'E4_winter', 1001, 1)
+    assert path.relative_to(tmp_path).as_posix() == 'confirm/my_backend/e4_winter/seed_1001/try_01'
+
+
+@pytest.mark.parametrize('algorithm, scenario', [('../happo', 'E1'), ('HAPPO', 'e1/../x'), ('', 'E1'),
+                                                 ('HAPPO', 'con'), ('a'*30, 'E1'), (None, 'E1')])
+def test_unsafe_algorithm_or_scenario_names_are_refused(tmp_path, algorithm, scenario):
+    with pytest.raises(ValueError, match='unknown treatment algorithm/scenario'):
+        layout.treatment_path(tmp_path, 'confirm', algorithm, scenario, 1001, 1)
+
+
 @pytest.mark.parametrize('part', ['../escape', 'config_20260101', 'config/other'])
 def test_candidate_cannot_escape_or_reintroduce_long_names(tmp_path, part):
     with pytest.raises(ValueError):

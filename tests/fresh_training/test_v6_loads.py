@@ -25,6 +25,22 @@ CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(en
 SPLIT = REPO/CAMPAIGN['dataset_root']/'splits/train_2023'
 
 
+def _configure_own_operation(buildings, year=2023):
+    """SPEC-016 D-V6-76: each building's own open hours (operation registry) and the one set point, as the builder
+    configures them; replaces the building-type registry."""
+    from site_time import hourly_index
+    import build_v6_parts as v6
+    from uc3m.application.dataset import holidays as hd
+    from uc3m.application.dataset import operation as op
+    from uc3m.application.dataset import site as st
+    site = st.load_site(REPO/'configs/sites/iquitos.yaml')
+    index = hourly_index((year,), site.time_zone_name)
+    holidays = hd.site_holidays((year,))
+    operations = op.site_operations()
+    set_point = yaml.safe_load((REPO/'configs/dataset/hvac_norms.yaml').read_text(encoding='utf-8'))['indoor_design']['t_c']
+    dl.configure_operation({b: v6.operating_mask(index, operations[b], holidays) for b in buildings}, set_point)
+
+
 def _with_original_names(out):
     """SPEC-016 D-V6-74: a split from trial15 on names its buildings Building_0..13 with original_id. The
     distillation runs in the builder before the renumbering, on Building_<inventory ID>: give the copy that shape
@@ -77,8 +93,9 @@ def test_washing_machines_leave_schema_files_and_actions(dataset):
     schema = json.loads((dataset/'schema.json').read_text(encoding='utf-8'))
     _with_machines(dataset, schema)
     assert all('washing_machines' in b for b in schema['buildings'].values())
-    removed = v6.remove_washing_machines(dataset, schema)   # 14 buildings since SPEC-016 D-V6-62
-    assert len(removed) == 14 and not any('washing_machines' in b for b in schema['buildings'].values())
+    buildings = len(schema['buildings'])                   # SPEC-019 D-19.5: N from the schema, never fixed
+    removed = v6.remove_washing_machines(dataset, schema)
+    assert len(removed) == buildings > 0 and not any('washing_machines' in b for b in schema['buildings'].values())
     assert 'washing_machine' not in schema['actions'] and 'washing_machine_load_profile' not in schema['observations']
     assert not list(dataset.glob('Washing_Machine_*.csv'))
     (dataset/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
@@ -97,19 +114,21 @@ def test_washing_machines_leave_schema_files_and_actions(dataset):
 
 def test_physical_distillation_fixes_the_cooling_power_and_declares_capped_blocks(dataset):
     schema = json.loads((dataset/'schema.json').read_text(encoding='utf-8'))
-    dl.configure_building_types(yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8')))
+    _configure_own_operation((4, 12))
     norms = hc.load_hvac_norms(REPO/'configs/dataset/hvac_norms.yaml')
     weather = pd.read_csv(dataset/'weather.csv')
     results = v6.distill_v6(dataset, schema, weather, norms=norms, measurements=dl._DEFAULT_MEASUREMENTS,
                             buildings=(4, 12))
-    # B12 (healthcare_24h, capped in the active dataset's audit) stands for B11, which left the site (D-V6-62)
+    # B12 stands for B11, which left the site (D-V6-62)
     for b in (4, 12):
         cooling = schema['buildings'][f'Building_{b}']['cooling_device']
         assert cooling['autosize'] is False
         assert cooling['attributes']['nominal_power'] == pytest.approx(results[b].nominal_power_kw, rel=1e-6)
-    assert results[12].capped_blocks and not results[4].capped_blocks             # healthcare capped, retail not
+    # D-V6-76: with its own schedule and the one occupancy density B12 is no longer capped (trial15 capped it as
+    # healthcare_24h); the contract is that every capped block becomes a flag, and only those.
     flags = v6.capped_block_flags(results)
-    assert {f['building_id'] for f in flags} == {12} and all(f['flag'] == 'cooling_capped_by_bill' for f in flags)
+    assert {f['building_id'] for f in flags} == {b for b, r in results.items() if r.capped_blocks}
+    assert all(f['flag'] == 'cooling_capped_by_bill' for f in flags)
 
 
 def test_the_report_carries_the_monthly_closure_against_the_bill(dataset):

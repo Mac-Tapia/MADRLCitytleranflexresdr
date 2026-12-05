@@ -322,7 +322,6 @@ def build_validation() -> tuple[pd.DataFrame, dict[str, Any]]:
         rows.append({
             "ID": f"B{bid:02d}",
             "Edificio": meta.name if meta else bkey,
-            "Tipo": meta.tipo_uso_citylearn if meta else "",
             "Area_techada_m2": round(float(meta.area_techada_m2), 3) if meta else np.nan,
             "Area_estacionamiento_m2": round(float(meta.area_estacionamiento_m2), 3) if meta else np.nan,
             "Fuente_carga_base": source_status,

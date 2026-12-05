@@ -126,7 +126,7 @@ def renumber_dataset(dataset_dir: Path, buildings: Iterable[int]) -> dict:
     if metadata_path.exists():
         metadata = json.loads(metadata_path.read_text(encoding='utf-8'))
         metadata['building_id_map'] = mapping
-        metadata['building_id_note'] = (f'{DECISION}: building_types and other per-building keys of this file are '
+        metadata['building_id_note'] = (f'{DECISION}: the per-building keys of this file are '
                                         'original inventory numbers; building_id_map gives the dataset name')
         metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False), encoding='utf-8')
     return mapping

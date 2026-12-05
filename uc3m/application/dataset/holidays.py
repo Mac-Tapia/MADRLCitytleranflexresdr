@@ -1,18 +1,19 @@
-"""Peruvian national holidays and how each building function treats them (SPEC-016 D-V6-60).
+"""National holidays of the site (SPEC-016 D-V6-60, amended by D-V6-76; SPEC-017 FR-017.1).
 
-A holiday does not stop every building: the rule of its schedule says what happens. ``closed`` and ``like_sunday``
-functions run that day as on a Sunday of their own schedule, ``unchanged`` ones (24 h services) keep the calendar day.
+The holiday calendar is the file the site configuration names (``files.holidays`` of configs/sites/<site>.yaml):
+fixed dates (with an optional first year) and offsets from Easter Sunday. Whether a holiday stops a building is no
+longer a rule of a building function (D-V6-60 ``holiday_rule``) but of its own schedule: ``holidays_open`` of its
+operation block (D-V6-76, uc3m/application/dataset/operation.py).
 """
 from __future__ import annotations
 
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Mapping, Set
+from typing import Iterable, Mapping, Set
 
 import yaml
 
-CONFIG = Path(__file__).resolve().parents[3]/'configs/dataset/peru_holidays.yaml'
-RULES = ('closed', 'like_sunday', 'unchanged')
+REPO = Path(__file__).resolve().parents[3]
 
 
 def easter_sunday(year: int) -> date:
@@ -29,18 +30,29 @@ def easter_sunday(year: int) -> date:
     return date(year, month, day + 1)
 
 
-def peru_holidays(year: int, config: Mapping = None) -> Set[date]:
+def holiday_config_path(site=None) -> Path:
+    """The holiday file of the site configuration (SPEC-017 FR-017.1); never a path fixed in the code."""
+    from uc3m.application.dataset.site import load_default_site
+    site = site or load_default_site()
+    relative = (site.files or {}).get('holidays')
+    if not relative:
+        raise ValueError(f'site {site.name!r} declares no holiday file (files.holidays)')
+    return REPO/relative
+
+
+def load_holiday_config(path: Path = None) -> dict:
+    return yaml.safe_load(Path(path or holiday_config_path()).read_text(encoding='utf-8'))
+
+
+def national_holidays(year: int, config: Mapping = None) -> Set[date]:
     """The national holidays in force that year; days a decree makes non-working for the public sector are not included."""
-    config = config or yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
+    config = config or load_holiday_config()
     days = {date(year, int(row['month']), int(row['day'])) for row in config['fixed']
             if year >= int(row.get('from_year', 0))}
     easter = easter_sunday(year)
-    return days | {easter + timedelta(days=int(offset)) for offset in config['easter_offsets_days']}
+    return days | {easter + timedelta(days=int(offset)) for offset in config.get('easter_offsets_days', [])}
 
 
-def runs_as_sunday(day: date, schedule: Mapping, holidays: Set[date]) -> bool:
-    """Whether a building of this function runs this holiday as a Sunday of its schedule."""
-    rule = schedule.get('holiday_rule', 'unchanged')
-    if rule not in RULES:
-        raise ValueError(f'unknown holiday_rule {rule!r}')
-    return day in holidays and rule != 'unchanged'
+def site_holidays(years: Iterable[int], config: Mapping = None) -> Set[date]:
+    config = config or load_holiday_config()
+    return {day for year in years for day in national_holidays(int(year), config)}

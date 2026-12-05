@@ -74,7 +74,8 @@ def test_the_cost_axis_is_split_in_thirds_and_the_demand_term_is_defined():
     profile = _reward().profile
     assert profile['cost_subweights'] == {'cost_net': 0.5, 'cost_delta': 0.0, 'cost_peak_billing': 0.5,
                                           'cost_price_signal': 0.0}
-    assert profile['carbon_subweights'] == {'carbon_net': 0.5, 'carbon_delta': 0.0, 'carbon_ci_import': 0.5}
+    # SPEC-016 D-V6-97 (owner 2026-12-05): indirect half (grid) and direct half (EV) of the CO2 axis
+    assert profile['carbon_subweights'] == {'carbon_net': 0.25, 'carbon_delta': 0.0, 'carbon_ci_import': 0.25, 'carbon_ev_direct': 0.5}
     assert CITYLEARN_V3_REWARD_TERMS['cost_peak_billing'][3] == 'defined'
     assert CITYLEARN_V3_REWARD_TERMS['cost_delta'][3] == CITYLEARN_V3_REWARD_TERMS['carbon_delta'][3] == 'defined'
 

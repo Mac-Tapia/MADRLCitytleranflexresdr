@@ -160,6 +160,9 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     stamps = tuple((start + timedelta(hours=t)).isoformat() for t in range(taken))
     series, throughput = {}, 0.0
     connection = hashlib.sha256()
+    # SPEC-016 D-V6-90: with CityLearn's online EV queue the realized connections depend on the policy (who is
+    # served is its decision); the hash then covers the exogenous EV services offered, the arrivals of the window
+    queue = getattr(core, '_online_ev_queue', None)
     for building in core.buildings:
         power = [float(v) for v in building.net_electricity_consumption[:taken]]
         balance = [abs(float(v)) for v in building.electrical_storage.energy_balance[:taken]]
@@ -170,9 +173,13 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
             # SPEC-016 D-V6-69 / SPEC-018 D-18.9: the exported kWh of the step is credited at this price by
             # kpi_contract energy_cost and bill_cost (a dataset without export_tariff gives the purchase price).
             'export_price': [float(v) for v in building.electricity_export_pricing[:taken]]}
+        if queue is not None:
+            continue
         for charger in building.electric_vehicle_chargers or []:
             states = charger.charger_simulation.electric_vehicle_charger_state[:taken]
             connection.update((charger.charger_id + ':' + ','.join(str(s) for s in states)).encode('utf-8'))
+    if queue is not None:
+        _hash_online_arrivals(connection, core, queue, taken)
     first = core.buildings[0]
     carbon = [float(v) for v in first.carbon_intensity.carbon_intensity[:taken]]
     if any([float(v) for v in b.carbon_intensity.carbon_intensity[:taken]] != carbon for b in core.buildings):
@@ -194,6 +201,19 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     trace = PhysicalTrace(stamps, 3600, tuple(series), series, district, UNITS, 'USD', currency_note, exogenous,
                           building_origins=origins)
     return trace, connection.hexdigest(), throughput
+
+
+def _hash_online_arrivals(connection, core, queue, taken: int) -> None:
+    """SPEC-016 D-V6-90: the sockets and the arrivals (vehicle, class, arrival, departure, trip) of the evaluated
+    window, the same for every policy of a split; the realized connections are an outcome, not an input."""
+    start = int(core.episode_tracker.episode_start_time_step)
+    end = start + int(taken)
+    for building, charger, kind, bidirectional in queue.chargers:
+        connection.update(f'{building.name}:{charger.charger_id}:{kind}:{int(bidirectional)}'.encode('utf-8'))
+    for s in sorted(queue.arrivals, key=lambda s: (s.arrival, s.building, s.vehicle)):
+        if s.arrival < end and s.departure > start:
+            connection.update(f'{s.building}:{s.vehicle}:{s.kind}:{s.arrival}:{s.departure}:{s.trip_kwh!r}'
+                              .encode('utf-8'))
 
 
 @contextlib.contextmanager
@@ -495,6 +515,11 @@ def _step_trace(core, adapter, recorder: _StepTraceRecorder, taken: int, policy_
         put('non_shiftable_load', building.non_shiftable_load[:taken])
         put('pv_generation', -np.asarray(building.solar_generation[:taken], dtype=np.float64))
         put('cooling_electricity', building.cooling_electricity_consumption[:taken])
+        put('heating_electricity', building.heating_electricity_consumption[:taken])
+        put('dhw_electricity', building.dhw_electricity_consumption[:taken])
+        put('non_shiftable_electricity', building.non_shiftable_load_electricity_consumption[:taken])
+        put('bess_electricity', building.electrical_storage_electricity_consumption[:taken])
+        put('washing_machine_electricity', building.washing_machines_electricity_consumption[:taken])
         put('indoor_temperature', building.indoor_dry_bulb_temperature[:taken])
         put('cooling_set_point', building.indoor_dry_bulb_temperature_cooling_set_point[:taken])
         put('occupant_count', building.occupant_count[:taken])

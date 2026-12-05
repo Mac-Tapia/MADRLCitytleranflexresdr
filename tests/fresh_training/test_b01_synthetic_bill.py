@@ -90,7 +90,7 @@ def test_the_synthetic_bill_is_priced_with_the_official_sheet(tmp_path, peers_me
 def test_b01_is_out_of_the_site_and_the_builder_writes_no_synthetic_bill_or_backcast():
     # SPEC-016 D-V6-62: B01 had no distributor bill (synthetic, D-V6-36) and a backcast 2023; it left the site.
     import build_fresh_campaign_dataset as bf
-    registry = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
+    registry = yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
     assert RULES['building_id'] == 1 and 1 not in registry['buildings'] and 1 not in bf.BUILDINGS
     assert bf.DECLARED_BACKCASTS == {}
     assert bf.BUILDINGCSV == BILLS

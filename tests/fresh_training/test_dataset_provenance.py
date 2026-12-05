@@ -31,8 +31,8 @@ def _full_year(year, level, share=0.2, lf=0.6):
     return [(year, m, level*(1 + 0.1*m)*share, level*(1 + 0.1*m)*(1 - share), lf) for m in range(1, 13)]
 
 
-INVENTORY = {1: {'area_m2': 1000.0, 'use_type': 'Office'}, 2: {'area_m2': 500.0, 'use_type': 'Office'},
-             3: {'area_m2': 2000.0, 'use_type': 'Retail'}, 6: {'area_m2': 4000.0, 'use_type': 'Commercial_Mall'}}
+# SPEC-016 D-V6-76: the inventory carries no use type; no peer group by type exists
+INVENTORY = {1: {'area_m2': 1000.0}, 2: {'area_m2': 500.0}, 3: {'area_m2': 2000.0}, 6: {'area_m2': 4000.0}}
 
 
 def _records(tmp_path, b06_2024_level=900.0):
@@ -72,16 +72,11 @@ def test_generated_bill_is_not_measured_source(tmp_path):
                                'source_type': 'measured_billing', 'generated_by': None}], root=tmp_path)
 
 
-def test_b01_has_explicit_modeled_provenance(tmp_path):
-    targets = cn.complete_monthly_targets(_records(tmp_path), INVENTORY, years=(2023, 2024),
-                                          buildings=(1, 2, 3, 6))
-    b01 = [t for t in targets if t.building_id == 1]
-    assert len(b01) == 24
-    assert all(t.provenance == 'modeled' and t.method == 'peer_intensity_same_year' for t in b01)
-    jan = next(t for t in b01 if (t.year, t.month) == (2023, 1))
-    peer = next(t for t in targets if (t.building_id, t.year, t.month) == (2, 2023, 1))
-    assert jan.energy_kwh == pytest.approx(peer.energy_kwh/500.0*1000.0)  # only same-year Office peer
-    assert jan.inputs == ('B02:2023-01',)
+def test_a_building_year_without_measured_bills_is_rejected_not_modeled_from_a_type_peer(tmp_path):
+    # SPEC-016 D-V6-76 (6): the peer branch by use type is gone; a building-year with no measured month is refused
+    with pytest.raises(ValueError, match=r'B01:2023-01 has no measured month in 2023.*D-V6-76'):
+        cn.complete_monthly_targets(_records(tmp_path), INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6))
+    assert 'peer_intensity_same_year' not in Path(cn.__file__).read_text(encoding='utf-8').split('def complete_monthly_targets')[1]
 
 
 def test_b06_fit_excludes_heldout_years(tmp_path):
@@ -183,27 +178,29 @@ def test_billing_columns_by_header_and_relative_partial_months(tmp_path):
     path.write_text(''.join(lines), encoding='utf-8')
     records = cn.parse_billing_csv(path, 9)
     assert len(records) == 12 and records[0].energy_kwh == 500.0 and records[0].billed_amount == 250.0
-    targets = cn.complete_monthly_targets(records, {9: {'area_m2': 1.0, 'use_type': 'Office'}},
+    targets = cn.complete_monthly_targets(records, {9: {'area_m2': 1.0}},
                                           years=(2023,), buildings=(9,))
     # A low but stable load factor is the building's regime, not a partial month.
     assert all('partial_month_suspect' not in t.flags for t in targets)
 
 
-def test_energy_only_records_get_same_year_peer_split(tmp_path):
+def test_energy_only_records_get_the_same_month_split_of_every_other_building(tmp_path):
+    # SPEC-016 D-V6-76: the peak share comes from all the other buildings billed that month, never a type group
     records = _records(tmp_path)
     b01 = cn.energy_only_records(1, [(2024, m, 1000.0 + m) for m in range(1, 11)], records, INVENTORY,
                                  source_label='report:8.ELOR')
     assert len(b01) == 10 and all(r.provenance == 'measured' for r in b01)
     assert all('tou_split_modeled' in r.flags for r in b01)
-    peer = next(r for r in records if (r.building_id, r.year, r.month) == (2, 2024, 3))
+    peers = [r for r in records if r.building_id != 1 and (r.year, r.month) == (2024, 3)]
     march = next(r for r in b01 if r.month == 3)
-    assert march.peak_kwh/march.energy_kwh == pytest.approx(peer.peak_kwh/peer.energy_kwh)
-    assert march.inputs == ('report:8.ELOR:2024-03', 'split:B02:2024-03')
-    targets = cn.complete_monthly_targets(records + b01, INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6))
+    assert march.peak_kwh/march.energy_kwh == pytest.approx(sum(r.peak_kwh for r in peers)/sum(r.energy_kwh for r in peers))
+    assert march.inputs == ('report:8.ELOR:2024-03', 'split:B02:2024-03', 'split:B03:2024-03', 'split:B06:2024-03')
+    targets = cn.complete_monthly_targets(records + b01, INVENTORY, years=(2024,), buildings=(1, 2, 3, 6))
     by = {(t.year, t.month): t for t in targets if t.building_id == 1}
     assert by[(2024, 11)].method == 'same_year_shape_scaling'
     assert all('2023' not in item for item in by[(2024, 11)].inputs)
-    assert by[(2023, 5)].method == 'peer_intensity_same_year'  # no 2024 value enters 2023
+    with pytest.raises(ValueError, match='D-V6-76'):     # no 2024 value enters 2023, and no type peer fills it
+        cn.complete_monthly_targets(records + b01, INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6))
 
 
 def test_declared_backcast_is_labelled_cross_year_leakage(tmp_path):

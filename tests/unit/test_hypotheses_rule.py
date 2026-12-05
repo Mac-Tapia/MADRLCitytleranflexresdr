@@ -21,8 +21,14 @@ AXES = (('E1', 'flexibility'), ('E2', 'co2_emissions'), ('E3', 'energy_cost'))
 ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')
 
 
-def synthetic_report(p_values, *, complete=True, holm_applied=True, leader='MATD3'):
-    """A minimal scientific_report.json: confirmatory omnibus, post hoc, contrasts and seed statistics."""
+def synthetic_report(p_values, *, complete=True, holm_applied=True, leader='MATD3', reference_p=None,
+                     reference_sign=1.0, with_reference=True):
+    """A minimal scientific_report.json: confirmatory omnibus, post hoc, contrasts and seed statistics.
+
+    ``reference_p[axis]`` is the raw p of the leader against the no-control reference (C1; default 0.001, the
+    other algorithms 0.5) and ``reference_sign`` the sign of its rank-biserial; Holm runs over the 9 rows.
+    """
+    reference_p = dict(reference_p or {})
     omnibus = [{'scenario': s, 'endpoint': e, 'p_value': p, 'p_value_asymptotic': p, 'kendall_w': 0.4,
                 'p_method': 'within_block_permutation', 'permutations': 20000}
                for (s, e), p in zip(AXES, p_values)]
@@ -40,14 +46,20 @@ def synthetic_report(p_values, *, complete=True, holm_applied=True, leader='MATD
         for algorithm in ALGORITHMS:
             versus.append({'algorithm': algorithm, 'scenario': scenario, 'endpoint': endpoint, 'p_value': 0.01,
                            'p_holm': 0.03, 'rank_biserial': 0.6, 'median_difference': 0.02, 'reference': 'rbc'})
+            best = algorithm == leader
             reference.append({'algorithm': algorithm, 'scenario': scenario,
                               'endpoint': endpoint + '_vs_no_storage_reference', 'axis': endpoint,
-                              'p_value': 0.02, 'p_holm': 0.04, 'rank_biserial': 0.5, 'median_difference': 0.03,
-                              'reference': 'no_storage_reference'})
+                              'p_value': reference_p.get(endpoint, 0.001) if best else 0.5,
+                              'rank_biserial': (0.5*reference_sign) if best else 0.1,
+                              'median_difference': 0.03, 'reference': 'no_storage_reference'})
             stats.append({'family': 'confirmatory', 'algorithm': algorithm, 'scenario': scenario,
                           'endpoint': endpoint, 'n': 12, 'mean': 0.02, 'median': 0.02, 'std': 0.01,
                           'iqm': 0.05 if algorithm == leader else 0.01, 'ci95_mean': [0.01, 0.03],
                           'normality': {'status': 'ok', 'shapiro_wilk': {'statistic': 0.95, 'p_value': 0.6}}})
+    for row, adjusted in zip(reference, holm([r['p_value'] for r in reference])):
+        row['p_holm'] = adjusted
+    if not with_reference:
+        reference = []
     kpi_families = {f'kpi_OE{i}': {'omnibus': [{'scenario': s, 'endpoint': f'k{j}', 'p_value': 0.5, 'p_holm': 0.9,
                                                 'kendall_w': 0.1} for j in range(n)],
                                    'pairwise': [], 'versus_baseline': []}
@@ -89,7 +101,8 @@ def test_hypotheses_rule_fixes_three_madrl_26_kpi_and_the_locked_test_year(rule)
     assert [(h['scenario'], h['axis']) for h in raw['specific']] == list(AXES)
     assert [(h['h0'], h['h1']) for h in raw['specific']] == [('HE10', 'HE11'), ('HE20', 'HE21'),
                                                                         ('HE30', 'HE31')]
-    assert raw['buildings'] == 14 and len(raw['seeds']) == 12
+    # SPEC-019 D-19.5, FR-019.6: N buildings; the count comes from the campaign's own dataset, never from the rule
+    assert 'buildings' not in raw and len(raw['seeds']) == 12
 
 
 def test_hypotheses_rule_supports_an_alternative_only_after_holm(rule):
@@ -137,3 +150,33 @@ def test_hypotheses_rule_refuses_a_rule_with_other_algorithms(tmp_path):
     path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding='utf-8')
     with pytest.raises(ValueError):
         tr.load_rule(path)
+
+
+def test_hypotheses_rule_c2_without_c1_does_not_support_the_alternative(rule):
+    # the omnibus between algorithms is significant on E1, but no algorithm beats the no-control reference there
+    decided = tr.decide_hypotheses(synthetic_report([0.001, 0.2, 0.5], reference_p={'flexibility': 0.5}), rule)
+    he1 = decided['specific'][0]
+    assert he1['c2']['met'] is True and he1['c1']['met'] is False
+    assert he1['decision'] == 'null_not_rejected' and 'C1' in he1['wording']
+    assert decided['general']['decision'] == 'null_not_rejected'
+
+
+def test_hypotheses_rule_c1_and_c2_support_the_alternative(rule):
+    decided = tr.decide_hypotheses(synthetic_report([0.001, 0.2, 0.5]), rule)
+    he1 = decided['specific'][0]
+    assert he1['c1']['met'] is True and he1['c2']['met'] is True and he1['decision'] == 'alternative_supported'
+    assert he1['c1']['algorithms'] == ['MATD3']
+    assert '(Holm, 1979; Marcus et al., 1976)' in decided['general']['wording']
+
+
+def test_hypotheses_rule_an_unfavourable_c1_does_not_count(rule):
+    decided = tr.decide_hypotheses(synthetic_report([0.001, 0.2, 0.5], reference_sign=-1.0), rule)
+    he1 = decided['specific'][0]
+    assert he1['c1']['met'] is False and he1['decision'] == 'null_not_rejected'
+    assert he1['c1']['significant_unfavourable'] == ['MATD3']
+
+
+def test_hypotheses_rule_without_the_c1_family_is_incomplete(rule):
+    decided = tr.decide_hypotheses(synthetic_report([0.001, 0.2, 0.5], with_reference=False), rule)
+    assert all(d['status'] == 'incomplete' for d in decided['specific'])
+    assert decided['general']['decision'] is None and 'C1' in str(decided['missing'])

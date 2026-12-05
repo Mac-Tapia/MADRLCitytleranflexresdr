@@ -47,6 +47,11 @@ Que `iquitos_v6` sea una instancia de un proyecto general y no el proyecto mismo
   - **Origen obligatorio:** cada valor de configuración declara su origen: `measured`, `cited` (con fuente), `design_rule` (decisión del propietario, con su ID) o `assumption`.
   - **Origen `implementation_rule`:** distingue las reglas que puso la implementación, como las P-V6 de SPEC-016. Ninguna cuenta como decisión del propietario.
   - **Prueba:** rechaza un valor sin origen.
+- **FR-017.6 — Entorno de entrenamiento universal, como CityLearn v2 (propietario, 2026-12-05).** «El entorno de entrenamiento MADRL debe ser versátil, universal para entrenar cualquier cantidad de MADRL y de edificios, como su original CityLearn v2; debe ser uno que se pueda usar en cualquier lugar y que cualquiera lo pueda usar.»
+  - **Sin límites cerrados:** ningún número de edificios, de agentes, de algoritmos ni de escenarios queda fijo en la capa v3 ni en la capa de entrenamiento; la tesis compara HAPPO, MATD3 y MAAC en E1–E3 (SPEC-015 D-M3-26) como una configuración, no como un límite del entorno.
+  - **Hallazgo 2026-12-05 (a):** `uc3m/application/training/layout.py` (`treatment_path`) rechaza todo algoritmo distinto de HAPPO, MATD3 y MAAC y todo escenario distinto de E1–E3. Debe aceptar los backends registrados en el contrato v3 (FR-017.3) y los escenarios declarados en la configuración de la campaña, sin dejar de rechazar nombres que no sean seguros como ruta. **Corregido el 2026-12-05:** acepta cualquier nombre que sea una etiqueta corta segura (`storage_label`); prueba `tests/fresh_training/test_short_layout.py`.
+  - **Hallazgo 2026-12-05 (b):** `CityLearn/citylearn/v3/thermal.py` (`update_heating_demand`) no controla la calefacción porque Iquitos no la tiene. Un sitio frío del Perú (sierra y altiplano) la necesita: el modelo térmico debe tratar calefacción y refrigeración según lo que declare el edificio, y una prueba debe cubrir un sitio con calefacción. **Pendiente:** la corrección de `ISO13790Building.update_heating_demand` (calefacción por termostato, simétrica a la refrigeración) está en desarrollo en otra sesión y aún no está integrada en el fork; falta además la prueba de aceptación con un sitio sintético completo.
+  - **Prueba de aceptación** (datos internos de la prueba, nunca un ejemplo publicado; el único caso aplicado es Iquitos con 14 edificios, SPEC-019 D-19.3): un sitio sintético con un número de edificios distinto de 14 y con calefacción, y un backend mínimo de referencia más allá de los tres de la tesis, dan un episodio en v3 sin editar la capa (une los criterios 1 y 2).
 
 ## Reglas de la implementación pendientes de confirmar
 
@@ -76,7 +81,7 @@ Que `iquitos_v6` sea una instancia de un proyecto general y no el proyecto mismo
 ## Fuera de alcance
 
 - Entrenar: el entrenamiento es el módulo 8.
-- Crear configuraciones de otros sitios distintos de Iquitos. Solo se demuestra la generalidad con un sitio sintético de prueba.
+- Crear configuraciones o ejemplos de otros sitios distintos de Iquitos. La generalidad se demuestra solo dentro de las pruebas automáticas, con datos internos; el único ejemplo aplicado es Iquitos con sus 14 edificios (propietario, 2026-12-05, SPEC-019 D-19.3).
 
 ## Criterios de aceptación
 

@@ -79,12 +79,14 @@ class BuildingInventory:
     source_id: str
     name: str
     area_techada_m2: float
-    tipo_uso_citylearn: str
+    # SPEC-016 D-V6-76: schedules, HVAC and loads read no use type; D-V6-85 amends it for the EV pilot only.
     oficinas_locales: int
     sistemas_refrigeracion_grandes: str
     split_units: int
     area_estacionamiento_m2: float
     tipo_vehiculo_predominante: str
+    # D-V6-85 (owner 2026-12-05): declared use (Tipo_Uso_CityLearn), read only by the EV pilot (PE and PC by use)
+    ev_pilot_use: str = ''
 
     @property
     def has_large_refrigeration(self) -> bool:
@@ -411,19 +413,20 @@ def load_building_inventory(
             source_id=source_id,
             name=str(row.get("Nombre_Edificio", "")).strip(),
             area_techada_m2=parse_decimal(row.get("Area_Techada_m2")),
-            tipo_uso_citylearn=str(row.get("Tipo_Uso_CityLearn", "")).strip(),
             oficinas_locales=parse_int(row.get("Cant_Estimada_Oficinas_Locales")),
             sistemas_refrigeracion_grandes=str(row.get("Sistemas_Refrigeracion_Grandes", "")).strip(),
             split_units=parse_int(row.get("Cant_Est_Unidades_Autonomas_Split")),
             area_estacionamiento_m2=parse_decimal(row.get("Area_Estacionamiento_m2")),
             tipo_vehiculo_predominante=str(row.get("Tipo_Vehiculo_Predominante_Estac", "")).strip(),
+            ev_pilot_use=str(row.get("Tipo_Uso_CityLearn", "")).strip(),   # D-V6-85: EV pilot only
         )
 
     return inventory
 
 
 def inventory_as_records(inventory: dict[int, BuildingInventory]) -> list[dict[str, object]]:
-    return [asdict(inventory[bid]) for bid in sorted(inventory)]
+    # D-V6-85: the declared use belongs to the EV pilot only; the load reports never carry it
+    return [{k: v for k, v in asdict(inventory[bid]).items() if k != 'ev_pilot_use'} for bid in sorted(inventory)]
 
 
 def _monthly_csv_path(buildingcsv_dir: Path, building_id: int) -> Path:

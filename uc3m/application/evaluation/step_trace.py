@@ -63,6 +63,13 @@ BUILDING_QUANTITIES = {
     'non_shiftable_load': ('kW', 'non-shiftable load'),
     'pv_generation': ('kW', 'PV generation (CityLearn solar_generation with its sign flipped, >= 0)'),
     'cooling_electricity': ('kW', 'electricity consumption of the air conditioning'),
+    # Audit 2026-12-05 (D-18.17, FR-017.6): every term of CityLearn's net consumption, so C5 closes the balance and
+    # splits the controlled load from the uncontrolled one (Building.update_variables sums exactly these).
+    'heating_electricity': ('kW', 'electricity consumption of the heating device (0 where the building has none)'),
+    'dhw_electricity': ('kW', 'electricity consumption of the domestic hot water device'),
+    'non_shiftable_electricity': ('kW', 'electricity consumption of the non-shiftable load device'),
+    'bess_electricity': ('kW', 'grid-side electricity of the BESS: charge > 0, discharge < 0 (efficiency included)'),
+    'washing_machine_electricity': ('kW', 'electricity consumption of the washing machines (0 where none)'),
     'indoor_temperature': ('degC', 'indoor dry-bulb temperature'),
     'cooling_set_point': ('degC', 'indoor dry-bulb cooling set point'),
     'occupant_count': ('people', 'occupant count of the building'),

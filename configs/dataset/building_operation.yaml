@@ -1,0 +1,765 @@
+schema_version: 1
+decision: SPEC-016 D-V6-76 (owner, 2026-12-05)
+description: 'Operation registry of the site buildings (D-V6-76). No building is classified: no type, peer group or shared
+  schedule. Each building has its own operation block (open_h, close_h, open_days, holidays_open) with its origin, method
+  and fit error; its loads, cooling, occupants, EVs and chargers follow that schedule and its own inventory data. The inferred
+  blocks are written by tools/dataset/fit_building_operation.py from the building''s own bills; the dataset builder refits
+  them on the campaign''s raw bills, refuses a mismatch and records the fit, its error and its alternatives in audit/building_operation.json.
+  A schedule the owner declares replaces the inferred one (origin design_rule, declared_by owner).'
+source_inventory: CityLearn/data/buildingcsv/building.csv (Area_Techada_m2, Area_Estacionamiento_m2, Cant_Est_Unidades_Autonomas_Split,
+  Sistemas_Refrigeracion_Grandes, Tipo_Vehiculo_Predominante_Estac); the column Tipo_Uso_CityLearn is not read (D-V6-76)
+schedule_fit:
+  origin: design_rule
+  source: 'D-V6-76 (1) (owner 2026-12-05): no measured or declared schedule exists; each building''s schedule is the one
+    of this hypothesis space, without type, that best reproduces its own bills'
+  open_hours: every opening hour 0..23 with every duration 1..23 h, plus 0-24 (round the clock)
+  open_day_patterns:
+    mon_fri:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    mon_sat:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    - sat
+    all_days:
+    - mon
+    - tue
+    - wed
+    - thu
+    - fri
+    - sat
+    - sun
+  holidays_open:
+  - false
+  - true
+  base_floor_share:
+    value: 0.05
+    origin: design_rule
+    source: SPEC-016 D-V6-5 and P-V6-2 (base load never stops; 0.05 floor of the base shape)
+  metrics: monthly peak-block energy (share of the 1/floor profile in the site peak block x billed energy) and monthly bill-implied
+    maximum demand E / (load factor x hours), against the measured bills; months flagged partial_month_suspect or printed_total_implausible
+    and months without a load factor are left out
+  selection:
+    origin: implementation_rule
+    note: 'Among the schedules that meet the gate criteria (configs/dataset/dataset_gates.yaml schedule_reproduces_bill)
+      the smallest sum of the two CV(RMSE); if none meets them, the smallest sum overall and the gate fails. Ties (identical
+      errors: the bills cannot tell them apart) go to the earliest opening hour, then mon_fri, mon_sat, all_days, then closed
+      on holidays; every tied schedule is recorded as indistinguishable. Chosen under the owner''s delegation, not an owner
+      decision.'
+reference_outdoor_temperature_c: 35.0
+reference_outdoor_temperature_c_origin: cited
+reference_outdoor_temperature_c_note: 'D-V6-78: the outdoor dry-bulb of the standard rating at which the minimum EER below
+  is stated (95 F, AHRI 340/360 as required by ASHRAE 90.1 Table 6.8.1-1); replaces the 28 C set in 7a73c299 without a source
+  (SPEC-017 P-017-3)'
+chilled_water_target_c:
+  value: 8.5
+  origin: assumption
+  assumption: true
+  reason: HeatPump target_cooling_temperature carried from distill_building_loads.T_TARGET; written into schema.json so
+    CityLearn uses the calibration value
+cooling_cop_design:
+  value: 3.28
+  origin: cited
+  assumption: false
+  source: 'ASHRAE 90.1 Table 6.8.1-1 as adopted in WAC 51-11C-403321 (Washington State Energy Code, 2024): air-cooled air
+    conditioners 65,000 to <135,000 Btu/h, electric resistance or no heating section, 11.2 EER (AHRI 340/360); COP = 11.2
+    / 3.412 = 3.28. https://lawfilesext.leg.wa.gov/Law/WACArchive/2024/htm/WAC%20%2051%20-%2011C%20CHAPTER/WAC%20%2051%20-%2011C-403321.htm
+    (retrieved 2026-12-05)'
+  reason: 'D-V6-78 (owner 2026-12-05): one design COP for every building (no type), the legal minimum of a common commercial
+    size class: a floor, real equipment may be better. Peru labels air conditioners (DS 009-2017-EM) but its class ranges
+    were not obtained. Iquitos has no heating, so the no-heating row applies.'
+buildings:
+  2:
+    operation:
+      open_h: 8
+      close_h: 23
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria); D-V6-77: only schedules agreeing with the public source of the building (public_source.constraints)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.137313
+          nmbe: 0.067411
+        maximum_demand:
+          cv_rmse: 0.448429
+          nmbe: 0.330415
+        months: 36
+        passes_criteria: false
+        indistinguishable: 0
+        alternatives_meeting_criteria: 0
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: low
+      constraints:
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        holidays_open: false
+        must_include_hours:
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+      sources:
+      - url: https://www.gob.pe/20399-solicitar-acceso-a-la-informacion-publica?child=13513
+        retrieved: '2026-12-05'
+        says: document desk (mesa de partes) Monday to Friday 7:30 a.m. to 1:30 p.m.
+      - url: https://www.gob.pe/institucion/munisanjuanbautista-loreto/sedes
+        retrieved: '2026-12-05'
+        says: 'head office: Av. José Abelardo Quiñones 2371, San Juan Bautista (no hours)'
+      note: the desk window, whole hours inside 7:30-13:30, must be open; the source does not say it is the head office's,
+        so opening and closing come from the bills
+    bill_fit_limitation:
+      decision: SPEC-016 D-V6-81
+      declared_by: owner
+      date: '2026-12-05'
+      reason: public sources give only the document desk hours (Monday to Friday 7:30-13:30, gob.pe); the head office page
+        of gob.pe gives no hours
+      tried: 'every schedule of the hypothesis space under the constraints of its public_source; a closed-hour floor share
+        0.05-0.60; open datasets BDG2 (CC BY-SA 4.0) and CU-BEMS as a shape reference (D-V6-79): none reproduces the monthly
+        peak-block energy within FEMP M&V 4.0 Table 4-2'
+      note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
+        bill fit and its error is reported in audit/schedule_gate.json
+  3:
+    operation:
+      open_h: 7
+      close_h: 21
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      - sat
+      - sun
+      holidays_open: true
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria); D-V6-77: only schedules agreeing with the public source of the building (public_source.constraints)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.063263
+          nmbe: -0.040609
+        maximum_demand:
+          cv_rmse: 0.089112
+          nmbe: 0.040688
+        months: 36
+        passes_criteria: true
+        indistinguishable: 1
+        alternatives_meeting_criteria: 11
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: low
+      constraints:
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+        holidays_open: true
+      sources:
+      - url: https://www.aeropuertosdelmundo.net/aeropuerto-IQT/
+        retrieved: '2026-12-05'
+        says: information desk of the arrivals hall open 24 hours; about 17 departures a day
+      - url: https://canaln.pe/amp/actualidad/mtc-aeropuerto-iquitos-suspendio-temporalmente-sus-operaciones-nocturnas-n458401
+        retrieved: '2026-12-05'
+        says: the airport has night operations (temporarily suspended once, undated)
+      note: 'no official operating hours: only the days are fixed (every day, holidays included); the hours come from the
+        bills'
+  4:
+    operation:
+      open_h: 8
+      close_h: 22
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      - sat
+      - sun
+      holidays_open: true
+      origin: cited
+      declared_by: public_source
+      method: 'D-V6-77 public source: the schedule as the cited sources publish it (public_source of the building); its
+        error against the bills is recorded and checked by schedule_reproduces_bill, never refit'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.548408
+          nmbe: -0.545482
+        maximum_demand:
+          cv_rmse: 0.113441
+          nmbe: 0.090342
+        months: 36
+        passes_criteria: false
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: medium
+      schedule:
+        open_h: 8
+        close_h: 22
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+        holidays_open: true
+      sources:
+      - url: https://elpopular.pe/actualidad/2022/09/23/tottus-horario-atencion-sus-tiendas-nivel-nacional-153471
+        retrieved: '2026-12-05'
+        says: 'Tottus: 8:00 a.m. to 10:00 p.m. in all its stores of the country (holiday notice)'
+      - url: https://gestion.pe/economia/empresas/hipermercados-tottus-abre-sus-puertas-en-iquitos-en-mall-aventura-noticia/
+        retrieved: '2026-12-05'
+        says: the Tottus store of Mall Aventura Iquitos (4,957 m2) opened on 30 August 2023
+      - url: https://elpopular.pe/actualidad/noticias-peru/2023/09/14/mall-aventura-iquitos-inauguracion-2023-cuales-seran-proximas-tiendas-llegaran-centro-comercial-557256
+        retrieved: '2026-12-05'
+        says: Mall Aventura Iquitos opens Monday to Sunday 10:00 a.m. to 10 p.m.
+      note: the chain's schedule (owner 2026-12-05). The bills of B04 start in January 2023, before the Mall Aventura store
+        opened, so they are of another Tottus store of Iquitos; no source gives that store's own hours
+  5:
+    operation:
+      open_h: 0
+      close_h: 24
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      - sat
+      - sun
+      holidays_open: true
+      origin: cited
+      declared_by: public_source
+      method: 'D-V6-77 public source: the schedule as the cited sources publish it (public_source of the building); its
+        error against the bills is recorded and checked by schedule_reproduces_bill, never refit'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.146584
+          nmbe: -0.140577
+        maximum_demand:
+          cv_rmse: 0.426629
+          nmbe: 0.416421
+        months: 36
+        passes_criteria: false
+    dhw:
+      daily_kwh_thermal: 614.0
+      nominal_power_kw: 300.0
+      origin: assumption_pending_user_verification
+      assumption: true
+      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from tools/dataset/generate_iquitos_dataset.py
+        DHW_KWH_THERMAL_DAY and heater power from its SchemaBuilder DHW_NOMINAL_POWER, both without a recorded source. Declared
+        for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
+        To be replaced by an inventory datum.'
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: medium
+      schedule:
+        open_h: 0
+        close_h: 24
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+        holidays_open: true
+      sources:
+      - url: https://www.emis.cn/php/company-profile/PE/Hotel_Plaza_SA_en_4152157.html
+        retrieved: '2026-12-05'
+        says: Hotel Plaza S.A., incorporated 19/07/1999, hotel and accommodation services, Jr. Napo 258, Iquitos
+      - url: https://www.veritradecorp.com/en/peru/imports-and-exports-hotel-plaza-sa/ruc-20329398642
+        retrieved: '2026-12-05'
+        says: RUC 20329398642 of HOTEL PLAZA S.A.
+      - url: https://www.frommers.com/destinations/iquitos/hotels/el-dorado-plaza-hotel--business
+        retrieved: '2026-12-05'
+        says: El Dorado Plaza Hotel, on the Plaza de Armas of Iquitos (Jr. Napo 258), now DoubleTree by Hilton
+      note: 'a lodging service runs round the clock every day: the rooms are occupied every night'
+  7:
+    operation:
+      open_h: 7
+      close_h: 20
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria); D-V6-77: only schedules agreeing with the public source of the building (public_source.constraints)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.556281
+          nmbe: 0.120278
+        maximum_demand:
+          cv_rmse: 0.467356
+          nmbe: 0.421285
+        months: 36
+        passes_criteria: false
+        indistinguishable: 0
+        alternatives_meeting_criteria: 0
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: low
+      constraints:
+        open_h: 7
+        must_include_hours:
+        - 7
+        - 8
+      sources:
+      - url: https://documentos.unapiquitos.edu.pe/storage/documents/2023/facultad-de-ciencias-biologicas/H9pgB3duuECA5QqGYO7SAGNd3Z2mMZjSIXs0tfhj.pdf
+        retrieved: '2026-12-05'
+        says: 'Facultad de Ciencias Biológicas, 2023-I: course blocks from 7:00 to 9:00 in the morning'
+      note: classes are held from 7:00, so the building opens at 7; the rest comes from the bills
+    bill_fit_limitation:
+      decision: SPEC-016 D-V6-81
+      declared_by: owner
+      date: '2026-12-05'
+      reason: public sources give only the first class block of the faculty (7:00, UNAP resolution 2023-I); no timetable
+        of the whole building is published
+      tried: 'every schedule of the hypothesis space under the constraints of its public_source; a closed-hour floor share
+        0.05-0.60; open datasets BDG2 (CC BY-SA 4.0) and CU-BEMS as a shape reference (D-V6-79): none reproduces the monthly
+        peak-block energy within FEMP M&V 4.0 Table 4-2'
+      note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
+        bill fit and its error is reported in audit/schedule_gate.json
+  8:
+    operation:
+      open_h: 7
+      close_h: 21
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: true
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.123468
+          nmbe: -0.00633
+        maximum_demand:
+          cv_rmse: 0.106071
+          nmbe: -0.029855
+        months: 36
+        passes_criteria: true
+        indistinguishable: 1
+        alternatives_meeting_criteria: 178
+    public_source:
+      found: false
+      retrieved: '2026-12-05'
+      note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
+        D-V6-76 (1), marked without a public source'
+  9:
+    operation:
+      open_h: 10
+      close_h: 19
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: true
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.137574
+          nmbe: -0.00194
+        maximum_demand:
+          cv_rmse: 0.172256
+          nmbe: 0.059251
+        months: 35
+        passes_criteria: true
+        indistinguishable: 1
+        alternatives_meeting_criteria: 87
+    public_source:
+      found: false
+      retrieved: '2026-12-05'
+      note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
+        D-V6-76 (1), marked without a public source'
+  10:
+    operation:
+      open_h: 7
+      close_h: 15
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: cited
+      declared_by: public_source
+      method: 'D-V6-77 public source: the schedule as the cited sources publish it (public_source of the building); its
+        error against the bills is recorded and checked by schedule_reproduces_bill, never refit'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.665149
+          nmbe: 0.609806
+        maximum_demand:
+          cv_rmse: 0.103621
+          nmbe: -0.007331
+        months: 36
+        passes_criteria: false
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: medium
+      schedule:
+        open_h: 7
+        close_h: 15
+        open_days: &id001
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        holidays_open: false
+      sources:
+      - url: https://regionloreto.gob.pe/feedback
+        retrieved: '2026-12-05'
+        says: 'Gobierno Regional de Loreto official portal: "Horario de Atención: Lun - Vier 7:00 - 15:00" (header and footer);
+          "Abierto desde 07am–3pm de Lunes a Viernes" (contact); head office Av. José Abelardo Quiñones Km 1.5, Belén'
+      note: the public office hours of the regional government head office (official portal); the page does not name holidays,
+        taken closed as for the public sector (holiday calendar of the site)
+  12:
+    operation:
+      open_h: 0
+      close_h: 24
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      - sat
+      - sun
+      holidays_open: true
+      origin: cited
+      declared_by: public_source
+      method: 'D-V6-77 public source: the schedule as the cited sources publish it (public_source of the building); its
+        error against the bills is recorded and checked by schedule_reproduces_bill, never refit'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.203546
+          nmbe: -0.135806
+        maximum_demand:
+          cv_rmse: 0.459501
+          nmbe: 0.458248
+        months: 36
+        passes_criteria: false
+    dhw:
+      daily_kwh_thermal: 780.0
+      nominal_power_kw: 200.0
+      origin: assumption_pending_user_verification
+      assumption: true
+      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from tools/dataset/generate_iquitos_dataset.py
+        DHW_KWH_THERMAL_DAY and heater power from its SchemaBuilder DHW_NOMINAL_POWER, both without a recorded source. Declared
+        for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
+        To be replaced by an inventory datum.'
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: medium
+      schedule:
+        open_h: 0
+        close_h: 24
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
+        holidays_open: true
+      sources:
+      - url: https://www.essalud.gob.pe/?p=55416
+        retrieved: '2026-12-05'
+        says: EsSalud remodels the emergency service of Hospital III Iquitos without interrupting care
+      - url: https://www.essalud.gob.pe/?p=8490
+        retrieved: '2026-12-05'
+        says: the emergency service of EsSalud Loreto attends 180 patients a day
+      - url: https://www.essalud.gob.pe/?p=54734
+        retrieved: '2026-12-05'
+        says: 'Hospital III Iquitos: hospitalization services'
+      note: emergency and hospitalization run round the clock; no source writes "24 h" explicitly
+  13:
+    operation:
+      open_h: 11
+      close_h: 19
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.262857
+          nmbe: -0.185773
+        maximum_demand:
+          cv_rmse: 0.316196
+          nmbe: 0.30438
+        months: 36
+        passes_criteria: false
+        indistinguishable: 1
+        alternatives_meeting_criteria: 0
+    public_source:
+      found: false
+      retrieved: '2026-12-05'
+      note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
+        D-V6-76 (1), marked without a public source'
+    bill_fit_limitation:
+      decision: SPEC-016 D-V6-81
+      declared_by: owner
+      date: '2026-12-05'
+      reason: 'web search 2026-12-05: no public source gives the schedule of the building (UNAP faculty)'
+      tried: 'every schedule of the hypothesis space under the constraints of its public_source; a closed-hour floor share
+        0.05-0.60; open datasets BDG2 (CC BY-SA 4.0) and CU-BEMS as a shape reference (D-V6-79): none reproduces the monthly
+        peak-block energy within FEMP M&V 4.0 Table 4-2'
+      note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
+        bill fit and its error is reported in audit/schedule_gate.json
+  14:
+    operation:
+      open_h: 9
+      close_h: 20
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria); D-V6-77: only schedules agreeing with the public source of the building (public_source.constraints)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.143867
+          nmbe: 0.005481
+        maximum_demand:
+          cv_rmse: 0.166703
+          nmbe: -0.04983
+        months: 35
+        passes_criteria: true
+        indistinguishable: 0
+        alternatives_meeting_criteria: 5
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: low
+      constraints:
+        open_days:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        holidays_open: false
+        must_include_hours:
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
+        - 16
+      sources:
+      - url: https://www.gob.pe/institucion/apn/noticias/648643-comunicado-n-011-2022-apn
+        retrieved: '2026-12-05'
+        says: APN in-person document desk Monday to Friday 8:30 a.m. to 5:30 p.m. (national, December 2022)
+      note: 'national desk hours, not of the Iquitos office: whole hours inside 8:30-17:30 must be open; opening and closing
+        come from the bills'
+  15:
+    operation:
+      open_h: 9
+      close_h: 21
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria); D-V6-77: only schedules agreeing with the public source of the building (public_source.constraints)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.097798
+          nmbe: -0.040626
+        maximum_demand:
+          cv_rmse: 0.301101
+          nmbe: 0.259075
+        months: 36
+        passes_criteria: true
+        indistinguishable: 0
+        alternatives_meeting_criteria: 189
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: low
+      constraints:
+        must_include_hours:
+        - 10
+        - 15
+      sources:
+      - url: https://repositorio.unapiquitos.edu.pe/items/a793b772-feb7-4502-835a-5059ae0fe7d0
+        retrieved: '2026-12-05'
+        says: 'Colegio Nacional de Iquitos: 670 students of the morning and the afternoon shifts'
+      note: 'the school runs a morning and an afternoon shift whose times are not published: one hour well inside each (10
+        and 15) must be open; the rest comes from the bills'
+      vacation_calendar_evidence:
+        closed_periods:
+        - from: '2023-01-01'
+          to: '2023-03-12'
+        - from: '2024-01-01'
+          to: '2024-03-10'
+        - from: '2024-07-22'
+          to: '2024-08-02'
+        - from: '2024-12-21'
+          to: '2024-12-31'
+        - from: '2025-01-01'
+          to: '2025-03-16'
+        - from: '2025-12-20'
+          to: '2025-12-31'
+        sources:
+        - url: https://larepublica.pe/sociedad/2023/02/26/cronograma-minedu-ano-escolar-2023-cuando-inician-las-clases-en-los-colegios-del-pais-1191476
+          retrieved: '2026-12-05'
+          says: 'school year 2023: vacations from 17 December 2022 to 12 March 2023, classes from 13 March'
+        - url: https://canaln.pe/actualidad/ano-escolar-2024-minedu-establecio-inicio-oficial-clases-n469834
+          retrieved: '2026-12-05'
+          says: 'school year 2024: from Monday 11 March to Friday 20 December'
+        - url: https://elcomercio.pe/respuestas/que/que-dias-son-las-vacaciones-escolares-en-el-2024-segun-el-minedu-tdpe-noticia/
+          retrieved: '2026-12-05'
+          says: 'mid-year vacations 2024: Monday 22 July to Friday 2 August (one outlet gives 15 July)'
+        - url: https://elcomercio.pe/respuestas/cuando/minedu-confirma-el-fin-del-ano-escolar-2025-descubre-cuando-comienzan-las-vacaciones-en-peru-tdpe-noticia/
+          retrieved: '2026-12-05'
+          says: 'school year 2025: classes from 17 March (RM 556-2024-MINEDU) to Friday 19 December'
+        note: national MINEDU calendar of public schools; dates not published (end of 2023, mid-year 2023, the October 2025
+          week) are left open, never guessed
+  16:
+    operation:
+      open_h: 7
+      close_h: 18
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      holidays_open: false
+      origin: cited
+      declared_by: public_source
+      method: 'D-V6-77 public source: the schedule as the cited sources publish it (public_source of the building); its
+        error against the bills is recorded and checked by schedule_reproduces_bill, never refit'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.956351
+          nmbe: 0.860468
+        maximum_demand:
+          cv_rmse: 0.217029
+          nmbe: 0.180667
+        months: 36
+        passes_criteria: false
+    public_source:
+      found: true
+      retrieved: '2026-12-05'
+      confidence: high
+      schedule:
+        open_h: 7
+        close_h: 18
+        open_days: *id001
+        holidays_open: false
+      sources:
+      - url: https://files.sima.com.pe/Transparencia/mapafonafesi/2190_SIMAIQUITOS_RIPSIMAIQUITOS.pdf
+        retrieved: '2026-12-05'
+        says: 'Reglamento Interno de Personal de SIMA-Iquitos S.R.Ltda. RIP 22-01 (November 2021, approved by Auto Sub Directoral
+          033-2022-NCRGP-DRTPE-IQU of 13 April 2022), art. III-D-401: 48-hour week (every worker hired from 2 October 2008)
+          Monday 07:30-17:55, Tuesday to Friday 07:30-17:50; 40-hour week Monday to Friday 07:30-16:15; art. III-D-409:
+          Sunday is the weekly rest day; art. III-D-410: paid rest on legal holidays'
+      note: 'whole hours of the model: the 48-hour shift 07:30-17:55 occupies hours 7 to 17, so open_h 7 and close_h 18;
+        no Saturday shift is published (the 48 hours fit Monday to Friday)'
+  17:
+    operation:
+      open_h: 7
+      close_h: 20
+      open_days:
+      - mon
+      - tue
+      - wed
+      - thu
+      - fri
+      - sat
+      holidays_open: true
+      origin: assumption
+      method: 'D-V6-76 bill fit: hypothesis space of schedule_fit; 1 in open hours, base_floor_share outside; monthly peak-block
+        energy and bill-implied maximum demand vs the measured bills; CV(RMSE) and NMBE (FEMP M&V 4.0 Table 4-2 monthly
+        criteria)'
+      fit_error:
+        peak_block_energy:
+          cv_rmse: 0.04296
+          nmbe: 0.031312
+        maximum_demand:
+          cv_rmse: 0.056234
+          nmbe: 0.033671
+        months: 36
+        passes_criteria: true
+        indistinguishable: 1
+        alternatives_meeting_criteria: 48
+    public_source:
+      found: false
+      retrieved: '2026-12-05'
+      note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
+        D-V6-76 (1), marked without a public source'

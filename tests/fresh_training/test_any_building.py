@@ -1,7 +1,8 @@
-"""SPEC-017 FR-017.2: the builder takes 1..N buildings of any declared type, and the site's years and place.
+"""SPEC-017 FR-017.2: the builder takes 1..N buildings, and the site's years and place.
 
-The building set comes from the site's building registry, never from a constant. A building whose schedule
-or whose use type has no norm row is rejected by name, never filled in.
+The building set comes from the site's operation registry, never from a constant. SPEC-016 D-V6-76: each building
+has its own operation block (inferred from its bills); a building with a type, a peer group or a shared schedule,
+or without a valid operation block, is rejected by name, never filled in.
 """
 from pathlib import Path
 
@@ -15,13 +16,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/dataset'))
 from site_time import hourly_index  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
-REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
+REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
 NORMS = yaml.safe_load((REPO/'configs/dataset/hvac_norms.yaml').read_text(encoding='utf-8'))
 BUILDER = (REPO/'tools/dataset/build_fresh_campaign_dataset.py').read_text(encoding='utf-8')
 
 
 def _registry(buildings):
-    return {'schedules': REGISTRY['schedules'], 'buildings': buildings}
+    return {'schedule_fit': REGISTRY['schedule_fit'], 'buildings': buildings}
 
 
 def test_iquitos_site_declares_its_years_and_place_with_origin():
@@ -32,19 +33,31 @@ def test_iquitos_site_declares_its_years_and_place_with_origin():
 
 
 def test_the_building_set_comes_from_the_registry():
-    # SPEC-016 D-V6-62: B01, B06 and B11 left the registry, so they leave the site
-    assert st.site_buildings(REGISTRY, NORMS) == (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
+    # SPEC-019 D-19.5: N buildings, the ones the registry declares (no fixed number); SPEC-016 D-V6-62: B01, B06 and
+    # B11 left the registry, so they leave the site
+    site = st.site_buildings(REGISTRY, NORMS)
+    assert site == tuple(sorted(int(b) for b in REGISTRY['buildings'])) and len(site) > 0
+    assert not {1, 6, 11} & set(site)
     two = _registry({7: REGISTRY['buildings'][7], 3: REGISTRY['buildings'][3]})
     assert st.site_buildings(two, NORMS) == (3, 7)
 
 
-def test_a_building_without_schedule_or_norm_is_rejected_by_name():
-    no_schedule = dict(REGISTRY['buildings'][2], schedule='night_market')
-    with pytest.raises(ValueError, match=r"building 2.*night_market"):
-        st.site_buildings(_registry({2: no_schedule}), NORMS)
-    no_norm = dict(REGISTRY['buildings'][2], peer_group='Stadium')
-    with pytest.raises(ValueError, match=r"building 2.*Stadium"):
-        st.site_buildings(_registry({2: no_norm}), NORMS)
+def test_a_building_with_a_type_or_without_its_own_operation_is_rejected_by_name():
+    # SPEC-016 D-V6-76: no building type, peer group or shared schedule; each building has its own operation block
+    for key, value in (('canonical_type', 'office_daytime'), ('peer_group', 'Stadium'), ('schedule', 'night_market'),
+                       ('use_type', 'Office'), ('building_type', 'Hotel')):
+        typed = dict(REGISTRY['buildings'][2], **{key: value})
+        with pytest.raises(ValueError, match=rf"building 2.*{key}"):
+            st.site_buildings(_registry({2: typed}), NORMS)
+    no_operation = {k: v for k, v in REGISTRY['buildings'][2].items() if k != 'operation'}
+    with pytest.raises(ValueError, match=r"building 2.*operation"):
+        st.site_buildings(_registry({2: no_operation}), NORMS)
+    no_origin = dict(REGISTRY['buildings'][2], operation={k: v for k, v in REGISTRY['buildings'][2]['operation'].items()
+                                                          if k != 'origin'})
+    with pytest.raises(ValueError, match=r"building 2.*origin"):
+        st.site_buildings(_registry({2: no_origin}), NORMS)
+    with pytest.raises(ValueError, match='shared schedules'):
+        st.site_buildings({'schedules': {}, 'buildings': {2: REGISTRY['buildings'][2]}}, NORMS)
     with pytest.raises(ValueError, match='no buildings'):
         st.site_buildings(_registry({}), NORMS)
 

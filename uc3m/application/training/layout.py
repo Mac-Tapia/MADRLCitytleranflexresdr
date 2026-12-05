@@ -28,9 +28,15 @@ def treatment_path(campaign_manifest: Path, phase: str, algorithm: str,
     from uc3m.domain.campaigns import GRID_STAGES, STAGES
     if phase not in STAGES:
         raise ValueError('unknown treatment phase')
-    algorithm, scenario = algorithm.lower(), scenario.lower()
-    if algorithm not in {'happo', 'matd3', 'maac'} or scenario not in {'e1', 'e2', 'e3'}:
+    # SPEC-017 FR-017.6: any registered backend and any declared scenario, as long as the name is a safe short
+    # path label; which algorithms and scenarios a campaign runs is its configuration (the thesis: HAPPO, MATD3 and
+    # MAAC in E1-E3, SPEC-015 D-M3-26), never a limit of the layout.
+    if not isinstance(algorithm, str) or not isinstance(scenario, str):
         raise ValueError('unknown treatment algorithm/scenario')
+    try:
+        algorithm, scenario = storage_label(algorithm.lower()), storage_label(scenario.lower())
+    except ValueError:
+        raise ValueError('unknown treatment algorithm/scenario') from None
     if (type(seed) is not int or not 0 <= seed < 100000 or
             type(attempt) is not int or not 1 <= attempt < 10000):
         raise ValueError('seed/attempt needs an explicit short-path policy')

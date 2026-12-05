@@ -13,6 +13,7 @@ specs:
   - specs/016-iquitos-v6/spec.md
   - specs/017-universalidad/spec.md
   - specs/018-campana-factura-v22/spec.md
+  - specs/019-despliegue-peru/spec.md
 
 implemented_without_tag:
   - P-V6-13
@@ -176,6 +177,15 @@ decisions:
   D-M3-45:
     code: [uc3m/adapters/algorithms/native_entrypoint.py]
     evidence: [tests/fresh_training/test_wp_back_supervision_hash.py]
+  D-M3-50:
+    code: [uc3m/application/evaluation/selection_criteria.py, uc3m/application/evaluation/model_selection.py, uc3m/application/pipeline.py, uc3m/adapters/algorithms/native_entrypoint.py]
+    evidence: [tests/unit/test_selection_criteria.py]
+  P-M3-50:
+    code: [uc3m/application/evaluation/selection_criteria.py]
+    evidence: [tests/unit/test_selection_criteria.py]
+  D-M3-49:
+    code: [uc3m/application/evaluation/fresh_analysis.py]
+    evidence: [tests/unit/test_factorial_analysis.py, tests/fresh_training/test_seed_statistics.py]
   D-M3-48:
     code: [CityLearn/citylearn/internal/loading.py, CityLearn/scripts/citylearn_v3_training_common.py]
     evidence: [CityLearn/tests/test_csv_cache_no_mutation_20261205.py]
@@ -346,13 +356,13 @@ decisions:
   D-V6-59:
     code: [uc3m/application/dataset/weather_correction.py, tools/dataset/fit_weather_station_correction.py, tools/dataset/build_fresh_campaign_dataset.py]
   D-V6-62:
-    code: [configs/dataset/building_types.yaml, tools/dataset/build_fresh_campaign_dataset.py,
+    code: [tools/dataset/build_fresh_campaign_dataset.py,
            configs/experiments/iquitos.yaml, tools/dataset/compare_campaign_baselines.py, tools/ops/fresh_workflow.py]
     evidence: [tests/ops/test_fresh_workflow_agent_count.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
   D-V6-61:
     code: [CityLearn/citylearn/v3/thermal.py, tools/dataset/build_v6_parts.py, configs/dataset/hvac_norms.yaml, configs/dataset/dataset_gates.yaml]
   D-V6-60:
-    code: [tools/dataset/build_v6_parts.py, uc3m/application/dataset/holidays.py, uc3m/application/dataset/ev_queue.py, configs/dataset/dataset_gates.yaml, configs/dataset/building_types.yaml]
+    code: [tools/dataset/build_v6_parts.py, uc3m/application/dataset/holidays.py, uc3m/application/dataset/ev_queue.py, configs/dataset/dataset_gates.yaml, configs/dataset/peru_holidays.yaml]
   D-V6-54:
     code: [tools/dataset/build_v6_parts.py]
   D-V6-55:
@@ -476,6 +486,133 @@ decisions:
   D-V6-69:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py, CityLearn/citylearn/scenario_manager.py, CityLearn/citylearn/v3/bill.py, CityLearn/citylearn/v3/export_tariff.py, CityLearn/citylearn/v3/reward.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, tools/dataset/write_ev_v6.py]
     evidence: [CityLearn/tests/test_wp_env_owner_20261204.py, CityLearn/tests/test_wp_env_export_series_required_20261205.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-76:
+    code: [uc3m/application/dataset/operation.py, uc3m/application/dataset/site.py, configs/dataset/building_operation.yaml, tools/dataset/fit_building_operation.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py, uc3m/application/dataset/holidays.py, uc3m/application/dataset/ev_queue.py, uc3m/application/dataset/ev_sizing.py, uc3m/application/dataset/hvac_capacity.py, uc3m/application/dataset/construction.py, configs/dataset/dataset_gates.yaml, configs/dataset/hvac_norms.yaml, configs/dataset/ev_v6.yaml, tools/dataset/size_bess_optimal.py, tools/dataset/dimension_ev_chargers.py, tools/dataset/distill_building_loads.py, tools/dataset/write_ev_v6.py]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py, tests/fresh_training/test_dataset_no_building_type_artifacts.py]
+  D-V6-77:
+    code: [uc3m/application/dataset/operation.py, configs/dataset/building_operation.yaml, tools/dataset/fit_building_operation.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
+  D-V6-78:
+    code: [configs/dataset/building_operation.yaml, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
+  D-V6-80:
+    code: [uc3m/application/dataset/operation.py, configs/dataset/dataset_gates.yaml]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
+  D-V6-81:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/fit_building_operation.py, configs/dataset/building_operation.yaml]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
+  D-V6-82:
+    code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py]
+  D-V6-83:
+    code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py]
+  D-V6-84:
+    code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_queue.py]
+    evidence: [tests/fresh_training/test_ev_queue_v6.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-86:
+    code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_queue.py, tools/dataset/write_ev_v6.py]
+    evidence: [tests/fresh_training/test_ev_queue_v6.py]
+  D-V6-87:
+    code: [uc3m/application/dataset/ev_queue.py, tools/dataset/write_ev_v6.py]
+    evidence: [tests/fresh_training/test_ev_queue_v6.py]
+  D-V6-89:
+    code: [uc3m/application/dataset/ev_gates.py, configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py]
+    evidence: [tests/fresh_training/test_ev_layer_gates.py, tests/fresh_training/test_ev_sizing_v6.py]
+  D-V6-94:
+    code: [configs/dataset/ev_v6.yaml, configs/dataset/ev_pilot_by_use.yaml, uc3m/application/dataset/ev_sizing.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py, tests/fresh_training/test_dataset_no_building_type_artifacts.py]
+  D-V6-90:
+    code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/internal/runtime.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/building.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/v3/baseline.py, uc3m/application/dataset/ev_queue.py, tools/dataset/write_ev_v6.py, uc3m/adapters/citylearn/policy_inference.py, uc3m/application/evaluation/frozen_evaluation.py]
+    evidence: [CityLearn/tests/test_ev_online_queue_20261205.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-91:
+    code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/v3/charger_aggregate.py]
+    evidence: [CityLearn/tests/test_ev_online_queue_20261205.py, tests/fresh_training/test_v3_charger_observation.py]
+  D-V6-92:
+    code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/internal/kpi.py, CityLearn/citylearn/v3/objectives.py, CityLearn/citylearn/madrl_kpis.py, configs/evaluation/kpis.yaml]
+    evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-93:
+    code: [CityLearn/citylearn/building.py, CityLearn/citylearn/internal/runtime.py]
+    evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-96:
+    code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/v3/baseline.py]
+    evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-97:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py, uc3m/application/dataset/ev_gates.py, configs/dataset/ev_v6.yaml, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_ev_v6.py, CityLearn/citylearn/internal/kpi.py, CityLearn/citylearn/v3/baseline.py, CityLearn/citylearn/v3/objectives.py, CityLearn/citylearn/madrl_kpis.py, configs/evaluation/kpis.yaml]
+    evidence: [CityLearn/tests/test_reward_ev_direct_co2_20261205.py, tests/fresh_training/test_ev_layer_gates.py, tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py, CityLearn/tests/test_ev_online_queue_20261205.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-95:
+    code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py]
+  D-V6-88:
+    code: [uc3m/application/dataset/ev_gates.py, uc3m/application/dataset/ev_queue.py]
+    evidence: [tests/fresh_training/test_ev_layer_gates.py, tests/fresh_training/test_ev_queue_v6.py]
+  D-V6-85:
+    code: [configs/dataset/ev_pilot_by_use.yaml, configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py, tools/dataset/buildingcsv_inputs.py, tools/dataset/write_ev_v6.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_no_building_type_artifacts.py]
+  D-V6-79:
+    code: [uc3m/application/dataset/operation.py, uc3m/application/dataset/ev_queue.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/fit_building_operation.py]
+    evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
+  D-19.1:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+  D-19.2:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+  D-19.3:
+    code: [uc3m/application/evaluation/sample_description.py]
+    evidence: [tests/unit/test_sample_description.py]
+  D-19.4:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+  FR-019.1:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+  FR-019.2:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+  FR-019.3:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+  FR-019.4:
+    code: [uc3m/application/deployment/safety_layer.py]
+    evidence: [tests/unit/test_deployment_safety_and_grid.py]
+  FR-019.5:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+  D-19.5:
+    code: [uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml]
+    evidence: [tests/unit/test_hypotheses_rule.py]
+  FR-019.6:
+    code: [uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml]
+    evidence: [tests/unit/test_hypotheses_rule.py, tests/unit/test_no_fixed_building_count.py]
+  FR-019.7:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 D-19.5b (owner 2026-12-05): grid connection fields of the site template, with FR-019.1"
+  D-19.6:
+    code: [uc3m/application/deployment/grid_coordination.py]
+    evidence: [tests/unit/test_deployment_safety_and_grid.py]
+  FR-019.8:
+    code: [uc3m/application/deployment/grid_coordination.py]
+    evidence: [tests/unit/test_deployment_safety_and_grid.py]
+  FR-019.9:
+    code: [uc3m/application/deployment/grid_coordination.py, uc3m/application/deployment/safety_layer.py]
+    evidence: [tests/unit/test_deployment_safety_and_grid.py]
+  FR-019.10:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 D-19.6d (owner 2026-12-05): one MADRL team per connection point, with FR-019.1 and FR-019.3"
+  FR-019.11:
+    no_code:
+      kind: pending
+      reason: "SPEC-019 D-19.6e (owner 2026-12-05): concession compute plan from the per-agent cost of the H100 pilot"
   D-V6-70:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_wp_env_audit_20261204.py, CityLearn/tests/test_wp_env_owner_20261204.py]
@@ -503,6 +640,9 @@ decisions:
     code: [CityLearn/citylearn/v3/backend_contract.py]
   FR-017.4:
     code: [tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/v3/backend_contract.py]
+  FR-017.6:
+    code: [uc3m/application/training/layout.py]
+    evidence: [tests/fresh_training/test_short_layout.py]
   FR-017.5:
     code: [uc3m/application/dataset/site.py, configs/dataset/b01_synthetic_bill.yaml, configs/dataset/dataset_gates.yaml]
   P-017-1:
@@ -510,7 +650,7 @@ decisions:
   P-017-2:
     code: [configs/sites/iquitos.yaml]
   P-017-3:
-    code: [configs/dataset/building_types.yaml]
+    code: [configs/dataset/building_operation.yaml]
   P-017-4:
     code: [configs/dataset/der_economics.yaml]
   P-017-5:
@@ -612,5 +752,11 @@ decisions:
       kind: process
       reason: "owner decision: buildings named Building_0..13 with original_id and building_id_map.json; implemented and traced under D-V6-74"
   D-18.17:
-    code: [uc3m/application/training/drive_sync.py, uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml, tools/thesis/campaign_results.py]
-    evidence: [tests/unit/test_drive_mirror_readonly.py, tests/unit/test_hypotheses_rule.py, tests/unit/test_thesis_results_interpret.py, tests/unit/test_thesis_results_cli.py]
+    code: [uc3m/application/training/drive_sync.py, uc3m/application/evaluation/thesis_results.py, uc3m/application/evaluation/thesis_energy.py, configs/thesis/hypotheses.yaml, tools/thesis/campaign_results.py]
+    evidence: [tests/unit/test_drive_mirror_readonly.py, tests/unit/test_hypotheses_rule.py, tests/unit/test_thesis_results_interpret.py, tests/unit/test_thesis_results_cli.py, tests/unit/test_thesis_energy_balance.py]
+  D-18.18:
+    code: [uc3m/application/evaluation/thesis_chapters.py, tools/thesis/campaign_results.py]
+    evidence: [tests/unit/test_thesis_chapters.py]
+  D-18.19:
+    code: [uc3m/application/evaluation/bill_cost.py, uc3m/application/evaluation/frozen_evaluation.py, uc3m/adapters/citylearn/frozen_adapters.py]
+    evidence: [tests/fresh_training/test_bill_cost.py]

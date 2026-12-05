@@ -525,13 +525,18 @@ def _hypervolume_of_means(vectors, protocol) -> Dict[str, object]:
 
 
 def selection_evaluation(table, report: Dict[str, object], protocol,
-                         service_gates: Optional[Dict[tuple, bool]] = None) -> Dict[str, object]:
+                         service_gates: Optional[Dict[tuple, bool]] = None,
+                         criteria: Optional[Dict[str, Dict[str, object]]] = None) -> Dict[str, object]:
     """Hypervolume of the per-axis means with its bootstrap interval, per eligible algorithm (design section 8).
 
     ``service_gates`` maps (algorithm, scenario, seed) -> kpi_report ``service_gate.passed``. An algorithm
     with a failed or missing gate in any of its confirmatory evaluations is excluded before ranking and
     recorded in ``excluded_by_service_gate`` (SPEC-015 D-M3-23/D-M3-28, I7). Without gates the evaluation
     states ``service_gate_status: not_checked``.
+
+    ``criteria`` (SPEC-015 D-M3-50) maps each algorithm to its convergence, compute and service criteria
+    (``selection_criteria.attempt_criteria``); the stability criterion comes from this table. Without it the
+    algorithms carry no criteria and the selection keeps the hypervolume rule.
     """
     from uc3m.application.evaluation.fresh_analysis import AXES
     axis_scenario = {endpoint: scenario for scenario, endpoint in protocol.confirmatory_endpoints}
@@ -553,6 +558,11 @@ def selection_evaluation(table, report: Dict[str, object], protocol,
         vectors = [np.asarray([table.values(algorithm, axis_scenario[axis], axis, protocol.split)[seed]
                                for seed in protocol.seeds], dtype=float) for axis in AXES]
         algorithms[algorithm] = _hypervolume_of_means(vectors, protocol)
+    if criteria is not None:
+        from uc3m.application.evaluation.selection_criteria import stability_from_table
+        stability = stability_from_table(table, protocol)
+        for algorithm, stats in algorithms.items():
+            stats['criteria'] = {**(criteria.get(algorithm) or {}), 'stability_dispersion': stability[algorithm]}
     return {'campaign_complete': True, 'algorithms': algorithms, 'excluded_by_service_gate': excluded,
             'service_gate_status': 'checked' if service_gates is not None else 'not_checked',
             'inference': selection_inference(report, protocol)}
@@ -592,8 +602,13 @@ def select_model(manifest_path: Path, *, stage: str = 'confirm', split: str = VA
         target = verified.folder/'model_selection.json'
         if target.exists():
             raise FileExistsError(f'{target} exists; a selection is never overwritten')
+        from uc3m.application.evaluation.results_catalog import discover_attempts
+        from uc3m.application.evaluation.selection_criteria import attempt_criteria
+        criteria = attempt_criteria([a for a in discover_attempts(manifest_path) if a.stage == stage], split,
+                                    require_full_split=requires_full_split(stage, split))
         evaluation = selection_evaluation(verified.table, verified.report, verified.protocol,
-                                          service_gates=service_gates_of_stage(manifest_path, stage, split))
+                                          service_gates=service_gates_of_stage(manifest_path, stage, split),
+                                          criteria=criteria)
         selection = select_best_model(evaluation)
         payload = {**selection, 'campaign_id': _read(manifest_path)['campaign_id'], 'stage': stage, 'split': split,
                    'analysis_manifest_sha256': verified.manifest_sha256, 'inference': evaluation['inference'],

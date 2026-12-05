@@ -1,6 +1,9 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-9: PV with pvlib SAPM, roof area x 0.63 and PV/load <= 1.0 (the PV/load bound: v5 only since D-V6-73)
 #   D-V6-73: v6 PV sized by the roof (modules on covered area x 0.63), LP kept as an audit, gate pv_roof_sized
+#   D-V6-76: no building type; each building's schedule is inferred from its own bills (gate
+#            schedule_reproduces_bill, audit/building_operation.json), one occupancy density, one COP, 24 C
+#   D-V6-81: a bill fit that fails with no public source passes only as a limitation the owner declared per building
 """Build the dataset of a fresh campaign from primary sources only (T2).
 
 Writes everything under data/campaigns/<storage_alias>/:
@@ -20,8 +23,10 @@ from the earlier generation chain, each a defect for a fresh campaign:
   - prices: billed amounts are in PEN and are converted to USD with the official
     annual rate of the World Bank (PA.NUS.FCRF), never relabelled.
 
-Campaign v2 realism design (owner decisions 2026-11-01): one building-type
-registry for every module (configs/dataset/building_types.yaml); heat pumps
+Campaign v2 realism design (owner decisions 2026-11-01), amended by SPEC-016 D-V6-76
+(owner 2026-12-05): no building type; one operation registry for every module
+(configs/dataset/building_operation.yaml: each building's own schedule, inferred
+from its own bills and refit here on the raw bills); heat pumps
 calibrated with CityLearn's own COP and frozen in the schema; controlled machines
 inside the bills; TOU blocks scaled to the printed total; one constant carbon
 factor; rooftop PV and BESS sized by the MicroGrids LP on pvlib AC per kWp (all
@@ -56,7 +61,8 @@ from uc3m.application.dataset import construction as cn  # noqa: E402
 from uc3m.application.dataset import provenance as pv  # noqa: E402
 from uc3m.application.dataset import tariff_crosscheck as tc  # noqa: E402
 from uc3m.application.dataset import weather_correction as wc  # noqa: E402
-from uc3m.application.dataset.holidays import peru_holidays, runs_as_sunday  # noqa: E402
+from uc3m.application.dataset import operation as op  # noqa: E402   SPEC-016 D-V6-76
+from uc3m.application.dataset.holidays import load_holiday_config, site_holidays  # noqa: E402
 from uc3m.application.dataset.site import load_default_site, site_buildings  # noqa: E402
 from site_time import hourly_index  # noqa: E402
 import building_ids as bi  # noqa: E402   SPEC-016 D-V6-74
@@ -66,8 +72,7 @@ BUSBAR_CSV = ROOT/'data/tariffs/osinergmin/busbar_electro_oriente.csv'
 # SPEC-017 FR-017.2: years, place and building set come from the site configuration and its building registry.
 SITE = load_default_site()
 YEARS = SITE.years
-BUILDINGS = site_buildings(*(yaml.safe_load((ROOT/SITE.files[key]).read_text(encoding='utf-8'))
-                            for key in ('building_types', 'hvac_norms')))
+BUILDINGS = site_buildings(yaml.safe_load((ROOT/SITE.files['building_operation']).read_text(encoding='utf-8')))
 LAT, LON, TZ = SITE.latitude, SITE.longitude, SITE.time_zone_name
 NASA_PARAMETERS = 'T2M,RH2M,ALLSKY_SFC_SW_DWN,ALLSKY_SFC_SW_DIFF,ALLSKY_SFC_SW_DNI,WS10M'
 NASA_URL = ('https://power.larc.nasa.gov/api/temporal/hourly/point?parameters={p}&community=RE'
@@ -243,17 +248,12 @@ def stage_exchange_rate(raw_dir: Path, fx_from: Path = None):
 
 # ── monthly targets ──────────────────────────────────────────────────────────
 
-def read_inventory(raw_dir: Path, registry=None):
-    """Floor area from building.csv; the peer group from the canonical registry when given."""
+def read_inventory(raw_dir: Path):
+    """Floor area from building.csv; no use type is read (SPEC-016 D-V6-76)."""
     frame = pd.read_csv(raw_dir/'buildingcsv'/'building.csv')
     # D-V6-62: building.csv lists every surveyed building; the site keeps only those of its registry.
-    inventory = {int(str(row.ID_Edificio).split('_')[1]): {'area_m2': float(row.Area_Techada_m2),
-                                                           'use_type': str(row.Tipo_Uso_CityLearn)}
-                 for row in frame.itertuples(index=False) if int(str(row.ID_Edificio).split('_')[1]) in BUILDINGS}
-    if registry is not None:
-        for building, row in inventory.items():
-            row['use_type'] = registry['buildings'][building]['peer_group']
-    return inventory
+    return {int(str(row.ID_Edificio).split('_')[1]): {'area_m2': float(row.Area_Techada_m2)}
+            for row in frame.itertuples(index=False) if int(str(row.ID_Edificio).split('_')[1]) in BUILDINGS}
 
 
 def read_tariffs(raw_dir: Path):
@@ -272,15 +272,15 @@ def read_tariffs(raw_dir: Path):
     return tariffs
 
 
-def monthly_targets(raw_dir: Path, registry=None):
+def monthly_targets(raw_dir: Path):
     records = []
     for building in BUILDINGS:
         if building in GENERATED_BILLS:
             continue
         rows = cn.parse_billing_csv(raw_dir/'buildingcsv'/f'B_{building:02d}.csv', building,
-                                    scale_tou_to_printed_total=registry is not None)
+                                    scale_tou_to_printed_total=True)
         records.extend(r for r in rows if r.year in YEARS)
-    inventory = read_inventory(raw_dir, registry)
+    inventory = read_inventory(raw_dir)
     sheet = pd.read_excel(raw_dir/'thesis'/REPORT_SOURCE.name, sheet_name=REPORT_SHEET, header=None)
     report_rows = [(int(row[1]), int(row[2]), float(row[3])) for row in sheet.itertuples(index=False, name=None)
                    if str(row[0]).strip() == 'CONSUMOS ELOR' and int(row[1]) in YEARS]
@@ -379,16 +379,49 @@ B01_SYNTHETIC_PATH = ROOT/'configs/dataset/b01_synthetic_bill.yaml'
 # D-V6-46: one tariff for the bill, the price and the bill table (the former constant MT2 was a transcription error)
 B01_TARIFF_ASSUMPTION = yaml.safe_load(B01_SYNTHETIC_PATH.read_text(encoding='utf-8'))['tariff']['value']
 EV_V6_PATH = ROOT/'configs/dataset/ev_v6.yaml'
+EV_PILOT_BY_USE_PATH = ROOT/'configs/dataset/ev_pilot_by_use.yaml'   # D-V6-85: PE and PC by declared use
 BATTERY_CATALOG_PATH = ROOT/'CityLearn/data/misc/battery_choices.yaml'
 DATASET_GATES_PATH = ROOT/'configs/dataset/dataset_gates.yaml'
 HVAC_NORMS_PATH = ROOT/'configs/dataset/hvac_norms.yaml'
 
 
-def stage_tariffs(raw_dir: Path):
-    """Download every IQUITOS sheet in force during 2023-2025 (raw, verbatim) and parse it."""
+def reuse_sheets(target_dir: Path, tariffs_from: Path, start) -> list:
+    """Owner 2026-12-05: when the Osinergmin page does not answer (504), reuse the sheets an earlier build downloaded
+    from the same page, copied byte for byte; each must still name the IQUITOS sector and the date of its file name,
+    and the set must reach back to the sheet in force on ``start``. Never a typed value."""
+    import hashlib
     import osinergmin_pliegos as op
     from datetime import date
-    entries = op.fetch_sheets(raw_dir/'osinergmin', date(YEARS[0], 1, 1), date(YEARS[-1], 12, 31))
+    files = sorted(Path(tariffs_from).glob('pliego_iquitos_*.html'))
+    if not files:
+        raise ValueError(f'{tariffs_from} holds no pliego_iquitos_*.html sheet')
+    target_dir.mkdir(parents=True, exist_ok=True)
+    entries = []
+    for source in files:
+        valid_from = date.fromisoformat(source.stem.rsplit('_', 1)[1])
+        content = source.read_bytes()
+        text = op.decode(content)
+        if op._selected(text, 'DDLSE') != op.SECTOR or op.parse_date(op._selected(text, 'DDLFecha')) != valid_from:
+            raise ValueError(f'{source} is not the IQUITOS sheet of {valid_from}')
+        path = target_dir/source.name
+        path.write_bytes(content)
+        entries.append({'path': path, 'valid_from': valid_from.isoformat(), 'source_uri': op.URL,
+                        'obtained_at': datetime.fromtimestamp(source.stat().st_mtime, timezone.utc).isoformat(),
+                        'copied_from': f'{_rel(source)} (sha256 {hashlib.sha256(content).hexdigest()})'})
+    if min(date.fromisoformat(e['valid_from']) for e in entries) > start:
+        raise ValueError(f'{tariffs_from}: no sheet in force on {start}')
+    return entries
+
+
+def stage_tariffs(raw_dir: Path, tariffs_from: Path = None):
+    """Download every IQUITOS sheet in force during 2023-2025 (raw, verbatim) and parse it; with ``tariffs_from``,
+    copy the sheets an earlier build downloaded (owner 2026-12-05, Osinergmin 504)."""
+    import osinergmin_pliegos as op
+    from datetime import date
+    if tariffs_from is not None:
+        entries = reuse_sheets(raw_dir/'osinergmin', Path(tariffs_from), date(YEARS[0], 1, 1))
+    else:
+        entries = op.fetch_sheets(raw_dir/'osinergmin', date(YEARS[0], 1, 1), date(YEARS[-1], 12, 31))
     sheets, sources = {}, []
     for entry in entries:
         valid_from = date.fromisoformat(entry['valid_from'])
@@ -399,7 +432,10 @@ def stage_tariffs(raw_dir: Path):
                         'license_or_access_note': 'Osinergmin, Pliego Tarifario Maximo del Servicio Publico de '
                                                   'Electricidad, public web page (form postback)',
                         'notes': 'response labels ' + json.dumps(op.sheet_labels(Path(entry['path']).read_bytes()))
-                                 + '; values without IGV'})
+                                 + '; values without IGV'
+                                 + (f"; copied from {entry['copied_from']}, downloaded from the same page by an "
+                                    'earlier build; the page answered 504 on 2026-12-05' if 'copied_from' in entry
+                                    else '')})
     return sheets, sources
 
 
@@ -645,7 +681,9 @@ def tariff_bill_validation(measured, details, sheets, raw_dir: Path = None):
 
 # ── campaign v2 design inputs ────────────────────────────────────────────────
 
-REGISTRY_PATH = ROOT/'configs/dataset/building_types.yaml'
+REGISTRY_PATH = ROOT/SITE.files['building_operation']   # SPEC-016 D-V6-76: the operation registry, no types
+HOLIDAYS_PATH = ROOT/SITE.files['holidays']
+SITE_CONFIG_PATH = Path(os.environ.get('UC3M_SITE_CONFIG') or ROOT/'configs/sites/iquitos.yaml')
 ECONOMICS_PATH = ROOT/'configs/dataset/der_economics.yaml'
 EV_PILOT_PATH = ROOT/'configs/dataset/ev_pilot.yaml'
 EMISSIONS_PATH = ROOT/'configs/dataset/grid_emissions.yaml'
@@ -661,6 +699,147 @@ SENSITIVITY_SCALES = (0.7, 1.3)
 def load_registry():
     import yaml
     return yaml.safe_load(REGISTRY_PATH.read_text(encoding='utf-8'))
+
+
+# ── own schedule of every building (SPEC-016 D-V6-76) ────────────────────────
+
+def bill_months(targets, building):
+    """Measured months of one building usable for the schedule fit: not flagged partial or implausible, with a load
+    factor in (0, 1] (the same exclusions as the peak contrast, D-V6-47)."""
+    from uc3m.application.dataset import peak_contrast as pc
+    return [op.BillMonth(t.year, t.month, t.energy_kwh, t.peak_kwh, t.load_factor) for t in targets
+            if t.building_id == building and t.provenance == 'measured' and t.load_factor
+            and 0 < t.load_factor <= 1 and not any(f in t.flags for f in pc.EXCLUDED_FLAGS)]
+
+
+def schedule_criteria():
+    gates = yaml.safe_load(DATASET_GATES_PATH.read_text(encoding='utf-8'))['schedule_reproduces_bill']
+    return {'cv_rmse_max': float(gates['cv_rmse_max']['value']), 'nmbe_abs_max': float(gates['nmbe_abs_max']['value'])}
+
+
+def infer_operations(targets, registry, holidays, buildings=None):
+    """D-V6-76 (1): the schedule of every building refit on the campaign's raw bills. Returns {building: FitResult}."""
+    fit_cfg = registry['schedule_fit']
+    floor = float(fit_cfg['base_floor_share']['value'])
+    return {b: op.fit_schedule(bill_months(targets, b), space=fit_cfg, holidays=holidays,
+                               peak_hours=frozenset(PEAK_BLOCK_HOURS), floor=floor, criteria=schedule_criteria(),
+                               constraints=public_constraints(registry, b), closed_periods=public_closures(registry, b))
+            for b in (BUILDINGS if buildings is None else buildings)}
+
+
+def public_closures(registry, building):
+    """D-V6-79: the closed periods of a building's own public calendar, as ((from, to), ...)."""
+    calendar = (registry['buildings'][building].get('public_source') or {}).get('calendar') or {}
+    return tuple((p['from'], p['to']) for p in calendar.get('closed_periods') or ())
+
+
+def public_constraints(registry, building):
+    """D-V6-77: what the public sources of a building state of its schedule (partial data), or None."""
+    return ((registry['buildings'][building].get('public_source') or {}).get('constraints')) or None
+
+
+def resolve_operations(registry, fits):
+    """The schedule each building runs: an owner-declared block as written, an inferred block only if the refit on
+    the raw bills chose the same schedule (otherwise the registry is stale: rerun fit_building_operation.py)."""
+    operations, stale = {}, []
+    for b in BUILDINGS:
+        block = registry['buildings'][b]['operation']
+        schedule = op.OperatingSchedule.from_block(block)
+        declared = block.get('declared_by') in op.DECLARED_BY      # D-V6-77: owner or a public source, as written
+        if not declared and schedule.key() != fits[b].chosen.key():
+            stale.append(f'B{b:02d}: registry {schedule.as_dict()} != refit {fits[b].chosen.as_dict()}')
+        operations[b] = schedule
+    if stale:
+        raise SystemExit('the operation registry does not match the refit on the raw bills (D-V6-76); run '
+                         'tools/dataset/fit_building_operation.py --write and review:\n' + '\n'.join(stale))
+    return operations
+
+
+def schedule_gate_by_building(audit, contrast):
+    """schedule_reproduces_bill per building (D-V6-76, D-V6-77).
+
+    An inferred schedule is the one whose 1/floor profile best reproduces the bills, so it is judged by that fit
+    (FEMP/G14 monthly criteria). A schedule declared by the owner or a public source is not guessed from the bills:
+    the distiller gives every month its billed peak-block and off-peak energy whatever the schedule (energy_balance_rule
+    of distill_building_loads), so what the bills can still refute is the monthly maximum demand of the generated
+    hourly load, checked as the peak contrast does (D-V6-47/48): no month above (1 + threshold) x the bill-implied
+    peak. The 1/floor proxy error of a declared schedule is reported, never used: a flat open-hour profile cannot
+    represent a round-the-clock building whose cooling follows the weather.
+
+    D-V6-81 (owner, 2026-12-05): an inferred schedule that no schedule of the hypothesis space lets reproduce the
+    bills, and that no public source gives, passes only as a limitation the owner declared for that building
+    (bill_fit_limitation of the registry). Its fit error stays recorded and its generated peak must still pass the
+    peak contrast. A limitation declared for a building whose fit passes, or whose schedule is declared, is stale
+    and stops the build. The bills are never altered to pass.
+    """
+    rows = {}
+    outside = {}
+    for row in contrast['summary'].get('outside') or []:
+        outside.setdefault(int(row['building_id']), []).append(f"{row['year']}-{row['month']:02d}")
+    stale = []
+    for name, row in audit['buildings'].items():
+        number = int(''.join(ch for ch in str(row['original_id']) if ch.isdigit()))   # B02 -> 2 (building_id)
+        months = outside.get(number, [])
+        limitation = row.get('bill_fit_limitation')
+        if row.get('declared_by') in op.DECLARED_BY:
+            if limitation:
+                stale.append(f"{row['original_id']}: schedule declared by {row['declared_by']}")
+            rows[name] = {'original_id': row['original_id'], 'declared_by': row['declared_by'],
+                          'check': 'generated hourly peak vs bill-implied peak (peak_contrast, D-V6-47/48)',
+                          'months_above_threshold': months, 'passed': not months,
+                          'proxy_fit_error_reported_only': row['fit_error']}
+        elif limitation:
+            if row['passes_schedule_gate']:
+                stale.append(f"{row['original_id']}: its bill fit passes")
+            rows[name] = {'original_id': row['original_id'], 'declared_by': None,
+                          'check': ('declared limitation (D-V6-81): the 1/floor fit fails, reported; generated '
+                                    'hourly peak vs bill-implied peak (peak_contrast, D-V6-47/48)'),
+                          'fit_passed': False, 'fit_error': row['fit_error'], 'limitation': limitation,
+                          'months_above_threshold': months, 'passed': not months}
+        else:
+            rows[name] = {'original_id': row['original_id'], 'declared_by': None,
+                          'check': '1/floor profile fit to the bills (FEMP M&V 4.0 Table 4-2)',
+                          'passed': bool(row['passes_schedule_gate'])}
+    if stale:
+        raise SystemExit('stale bill_fit_limitation in the operation registry (D-V6-81): ' + '; '.join(stale))
+    return {'decision': 'SPEC-016 D-V6-76, D-V6-77, D-V6-81', 'buildings': rows,
+            'declared_limitations': sorted(row['original_id'] for row in rows.values() if row.get('limitation')),
+            'peak_contrast_status': contrast['summary'].get('status')}
+
+
+def operation_audit(registry, fits, operations, holidays, months_by_building):
+    """audit/building_operation.json (D-V6-76): the schedule of every Building_n with its original_id, origin,
+    method, fit error, alternatives and ambiguity; the readers of the dataset take the schedules from here."""
+    import hashlib
+    floor = float(registry['schedule_fit']['base_floor_share']['value'])
+    criteria = schedule_criteria()
+    peak = frozenset(PEAK_BLOCK_HOURS)
+    rows = {}
+    for k, b in enumerate(BUILDINGS):
+        block = registry['buildings'][b]['operation']
+        months = months_by_building[b]
+
+        def error_of(s, months=months):
+            return op.rounded_metrics(op.schedule_metrics(s, months, holidays=holidays, peak_hours=peak, floor=floor))
+        error = error_of(operations[b])
+        rows[f'Building_{k}'] = {
+            'original_id': bi.original_label(b), **operations[b].as_dict(),
+            'origin': block['origin'], 'declared_by': block.get('declared_by'), 'method': block.get('method'),
+            'public_source': registry['buildings'][b].get('public_source'),
+            'bill_fit_limitation': registry['buildings'][b].get('bill_fit_limitation'),     # D-V6-81
+            'fit_error': error, 'passes_schedule_gate': op.meets(error, criteria),
+            'fit': op.fit_record(fits[b], error_of=error_of)}
+    return {'decision': 'SPEC-016 D-V6-76 (owner, 2026-12-05)', 'registry': _rel(REGISTRY_PATH),
+            'registry_sha256': hashlib.sha256(REGISTRY_PATH.read_bytes()).hexdigest(),
+            'site': SITE.name, 'peak_block_hours': list(PEAK_BLOCK_HOURS), 'holidays_file': _rel(HOLIDAYS_PATH),
+            'base_floor_share': floor, 'criteria': criteria,
+            'criteria_source': 'configs/dataset/dataset_gates.yaml schedule_reproduces_bill (FEMP M&V 4.0 Table 4-2)',
+            'hypothesis_space': {key: registry['schedule_fit'][key] for key in ('open_hours', 'open_day_patterns',
+                                                                                'holidays_open')},
+            'selection': registry['schedule_fit']['selection']['note'],
+            'rule_of_days': 'per calendar day: the hours after midnight of an overnight schedule belong to the day '
+                            'they fall on; a holiday on an open weekday is open only if holidays_open',
+            'buildings': rows}
 
 
 def machine_baseline(frame: pd.DataFrame) -> np.ndarray:
@@ -722,25 +901,27 @@ def building_prices_usd(measured, fx, price_audit, year=DESIGN_YEAR):
 def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path, audit_dir: Path, log, design):
     import generate_iquitos_dataset as gen
     import distill_building_loads as dl
-    import dimension_ev_chargers as ev
 
     registry = design['registry']
-    gen.apply_building_type_registry(registry)
-    dl.configure_building_types(registry)
-    ev.configure_building_types(registry)
+    import build_v6_parts as v6
+    from uc3m.application.dataset import hvac_capacity as hc
+    set_point = float(hc.load_hvac_norms(HVAC_NORMS_PATH)['indoor_design']['t_c'])   # D-V6-76 (4): 24 C for all
+    calendar_index = hourly_index(YEARS, TZ)
+    holidays = design['holidays']
+    operations = design['operations']
+    open_masks = {b: v6.operating_mask(calendar_index, operations[b], holidays) for b in BUILDINGS}
+    design['open_masks'] = open_masks
+    dl.configure_operation(open_masks, set_point)
 
     def generate(request: cn.GeneratorRequest) -> None:
         out = request.output_dir
         weather_full = pd.concat([weather_frames[y] for y in YEARS])
-        zero_solar = pd.Series(np.zeros(len(weather_full)), index=weather_full.index)
-        for building in request.buildings:
-            frame = gen.BuildingDataGenerator(building, weather_full, zero_solar).build()
-            # D-V6-60: a holiday runs as Sunday only for the functions it stops
-            schedule = registry['schedules'][registry['buildings'][building]['schedule']]
-            days = weather_full.index
-            holidays = {holiday for year in YEARS for holiday in peru_holidays(year)}
-            as_sunday = np.array([runs_as_sunday(day.date(), schedule, holidays) for day in days])
-            frame.loc[as_sunday, 'day_type'] = 7
+        floor = float(registry['schedule_fit']['base_floor_share']['value'])
+        for building in request.buildings:   # D-V6-76: each building starts from its own schedule, no type
+            dhw = (registry['buildings'][building].get('dhw') or {})
+            frame = v6.initial_frame(calendar_index, weather_full, open_hours=open_masks[building], holidays=holidays,
+                                     holidays_open=operations[building].holidays_open, set_point_c=set_point,
+                                     dhw_kwh_thermal_day=float(dhw.get('daily_kwh_thermal', 0.0)), floor=floor)
             frame.to_csv(out/f'Building_{building}.csv', index=False, float_format='%.6f')
         sfg = gen.SupportFilesGenerator()
         sfg.build_weather_csv(weather_frames).to_csv(out/'weather.csv', index=False, float_format='%.6f')
@@ -769,14 +950,17 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
                               f"PEN->USD World Bank annual")}
         chilled = float(registry['chilled_water_target_c']['value'])
         reference = (float(registry['reference_outdoor_temperature_c']) - chilled)/(chilled + 273.15)
+        cop_design = float(registry['cooling_cop_design']['value'])   # D-V6-76 (4): one design COP for all
         for building in request.buildings:
             config = schema['buildings'][f'Building_{building}']
-            cop_design = float(registry['buildings'][building]['cooling_cop_design']['value'])
             config['cooling_device']['attributes'] = {'efficiency': round(cop_design*reference, 6),
                                                       'target_cooling_temperature': chilled}
-            if 'dhw_device' in config:
+            # D-V6-76 (4): hot water only where the operation registry declares it (no building type)
+            dhw = registry['buildings'][building].get('dhw')
+            config.pop('dhw_device', None)
+            if dhw:
                 config['dhw_device'] = {'type': 'citylearn.energy_model.ElectricHeater', 'autosize': False,
-                                        'attributes': {'nominal_power': config['dhw_device']['attributes']['nominal_power'],
+                                        'attributes': {'nominal_power': float(dhw['nominal_power_kw']),
                                                        'efficiency': DHW_HEATER_EFFICIENCY}}
             config.pop('electrical_storage', None)
             config.pop('chargers', None)
@@ -791,7 +975,6 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
         schema['community_market'] = {'enabled': False, 'export_settlement': EXPORT_SETTLEMENT}
         _write_json(out/'schema.json', schema)
         if design['version'] == 'v6':
-            import build_v6_parts as v6
             schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
             design['v6_removed_machines'] = v6.remove_washing_machines(out, schema)
             _write_json(out/'schema.json', schema)
@@ -829,11 +1012,10 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
                 attributes = schema['buildings'][f'Building_{b}']['cooling_device']['attributes']
                 return dl.citylearn_cooling_cop(t_out, attributes['efficiency'],
                                                 attributes['target_cooling_temperature'])
-            # D-V6-60: first the zone and cooling of each building function; then the peaks, settling the cooling after
+            # D-V6-60: first the zone and cooling of each building (its own schedule, D-V6-76); then the peaks, settling the cooling after
             limits = yaml.safe_load(DATASET_GATES_PATH.read_text(encoding='utf-8'))['indoor_temperature']
             hvac_norms = hc.load_hvac_norms(HVAC_NORMS_PATH)
             weather_now = pd.read_csv(out/'weather.csv')
-            calendar_index = hourly_index(YEARS, TZ)
 
             def _peak_caps(b):
                 return v6.bill_peak_caps(targets, b, years=calendar_index.year.to_numpy(), months=calendar_index.month.to_numpy(),
@@ -841,7 +1023,7 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
 
             def _hold(fit_zone):
                 return v6.hold_temperature_by_schedule(
-                    out, schema, weather_now, buildings=request.buildings, schedules=dl.BUILDING_SCHEDULES,
+                    out, schema, weather_now, buildings=request.buildings, operating=open_masks, set_point_c=set_point,
                     cooling_cop=_cooling_cop, max_set_point_c=limits['high_c']['value'],
                     natural_ach=hvac_norms['natural_ventilation_ach']['value'],
                     height=hvac_norms['ceiling_height_m']['value'], peak_hours=set(PEAK_BLOCK_HOURS), fit_zone=fit_zone,
@@ -876,8 +1058,17 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
         (out/'pricing.csv').unlink(missing_ok=True)
         _write_json(audit_dir/'pricing_bill_average_audit.json', price_audit)
         metadata = json.loads((out/'building_metadata.json').read_text(encoding='utf-8'))
-        metadata['building_types'] = {str(b): registry['buildings'][b]['canonical_type'] for b in request.buildings}
-        metadata['building_type_registry'] = _rel(REGISTRY_PATH)
+        # D-V6-76: no building type in the metadata; the schedule of each building is in audit/building_operation.json
+        # The schedules are copied inside the dataset (so dataset_hash covers them) with the sha256 of the full audit.
+        import hashlib
+        operation_keys = ('original_id', 'open_h', 'close_h', 'open_days', 'holidays_open', 'origin',
+                          'passes_schedule_gate')
+        metadata['building_operation'] = {
+            'decision': 'SPEC-016 D-V6-76', 'audit': 'audit/building_operation.json',
+            'audit_sha256': hashlib.sha256((audit_dir/'building_operation.json').read_bytes()).hexdigest(),
+            'registry': _rel(REGISTRY_PATH),
+            'buildings': {name: {key: row[key] for key in operation_keys}
+                          for name, row in design['operation_audit']['buildings'].items()}}
         _write_json(out/'building_metadata.json', metadata)
         log('loads calibrated with CityLearn heat-pump COP and machines inside the bills')
 
@@ -886,8 +1077,6 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
                                      log)
         design['der'] = size_der(out, audit_dir, weather_frames, inventory, measured, fx, price_audit, request,
                                  design, log)
-        if design['version'] != 'v6' and 1 in request.buildings:   # the v5 pilot lives only at B01
-            ev.write_pilot(out, audit_dir, ev.load_pilot_config(EV_PILOT_PATH))
         import fix_schema_cooling as fsc
         fsc.configure(out)
         fsc.main()
@@ -965,8 +1154,8 @@ def write_v6_fleet_and_bills(out, audit_dir, buildings, inventory, measured, tar
     plans, design['v2g_added_pickups'] = add_bidirectional_pickups(plans)
     first, last = _date(min(YEARS), 1, 1), _date(max(YEARS), 12, 31)
     days = [first + _timedelta(days=d) for d in range((last - first).days + 1)]
-    fleet = wv.write_ev_fleet(out, schema, plans=plans, registry=design['registry'], rules=rules,
-                              inventory=inventory, days=days)
+    fleet = wv.write_ev_fleet(out, schema, plans=plans, operations=design['operations'], rules=rules, days=days,
+                              holidays=design['holidays'])
     _write_json(out/'schema.json', schema)
     design['ev_planned_kwh_h'] = {b: row.pop('planned_kwh_h') for b, row in fleet.items()}
     _write_json(audit_dir/'ev_fleet_v6.json', {str(b): row for b, row in fleet.items()})
@@ -1020,7 +1209,6 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
     import fix_solar_pvlib as fs
     import size_der_microgrids as sd
     economics = design['economics']
-    registry = design['registry']
     schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
     import distill_building_loads as dl
     t_out = dl.load_weather(out)
@@ -1124,7 +1312,6 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
             config.pop('electrical_storage', None)
         annual_load = float(load.sum())
         rows[str(building)] = {
-            'building_type': registry['buildings'][building]['canonical_type'],
             'termination_condition': lp['termination_condition'], 'solve_seconds': lp['solve_seconds'],
             'price_usd_per_kwh': price,
             'price_source': {'source': 'Osinergmin sheets, sector IQUITOS, energy charge of the building tariff per '
@@ -1464,25 +1651,36 @@ def provenance_quantities(design, targets, campaign_root):
     dhw = '/'.join(f'B{b:02d}' for b in dhw_buildings(schema)) or 'no building of the site'
     q.append(_q('dhw_heater_efficiency', DHW_HEATER_EFFICIENCY, 'assumption',
                 reason=f'distill_building_loads.COP_ACS_DEF; written as ElectricHeater efficiency for {dhw}'))
+    cop = registry['cooling_cop_design']
+    chilled = registry['chilled_water_target_c']['value']
+    eta = round(cop['value']*(registry['reference_outdoor_temperature_c'] - chilled)/(chilled + 273.15), 6)
+    reference_c = registry['reference_outdoor_temperature_c']
+    q.append(_q('cooling_cop_design', cop['value'], 'cited' if cop['origin'] == 'cited' else 'assumption',
+                reason=cop['reason'], source=cop.get('source') or _rel(REGISTRY_PATH), status=cop['origin']))
+    q.append(_q('cooling_efficiency', eta, 'model', assumption=True,
+                reason=f'eta = COP_design {cop["value"]} x ({reference_c} - {chilled})/({chilled} + 273.15), one value '
+                       'for every building (SPEC-016 D-V6-76 (4), D-V6-78)',
+                formula='CityLearn HeatPump cop = eta (T_target+273.15)/(T_out - T_target)'))
+    norms = yaml.safe_load(HVAC_NORMS_PATH.read_text(encoding='utf-8'))
+    occupancy = norms['occupancy']
+    q.append(_q('occupancy_density', {k: occupancy[k] for k in ('rd', 'rp', 'ra')}, 'assumption',
+                unit='people/100 m2; l/s per person; l/s per m2', source=occupancy['source'], status=occupancy['origin'],
+                reason='SPEC-016 D-V6-76 (2): one density per area for every building, modulated by its own schedule; '
+                       'the citation is pending the owner (every density of EM.030 Table 01 is a row of a space type)'))
+    q.append(_q('cooling_set_point_c', norms['indoor_design']['t_c'], 'cited', unit='C',
+                source=norms['indoor_design']['source'], reason='SPEC-016 D-V6-76 (4): 24 C for every building'))
+    operation_audit_path = Path(campaign_root)/'audit'/'building_operation.json'
+    operations = json.loads(operation_audit_path.read_text(encoding='utf-8'))['buildings']
+    for name, row in operations.items():
+        q.append(_q('operation', {k: row[k] for k in ('open_h', 'close_h', 'open_days', 'holidays_open')},
+                    'assumption', scope=row['original_id'], source='audit/building_operation.json',
+                    reason=f"SPEC-016 D-V6-76 (1): {row['method']}; fit error {row['fit_error']}",
+                    dataset_building=name, passes_schedule_gate=row['passes_schedule_gate']))
     for b, row in registry['buildings'].items():
-        scope = f'B{int(b):02d}'
-        q.append(_q('building_type', row['canonical_type'], 'design_rule', scope=scope, reason=row['justification'],
-                    source=_rel(REGISTRY_PATH)))
-        q.append(_q('schedule', row['schedule'], 'assumption', scope=scope,
-                    reason=registry['schedules'][row['schedule']]['reason']))
-        cop = row['cooling_cop_design']
-        chilled = registry['chilled_water_target_c']['value']
-        eta = round(cop['value']*(registry['reference_outdoor_temperature_c'] - chilled)/(chilled + 273.15), 6)
-        q.append(_q('cooling_efficiency', eta, 'model', scope=scope, assumption=True,
-                    reason=f'eta = COP_design {cop["value"]} x (28 - 8.5)/(8.5 + 273.15); ' + cop['reason'],
-                    formula='CityLearn HeatPump cop = eta (T_target+273.15)/(T_out - T_target)'))
-        for key in ('controlled_machine_cycle_kwh', 'generator_cooling_peak_kw', 'generator_non_shiftable_base_kw'):
-            reason = row[key]['reason']
-            if key == 'controlled_machine_cycle_kwh' and design.get('version') == 'v6':
-                # v6 has no controlled machine: the cycle energy is part of the base load (SPEC-016 D-V6-1).
-                reason = ('SPEC-016 D-V6-1: no controlled machine in v6; this daily energy stays in the non-shiftable '
-                          'base load, inside the bill. Value from the registry: ' + reason)
-            q.append(_q(key, row[key]['value'], 'assumption', scope=scope, reason=reason))
+        if row.get('dhw'):
+            q.append(_q('dhw_kwh_thermal_day', row['dhw']['daily_kwh_thermal'], 'assumption', scope=f'B{int(b):02d}',
+                        unit='kWh/day', reason=row['dhw']['reason'], status=row['dhw']['origin'],
+                        nominal_power_kw=row['dhw']['nominal_power_kw']))
     for group, names in (('pv', ('capex_usd_per_wp', 'om_fraction_of_capex_per_year', 'lifetime_years')),
                          ('bess', ('capex_usd_per_wh', 'om_fraction_of_capex_per_year', 'replacement_year',
                                    'charge_efficiency', 'discharge_efficiency', 'minimum_soc_fraction',
@@ -1621,17 +1819,22 @@ def bess_rule_applies(args) -> bool:
 
 
 def main(argv=None):
+    import hashlib
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--campaign-id', required=True)
     parser.add_argument('--storage-alias', required=True)
     parser.add_argument('--fx-from', default=None,
                         help='World Bank PA.NUS.FCRF response already downloaded by an earlier build (raw/fx/...json); '
                              'used instead of the API, with its origin and sha256 in the provenance')
+    parser.add_argument('--tariffs-from', default=None,
+                        help='raw/osinergmin folder of an earlier build: its IQUITOS sheets are copied instead of '
+                             'downloaded (owner 2026-12-05, page answered 504), each checked and with its sha256')
     parser.add_argument('--bess-design-rule', action='store_true',
                         help=f'size every BESS with {BESS_RULE_PATH.name} instead of the MicroGrids LP optimum')
-    parser.add_argument('--dataset-version', choices=('v5', 'v6'), default='v5',
+    parser.add_argument('--dataset-version', choices=('v6',), default='v6',
                         help='v6: SPEC-016 pieces (physical distillation, no washing machines, EV queue fleet, '
-                             'bill tariff files, synthetic B01 bill, peak contrast); v5 is unchanged')
+                             'bill tariff files, peak contrast). v5 needed the building-type registry that SPEC-016 '
+                             'D-V6-76 removed; it is no longer built')
     args = parser.parse_args(argv)
     from uc3m.application.training.layout import storage_label
     campaign_root = ROOT/'data/campaigns'/storage_label(args.storage_alias)
@@ -1654,9 +1857,10 @@ def main(argv=None):
     # Every configuration file the build reads, so that config_hash and generator_hash change with any of them.
     # v6 also reads ev_pilot.yaml (battery and charger inherited by D-V6-34) and the battery catalog of the BESS rule.
     design_inputs = [REGISTRY_PATH, ECONOMICS_PATH, EV_V6_PATH if args.dataset_version == 'v6' else EV_PILOT_PATH,
-                     EMISSIONS_PATH, B01_SYNTHETIC_PATH, DATASET_GATES_PATH, HVAC_NORMS_PATH]
+                     EMISSIONS_PATH, B01_SYNTHETIC_PATH, DATASET_GATES_PATH, HVAC_NORMS_PATH, HOLIDAYS_PATH,
+                     SITE_CONFIG_PATH]
     if args.dataset_version == 'v6':
-        design_inputs += [EV_PILOT_PATH, BATTERY_CATALOG_PATH]
+        design_inputs += [EV_PILOT_PATH, BATTERY_CATALOG_PATH, EV_PILOT_BY_USE_PATH]
     limitations = site_limitations(args.dataset_version, BUILDINGS)
     bess_parameter = 'MicroGrids LP with hourly tariff and peak-block demand charge; prosumpy and CityLearn peak-shaving checks'
     bess_method = 'MicroGrids LP, verified with prosumpy dispatch_max_sc'
@@ -1679,11 +1883,12 @@ def main(argv=None):
     entries = stage_billing(raw_dir)
     weather, weather_entries, weather_gaps = stage_weather(raw_dir)
     fx, fx_entry = stage_exchange_rate(raw_dir, Path(args.fx_from) if args.fx_from else None)
-    sheets, tariff_entries = stage_tariffs(raw_dir)
+    sheets, tariff_entries = stage_tariffs(raw_dir, Path(args.tariffs_from) if args.tariffs_from else None)
     design['sheets'] = sheets
     design['tariff_sources'] = tariff_entries
     sources = pv.audit_raw_sources(entries + weather_entries + [fx_entry] + tariff_entries, root=ROOT)
     provenance = {**sources.as_dict(), 'campaign_id': args.campaign_id, 'billing_currency': BILLING_CURRENCY,
+                  'external_modules': EXTERNAL_MODULES,
                   'dataset_currency': 'USD', 'pen_per_usd': fx, 'time_zone': TZ,
                   'design_inputs': [_rel(p) for p in design_inputs],
                   'excluded_inputs': ['CityLearn/data/datasets/citylearn_iquitos_2023_2025', 'outputs/', '.cache/weather'],
@@ -1691,7 +1896,21 @@ def main(argv=None):
     _write_json(campaign_root/'provenance.json', provenance)
     log(f'{len(sources.sources)} raw sources audited')
 
-    measured, targets = monthly_targets(raw_dir, design['registry'])
+    measured, targets = monthly_targets(raw_dir)
+    # SPEC-016 D-V6-76: each building's schedule, refit on the raw bills of this campaign and checked against the
+    # registry, before any hourly file is generated.
+    design['holidays'] = frozenset(site_holidays(YEARS, load_holiday_config(HOLIDAYS_PATH)))
+    months_by_building = {b: bill_months(targets, b) for b in BUILDINGS}
+    fits = infer_operations(targets, design['registry'], design['holidays'])
+    design['operations'] = resolve_operations(design['registry'], fits)
+    audit_dir.mkdir(parents=True, exist_ok=True)
+    design['operation_audit'] = operation_audit(design['registry'], fits, design['operations'], design['holidays'],
+                                                months_by_building)
+    _write_json(audit_dir/'building_operation.json', design['operation_audit'])
+    log('building schedules inferred from the bills (D-V6-76): ' + ', '.join(
+        f"{row['original_id']} {row['open_h']:02d}-{row['close_h']:02d} {len(row['open_days'])}d"
+        f"{'+hol' if row['holidays_open'] else ''}{'' if row['passes_schedule_gate'] else ' FAIL'}"
+        for row in design['operation_audit']['buildings'].values()))
     # Once the targets exist, the limitation on modeled months states whether any month is modeled.
     modeled = sum(t.provenance == 'modeled' for t in targets)
     if modeled == 0:
@@ -1713,8 +1932,11 @@ def main(argv=None):
     generator_hash = hash_files(ROOT, [ROOT/'tools/dataset'/name for name in (
         'build_fresh_campaign_dataset.py', 'generate_iquitos_dataset.py', 'distill_building_loads.py',
         'buildingcsv_inputs.py', 'fix_solar_pvlib.py', 'dimension_ev_chargers.py', 'sync_controlled_machines.py',
-        'fix_schema_cooling.py', 'size_der_microgrids.py', 'osinergmin_pliegos.py', 'building_ids.py')]
-        + [ROOT/'uc3m/application/dataset/construction.py']
+        'fix_schema_cooling.py', 'size_der_microgrids.py', 'osinergmin_pliegos.py', 'building_ids.py',
+        'build_v6_parts.py', 'write_ev_v6.py')]
+        + [ROOT/'uc3m/application/dataset'/name for name in ('construction.py', 'operation.py', 'holidays.py',
+                                                             'hvac_capacity.py', 'ev_queue.py', 'ev_sizing.py',
+                                                             'site.py')]
         + design_inputs
         + [MICROGRIDS/name for name in ('Model_Creation.py', 'Constraints.py', 'Initialize.py', 'Model_Resolution.py')],
         normalize_newlines=True)
@@ -1737,6 +1959,13 @@ def main(argv=None):
                                        'pricing': 'Osinergmin sheets sector IQUITOS, energy charge of each '
                                                   'building tariff per month, no IGV, PEN->USD (World Bank annual)',
                                        'peak_to_offpeak_ratio': PEAK_TO_OFFPEAK_RATIO_ASSUMPTION,
+                                       'building_operation': {
+                                           'rule': 'own schedule of every building inferred from its bills, no '
+                                                   'building type (SPEC-016 D-V6-76)',
+                                           'audit': 'audit/building_operation.json',
+                                           'audit_sha256': hashlib.sha256(
+                                               (audit_dir/'building_operation.json').read_bytes()).hexdigest()},
+                                       'external_modules': EXTERNAL_MODULES,
                                        **({'building_id_map': id_map_record} if id_map_record else {})})
     manifest = cn.build_dataset(sources, config, campaign_root/'dataset', project_root=ROOT,
                                 generator=make_generator(weather, measured, targets, tariffs, fx,
@@ -1787,6 +2016,14 @@ def main(argv=None):
         gates['pv_roof_sized'] = sd.pv_roof_sized_gate(design['der']['buildings'])
         gates['ev_fleet_written'] = all(len(schema['buildings'][bi.dataset_name(schema, b)].get('chargers', {}))
                                         == fleet[str(b)]['chargers'] for b in BUILDINGS)
+        # SPEC-016 D-V6-88, D-V6-89, D-V6-90 and D-V6-97: the EV layer of the pilot, checked on what was written
+        from uc3m.application.dataset import ev_gates as eg
+        from uc3m.application.dataset import ev_sizing as es
+        minimum = es.load_ev_rules(EV_V6_PATH)['pilot_minimum']
+        ev_layer = eg.ev_layer_gates(schema, fleet, campaign_root/'dataset', min_vehicles=int(minimum['vehicles']),
+                                     min_sockets=int(minimum['sockets']))
+        _write_json(audit_dir/'ev_layer_gates.json', ev_layer)
+        gates.update({name: bool(row['passed']) for name, row in ev_layer.items()})
         import distill_building_loads as dl
         contrast = v6_peak_contrast(campaign_root/'dataset', schema, dl.load_weather(campaign_root/'dataset'),
                                     targets, design)
@@ -1796,7 +2033,7 @@ def main(argv=None):
         # D-V6-60: the owner's range in the operating hours of each building function
         import build_v6_parts as v6
         limits = yaml.safe_load(DATASET_GATES_PATH.read_text(encoding='utf-8'))['indoor_temperature']
-        indoor = v6.indoor_temperature_gate(campaign_root/'dataset', schema, buildings=BUILDINGS, schedules=dl.BUILDING_SCHEDULES,
+        indoor = v6.indoor_temperature_gate(campaign_root/'dataset', schema, buildings=BUILDINGS, operating=design['open_masks'],
                                             low_c=limits['low_c']['value'], high_c=limits['high_c']['value'],
                                             outdoor_c=pd.read_csv(campaign_root/'dataset'/'weather.csv')['outdoor_dry_bulb_temperature'].to_numpy(dtype=float),
                                             off_hours_excess_c=limits['off_hours_excess_c']['value'])
@@ -1808,6 +2045,17 @@ def main(argv=None):
         # building in tools/dataset/thermal_bound_decisions.yaml. None is invented by the build.
         calibration = json.loads((audit_dir/'thermal_calibration.json').read_text(encoding='utf-8'))
         gates['thermal_bounds_decided'] = thermal_bounds_gate(calibration, audit_dir)
+        # SPEC-016 D-V6-76: the schedule of every building reproduces its own bills (FEMP/G14 monthly criteria)
+        schedule_gate = schedule_gate_by_building(design['operation_audit'], contrast)
+        _write_json(audit_dir/'schedule_gate.json', schedule_gate)
+        gates['schedule_reproduces_bill'] = all(row['passed'] for row in schedule_gate['buildings'].values())
+        if schedule_gate['declared_limitations']:          # D-V6-81: named in the acceptance, never hidden
+            limitations.append('Declared limitation (SPEC-016 D-V6-81, owner 2026-12-05): the schedules of '
+                               + ', '.join(schedule_gate['declared_limitations']) + ' do not reproduce their '
+                               'monthly peak-block energy within FEMP M&V 4.0 Table 4-2 and no public source gives '
+                               'them; they are the best bill fit, their error is in audit/schedule_gate.json and '
+                               'their generated peak passes the peak contrast.')
+        pending_decisions.update(pending_owner_decisions(design['registry']))
         gates['every_building_g2v_and_v2g'] = all(
             any(c['hardware'].get('direction') == 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())
             and any(c['hardware'].get('direction') != 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())
@@ -1832,16 +2080,48 @@ def main(argv=None):
 
 
 MODELED_MONTHS_LIMITATION = ('Missing months are modeled within the same year; hourly shapes are generated from '
-                             'registry schedules, not measured.')
+                             'each building\'s own schedule inferred from its bills (SPEC-016 D-V6-76), not measured.')
 MEASURED_MONTHS_LIMITATION = ('Every monthly target is measured (no modeled month); hourly shapes are generated from '
-                              'registry schedules, not measured.')
+                              'each building\'s own schedule inferred from its bills (SPEC-016 D-V6-76: no building '
+                              'type; audit/building_operation.json gives each schedule, its fit error and its '
+                              'alternatives), not measured.')
+
+
+# Cloned modules the build uses and what for (coordinator, 2026-12-05): declared in provenance.json and the build
+# config of every dataset.
+EXTERNAL_MODULES = {
+    'pvlib': 'PV generation: SAPM ModelChain in tools/dataset/fix_solar_pvlib.py and size_der_microgrids.py',
+    'external/MicroGrids': 'LP that sizes PV and BESS under the roof bound; kept as an audit in v6 '
+                           '(audit/der_sizing_microgrids.json pv_kwp_lp, bess_kwh_lp)',
+    'external/prosumpy': 'verification of the sized BESS with dispatch_max_sc (der_sizing_microgrids.json prosumpy)',
+    'external/evcc': 'reference only for the charger loadpoint (minimum/maximum current and phases, '
+                     'configs/dataset/ev_v6.yaml min_current_a); not a sizing engine',
+}
+
+
+def pending_owner_decisions(registry):
+    """Values of the build that wait for the owner (origin assumption_pending_user_verification), by name."""
+    pending = {}
+    norms = yaml.safe_load(HVAC_NORMS_PATH.read_text(encoding='utf-8'))
+    if norms['occupancy'].get('origin') == 'assumption_pending_user_verification':
+        pending['occupancy_density'] = ('SPEC-016 D-V6-76 (2): one density per area for every building; the repository '
+                                        'cites none that is not a row of a space type (EM.030 Table 01); provisional '
+                                        f"row {norms['occupancy']['row']!r}")
+    if registry['cooling_cop_design'].get('origin') == 'assumption_pending_user_verification':
+        pending['cooling_cop_design'] = ('SPEC-016 D-V6-76 (4): one design COP cited from a norm; no norm with a COP '
+                                         f"is cited in the repository; provisional {registry['cooling_cop_design']['value']}")
+    for b, row in registry['buildings'].items():
+        if (row.get('dhw') or {}).get('origin') == 'assumption_pending_user_verification':
+            pending[f'dhw_B{int(b):02d}'] = 'SPEC-016 D-V6-76 (4): hot water declared without an inventory datum'
+    return pending
 NO_DEMAND_CHARGE_LIMITATION = 'CityLearn has no demand charge: the peak-block demand charge only enters the MicroGrids sizing.'
 V6_DEMAND_CHARGE_LIMITATION = ('CityLearn core prices energy only. In v6 the peak-block demand charge of each building '
                                'is written to bill_tariff_Building_<b>.csv (SPEC-016 D-V6-8, FR-016.7) and read by the '
                                'v3 layer (citylearn/v3/bill.py, reward term cost_peak_billing); it also enters the '
                                'MicroGrids sizing. Multi-month demand averaging is not modeled.')
 MACHINES_LIMITATION = 'Controlled machine energy, cooling design COP and schedules are assumptions carried from the earlier tools.'
-V6_MACHINES_LIMITATION = ('Cooling design COP and schedules are assumptions carried from the earlier tools. v6 has no '
+V6_MACHINES_LIMITATION = ('One cooling design COP for every building (an assumption pending the owner\'s norm, SPEC-016 '
+                          'D-V6-76); schedules inferred from each building\'s bills, not measured. v6 has no '
                           'controlled machine: SPEC-016 D-V6-1 leaves its energy in the non-shiftable load.')
 NO_EV_LIMITATION = 'EV: none; the v5 EV pilot building (B01) is not in the site, so no building has an EV or a charger.'
 EV_PILOT_LIMITATION = 'EV: only a declared 2-motorcycle pilot at B01; all other buildings have no EV and no charger.'
@@ -1946,7 +2226,7 @@ def dhw_buildings(schema):
 
 
 _EV_UNITS = {'battery_kwh': 'kWh', 'charge_kw': 'kW', 'discharge_kw': 'kW', 'kwh_per_km': 'kWh/km',
-             'km_per_day': 'km/day', 'penetration': '', 'min_current_a': 'A', 'supply_voltage_v': 'V'}
+             'km_per_day': 'km/day', 'min_current_a': 'A', 'supply_voltage_v': 'V'}
 
 
 def _ev_v6_entry(name, entry, unit=''):
@@ -1970,7 +2250,7 @@ def ev_provenance_quantities(version, buildings, fleet=None):
     if version == 'v6':
         rules = yaml.safe_load(EV_V6_PATH.read_text(encoding='utf-8'))
         for cls, row in rules['classes'].items():
-            for key in ('battery_kwh', 'charge_kw', 'discharge_kw', 'kwh_per_km', 'km_per_day', 'penetration'):
+            for key in ('battery_kwh', 'charge_kw', 'discharge_kw', 'kwh_per_km', 'km_per_day'):
                 q.append(_ev_v6_entry(f'ev_{cls}_{key}', row[key], _EV_UNITS[key]))
             charging = row['charging']
             q.append(_q(f'ev_{cls}_charging', {k: charging[k] for k in ('mode', 'direction', 'category')},
@@ -1979,11 +2259,25 @@ def ev_provenance_quantities(version, buildings, fleet=None):
             if isinstance(entry, dict):
                 q.append(_ev_v6_entry(f'ev_{key}', entry, _EV_UNITS.get(key, '')))
         q.append(_ev_v6_entry('ev_sockets_per_unit', rules['charging_unit']['sockets_per_unit']))
-        points = rules['charging_points']
-        q.append(_q('ev_charging_points_rule', {'per_spaces': points['per_spaces'], 'minimum_spaces': points['minimum_spaces']},
-                    points['origin'], source=points['source']))
+        # D-V6-94: the official PE of each class; D-V6-95: the class shares of the Iquitos fleet
+        for cls, row in rules['classes'].items():
+            q.append(_ev_v6_entry(f'ev_{cls}_penetration', row['penetration'], 'fraction'))
+            # D-V6-97: tailpipe CO2 of the combustion vehicle the EV of the class replaces
+            q.append(_ev_v6_entry(f'ev_{cls}_tailpipe_co2_kg_per_km', row['tailpipe_co2_kg_per_km'], 'kgCO2/km'))
+        for key, entry in rules['fuel_co2'].items():
+            q.append(_ev_v6_entry(f'ev_fuel_co2_{key}', entry, 'kgCO2/L'))
+        composition = rules['fleet_split']
+        q.append(_q('ev_fleet_composition', dict(composition['composition']), composition['origin'],
+                    source=composition['source']))
+        # D-V6-85: the EV pilot's PC by declared use, one quantity per group (the use no longer sets the PE)
+        pilot = yaml.safe_load((ROOT/rules['pilot_by_use']['file']).read_text(encoding='utf-8'))
+        for name, group in pilot['charging_point_groups'].items():
+            q.append(_q(f'ev_pilot_charging_points_{name}', {'per_spaces': group['per_spaces'],
+                                                             'minimum_spaces': group['minimum_spaces']},
+                        group['origin'], source=group['source'], uses=list(group['uses'])))
         reason = (f'SPEC-016 D-V6-27 to D-V6-43 rules of {_rel(EV_V6_PATH)} on the building inventory; '
-                  'inputs include assumptions pending owner verification (penetration, daily km)')
+                  'inputs include the official PE per class (D-V6-94), the Iquitos class shares (D-V6-95) and assumptions pending owner '
+                  'verification (daily km)')
         for building in sorted(int(b) for b in (fleet or {})):
             if building not in buildings:
                 continue

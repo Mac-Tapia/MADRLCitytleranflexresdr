@@ -13,6 +13,12 @@ SPEC-015 D-M3-24 (owner 2026-12-03): ``winner`` always names one algorithm, the 
 winner or else the descriptive candidate, and ``winner_basis`` says which evidence supports it.
 D-M3-28 (I6): ``superiority_claim`` is true only with the inferential basis; a descriptive winner
 is "seleccionado para despliegue, sin superioridad estadística" (SPEC-005 criterion 2).
+
+D-M3-50 (owner 2026-12-05): the descriptive choice is "performance first". The algorithms whose
+hypervolume of means falls inside the best one's 95 % interval are tied; when each carries the four
+criteria of ``selection_criteria`` (convergence, stability, compute cost, service), TOPSIS with equal
+weights picks among them (``winner_basis: descriptive_multicriteria``). Without a tie or without the
+criteria the rule above stands, and the record says why (``multicriteria.status``).
 """
 import math
 
@@ -39,6 +45,39 @@ def _inferential(evaluation: dict, candidates) -> tuple:
     return None, 'no_inferential_winner'
 
 
+def performance_tied(ranked) -> list:
+    """Algorithms whose hypervolume of means lies inside the best one's 95 % interval (D-M3-50, step 1)."""
+    best_name, best_stats = ranked[0]
+    interval = best_stats.get('hypervolume_ci95')
+    if not (isinstance(interval, (list, tuple)) and len(interval) == 2 and all(_finite_number(v) for v in interval)):
+        return [best_name]
+    if float(interval[0]) > float(interval[1]):
+        raise ValueError(f'{best_name}: inverted hypervolume interval {interval}')
+    # The best one is always tied with itself, even when its bootstrap interval does not contain its point estimate.
+    low = min(float(interval[0]), best_stats['hypervolume_of_means'])
+    return [name for name, stats in ranked if stats['hypervolume_of_means'] >= low]
+
+
+def _multicriteria(ranked) -> dict:
+    """TOPSIS among the performance-tied algorithms (D-M3-50, step 2); never reorders the untied."""
+    from uc3m.application.evaluation.selection_criteria import CRITERIA, topsis
+    tied = performance_tied(ranked)
+    stats = dict(ranked)
+    base = {'rule': 'performance first: hypervolume inside the best 95 % interval, then TOPSIS (equal weights)',
+            'criteria': list(CRITERIA), 'weights': [1.0/len(CRITERIA)]*len(CRITERIA), 'performance_tied': tied,
+            'values': {n: stats[n].get('criteria') for n in tied}, 'closeness': None, 'winner': None}
+    if len(tied) < 2:
+        return {**base, 'status': 'no_tie'}
+    missing = sorted(n for n in tied if not all(_finite_number((stats[n].get('criteria') or {}).get(c))
+                                                 for c in CRITERIA))
+    if missing:
+        return {**base, 'status': f'criteria_missing:{",".join(missing)}'}
+    closeness = topsis({n: stats[n]['criteria'] for n in tied})
+    order = sorted(tied, key=lambda n: (-closeness[n], -stats[n]['hypervolume_of_means'],
+                                        stats[n]['hypervolume_bootstrap_se'], n))
+    return {**base, 'status': 'decided', 'closeness': closeness, 'winner': order[0]}
+
+
 def select_best_model(evaluation: dict) -> dict:
     if not evaluation.get('campaign_complete'):
         raise ValueError("Cannot select best model from incomplete campaign")
@@ -63,18 +102,25 @@ def select_best_model(evaluation: dict) -> dict:
     )
     best_name, best_stats = ranked[0]
     inferential_winner, inferential_status = _inferential(evaluation, algorithms)
+    multicriteria = _multicriteria(ranked)
+    descriptive = multicriteria['winner'] or best_name
     # SPEC-015 D-M3-24 (owner 2026-12-03): the campaign always ends with one winner. It is the inferential winner
     # when the tests detect one (it dominates the others on the three axes); otherwise the highest hypervolume of
     # the axis means on validation, ties by lower bootstrap standard error and then algorithm id (D-M3-28).
-    winner = inferential_winner or best_name
+    # D-M3-50 (owner 2026-12-05): performance first; among the algorithms tied with the best one (hypervolume
+    # inside its 95 % interval), TOPSIS with equal weights over convergence, stability, compute and service.
+    winner = inferential_winner or descriptive
     inferential = inferential_winner is not None
+    basis = ('inferential' if inferential else
+             'descriptive_multicriteria' if multicriteria['winner'] else 'descriptive_hypervolume')
     return {
         'winner': winner,
-        'winner_basis': 'inferential' if inferential else 'descriptive_hypervolume',
+        'winner_basis': basis,
         'superiority_claim': inferential,
         'claim': INFERENTIAL_CLAIM if inferential else DESCRIPTIVE_CLAIM,
         'best_algorithm': best_name,
-        'descriptive_candidate': best_name,
+        'descriptive_candidate': descriptive,
+        'multicriteria': multicriteria,
         'selection_kind': 'descriptive',
         'inferential_winner': inferential_winner,
         'inferential_status': inferential_status,
@@ -86,7 +132,9 @@ def select_best_model(evaluation: dict) -> dict:
         'justification': (
             f"{best_name} has the highest hypervolume of the axis means "
             f"({best_stats['hypervolume_of_means']:.4f}, bootstrap SE "
-            f"{best_stats['hypervolume_bootstrap_se']:.4f}); descriptive candidate, "
+            f"{best_stats['hypervolume_bootstrap_se']:.4f}); tied on performance: "
+            f"{', '.join(multicriteria['performance_tied'])}; multicriteria: {multicriteria['status']}"
+            f"{' -> ' + descriptive if multicriteria['winner'] else ''}; descriptive candidate {descriptive}, "
             f"inferential status: {inferential_status}"
         ),
         'ranking': [{'algorithm': name, **stats} for name, stats in ranked],

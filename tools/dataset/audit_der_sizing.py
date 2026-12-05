@@ -184,7 +184,6 @@ def build_audit() -> tuple[pd.DataFrame, dict]:
         rows.append({
             "ID": f"B{bid:02d}",
             "Edificio": meta.name,
-            "Tipo": meta.tipo_uso_citylearn,
             "Area_m2": round(float(meta.area_techada_m2), 2),
             "AC_pico_cooling_demand_kWth": round(float(df["cooling_demand"].max()), 3),
             "AC_media_cooling_demand_kWth": round(float(df["cooling_demand"].mean()), 3),

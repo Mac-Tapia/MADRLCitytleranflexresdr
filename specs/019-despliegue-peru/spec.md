@@ -1,0 +1,66 @@
+# SPEC-019 — Despliegue en cualquier lugar del Perú: método replicable y puesta en funcionamiento
+
+**Estado:** `draft` (propietario, 2026-12-05). Depende de SPEC-016 D-V6-76 (trial16 sin clasificar edificios) y de SPEC-017 (universalidad).
+
+## Instrucción del propietario (2026-12-05)
+
+> «Este estudio debe demostrar un estudio real en la ciudad de Iquitos para un futuro despliegue en cualquier lugar, para operación y puesta en funcionamiento en cualquier parte del Perú.»
+
+Alcance elegido por el propietario: **método replicable + operación**. Queda fuera un controlador de campo que lea medidores reales (Modbus/MQTT) y actúe sobre equipos: es trabajo futuro (Cap. 7).
+
+## Propósito
+
+Iquitos es el caso real de la tesis: 14 edificios con facturas medidas en un sistema eléctrico aislado. El aporte transferible es el método completo (dataset desde las facturas de cada edificio, Dec-POMDP en CityLearn v3, campaña factorial 3×3 de HAPPO, MATD3 y MAAC, y selección con su estadística), que debe poder repetirse en otro lugar del Perú cambiando solo la configuración del sitio y sus datos, y una guía para poner en funcionamiento la política seleccionada.
+
+## Decisiones
+
+| Id | Decisión |
+|---|---|
+| D-19.1 | **Plantilla de sitio peruano.** Todo lo que cambia entre lugares del Perú se declara en `configs/sites/<sitio>.yaml` con su fuente (SPEC-017 FR-017.1): ubicación y zona horaria; sistema eléctrico (SEIN o aislado) con su factor de emisión y su fuente; distribuidora, pliego tarifario de Osinergmin y bloque de punta; precio en barra de la exportación (componente de generación, como D-V6-69); estación o serie climática; zona bioclimática de la Norma EM.110 y sus límites de envolvente (D-V6-65); feriados nacionales y regionales. Ningún valor de Iquitos queda en el código. |
+| D-19.2 | **Datos mínimos por edificio.** Facturas mensuales medidas (energía en punta y fuera de punta, máxima demanda, factor de carga), área techada, área de estacionamiento y equipos de climatización del inventario. El horario de cada edificio se infiere de sus facturas (D-V6-76), sin clasificarlo; un horario declarado por la entidad lo sustituye. Un edificio sin facturas medidas se rechaza. |
+| D-19.3 | **Universal en el código, aplicado solo a los 14 edificios de Iquitos (propietario, 2026-12-05: «la implementación debe ser universal, pero el ejemplo debe ser aplicado solo en los 14 edificios»).** Sustituye al «segundo sitio de prueba» que pedía esta decisión hasta el 2026-12-05. (a) El único caso aplicado de la tesis es Iquitos con sus 14 edificios: dataset, campaña, resultados, ejemplo de despliegue y guía. (b) La universalidad se verifica con pruebas automáticas que usan datos mínimos internos de cada prueba: un número de edificios distinto de 14, otro clima, calefacción y un backend de referencia. Esos datos no se publican como sitio, ni como dataset, ni como resultado, y no se crea otra configuración en `configs/sites/`. (c) *La muestra es diversa (propietario, 2026-12-05: «los edificios son de diferentes tipos, oficinas, comerciales, industriales, según corresponde; eso es una muestra, pero el proyecto debe ser universal»; opción elegida: «solo descripción»).* El uso de cada edificio declarado en el inventario (`Tipo_Uso_CityLearn` de `building.csv`) se reporta en la tesis para mostrar la diversidad de la muestra: 14 edificios con 11 usos declarados (`uc3m/application/evaluation/sample_description.py`). Ningún módulo del dataset, horario, norma ni política lo lee (SPEC-016 D-V6-76): cada edificio conserva el horario inferido de sus facturas, y el método sirve para cualquier edificio de una concesión. |
+| D-19.5 | **N edificios, cualquier lugar, coordinación con la red pública (propietario, 2026-12-05).** «Este proyecto va a ser para crear una nueva concesionaria y debe ser expandible, no limitativo a los 14 edificios: debe ser para N edificios y conectarse con cualquier parte del Perú, coordinación a nivel distrito, coordinar con la red pública, concesiones eléctricas.» (a) Ningún número de edificios queda fijo en el código, la regla de hipótesis ni las pruebas: el número sale del schema del dataset de cada campaña; 14 es el caso de Iquitos. (b) La capa de distrito (crítico CTDE, pico coincidente, recompensa común) es la coordinación con la red pública: el sitio declara su concesionaria de distribución, su sistema (SEIN o aislado), su punto de conexión y sus límites de importación y exportación, con su fuente (D-19.1). (c) La política se entrena por sitio, porque el número de agentes y de observaciones cambia con N; el método, el constructor, las puertas y la campaña son los mismos. (d) La figura legal de una concesionaria nueva y su trámite ante el regulador quedan fuera de la tesis y se documentan como trabajo futuro (Cap. 7); la tesis no afirma una habilitación que no ha sido otorgada. |
+| D-19.6 | **Despliegue real en una concesión nueva con muchos edificios, coordinada con distribuidoras y transmisoras (propietario, 2026-12-05).** «Planteá una solución de los riesgos, pero quiero que se aplique para el futuro despliegue real de una nueva concesión que cubra muchos edificios, con el MADRL coordinado con las empresas distribuidoras y transmisoras.» Respuesta a cada riesgo, en dos horizontes con el mismo código: **T** (tesis: Iquitos con sus 14 edificios y la campaña) y **D** (despliegue de la concesión, sobre los mismos contratos). (a) *Alcance:* la campaña de la tesis no espera al horizonte D. Lo que D necesita y no depende de entrenar (capa de seguridad, coordinación con la red, plantilla de sitio y guía) se implementa y se prueba ahora sin equipos de campo. (b) *Términos:* el Cap. 1 define «multimodal» como multivector energético (electricidad, almacenamiento y movilidad eléctrica), no como datos de varios tipos. (c) *Sin ganador estadístico:* decide la selección por varios criterios de SPEC-015 D-M3-50; siempre da una política al operador. (d) *Muchos edificios:* la concesión se divide por punto de conexión a la red de distribución (subestación de distribución o alimentador). Cada punto tiene su equipo MADRL CTDE, con un agente por edificio y su propio crítico de distrito, y se entrena con la misma campaña. Un edificio nuevo reentrena solo el equipo de su punto. El tamaño máximo de un equipo sale del costo por agente que mida el piloto H100, nunca de un número fijo. (e) *Cómputo:* el costo de la concesión es la suma de los equipos y crece con el tamaño de cada equipo, no con el total de edificios. (f) *Distribuidora:* declara los límites contratados de cada punto (FR-019.7) y puede enviar una envolvente de operación por ventana de tiempo. Por encima de las políticas aprendidas se aplica la más estricta de las dos (FR-019.9). Lo que la flexibilidad de los edificios no absorbe se reporta a la distribuidora. (g) *Transmisión y operador del sistema:* en el SEIN, el COES; en un sistema aislado, su coordinador, que el MINEM puede encargar al COES (DS 022-2026-EM). Este operador envía la condición del sistema. Si la condición no es normal, falta o está vencida, el punto pasa al RBC acordado con los operadores. La capa nunca inventa una respuesta a la emergencia. (h) *Marco legal:* la concesión y la generación distribuida se rigen por el DL 25844 (Ley de Concesiones Eléctricas), la Ley 28832 y el DL 1221, art. 2. El reglamento de generación distribuida sigue en proyecto (RM 439-2024-MINEM/DM) y se revisa al desplegar. La tesis no afirma una habilitación ni un protocolo de comunicación con los operadores que no estén acordados. |
+| D-19.4 | **Guía de puesta en funcionamiento.** Documento operativo con: (a) la política congelada que eligió la selección en validación (`model_selection.json`) y su inferencia descentralizada por edificio (un actor por edificio, sin el crítico); (b) los datos de cada paso que la política necesita y su origen en campo (las observaciones de `observation_names`); (c) una capa de seguridad que limita cada acción a los límites físicos del equipo y vuelve al RBC si falta un dato, si una observación sale del rango del normalizador o si se viola el confort o el servicio de VE (la compuerta de servicio de D-M3-23); (d) monitoreo de los KPI de los tres ejes contra la referencia sin control; (e) un protocolo de comisionamiento por etapas (sombra sin actuar, operación con supervisión, operación). |
+
+## Requisitos funcionales
+
+- **FR-019.1** — Plantilla `configs/sites/_plantilla_peru.yaml` con todos los campos de D-19.1, cada uno con `origin` y fuente o con un marcador que el constructor rechaza si queda vacío.
+- **FR-019.2** — Lista de verificación de datos de D-19.2, comprobada por el constructor antes de construir (mensajes con el edificio y el dato que falta).
+- **FR-019.3** — Pruebas automáticas de universalidad de D-19.3(b), con datos mínimos internos de la prueba y todas las puertas en verde. No se crea un sitio ni un dataset de ejemplo distinto de Iquitos.
+- **FR-019.4** — Capa de seguridad de D-19.4(c) implementada y probada sobre la política congelada (retorno al RBC en cada caso de fallo).
+- **FR-019.5** — Guía de D-19.4 en `docs/architecture/despliegue_peru.md` y su resumen en la tesis (Cap. 6 y Cap. 7).
+- **FR-019.6** — N edificios (D-19.5a): la interpretación de resultados toma el número de edificios del schema `test_2025` de la campaña (`thesis_results._expected_buildings`); una prueba recorre el código y las configuraciones vigentes y rechaza un número de edificios fijo. Las pruebas de D-19.3(b) usan un número de edificios distinto de 14; la aplicación usa los 14 de Iquitos.
+- **FR-019.7** — Conexión con la red pública (D-19.5b): la plantilla de sitio declara la concesionaria de distribución, el sistema eléctrico, el punto de conexión y los límites de importación y exportación, cada uno con su fuente.
+
+- **FR-019.8** — Interfaz con los operadores de red (D-19.6 f–g). Implementada el 2026-12-05 en `uc3m/application/deployment/grid_coordination.py`. Define:
+  - los límites contratados, que exigen su fuente;
+  - la envolvente de la distribuidora, con su ventana de validez;
+  - la condición del sistema, con su vencimiento;
+  - la decisión por punto de conexión (`decide_point`).
+- **FR-019.9** — Proyección agregada por punto de conexión (`project_point`). Si la suma de los edificios excede la importación o la exportación permitida, escala hacia cero los términos controlables que la causan, en proporción a cada edificio. Nunca añade acciones. Reporta el residuo que la flexibilidad no absorbe. La capa de seguridad por edificio de FR-019.4 está implementada en `uc3m/application/deployment/safety_layer.py`. Prueba de ambas: `tests/unit/test_deployment_safety_and_grid.py`, con un caso por fallo.
+- **FR-019.10** — Partición por punto de conexión (D-19.6 d). Pendiente. El sitio declara a qué punto pertenece cada edificio, y el constructor arma un schema por equipo. El ejemplo la aplica a los 14 edificios de Iquitos con sus puntos de conexión reales, según el suministro de cada factura y la distribuidora. Mientras no se tengan, los 14 forman un solo punto y la asignación queda como dato pendiente, sin inventarla.
+- **FR-019.11** — Plan de cómputo de la concesión (D-19.6 e). Pendiente. Usa el costo por agente medido en el piloto H100 (tiempo y memoria del registro de cada intento, SPEC-015 D-M3-50).
+
+### Reglas de la implementación pendientes de confirmar
+
+| ID | Regla | Dónde está |
+|---|---|---|
+| P-19-1 | La reducción por límite de punto se reparte en proporción a lo que aporta cada edificio y solo lleva al reposo; no redistribuye la flexibilidad de un edificio a otro | `grid_coordination.project_point` |
+| P-19-2 | Si la condición del sistema no es `normal`, falta o está vencida, todo el punto pasa al RBC; un estado intermedio con su propia envolvente se acordaría con el operador | `grid_coordination.decide_point` |
+| P-19-3 | Una observación fuera del rango del normalizador de entrenamiento lleva al RBC sin tolerancia, salvo la que declare el sitio (`range_tolerance`) | `safety_layer.guard_building` |
+
+## Criterios de aceptación
+
+1. Las pruebas de universalidad de D-19.3(b) pasan sin editar código. El único ejemplo aplicado es Iquitos con sus 14 edificios.
+2. Ninguna prueba encuentra un valor propio de Iquitos fuera de `configs/sites/iquitos.yaml` y de sus datos.
+3. La capa de seguridad devuelve la acción del RBC en cada caso de fallo de D-19.4(c), con una prueba por caso.
+4. La guía nombra el origen en campo de cada observación y el procedimiento de cada etapa del comisionamiento.
+
+## Fuera de alcance
+
+- Controlador de campo con medidores reales, comunicaciones industriales y certificación eléctrica.
+- Construir, entrenar o publicar otro sitio: el único caso aplicado es Iquitos con 14 edificios (D-19.3).
+- Validez legal de la exportación V2G (sigue siendo supuesto de diseño, D-V6-63 y D-V6-69).
+- Constitución y habilitación de una concesionaria nueva ante el regulador (D-19.5d): trabajo futuro. D-19.6 deja listos los componentes técnicos que esa concesión usará: la partición por punto de conexión, la capa de seguridad y la interfaz con distribuidoras y operadores.
+- Protocolo de comunicación con la distribuidora y el COES (OpenADR, IEEE 2030.5, IEC 61850 u otro): se acuerda con cada operador al desplegar. FR-019.8 define los datos que se intercambian, no el transporte.

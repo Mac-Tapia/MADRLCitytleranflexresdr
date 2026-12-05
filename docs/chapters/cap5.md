@@ -1,10 +1,20 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-04).** Los resultados de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v22` (SPEC-018), en preparación y sin ningún entrenamiento (`factura_v21` quedó retirada el 2026-12-04 sin lanzarse). En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial15`, en reconstrucción; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24; D-M3-28, `uc3m/application/evaluation/model_selection.py`): el `winner` inferencial cuando el ómnibus de Friedman con Holm es significativo y las comparaciones por pares post hoc (Wilcoxon-Holm) lo detectan dominando a cada otro algoritmo en los tres ejes; si no, el candidato descriptivo de mayor hipervolumen del punto de medias por eje en validación (`hypervolume_of_means`, con IC 95 % BCa; `winner_basis = descriptive_hypervolume`), declarado «seleccionado para despliegue, sin superioridad estadística» (`superiority_claim` falso, I6). Los candidatos que no superan la compuerta de servicio se excluyen antes de ordenar (I7). El IQM se informa como estadístico descriptivo y el líder de Kruskal-Wallis (`exploratory_leader`) no decide (D-M3-41).
+> **Situación vigente (2026-12-05).** Los resultados de este capítulo son de la corrida retirada `madrl_v3_20260627_164047` (4 MADRL, 17 edificios) y se sustituirán por las de la campaña vigente `factura_v22` (SPEC-018), preparada el 2026-12-05 y sin ningún entrenamiento (`factura_v21` quedó retirada el 2026-12-04 sin lanzarse). En ella compiten HAPPO, MATD3 y MAAC sobre 14 edificios (`iquitos_v6_trial15`, verificado con 15/15 puertas, hash `c427cd73…`; B01, B06 y B11 salen del sitio, SPEC-016 D-V6-62). MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`) y queda como trabajo futuro; sus cifras de abajo son de la corrida retirada. La campaña nombra un solo ganador (D-M3-24; D-M3-28, `uc3m/application/evaluation/model_selection.py`): el `winner` inferencial cuando el ómnibus de Friedman con Holm es significativo y las comparaciones por pares post hoc (Wilcoxon-Holm) lo detectan dominando a cada otro algoritmo en los tres ejes; si no, el candidato descriptivo de mayor hipervolumen del punto de medias por eje en validación (`hypervolume_of_means`, con IC 95 % BCa; `winner_basis = descriptive_hypervolume`), declarado «seleccionado para despliegue, sin superioridad estadística» (`superiority_claim` falso, I6). Los candidatos que no superan la compuerta de servicio se excluyen antes de ordenar (I7). El IQM se informa como estadístico descriptivo y el líder de Kruskal-Wallis (`exploratory_leader`) no decide (D-M3-41).
 
 # Capítulo 5. Resultados, Efectos Diferenciales y Desempeño Algorítmico
 
 > **Documento de tesis — resultados.** Corrida canónica Colab/Drive `madrl_v3_20260627_164047` (espejo local `outputs/madrl_v3_20260627_164047/` + `outputs/_drive_madrl/kpi_recalc_20260728/`). **Fuente única de contrastación HE/H0G (Capa A):** `outputs/madrl_v3_20260627_164047/resumen_comparativo/estadistica/problemas_objetivos_hipotesis/`. Protocolo Cap. III: Shapiro–Wilk → **Friedman pareado + Kendall W + Wilcoxon/Holm** (principal); Kruskal–Wallis / Mann–Whitney U exploratorio. α = 0,05. Semilla de campaña = 0. HAPPO excluido de la contrastación HE por ausencia de KPI-gains finales comparables. **No** se inventan p-valores; **no** se cita la Capa B (p = 0,0333) como veredicto Holm; **no** se usa reward como KPI físico. Auditoría de capas: `docs/AUDITORIA_CAP5_CONTRADICCIONES_STATS_2026-08-06.md`.
+
+---
+
+## Resultados de la campaña vigente (vinculados a Drive)
+
+Este bloque se llena desde los resultados del entrenamiento descargados de Drive con `python tools/thesis/campaign_results.py all` (SPEC-018 D-18.18): espejo de solo lectura, decisiones solo sobre `confirm/test_2025`. No se edita a mano. Las secciones 5.1 a 5.8 que siguen al bloque son de la corrida retirada el 2026-11-01 y quedan como historia hasta que la campaña vigente las sustituya.
+
+<!-- campana:resultados:inicio -->
+_Pendiente: la campaña vigente aún no tiene resultados en Drive._
+<!-- campana:resultados:fin -->
 
 ---
 
@@ -57,6 +67,8 @@ Esta subsección documenta el **entrenamiento** de la corrida `madrl_v3_20260627
 ---
 
 ## 5.2 Criterio cuantitativo de efecto
+
+> **Regla vigente para `factura_v22` (2026-12-05, SPEC-018 D-18.17; máquina-legible en `configs/thesis/hypotheses.yaml`, aplicada por `tools/thesis/campaign_results.py`).** (a) **Unidad de réplica: la semilla** (12 semillas de confirmación por algoritmo y escenario; SPEC-015 D-M3-28). Los 26 KPI de una corrida no son réplicas independientes: usarlos como n sería pseudorreplicación (Hurlbert, 1984; Colas et al., 2018; Patterson et al., 2024); los KPI quedan como apoyo descriptivo (C3). (b) **Efecto diferencial = conjunción de C1 y C2**, como define este apartado: HEk1 se respalda solo si el ómnibus de Friedman confirmatorio entre HAPPO, MATD3 y MAAC en el eje de Ek es significativo tras Holm sobre los tres ómnibus (C2) **y** al menos un algoritmo mejora ese eje frente a la referencia sin control de forma significativa tras Holm y en la dirección favorable (C1, Wilcoxon de rangos con signo pareado por semilla). El contraste frente al RBC se informa como relevancia práctica y no decide. C1 y C2 se informan por separado, de modo que un resultado se pueda leer componente a componente. (c) **H0G/H1G por prueba cerrada:** H0G es la intersección de HE10, HE20 y HE30; se rechaza si se rechaza al menos una HEk0 tras Holm, que controla el error de familia sobre los tres ejes (Holm, 1979; Marcus et al., 1976). No se usa un Friedman sobre los 26 KPI, que volvería a tratar los KPI como réplicas. (d) **C5 sale de la evaluación de las políticas entrenadas sobre el dataset** (traza por paso de `confirm`/`test_2025`, SPEC-015 D-M3-46): energía que atraviesa el BESS = Σ|ΔSOC| × capacidad del schema; G2V y V2G = sumas de la potencia positiva y negativa de los cargadores (kWh, pasos de 1 h). (e) Solo `confirm`/`test_2025` decide; validación y sensibilidad son robustez. El resto de este apartado describe la regla de la corrida retirada.
 
 Se define el **efecto diferencial** como la conjunción de: (i) cambio frente a la línea base (KPI-gain orientado; valor positivo favorece al MADRL); (ii) significancia estadística (α = 0,05, con Holm cuando corresponde); (iii) magnitud del efecto (Kendall W, Cliff’s δ exploratorio); (iv) dirección (favorable / desfavorable); y (v) diferencia entre algoritmos (Friedman + Wilcoxon/Holm principal; KW/MWU exploratorio).
 
@@ -377,6 +389,8 @@ Trade-off: MATD3 lidera flexibilidad física y CO₂; MAAC lidera costos, 4/4 y 
 Fuente: `madrl_multicriteria_selection/topsis_ranking.csv`. MAAC C\* = **0,9827**; MASAC 0,5656; MATD3 0,3074. **TOPSIS no respalda HE ni H1G por sí solo.**
 
 ### 5.6.3 Inferencia GLOBAL (Capa A, n = 26)
+
+> *Histórico (corrida retirada).* En `factura_v22` H0G/H1G se deciden por prueba cerrada con Holm sobre HE10, HE20 y HE30 (§5.2, regla vigente), sin un Friedman sobre los 26 KPI.
 
 Shapiro–Wilk: normalidad rechazada (p ≤ 2,6×10⁻⁶). Impacto vs 0 (Holm): MAAC p = **0,00233**; MASAC p = **1,55×10⁻⁴**; MATD3 p = **0,00293** — los tres **significativos en dirección desfavorable**.
 

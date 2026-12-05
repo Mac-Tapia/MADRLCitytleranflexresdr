@@ -1,4 +1,8 @@
 """
+HISTÓRICO (registrado el 2026-12-05, SPEC-019 FR-019.6): analiza el dataset retirado del paquete CityLearn
+(`CityLearn/data/datasets/citylearn_iquitos_2023_2025`), cuyos 17 edificios son parte de su definición. No forma
+parte de la cadena vigente; el número de edificios de una campaña sale de su schema (SPEC-019 D-19.5a).
+
 Analisis profundo de normalizacion y validacion de todos los datasets
 para entrenamiento MADRL con CityLearn v3. Verifica:
   - Rangos de columnas (CityLearn v2 spec)

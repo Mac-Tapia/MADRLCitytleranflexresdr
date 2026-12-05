@@ -202,6 +202,8 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                 or run.contract.get('parameter_hash_before') != run.contract.get('parameter_hash_after')):
             raise RuntimeError(f'{run.policy}: policy was not frozen during evaluation')
     for reference in (baseline, no_control):
+        # SPEC-016 D-V6-90: with an online EV queue the hash covers the arrivals offered, not the connections
+        # each policy realized (policy_inference._hash_online_arrivals)
         if (control.ev_connection_hash != reference.ev_connection_hash
                 or control.initial_storage_kwh != reference.initial_storage_kwh
                 or control.trace.exogenous_hash != reference.trace.exogenous_hash):
@@ -241,6 +243,12 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     payload['comparison_references'] = {'trace': 'rbc', 'trace_second_reference': NO_CONTROL_REFERENCE,
                                         'citylearn_v3': 'citylearn_native_baseline'}
     payload['service_gate'] = service_gate(control.citylearn_v3_report, baseline.citylearn_v3_report)
+    # SPEC-018 D-18.19: the bill of the policy, the RBC and the no-control reference of the same episode, with the
+    # energy purchase and the export credit apart (USD, without IGV; None when a rate is missing).
+    breakdown = getattr(adapters, 'bill_breakdown', None)
+    if breakdown is not None:
+        payload['bill_by_role'] = {'control': breakdown(control.trace), 'rbc': breakdown(baseline.trace),
+                                   NO_CONTROL_REFERENCE: breakdown(no_control.trace)}
     raw = json.dumps(payload, indent=2, default=str, allow_nan=False).encode('utf-8')
     digest = hashlib.sha256(raw).hexdigest()
     folder.parent.mkdir(parents=True, exist_ok=True)

@@ -18,3 +18,21 @@ indoor_temperature:
     value: 8.0
     origin: implementation_rule
     note: "D-V6-61: with the equipment off, no hotter than the outdoor air plus this margin; a detector of a sealed-box model (trial11 reached about 30 C over outdoors), not a literature value. Measured on iquitos_v6_trial13 (17 buildings): the largest excess was B01 at 6.9 C, whose base load stays inside its zone; B01 left the site with D-V6-62 (iquitos_v6_trial14)."
+# SPEC-016 D-V6-76 (owner 2026-12-05): the schedule inferred for each building must reproduce its own bills. Monthly
+# calibration criteria of ASHRAE Guideline 14 as tabulated by FEMP M&V Guidelines 4.0 (2015), section 4.5.3, Table 4-2
+# (docs/audits/normas_climatizacion_20261107/README.md; the G14 text itself was not opened). They are applied to two
+# monthly series of each building: the peak-block energy and the bill-implied maximum demand E / (load factor x hours).
+# Applying the energy criterion to the demand series is an implementation rule; a building that fails is reported,
+# never passed by relaxing these values.
+schedule_reproduces_bill:
+  cv_rmse_max:
+    value: 0.15
+    origin: cited
+    source: "FEMP M&V Guidelines 4.0 (2015), 4.5.3, Table 4-2, monthly calibration: CV(RMSE) 15 % (from ASHRAE Guideline 14)"
+  nmbe_abs_max:
+    value: 0.05
+    origin: cited
+    source: "FEMP M&V Guidelines 4.0 (2015), 4.5.3, Table 4-2, monthly calibration: NMBE +/-5 % (from ASHRAE Guideline 14)"
+  applies_to:
+    origin: user_decision
+    note: "D-V6-80 (owner 2026-12-05): both criteria on the monthly peak-block energy of every building, the energy series FEMP Table 4-2 is written for. The bill-implied maximum demand E / (load factor x hours) is reported and ranks the schedules but is not gated here: a 15-minute monthly maximum is not an energy series, and the demand of the dataset is gated by peak_contrast (D-V6-47/48). Until 2026-12-05 (D-V6-76) the criteria were also applied to the demand series as an implementation rule."

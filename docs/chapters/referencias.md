@@ -129,19 +129,23 @@
 - Hesse, H. C., Schimpe, M., Kucevic, D., & Jossen, A. (2017). Lithium-ion battery storage for the grid: A review of stationary battery storage system design tailored for applications in modern electric power grids. *Energies, 10*(12), 2107. https://doi.org/10.3390/en10122107
 - Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics, 6*(2), 65–70. https://www.jstor.org/stable/4615733 ✓
 - Holmgren, W. F., Hansen, C. W., & Mikofski, M. A. (2018). pvlib python: A python package for modeling solar energy systems. *Journal of Open Source Software, 3*(29), 884. https://doi.org/10.21105/joss.00884
+- Hurlbert, S. H. (1984). Pseudoreplication and the design of ecological field experiments. *Ecological Monographs, 54*(2), 187–211. https://doi.org/10.2307/1942661
 - Jamieson, K., & Talwalkar, A. (2016). Non-stochastic best arm identification and hyperparameter optimization. En *Proceedings of the 19th International Conference on Artificial Intelligence and Statistics* (PMLR 51, pp. 240–248). https://proceedings.mlr.press/v51/jamieson16.html ✓ [ordinal de la conferencia por verificar]
 - Kerby, D. S. (2014). The simple difference formula: An approach to teaching nonparametric correlation. *Comprehensive Psychology, 3*. https://doi.org/10.2466/11.IT.3.1 ✓ [número de artículo por verificar]
 - Li, L., Jamieson, K., DeSalvo, G., Rostamizadeh, A., & Talwalkar, A. (2018). Hyperband: A novel bandit-based approach to hyperparameter optimization. *Journal of Machine Learning Research, 18*(185), 1–52. https://www.jmlr.org/papers/v18/16-558.html ✓
 - Little, J. D. C. (1961). A proof for the queueing formula: L = lambda W. *Operations Research, 9*(3), 383-387. https://doi.org/10.1287/opre.9.3.383
+- Marcus, R., Peritz, E., & Gabriel, K. R. (1976). On closed testing procedures with special reference to ordered analysis of variance. *Biometrika, 63*(3), 655–660. https://doi.org/10.1093/biomet/63.3.655
 - National Aeronautics and Space Administration. (2024). *NASA POWER Data Access Viewer*. https://power.larc.nasa.gov/
 - Patterson, A., Neumann, S., White, M., & White, A. (2024). Empirical design in reinforcement learning. *Journal of Machine Learning Research, 25*(318), 1–63. https://www.jmlr.org/papers/v25/23-0183.html ✓
 - Shadish, W. R., Cook, T. D., & Campbell, D. T. (2002). *Experimental and quasi-experimental designs for generalized causal inference*. Houghton Mifflin.
 - Smart Grid Interoperability Panel–Smart Grid Cybersecurity Committee. (2014). *Guidelines for smart grid cybersecurity* (NISTIR 7628 Rev. 1). National Institute of Standards and Technology. https://doi.org/10.6028/NIST.IR.7628r1
 - Sun, Y., Zhang, S., Liu, M., Zheng, R., & Dong, S. (2024). Energy management based on safe multi-agent reinforcement learning for smart buildings in distribution networks. *Energy and Buildings, 318*, 114410. https://doi.org/10.1016/j.enbuild.2024.114410
 - Tamayo y Tamayo, M. (2004). *El proceso de la investigación científica* (4.a ed.). Limusa.
+- Wobbrock, J. O., Findlater, L., Gergle, D., & Higgins, J. J. (2011). The aligned rank transform for nonparametric factorial analyses using only ANOVA procedures. En *Proceedings of the SIGCHI Conference on Human Factors in Computing Systems* (pp. 143–146). ACM. https://doi.org/10.1145/1978942.1978963
 
 ## H. Optimización multiobjetivo y jerarquías de preferencia
 
+- Hwang, C.-L., & Yoon, K. (1981). *Multiple attribute decision making: Methods and applications* (Lecture Notes in Economics and Mathematical Systems, Vol. 186). Springer. https://doi.org/10.1007/978-3-642-48318-9 ✓
 - Huy, T. H. B., Dinh, H. T., & Kim, D. (2023). Multi-objective framework for a home energy management system with the integration of solar energy and an electric vehicle using an augmented ε-constraint method and lexicographic optimization. *Sustainable Cities and Society, 88*, 104289. https://doi.org/10.1016/j.scs.2022.104289
 - Jiménez Perdomo, J. E., & González Escobar, R. S. (2024). *Modelo multiobjetivo para la gestión de energía en generadores fotovoltaicos conectados en redes de distribución considerando indicadores técnicos, económicos y ambientales* [Trabajo de grado, Universidad Distrital Francisco José de Caldas]. Repositorio Institucional RIUD. http://hdl.handle.net/11349/42554
 - Lu, J., Mannion, P., & Mason, K. (2022). A multi-objective multi-agent deep reinforcement learning approach to residential appliance scheduling. *IET Smart Grid, 5*(4), 260–280. https://doi.org/10.1049/stg2.12068
@@ -152,11 +156,29 @@
 
 - American Society of Heating, Refrigerating and Air-Conditioning Engineers [ASHRAE]. (2025). *Addendum bf to ANSI/ASHRAE/IES Standard 90.1-2022* (aprobado por ANSI el 18 de julio de 2025). ASHRAE. URL según `specs/018-campana-factura-v22/spec.md` ✓
 - Associação Brasileira de Normas Técnicas [ABNT]. (2003). *Projeto 02:135.07-001/3: Desempenho térmico de edificações — Parte 3 (NBR 15220-3)*. ABNT. URL de LabEEE según la spec 018 ✓ [año de la norma publicada por verificar]
+- Congreso de la República del Perú. (2006). *Ley N.° 28832, Ley para asegurar el desarrollo eficiente de la generación eléctrica*. [URL oficial por verificar]
 - Ministerio de Energía y Minas [MINEM]. (2024). *Resolución Ministerial N.° 439-2024-MINEM/DM* (25 de noviembre de 2024). https://www.gob.pe/institucion/minem/normas-legales/6223160-439-2024-minem-dm ✓
+- Ministerio de Energía y Minas [MINEM]. (2026). *Decreto Supremo N.° 022-2026-EM: Reglamento que regula la coordinación de la operación de los sistemas eléctricos aislados* (18 de octubre de 2026). *El Peruano*. https://busquedas.elperuano.pe/dispositivo/NL/2565750-1 [articulado de las obligaciones de las distribuidoras por verificar]
 - Ministerio de Vivienda, Construcción y Saneamiento. (2014). *Norma EM.110 Confort térmico y lumínico con eficiencia energética* (D. S. N.° 006-2014-VIVIENDA). *El Peruano*. URL de gob.pe según la spec 018 ✓ [fecha de publicación por verificar]
 - Organismo Supervisor de la Inversión en Energía y Minería [OSINERGMIN]. (2025). *Resolución de Consejo Directivo N.° 048-2025-OS/CD: Fija los precios en barra para el período mayo 2025 – abril 2026* (modificada por la Res. 109-2025-OS/CD). [fecha por verificar]
 - Organismo Supervisor de la Inversión en Energía y Minería [OSINERGMIN]. (2026). *Resolución de Consejo Directivo N.° 070-2026-OS/CD: Fija los precios en barra para el período mayo 2026 – abril 2027* (Lima, 14 de abril de 2026). [fecha de publicación por verificar]
+- Presidencia de la República del Perú. (1992). *Decreto Ley N.° 25844, Ley de Concesiones Eléctricas*. [URL oficial y texto vigente por verificar]
 - Presidencia de la República del Perú. (2015). *Decreto Legislativo N.° 1221, que mejora la regulación de la distribución de electricidad para promover el acceso a la energía eléctrica en el Perú* (24 de septiembre de 2015). https://faolex.fao.org/docs/pdf/per148178.pdf [URL oficial por verificar]
+
+
+## J. Fuentes de la capa de vehículos eléctricos del próximo dataset (SPEC-016, 2026-12-05)
+
+- Robinson, D., Gómez, T., Tennican, M., & Pérez-Bravo, M. (2022). *Propuesta regulatoria y tarifaria para las estaciones de recarga pública de vehículo eléctrico en Perú* (Informe final v1.1, IIT-22-130I; preparado para World Bank y OSINERGMIN). Instituto de Investigación Tecnológica, Universidad Pontificia Comillas. https://www.iit.comillas.edu/documentacion/informetecnico/IIT-22-130I/Propuesta%20regulatoria%20y%20tarifaria%20para%20las%20estaciones%20de%20recarga%20p%C3%BAblica%20de%20veh%C3%ADculo%20el%C3%A9ctrico%20en%20Per%C3%BA.pdf ✓ [pp. 29-30, tabla 1-3: escenario tendencial del 1 % del parque a 2030, sin categoría L]
+- Ministerio del Ambiente [MINAM]. (2019). *Catálogo de medidas de mitigación*. Dirección General de Cambio Climático y Desertificación. https://sinia.minam.gob.pe/sites/default/files/sinia/archivos/public/docs/catalogo_mm.pdf [página de la medida «Promoción de vehículos eléctricos a nivel nacional» y año de edición por verificar; cifras confirmadas por el OFICIO N.° 00383-2023-MINAM/DM]
+- Consejo Nacional del Ambiente [CONAM]. (2006). *Plan Integral de Saneamiento Atmosférico «A Limpiar el Aire» de Iquitos*. GESTA Zonal de Aire de Iquitos. https://sinia.minam.gob.pe/sites/default/files/siar-loreto/archivos/public/docs/1434.pdf
+- Franke, T., & Krems, J. F. (2013). Understanding charging behaviour of electric vehicle users. *Transportation Research Part F: Traffic Psychology and Behaviour, 21*, 75–89. https://doi.org/10.1016/j.trf.2013.09.002 ✓
+- Ministerio de Energía y Minas [MINEM] y Deutsche Gesellschaft für Internationale Zusammenarbeit [GIZ]. (2023). *Integración de electromovilidad en Perú: informe final* (preparado por BET para el Proyecto Distribución Eléctrica 4.0). https://distribucionelectrica4.minem.gob.pe/giz/wp-content/uploads/2020/07/Integracion-de-Electromovilidad-en-el-Peru.pdf
+- Ministerio de Transportes y Comunicaciones [MTC] y Ministerio del Ambiente [MINAM]. (2023). *Reporte anual de gases de efecto invernadero del sector energía del año 2019: combustión móvil (RAGEI 2019)*. INFOCARBONO. https://infocarbono.minam.gob.pe/wp-content/uploads/2023/05/Informe-_RAGEI-Energia_CM_2019_VF.pdf
+- Parlamento Europeo y Consejo de la Unión Europea. (2024). *Directiva (UE) 2024/1275 relativa a la eficiencia energética de los edificios (refundición)*, art. 14. https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202401275
+- Rodríguez-Perez, M. A., & Estrada-Ramírez, A. P. (2024). Moto taxi ecológico, incorporación de un electrolizador como alternativa para la supresión de contaminantes y reducción de ruido. *Enfoque UTE, 15*(3), 25–34. https://doi.org/10.29019/enfoqueute.1021 ✓
+- Shoup, D. C. (2005). *The high cost of free parking*. Planners Press, American Planning Association.
+- Toyota (GB) PLC. (2025, 21 de marzo). *Toyota Hilux technical specifications*. https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf
+- Unidad de Planeación Minero Energética [UPME]. (2026). *Etiquetado energético de motocicletas*. Ministerio de Minas y Energía de Colombia. https://docs.upme.gov.co/DemandayEficiencia/Documents/Etiquetado_energético_de_motocicletas.pdf
 
 
 ---

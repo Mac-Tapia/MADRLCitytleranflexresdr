@@ -1,5 +1,11 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   D-V6-45: unidirectional charging for motos and mototaxis, bidirectional only for pickups
+#   D-V6-76: each building's sessions follow its own operation block, never a building type
+#   D-V6-87: analytic sockets with FC reported next to the design day
+#   D-V6-86: random daily arrivals from a pool, design-day sockets, served share reported
+#   D-V6-85: EV pilot by declared use; the installed sockets must fit in its charging points (PC)
+#   D-V6-90: online queue in CityLearn: arrivals table, drivers' thresholds, class parameters, sockets all AWAY
+#   D-V6-97: kwh_per_km and tailpipe_co2_kg_per_km of each class in the schema (direct CO2 avoided KPI)
 """Chargers and EVs of the FIFO queue into a CityLearn schema (SPEC-016 T1, docs/plans/modulo3b_iquitos_v6.md).
 
 For each building it runs the queue (uc3m.application.dataset.ev_queue.building_charging), writes one
@@ -75,9 +81,9 @@ def ev_loss_coefficient_per_hour(rules: Mapping) -> float:
     return value
 
 
-def ev_entry(kind: str, rules: Mapping) -> dict:
+def ev_entry(kind: str, rules: Mapping, plug_in_threshold_soc: float = None) -> dict:
     params, common = rules['classes'][kind], rules['battery_and_charger']
-    return {'include': True, 'vehicle_class': kind,
+    entry = {'include': True, 'vehicle_class': kind,
             'battery': {'type': 'citylearn.energy_model.Battery', 'autosize': False,
                         'attributes': {'capacity': float(_value(params['battery_kwh'])),
                                        'nominal_power': float(_value(params['charge_kw'])),
@@ -91,12 +97,35 @@ def ev_entry(kind: str, rules: Mapping) -> dict:
                                        'capacity_power_curve': [[0.0, 1.0], [1.0, 1.0]],
                                        'power_efficiency_curve': [[0.0, float(_value(common['battery_efficiency']))],
                                                                   [1.0, float(_value(common['battery_efficiency']))]]}}}
+    if plug_in_threshold_soc is not None:
+        # D-V6-84/D-V6-90: the driver's charge level at start of charge; CityLearn's online queue decides the plug
+        entry['plug_in_threshold_soc'] = float(plug_in_threshold_soc)
+    return entry
 
 
-def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry: Mapping, rules: Mapping,
-                   inventory: Mapping, days: Sequence, keep_others: bool = False) -> dict:
+ARRIVAL_COLUMNS = ('electric_vehicle_id', 'vehicle_class', 'arrival_step', 'departure_step', 'trip_kwh')
+
+
+def arrivals_table(sessions: Mapping) -> pd.DataFrame:
+    """D-V6-90: every drawn session of a building (plugged or not), sorted by (arrival_step, electric_vehicle_id)."""
+    rows = [(ev, kind, arrival, departure, trip) for kind, items in (sessions or {}).items()
+            for ev, arrival, departure, trip in items]
+    frame = pd.DataFrame(rows, columns=list(ARRIVAL_COLUMNS))
+    return frame.sort_values(['arrival_step', 'electric_vehicle_id'], kind='mergesort').reset_index(drop=True)
+
+
+def away_table(hours: int) -> dict:
+    """D-V6-90: a socket with every row AWAY (3, NONE); CityLearn's online queue fills it while the episode runs."""
+    return {q.CHARGER_COLUMNS[0]: [q.AWAY]*hours, q.CHARGER_COLUMNS[1]: ['NONE']*hours,
+            q.CHARGER_COLUMNS[2]: [-1.0]*hours, q.CHARGER_COLUMNS[3]: [-0.1]*hours,
+            q.CHARGER_COLUMNS[4]: [-1.0]*hours, q.CHARGER_COLUMNS[5]: [-0.1]*hours, q.TRIP_COLUMN: [0.0]*hours}
+
+
+def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operations: Mapping, rules: Mapping,
+                   days: Sequence, holidays=frozenset(), keep_others: bool = False) -> dict:
     """Write the chargers and EVs of ``plans`` into ``dataset_dir`` and ``schema``; return the report per building.
 
+    ``operations`` maps each building to its own OperatingSchedule (D-V6-76); ``holidays`` are the site's.
     ``keep_others`` keeps the EVs already declared (for buildings not in ``plans``); otherwise the fleet of
     ``plans`` replaces every EV of the schema.
     """
@@ -104,14 +133,15 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry:
     evs = dict(schema.get('electric_vehicles_def') or {}) if keep_others else {}
     report = {}
     for building, plan in plans.items():
-        schedule = registry['schedules'][registry['buildings'][building]['schedule']]
-        charging = q.building_charging(building, plan, schedule=schedule, rules=rules, days=days,
-                                       use_type=inventory[building].tipo_uso_citylearn)
+        charging = q.building_charging(building, plan, operation=operations[building], rules=rules, days=days,
+                                       holidays=holidays)
         chargers = {}
+        hours = 24*len(days)
         for name, kind, table in charging.chargers:
             csv_name = f'charger_{name}.csv'   # the integrity audit reads charger_*.csv
-            pd.DataFrame({c: table[c] for c in q.CHARGER_COLUMNS + (q.TRIP_COLUMN,)}).to_csv(dataset_dir/csv_name,
-                                                                                         index=False)
+            # D-V6-90: the online queue of CityLearn decides who connects; the offline FIFO tables of the builder
+            # (``table``) only feed the estimate of the report below
+            pd.DataFrame(away_table(hours)).to_csv(dataset_dir/csv_name, index=False)
             chargers[name] = charger_entry(name, kind, csv_name, rules)
             unit, socket = name.rsplit('_unit_', 1)[1].split('_socket_')
             chargers[name]['hardware'].update({'physical_charger_id': f'B{building:02d}_{kind}_unit_{unit}',
@@ -119,15 +149,43 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry:
                                                    int(_value(rules['charging_unit']['sockets_per_unit'])),
                                                'outlet_index': int(socket)})
         # by inventory ID: Building_<b> while building, Building_<k> with original_id after D-V6-74
-        schema['buildings'][bi.dataset_name(schema, building)]['chargers'] = chargers
+        entry = schema['buildings'][bi.dataset_name(schema, building)]
+        entry['chargers'] = chargers
+        # D-V6-90: the exogenous arrivals of the building, named by inventory ID (stable across D-V6-74 renaming)
+        arrivals_csv = f'ev_arrivals_B{building:02d}.csv'
+        arrivals_table(charging.sessions).to_csv(dataset_dir/arrivals_csv, index=False)
+        entry['electric_vehicle_arrivals'] = arrivals_csv
+        thresholds = charging.plug_thresholds or {}
         for ev, kind in charging.vehicle_class.items():
-            evs[ev] = ev_entry(kind, rules)
+            evs[ev] = ev_entry(kind, rules, thresholds.get(ev))
+        # D-V6-85: the installed sockets (queue need, D-V6-43) must fit in the pilot's charging points (PC)
+        if len(chargers) > int(plan.chargers):
+            raise SystemExit(f'B{building:02d}: {len(chargers)} sockets exceed the {plan.chargers} charging points of '
+                             f'the pilot (PC group {plan.charging_point_group!r}, D-V6-85)')
         report[building] = {'chargers': len(chargers), 'vehicles': len(charging.vehicles),
                             'class_chargers': {k: sum(1 for _, c, _ in charging.chargers if c == k) for k in plan.fleet},
                             'epbd_points': charging.epbd_points, 'required_sockets': dict(charging.required_sockets),
                             'physical_chargers': dict(charging.physical_chargers), 'fleet': dict(plan.fleet),
+                            # D-V6-90: load factor, unserved, depleted, wait and served share below are the
+                            # builder's OFFLINE FIFO estimate (nominal charging); CityLearn's online queue measures
+                            # the service of each policy (KPIs of D-V6-92)
+                            'queue_estimate': 'offline_fifo_nominal_charging',
                             'load_factor': dict(charging.load_factor), 'unserved': dict(charging.unserved),
                             'depleted': dict(charging.depleted), 'mean_wait_h': dict(charging.mean_wait_h),
+                            'parked_without_plugging': dict(charging.skipped or {}),     # D-V6-84
+                            # D-V6-86: random daily arrivals from a pool; sockets for the design day; the arrivals
+                            # that found no socket are the unserved above (service KPI of the dataset)
+                            'socket_sizing': dict(charging.sizing or {}),        # D-V6-87: analytic with FC
+                            'daily_arrivals': {'mean_planned': dict(plan.fleet), 'pool': dict(charging.pool or {}),
+                                               'sessions': dict(charging.arrivals or {}),
+                                               'vehicles_per_open_day': dict(charging.daily_arrivals or {}),
+                                               'served_share': {k: (1.0 - charging.unserved[k]/charging.arrivals[k])
+                                                                if charging.arrivals and charging.arrivals[k] else None
+                                                                for k in plan.fleet}},
+                            'ev_pilot': {'declared_use': plan.use, 'penetration_group': plan.penetration_group,  # D-V6-85
+                                         'penetration': dict(plan.penetration or {}),
+                                         'charging_point_group': plan.charging_point_group,
+                                         'charging_points': int(plan.chargers), 'spaces': int(plan.spaces)},
                             'installed_kw': charging.installed_kw,
                             'coincidence_cap_kw': charging.coincidence_cap_kw,
                             'planned_kwh_h': charging.planned_kwh_h}
@@ -138,4 +196,17 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, registry:
     schema['electric_vehicle_discharge_limit'] = 'physical'
     # The export tariff (D-V6-69) is declared by the dataset builder next to the pricing it writes.
     schema['electric_vehicle_observation'] = 'class_aggregate'   # D-V6-49: per-class charger observations (v3)
+    # D-V6-90 (owner, 2026-12-05): the queue runs online in CityLearn (citylearn/v3/ev_queue.py) with the arrivals
+    # tables, the thresholds of electric_vehicles_def, the reserve of D-V6-84 and the class parameters below
+    schema['electric_vehicle_queue'] = 'online'
+    schema['electric_vehicle_plug_reserve_soc'] = q.PLUG_RESERVE_SOC
+    schema['electric_vehicle_queue_rest_steps'] = int(_value(rules['queue_rules']['free_hours_between_sessions']))
+    # D-V6-97 (owner, 2026-12-05): energy per km and tailpipe CO2 of the combustion vehicle each class replaces,
+    # read by CityLearn's KPI of direct CO2 avoided (internal/kpi.py _ev_co2_avoided_direct)
+    schema['electric_vehicle_classes'] = {
+        kind: {'battery_kwh': spec.battery_kwh, 'session_kwh': spec.session_kwh,
+               'stays_connected': spec.stays_connected,
+               'kwh_per_km': float(_value(rules['classes'][kind]['kwh_per_km'])),
+               'tailpipe_co2_kg_per_km': float(_value(rules['classes'][kind]['tailpipe_co2_kg_per_km']))}
+        for kind in rules['classes'] for spec in (q.vehicle_class(kind, rules),)}
     return report

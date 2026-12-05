@@ -19,7 +19,7 @@ flowchart LR
     DATA["Dataset factura_v22<br/>data/campaigns/iquitos_v6_trial15<br/>(en reconstruccion)<br/>14 edificios Iquitos + VE G2V/V2G"]
     V2["CityLearn v2 base<br/>CityLearn/citylearn<br/>simulador + KPIs v2"]
     V3["CityLearn v3 implementado<br/>CityLearn/citylearn/v3<br/>environment + objectives + config"]
-    REW["Reward v3 MADRL<br/>perfil thesis_indicators_v8 (D-V6-64)<br/>pesos por eje + pago comun team_mean"]
+    REW["Reward v3 MADRL<br/>perfil thesis_indicators_v9 (D-V6-64)<br/>pesos por eje + pago comun team_mean"]
     ADAPT["Adaptador MADRL comun<br/>citylearn_v3_training_common.py<br/>Dec-POMDP + CTDE: state() con 3 extras del critico"]
     ALGS["3 MADRL en factura_v22<br/>HAPPO, MATD3, MAAC"]
     LAUNCH{"CLI de campana<br/>uc3m.application.training.cli<br/>piloto, cribado, HPO, confirmacion"}
@@ -87,7 +87,7 @@ flowchart LR
 | 2 | Dataset | `data/campaigns/iquitos_v6_trial15/` (verificado, hash `c427cd73…`; `dataset_acceptance.json` con las 15 puertas, incluida `every_building_g2v_and_v2g`, FR-018.3) | 14 edificios reales de Iquitos con facturas medidas + VE con G2V y V2G con exportación (D-V6-62, D-V6-63). |
 | 3 | CityLearn v2 base | `CityLearn/citylearn` | Simulador y KPIs v2 conservados. |
 | 4 | CityLearn v3 | `CityLearn/citylearn/v3/objectives.py`, `CityLearn/citylearn/v3/environment.py` | Objetivos OE1/OE2/OE3 y entorno v3. |
-| 5 | Reward v3 | `CityLearn/citylearn/v3/reward.py` | Perfil `thesis_indicators_v8`, común a los MADRL, con términos y ejes normalizados por la corrida sin control (D-M3-25) y la revisión de D-V6-64 (delta con peso 0, cargo por potencia en moneda, `term_bound`, peso de distrito). |
+| 5 | Reward v3 | `CityLearn/citylearn/v3/reward.py` | Perfil `thesis_indicators_v9`, común a los MADRL, con términos y ejes normalizados por la corrida sin control (D-M3-25) y la revisión de D-V6-64 (delta con peso 0, cargo por potencia en moneda, `term_bound`, peso de distrito). |
 | 6 | Adaptador Dec-POMDP/CTDE | `CityLearn/citylearn/dec_pomdp.py`, `CityLearn/scripts/citylearn_v3_training_common.py` | Observación \(d_{o_i}=21+5c_i\), `state()` con 3 extras solo del crítico, rejilla de 5 niveles (BESS −1/−0,25/0/0,25/1), reescalado a′ de HAPPO y MATD3, trazas y artefactos. |
 | 7 | 3 MADRL | `uc3m/adapters/algorithms/native_entrypoint.py`, `configs/algorithms/native.yaml` | Compiten HAPPO, MATD3 y MAAC (D-M3-26), con las correcciones declaradas D-M3-29 a D-M3-33. |
 | 8 | CLI de campaña | `uc3m/application/training/cli.py`, `configs/experiments/iquitos.yaml` | Etapas `pilot` (E1 × 3 semillas), `hpo_screen` (72 intentos), `hpo`, `confirm` y `sensitivity`; una sola fase `[[HAPPO, MATD3, MAAC]]` (SPEC-015 D-M3-27; D-18.3). |

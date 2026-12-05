@@ -23,9 +23,10 @@ import building_ids as bi  # noqa: E402
 import write_ev_v6 as wv  # noqa: E402
 from uc3m.application.dataset import ev_queue as q  # noqa: E402
 from uc3m.application.dataset import ev_sizing as es  # noqa: E402
+from uc3m.application.dataset import operation as op  # noqa: E402
 
 RULES = es.load_ev_rules(REPO/'configs/dataset/ev_v6.yaml')
-REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_types.yaml').read_text(encoding='utf-8'))
+OPERATIONS = op.site_operations()     # SPEC-016 D-V6-76: each building's own operation block, no type
 INVENTORY = load_building_inventory()
 PLANS = es.district_ev_plan(INVENTORY, RULES)
 YEAR = [date(2023, 1, 1) + timedelta(days=d) for d in range(365)]
@@ -48,8 +49,8 @@ def _schema(buildings):
 def written(tmp_path_factory):
     out = tmp_path_factory.mktemp('ev')
     schema = _schema((3, 17))
-    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (3, 17)}, registry=REGISTRY, rules=RULES,
-                               inventory=INVENTORY, days=YEAR)
+    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (3, 17)}, operations=OPERATIONS, rules=RULES,
+                               days=YEAR)
     return out, schema, report
 
 
@@ -68,21 +69,56 @@ def test_every_charger_gets_its_csv_and_schema_entry_and_old_ones_are_replaced(w
     assert sum(report[3]['class_chargers'].values()) == report[3]['chargers'] and set(report[3]['load_factor']) == set(es.CLASSES)
 
 
-def test_every_ev_in_a_csv_exists_with_its_class_battery(written):
-    out, schema, _ = written
+def test_every_ev_of_the_arrivals_exists_with_its_class_battery(written):
+    out, schema, report = written
     evs = schema['electric_vehicles_def']
-    assert len(evs) == PLANS[3].vehicles + PLANS[17].vehicles
+    # D-V6-86: the schema declares the pool of each class (Poisson 99.9 % quantile of the planned daily arrivals)
+    pools = [n for b in (3, 17) for n in report[b]['daily_arrivals']['pool'].values()]
+    assert len(evs) == sum(pools) >= PLANS[3].vehicles + PLANS[17].vehicles
     for b in (3, 17):
-        for entry in schema['buildings'][f'Building_{b}']['chargers'].values():
-            ids = set(pd.read_csv(out/entry['charger_simulation'])['electric_vehicle_id']) - {'NONE'}
-            kind = entry['hardware']['vehicle_class']
-            for ev in ids:
+        # D-V6-90: the vehicles come from the arrivals table (the sockets are filled online by CityLearn)
+        arrivals = pd.read_csv(out/schema['buildings'][f'Building_{b}']['electric_vehicle_arrivals'])
+        for ev, kind in arrivals[['electric_vehicle_id', 'vehicle_class']].drop_duplicates().itertuples(index=False):
+            assert evs[ev]['vehicle_class'] == kind
+            if True:
                 battery = evs[ev]['battery']['attributes']
                 assert battery['capacity'] == RULES['classes'][kind]['battery_kwh']['value'], ev
                 assert battery['efficiency'] == 0.92 and battery['depth_of_discharge'] == 0.80
                 assert battery['capacity_loss_coefficient'] == 1e-5
                 # D-V6-71: the EV self-discharge comes from ev_v6.yaml, not a constant of the writer
                 assert battery['loss_coefficient'] == RULES['battery_and_charger']['loss_coefficient_per_hour']['value']
+
+
+def test_the_online_queue_contract_is_written(written):
+    # D-V6-90 (owner, 2026-12-05): sockets all AWAY, one arrivals table per building with every drawn session, each
+    # EV with its driver's threshold and class, the class parameters, the reserve and the queue mode in the schema
+    out, schema, report = written
+    assert schema['electric_vehicle_queue'] == 'online' and schema['electric_vehicle_arrival_soc'] == 'endogenous'
+    assert schema['electric_vehicle_plug_reserve_soc'] == q.PLUG_RESERVE_SOC
+    assert schema['electric_vehicle_queue_rest_steps'] == int(q._value(RULES['queue_rules']['free_hours_between_sessions']))
+    for kind, params in schema['electric_vehicle_classes'].items():
+        spec = q.vehicle_class(kind, RULES)
+        assert params == {'battery_kwh': spec.battery_kwh, 'session_kwh': spec.session_kwh,
+                          'stays_connected': spec.stays_connected,
+                          # D-V6-97: the factors of the direct CO2 avoided, from ev_v6.yaml
+                          'kwh_per_km': RULES['classes'][kind]['kwh_per_km']['value'],
+                          'tailpipe_co2_kg_per_km': RULES['classes'][kind]['tailpipe_co2_kg_per_km']['value']}
+    for b in (3, 17):
+        entry = schema['buildings'][f'Building_{b}']
+        assert entry['electric_vehicle_arrivals'] == f'ev_arrivals_B{b:02d}.csv'
+        arrivals = pd.read_csv(out/entry['electric_vehicle_arrivals'])
+        assert list(arrivals.columns) == list(wv.ARRIVAL_COLUMNS)
+        keys = list(zip(arrivals['arrival_step'], arrivals['electric_vehicle_id']))
+        assert keys == sorted(keys) and (arrivals['departure_step'] > arrivals['arrival_step']).all()
+        assert (arrivals['trip_kwh'] > 0).all() and arrivals['arrival_step'].between(0, 8759).all()
+        assert len(arrivals) == sum(report[b]['daily_arrivals']['sessions'].values())
+        assert report[b]['queue_estimate'] == 'offline_fifo_nominal_charging'
+        for charger in entry['chargers'].values():
+            frame = pd.read_csv(out/charger['charger_simulation'])
+            assert set(frame['electric_vehicle_charger_state']) == {q.AWAY}
+            assert set(frame['electric_vehicle_id']) == {'NONE'} and not frame[q.TRIP_COLUMN].any()
+        for ev in set(arrivals['electric_vehicle_id']):
+            assert 0.0 <= schema['electric_vehicles_def'][ev]['plug_in_threshold_soc'] <= 1.0
 
 
 def test_ev_self_discharge_is_declared_in_ev_v6_yaml_as_an_assumed_constant():
@@ -117,7 +153,7 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=24)
@@ -158,51 +194,50 @@ def test_ev_battery_curves_are_fixed_so_the_departure_soc_is_reachable(written):
 
 def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
     # D-V6-41: with electric_vehicle_arrival_soc = endogenous, a vehicle arrives with its last real SOC minus the
-    # trip energy written by the queue (electric_vehicle_trip_kwh), not with the fixed SOC of the CSV, and no
-    # random drift while away. With zero actions nothing charges, so each arrival is emptier than the last.
+    # trip energy, not with a fixed SOC, and no random drift while away. With zero actions nothing charges, so each
+    # arrival is emptier than the last. D-V6-90: the connections are those of CityLearn's online queue, whose
+    # sessions carry the trip energy deducted at each connection (trips made parked or unserved included).
     from citylearn.v3.environment import make_citylearn_v3_env
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_arrival_soc'] == 'endogenous'
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
-    connections = []                                  # (hour, EV, trip kWh) of every moto connection
-    for entry in schema['buildings'][B03]['chargers'].values():
-        if entry['hardware']['vehicle_class'] != 'moto':
-            continue
-        frame = pd.read_csv(split/entry['charger_simulation'])
-        assert 'electric_vehicle_trip_kwh' in frame.columns
-        on = frame['electric_vehicle_charger_state'].to_numpy() == 1
-        connections += [(t, frame['electric_vehicle_id'][t], float(frame['electric_vehicle_trip_kwh'][t]))
-                        for t in range(1, 400) if on[t] and not on[t - 1]]
-    connections.sort()
-    ev_id = next(e for _, e, _ in connections if sum(1 for _, x, _ in connections if x == e) >= 2)
-    (t1, _, _), (t2, _, trip) = [c for c in connections if c[1] == ev_id][:2]
-    same = [t1, t2]
     capacity = RULES['classes']['moto']['battery_kwh']['value']
-    env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=same[1] + 2)
+    steps = 24*28
+    env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=steps)
     try:
         env.reset()
         zero = {a: np.zeros(env.action_space(a).shape, dtype=np.float32) for a in env.possible_agents}
-        ev = next(v for v in env.env.electric_vehicles if v.name == ev_id)
-        for _ in range(same[1] + 1):
+        for _ in range(steps - 2):
             env.step(zero)
+        core = env.env._online_ev_queue.core
+        connected = [s for s in core.sessions if s.building == B03 and s.kind == 'moto' and s.connect is not None
+                     and s.connect >= 1]
+        twice = [v for v in {s.vehicle for s in connected} if sum(1 for s in connected if s.vehicle == v) >= 2]
+        assert twice, 'no moto of B03 connects twice in four weeks: the check would be empty'
+        first, second = sorted((s for s in connected if s.vehicle == twice[0]), key=lambda s: s.connect)[:2]
+        ev = next(v for v in env.env.electric_vehicles if v.name == twice[0])
         soc = [float(x) for x in ev.battery.soc]
-        # the arrival SOC is set on the step before the connection (the battery recomputes it on connecting)
-        first_trip = next(trip_kwh for t, e, trip_kwh in connections if e == ev_id and t == same[0])
-        assert soc[same[0] - 1] == pytest.approx(1.0 - first_trip/capacity, abs=1e-6)      # full before trip 1
-        left = soc[same[1] - 2]                                                        # last real SOC, no drift
-        assert left == pytest.approx(soc[same[0]], abs=0.02)                           # zero action: no charge
         # Audit 2026-12-04 (finding 1): the trip draws the battery down to 1 - DoD, never to 0; what the battery
         # could not cover is recorded as unserved trip energy of the building (runtime._endogenous_arrival).
         floor = 1.0 - float(ev.battery.depth_of_discharge)
-        assert soc[same[1] - 1] == pytest.approx(max(floor, left - trip/capacity), abs=1e-6)
-        unserved = max(0.0, trip - max(0.0, left - floor)*capacity)
+        # the arrival SOC is set on the step before the connection (the battery recomputes it on connecting); the
+        # first session's trips may exceed a full battery (D-V6-90 sessions accumulate them), so the floor applies too
+        assert soc[first.connect - 1] == pytest.approx(max(floor, 1.0 - first.trip_total_kwh/capacity), abs=1e-6)
+        left = soc[second.connect - 2]                                                     # last real SOC, no drift
+        assert left == pytest.approx(soc[first.connect], abs=0.02)                         # zero action: no charge
+        trip = second.trip_total_kwh
+        # runtime._endogenous_arrival: the trip takes only the energy above the floor, and a battery already below
+        # it (standby losses) is never raised by a trip
+        served = min(trip, max(0.0, left - floor)*capacity)
+        assert soc[second.connect - 1] == pytest.approx(left - served/capacity, abs=1e-6)
+        unserved = trip - served
         b3 = next(b for b in env.env.buildings if b.name == B03)
         assert float(b3.electric_vehicle_unserved_trip_kwh.sum()) >= unserved - 1e-6
-        assert soc[same[1] - 1] < soc[same[0] - 1]
+        assert soc[second.connect - 1] <= soc[first.connect - 1]            # never fuller without charging
     finally:
         env.close()
 
@@ -218,13 +253,21 @@ def test_pickup_discharge_is_physical_and_may_export(tmp_path):
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
     declared = schema.get('export_tariff')
-    wv.write_ev_fleet(split, schema, plans={17: PLANS[17]}, registry=REGISTRY, rules=RULES, inventory=INVENTORY,
+    # D-V6-94 leaves B17 one pickup (5 % official PE); this physics check raises the pickup PE so that several
+    # pickups reach their plug-in threshold (D-V6-84) inside the two-week episode
+    import copy
+    many = copy.deepcopy(RULES)
+    many['classes']['pickup']['penetration'] = dict(many['classes']['pickup']['penetration'], value=0.5)
+    plan17 = es.district_ev_plan({17: INVENTORY[17]}, many)[17]
+    wv.write_ev_fleet(split, schema, plans={17: plan17}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_discharge_limit'] == 'physical'
     # D-V6-69: the export tariff is declared by the dataset builder next to the pricing CSVs, never by the EV writer.
     assert schema.get('export_tariff') == declared
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
-    env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=72)
+    # D-V6-84: a full pickup plugs in only when its SOC falls to its driver's threshold, after several days of trips,
+    # so the episode spans two weeks
+    env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=336)
     try:
         env.reset()
         b17 = next(b for b in env.env.buildings if b.name == B17)
@@ -239,7 +282,7 @@ def test_pickup_discharge_is_physical_and_may_export(tmp_path):
         others = {a: np.zeros(env.action_space(a).shape, dtype=np.float32) for a in env.possible_agents}
         hours = env.env.seconds_per_time_step/3600.0
         discharged = False
-        for _ in range(70):
+        for _ in range(334):
             env.step({**others, agent: action})
             t = env.env.time_step - 1
             for c in b17.electric_vehicle_chargers:

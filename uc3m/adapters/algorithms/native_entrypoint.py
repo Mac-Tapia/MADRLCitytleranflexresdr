@@ -451,6 +451,44 @@ def process_tree_rss(root_pid: int, proc_root: Path = Path('/proc')):
 
 
 PROCESS_TREE_PIDS = 'process_tree_pids.json'
+SEGMENT_DURATIONS = 'segment_durations.jsonl'
+
+
+def record_segment_duration(attempt_root: Path, started_at: str, seconds: float, exit_code) -> Dict[str, Any]:
+    """Append this segment's wall-clock time and return the attempt's total (SPEC-015 D-M3-50, compute cost).
+
+    ``segments.jsonl`` keeps one line per segment start (its readers count them); the durations live apart. A
+    segment cut by the host (a Colab disconnection) never writes its line, so the total is complete only when
+    every started segment has its duration.
+    """
+    attempt_root = Path(attempt_root)
+    durations = attempt_root/SEGMENT_DURATIONS
+    # a line cut mid-write has no final newline: close it first so this segment's record stays on its own line
+    cut = durations.is_file() and durations.stat().st_size > 0 and not durations.read_bytes().endswith(b'\n')
+    with open(durations, 'a', encoding='utf-8') as handle:
+        if cut:
+            handle.write('\n')
+        handle.write(json.dumps({'started_at': started_at, 'wall_clock_s': float(seconds),
+                                 'exit_code': exit_code}) + '\n')
+    seconds_timed, timed, unreadable = 0.0, 0, 0
+    for line in (attempt_root/SEGMENT_DURATIONS).read_text(encoding='utf-8').splitlines():
+        if not line.strip():
+            continue
+        try:                                     # a line cut by the host counts as an untimed segment
+            value = float(json.loads(line)['wall_clock_s'])
+            if not math.isfinite(value) or value < 0:
+                raise ValueError(value)
+        except (ValueError, KeyError, TypeError):
+            unreadable += 1
+            continue
+        seconds_timed += value
+        timed += 1
+    starts_path = attempt_root/'segments.jsonl'
+    started = (sum(1 for line in starts_path.read_text(encoding='utf-8').splitlines() if line.strip())
+               if starts_path.is_file() else timed + unreadable)
+    return {'train_wall_clock_s': seconds_timed, 'train_segments_started': started,
+            'train_segments_timed': timed, 'train_segments_unreadable': unreadable,
+            'train_wall_clock_complete': unreadable == 0 and timed >= started}
 
 
 class TreeMemoryPeak:
@@ -637,9 +675,12 @@ def main(argv=None) -> int:
     episode_resume.register_state_provider('uc3m_reward_supervisor', supervisor.export_state, supervisor.import_state)
     record['resume'] = resume_info
     from datetime import datetime, timezone
+    import time
+    segment_started_at = datetime.now(timezone.utc).isoformat()
     with open(attempt_root/'segments.jsonl', 'a', encoding='utf-8') as segments:
-        segments.write(json.dumps({'started_at': datetime.now(timezone.utc).isoformat(),
+        segments.write(json.dumps({'started_at': segment_started_at,
                                    'resumed_from_episode': (resume_info or {}).get('resumed_from_episode')}) + '\n')
+    segment_clock = time.monotonic()
     saved_argv = sys.argv
     memory = TreeMemoryPeak(pids_path=attempt_root/PROCESS_TREE_PIDS)
     try:
@@ -659,6 +700,13 @@ def main(argv=None) -> int:
             record['resume_refusal'] = resume_refusal(exc)   # SPEC-015 D-M3-43
     finally:
         sys.argv = saved_argv
+    # SPEC-015 D-M3-50: the training wall-clock of every segment, summed over resumes (compute cost criterion).
+    try:   # a measurement never costs the attempt its evidence (audit 2026-12-05)
+        record.update(record_segment_duration(attempt_root, segment_started_at, time.monotonic() - segment_clock,
+                                              record.get('exit_code')))
+    except Exception as exc:  # noqa: BLE001 - recorded, never raised
+        record.update({'train_wall_clock_complete': False,
+                       'train_wall_clock_error': f'{type(exc).__name__}: {exc}'})
     record['cuda_peak'] = cuda_peak()
     # SPEC-015 D-M3-20: the attempt's peak is that of its whole process tree (HAPPO's environment
     # children included); the process's own and its finished children's peaks are kept beside it.

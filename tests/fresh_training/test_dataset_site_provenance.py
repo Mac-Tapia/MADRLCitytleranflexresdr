@@ -65,9 +65,20 @@ def test_v6_ev_quantities_come_from_the_v6_fleet_and_its_config():
     assert 'ev_outside_b01' not in names and 'ev_vehicle_count' not in names
     by = {(q['name'], q['scope']): q for q in quantities}
     for cls, row in EV_V6['classes'].items():
-        for key in ('battery_kwh', 'charge_kw', 'discharge_kw', 'kwh_per_km', 'km_per_day', 'penetration'):
+        for key in ('battery_kwh', 'charge_kw', 'discharge_kw', 'kwh_per_km', 'km_per_day'):
             q = by[(f'ev_{cls}_{key}', 'district')]
             assert q['value'] == row[key]['value'], (cls, key)
+    # D-V6-94: official PE per class (cited); D-V6-95: Iquitos class shares (cited); D-V6-85: PC by declared use
+    assert by[('ev_pickup_penetration', 'district')]['value'] == 0.05 and by[('ev_pickup_penetration', 'district')]['origin'] == 'cited'
+    moto = by[('ev_moto_penetration', 'district')]                     # owner assumption, declared with its reason
+    assert moto['origin'] == 'assumption' and moto['assumption'] is True and 'extrapolates' in moto['reason']
+    assert by[('ev_fleet_composition', 'district')]['value'] == {'moto': 0.6229, 'mototaxi': 0.2737, 'pickup': 0.1034}
+    assert not any(n.startswith('ev_pilot_penetration_') for n in names)
+    # D-V6-97: direct CO2 factors per class and per fuel, cited (RAGEI 2019, UPME, Enfoque UTE 2024, Toyota WLTP)
+    assert by[('ev_pickup_tailpipe_co2_kg_per_km', 'district')]['value'] == 0.249
+    assert by[('ev_fuel_co2_gasoline_kg_per_l', 'district')]['origin'] == 'cited'
+    office = by[('ev_pilot_charging_points_office', 'district')]
+    assert office['value'] == {'per_spaces': 2, 'minimum_spaces': 5} and office['origin'] == 'cited'
     assert by[('ev_pickup_battery_kwh', 'district')]['origin'] == 'cited'
     pending = by[('ev_moto_km_per_day', 'district')]
     assert pending['origin'] == 'assumption' and pending['status'] == 'assumption_pending_user_verification'

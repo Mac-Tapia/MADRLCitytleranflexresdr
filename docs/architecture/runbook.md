@@ -103,7 +103,7 @@ de los 25 000 pasos iniciales de TD3, D-M3-24); el manifiesto los cuenta en `war
 `simulated_env_steps`: piloto 9 / 315 360, cribado 72 / 5 045 760, HPO 81 / 14 900 760, confirmación
 108 / 19 867 680 y sensibilidad 54 / 9 933 840. La selección final nombra siempre un solo ganador
 (`model_selection.json`: `winner` y `winner_basis`, D-M3-24).
-La recompensa (perfil `thesis_indicators_v8`, SPEC-015 D-M3-25) normaliza cada término y cada eje por su
+La recompensa (perfil `thesis_indicators_v9`, SPEC-015 D-M3-25) normaliza cada término y cada eje por su
 magnitud media en la corrida sin control del tramo cargado; sin control, cada eje aporta su peso de la matriz
 E1/E2/E3 y se cumple su orden de prioridad. Las referencias quedan en `metadata['axis_references']` del intento.
 Cada etapa entrena en un solo pool
@@ -206,13 +206,18 @@ rechazo solo por `no_successful_update`, `low_success_ratio`, `parameters_unchan
 `constraint_terms_dominate_weighted_axes` deja el candidato infactible: no se reentrena y la etapa
 sigue (D-M3-23).
 
-## 5b. Resultados de la tesis en el PC (SPEC-018 D-18.17)
+## 5b. Resultados de la tesis en el PC (SPEC-018 D-18.17 y D-18.18)
 
 Sin entrenar ni simular, y también mientras Colab entrena:
 
 ```powershell
-.\.venv39-citylearn-v3\Scripts\python.exe tools\thesis\campaign_results.py all --alias iquitos_factura_v22
+.\.venv39-citylearn-v3\Scripts\python.exe tools\thesis\campaign_results.py all
 ```
+
+Sin `--alias` se usa la campaña configurada en `configs/experiments/iquitos.yaml`. Con resultados completos,
+`all` termina con `chapters`, que escribe el Cap. 5 y el resumen de decisiones y del algoritmo seleccionado de
+los Cap. 1, 6 y 7 en `docs/chapters/`, solo entre los marcadores `<!-- campana:resultados:inicio -->` y
+`<!-- campana:resultados:fin -->` (D-18.18).
 
 `pull` copia `MADRL_campaigns/<alias>/<campaign_id>/outputs` de Drive a
 `outputs/drive_mirror/<alias>/<campaign_id>/`, verificando el sha256, sin lock ni escrituras en Drive.
@@ -221,7 +226,7 @@ Sin entrenar ni simular, y también mientras Colab entrena:
 `outputs/thesis_results/<alias>/<campaign_id>/`. Solo `confirm/test_2025` decide H0G/H1G y HE10-HE31.
 Códigos de salida: 0 completo, 1 incompleto (nombra lo que falta), 2 rechazado. No ejecutar
 `pipeline analyze` dentro del espejo: escribe en `campaign_manifest.json` y rompe el siguiente `pull`.
-La regla es provisional hasta que el propietario responda P-18.1 a P-18.4.
+El propietario decidió P-18.1 a P-18.4 el 2026-12-05 (`owner_decisions` en `configs/thesis/hypotheses.yaml`).
 
 ## 6. Retiro de históricos (T0)
 

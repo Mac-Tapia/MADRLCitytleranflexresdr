@@ -35,6 +35,10 @@ REFERENCE_SUFFIX = '_vs_' + NO_CONTROL_REFERENCE
 
 
 OBJECTIVE_OF_AXIS = {'flexibility': 'OE1', 'co2_emissions': 'OE2', 'energy_cost': 'OE3'}
+# SPEC-015 D-M3-49: the 3x3 factorial (algorithm x scenario) observes the three axis gains in every scenario.
+FACTORIAL_PREFIX = 'factorial_'
+SCENARIOS = ('E1', 'E2', 'E3')
+FACTORIAL_ENDPOINTS = tuple((scenario, FACTORIAL_PREFIX + axis) for scenario in SCENARIOS for axis in AXES)
 
 
 def comparable_kpis() -> Dict[str, Tuple[str, Tuple[str, ...]]]:
@@ -66,6 +70,8 @@ def rows_from_kpi_report(report: Mapping[str, object], *, report_sha256: str) ->
         for kpi in kpis:
             item = gains.get(kpi) or {}
             rows.append(dict(base, endpoint=kpi, value=item.get('gain') if item.get('available') else None))
+    for axis in AXES:      # D-M3-49: every axis in every scenario, for the 3x3 factorial
+        rows.append(dict(base, endpoint=FACTORIAL_PREFIX + axis, value=(report.get('axis_gains') or {}).get(axis)))
     return rows
 
 
@@ -243,7 +249,8 @@ class FrozenProtocol:
         references = tuple((scenario, axis + REFERENCE_SUFFIX) for scenario, axis in axes)
         # The three MADRL of the thesis in canonical order (SPEC-015 D-M3-26); a campaign restricts it with
         # for_algorithms.
-        return cls(('HAPPO', 'MATD3', 'MAAC'), tuple(range(1001, 1013)), axes + references + kpi_endpoints,
+        return cls(('HAPPO', 'MATD3', 'MAAC'), tuple(range(1001, 1013)),
+                   axes + references + kpi_endpoints + FACTORIAL_ENDPOINTS,
                    'validation_2024', 0.05, 10000, 7001, (1/3, 1/3, 1/3), axes)
 
     @classmethod
@@ -267,11 +274,12 @@ class ScientificReport:
     limitations: List[str] = field(default_factory=list)
     kpi_families: Dict[str, Dict[str, List[Dict[str, object]]]] = field(default_factory=dict)
     battery: List[Dict[str, object]] = field(default_factory=list)
+    factorial: Dict[str, object] = field(default_factory=dict)
 
     def as_dict(self):
         return {'schema_version': 1, 'coverage': self.coverage, 'seed_statistics': self.seed_statistics,
                 'test_families': self.test_families, 'kpi_families': self.kpi_families, 'battery': self.battery,
-                'decisions': self.decisions, 'limitations': self.limitations}
+                'factorial': self.factorial, 'decisions': self.decisions, 'limitations': self.limitations}
 
 
 def kendall_w(matrix) -> Optional[float]:
@@ -428,9 +436,119 @@ def _check_protocol(table: SeedTable, protocol: FrozenProtocol) -> None:
                              'extra replica')
 
 
+RESIDUAL_TOLERANCE = 1e-12
+ALIGN_DECIMALS = 12
+
+
+def _two_way_anova(cube) -> Dict[str, Dict[str, object]]:
+    """Balanced two-way ANOVA with interaction of a (a, b, n) array: SS, df, F, p and partial eta squared."""
+    from scipy import stats
+    a, b, n = cube.shape
+    grand = cube.mean()
+    cell = cube.mean(axis=2)
+    first, second = cube.mean(axis=(1, 2)), cube.mean(axis=(0, 2))
+    ss = {'algorithm': b*n*float(np.sum((first - grand)**2)), 'scenario': a*n*float(np.sum((second - grand)**2)),
+          'interaction': n*float(np.sum((cell - first[:, None] - second[None, :] + grand)**2))}
+    df = {'algorithm': a - 1, 'scenario': b - 1, 'interaction': (a - 1)*(b - 1)}
+    ss_error, df_error = float(np.sum((cube - cell[:, :, None])**2)), a*b*(n - 1)
+    # A residual that is only floating-point noise is no residual: it would give an enormous F and p ~ 0.
+    ss_total = float(np.sum((cube - grand)**2))
+    out = {}
+    for effect in ss:
+        if df_error <= 0 or ss_error <= RESIDUAL_TOLERANCE*max(ss_total, 1.0):
+            out[effect] = {'ss': ss[effect], 'df': df[effect], 'df_error': df_error, 'f': None, 'p_value': None,
+                           'partial_eta_squared': None, 'status': 'not_estimable_no_residual_variation'}
+            continue
+        f = (ss[effect]/df[effect])/(ss_error/df_error)
+        out[effect] = {'ss': ss[effect], 'df': df[effect], 'df_error': df_error, 'f': float(f),
+                       'p_value': float(stats.f.sf(f, df[effect], df_error)),
+                       'partial_eta_squared': ss[effect]/(ss[effect] + ss_error), 'status': 'ok'}
+    return out
+
+
+def aligned_rank_transform(cube) -> Dict[str, Dict[str, object]]:
+    """Aligned Rank Transform ANOVA (Wobbrock et al., 2011) of a balanced (algorithm, scenario, seed) array.
+
+    For each effect the response is aligned (residual plus that effect's estimate), ranked with average ranks over
+    every observation, and only that effect is read from the full-factorial ANOVA of the ranks.
+    """
+    from scipy.stats import rankdata
+    cube = np.asarray(cube, dtype=float)
+    grand = cube.mean()
+    cell = cube.mean(axis=2, keepdims=True)
+    first, second = cube.mean(axis=(1, 2), keepdims=True), cube.mean(axis=(0, 2), keepdims=True)
+    residual = cube - cell
+    estimates = {'algorithm': first - grand, 'scenario': second - grand,
+                 'interaction': cell - first - second + grand}
+    out = {}
+    for effect, estimate in estimates.items():
+        # Rounded so that floating-point residues never break a tie the data have (audit 2026-12-05).
+        aligned = np.round(residual + np.broadcast_to(estimate, cube.shape), ALIGN_DECIMALS)
+        ranks = rankdata(aligned, method='average').reshape(cube.shape)
+        out[effect] = _two_way_anova(ranks)[effect]
+    return out
+
+
+def factorial_analysis(table: SeedTable, protocol: FrozenProtocol) -> Dict[str, object]:
+    """3x3 factorial (algorithm x scenario) on each of the three axes and the relations between axes (D-M3-49).
+
+    Cells are independent trainings (one per algorithm, scenario and seed), so the design is between-subjects with
+    the seeds as replicas. Per axis: the 3x3 matrix of seed means with t intervals, and the ART ANOVA main effects
+    and interaction, Holm over the 9 tests of the family. Between axes: Spearman correlation of the gains over every
+    training, Holm over the 3 pairs. Complementary: the hypotheses are decided by the confirmatory families
+    (SPEC-018 D-18.17), never by this family.
+    """
+    from scipy import stats
+    algorithms, seeds = protocol.algorithms, protocol.seeds
+    values = {}
+    for axis in AXES:
+        cube = [[[table.values(a, s, FACTORIAL_PREFIX + axis, protocol.split).get(seed) for seed in seeds]
+                 for s in SCENARIOS] for a in algorithms]
+        if any(v is None for plane in cube for row in plane for v in row):
+            return {'status': 'not_evaluated', 'reason': f'missing factorial gains on {axis}'}
+        values[axis] = np.asarray(cube, dtype=float)
+    out = {'status': 'complete', 'design': f'{len(algorithms)}x{len(SCENARIOS)} between-subjects, '
+                                           f'{len(seeds)} independent seeds per cell',
+           'algorithms': list(algorithms), 'scenarios': list(SCENARIOS), 'role': 'complementary (does not decide HE)',
+           'method': 'Aligned Rank Transform ANOVA (Wobbrock et al., 2011), Holm over 9 tests; Spearman between '
+                     'axes, Holm over 3 pairs', 'axes': {}, 'tests': [], 'correlations': []}
+    for axis, cube in values.items():
+        cells = []
+        for i, a in enumerate(algorithms):
+            for j, s in enumerate(SCENARIOS):
+                column = cube[i, j]
+                cells.append({'algorithm': a, 'scenario': s, 'mean': float(np.mean(column)),
+                              'median': float(np.median(column)),
+                              'ci95_mean_t': list(t_interval(column)) if column.size >= 2 else None})
+        out['axes'][axis] = {'cells': cells}
+        for effect, row in aligned_rank_transform(cube).items():
+            out['tests'].append({'axis': axis, 'effect': effect, **row})
+    # Holm over the 9 tests of the family always: a test that cannot be estimated counts as p = 1 (never shrinks m).
+    family = [1.0 if r['p_value'] is None else r['p_value'] for r in out['tests']]
+    for row, adjusted in zip(out['tests'], holm(family)):
+        adjusted = None if row['p_value'] is None else adjusted
+        row['p_holm'] = adjusted
+        row['significant'] = _significant(adjusted, protocol.alpha)
+    flat = {axis: cube.reshape(-1) for axis, cube in values.items()}
+    for x, y in itertools.combinations(AXES, 2):
+        if np.all(flat[x] == flat[x][0]) or np.all(flat[y] == flat[y][0]):
+            out['correlations'].append({'pair': f'{x}-{y}', 'spearman_rho': None, 'p_value': None,
+                                        'n': int(flat[x].size), 'status': 'constant_axis'})
+            continue
+        rho, p = stats.spearmanr(flat[x], flat[y])
+        out['correlations'].append({'pair': f'{x}-{y}', 'spearman_rho': float(rho), 'p_value': float(p),
+                                    'n': int(flat[x].size), 'status': 'ok'})
+    for row, adjusted in zip(out['correlations'], holm([r['p_value'] for r in out['correlations']])):
+        row['p_holm'] = adjusted
+    return out
+
+
 def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificReport:
     _check_protocol(table, protocol)
-    applicable = tuple(e for e in protocol.endpoints if e not in protocol.not_applicable_endpoints)
+    # D-M3-49: the factorial endpoints are complementary; a missing factorial gain leaves factorial_analysis
+    # 'not_evaluated' but never blocks the coverage of the confirmatory endpoints (audit 2026-12-05).
+    applicable = tuple(e for e in protocol.endpoints if e not in protocol.not_applicable_endpoints
+                       and not str(e[1]).startswith(FACTORIAL_PREFIX))
     missing = [f'{a}/{s}/seed_{seed}' for a in protocol.algorithms for s in sorted({s for s, _ in applicable})
                for seed in protocol.seeds if any(table.values(a, s, axis, protocol.split).get(seed) is None
                                                  for scen, axis in applicable if scen == s)]
@@ -454,6 +572,8 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
     kpi_family = {kpi: OBJECTIVE_OF_AXIS[axis] for axis, (_, kpis) in comparable_kpis().items() for kpi in kpis}
     batteries = []
     for scenario, endpoint in applicable:
+        if endpoint.startswith(FACTORIAL_PREFIX):     # analysed apart by factorial_analysis (D-M3-49)
+            continue
         reference_axis = references.get((scenario, endpoint))
         name = ('confirmatory' if (scenario, endpoint) in confirmatory or reference_axis
                 else f'kpi_{kpi_family.get(endpoint, "other")}')
@@ -503,6 +623,8 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
     report.kpi_families = {k: {key: rows for key, rows in v.items() if key != 'versus_no_storage_reference'}
                            for k, v in families.items() if k != 'confirmatory'}
     report.battery = batteries
+    if any(endpoint.startswith(FACTORIAL_PREFIX) for _, endpoint in applicable):
+        report.factorial = factorial_analysis(table, protocol)
     detected = any(_significant(r['p_holm'], protocol.alpha) for r in main['omnibus'])
     report.decisions = {'scientifically_complete': True,
                         'algorithm_difference': 'detected' if detected else 'not_detected',

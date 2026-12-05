@@ -92,7 +92,6 @@ def apply_buildingcsv_inventory(constants: dict[int, dict]) -> dict[int, dict]:
             continue
         constants[bldg_id]["name"] = meta.name
         constants[bldg_id]["area_techada_m2"] = meta.area_techada_m2
-        constants[bldg_id]["source_tipo_uso_citylearn"] = meta.tipo_uso_citylearn
         constants[bldg_id]["oficinas_locales"] = meta.oficinas_locales
         constants[bldg_id]["sistemas_refrigeracion_grandes"] = meta.sistemas_refrigeracion_grandes
         constants[bldg_id]["split_units"] = meta.split_units
@@ -302,40 +301,10 @@ EV_DAYS_ACTIVE = {
     'tec':       'laboral',
 }
 
-WEEKDAY_ONLY_TYPES: set[str] = set()
-BUILDING_CANONICAL_TYPES: dict[int, str] = {}
-
-
-def apply_building_type_registry(registry: dict) -> dict[int, str]:
-    """Make the canonical registry (configs/dataset/building_types.yaml) the only type source.
-
-    Each building's generator key becomes its registry schedule name, whose hourly
-    profile, day factors, occupied hours, setpoint, time constant, initial COP and
-    machine rule are taken from the registry; the controlled-machine cycle energy
-    and initial amplitudes come from the registry too.
-    """
-    WEEKDAY_ONLY_TYPES.clear()
-    BUILDING_CANONICAL_TYPES.clear()
-    for name, schedule in registry["schedules"].items():
-        LOAD_PROFILES[name] = list(schedule["hourly_profile"])
-        DAY_FACTOR_MAP[name] = tuple(schedule["day_factors_weekday_saturday_sunday"])
-        OCCUPANCY_HOURS[name] = tuple(schedule["occupied_hours"])
-        SETPOINTS_C[name] = float(schedule["cooling_setpoint_c"])
-        TAU_HOURS[name] = float(schedule["thermal_time_constant_h"])
-        COP_BY_TYPE[name] = float(schedule["generator_cooling_cop"])
-        CONTROLLED_MACHINE_RULES[name] = {"days": schedule["machine_days"],
-                                          "profile": list(schedule["machine_cycle_profile"])}
-        if schedule["machine_days"] == "laboral" and tuple(schedule["occupied_hours"]) != (0, 24):
-            WEEKDAY_ONLY_TYPES.add(name)
-    for bid, row in registry["buildings"].items():
-        cfg = MADRL_BUILDING_CONSTANTS[int(bid)]
-        cfg["bldg_type"] = row["schedule"]
-        cfg["canonical_type"] = row["canonical_type"]
-        cfg["shiftable"] = float(row["controlled_machine_cycle_kwh"]["value"])
-        cfg["cooling_peak"] = float(row["generator_cooling_peak_kw"]["value"])
-        cfg["non_shiftable_base"] = float(row["generator_non_shiftable_base_kw"]["value"])
-        BUILDING_CANONICAL_TYPES[int(bid)] = row["canonical_type"]
-    return dict(BUILDING_CANONICAL_TYPES)
+# SPEC-016 D-V6-76 (owner 2026-12-05): the type registry that fed this generator (apply_building_type_registry,
+# configs/dataset/building_types.yaml) is gone. The v6 dataset builder does not use BuildingDataGenerator: each
+# building starts from build_v6_parts.initial_frame with its own schedule. The tables above stay only for the legacy
+# standalone pipeline of this script (IquitosDatasetPipeline), which no campaign uses.
 
 
 def constant_carbon_intensity(config_path: Path) -> tuple[float, dict]:
@@ -647,7 +616,7 @@ class BuildingDataGenerator:
             self._occ = np.where((h >= occ_start) & (h < occ_end), 1.0, 0.0)
             if dow is not None:
                 weekend = dow >= 5
-                if self.btype in ('educacion', 'administrativo', 'universitario') or self.btype in WEEKDAY_ONLY_TYPES:
+                if self.btype in ('educacion', 'administrativo', 'universitario'):
                     self._occ[weekend] = 0.0
 
     # ── Columnas de contexto temporal ─────────────────────────────────

@@ -21,7 +21,7 @@ schema_version: 1
 #   (USD for Iquitos); they are not renamed.
 # Layer C (reward_terms): one dense reward term per Layer A indicator
 #   (CityLearn/citylearn/v3/reward.py CITYLEARN_V3_REWARD_TERMS, profile
-#   thesis_indicators_v8, D-M3-25); pending terms carry weight 0.
+#   thesis_indicators_v9, D-M3-25; SPEC-016 D-V6-97 adds the direct half of the CO2 axis); pending terms carry weight 0.
 #
 # Conventions: flexibility on the bidirectional district net power |P|; cost = imported energy x purchase price
 # + exported energy x export price. Since factura_v22 (SPEC-016 D-V6-69, SPEC-018 D-18.9, owner 2026-12-04) the
@@ -124,6 +124,14 @@ citylearn_v3_kpis:
   - {name: ev_departure_soc_deficit_mean, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_performance_departure_soc_deficit_mean_ratio]}
   - {name: ev_charge_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_total_charge_kwh]}
   - {name: ev_v2g_export_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_total_v2g_export_kwh]}
+  # SPEC-016 D-V6-92 (propietario, 2026-12-05): servicio de la cola EV en linea (CityLearn citylearn/v3/ev_queue.py, D-V6-90)
+  - {name: ev_sessions_arrived, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_sessions_arrived_count]}
+  - {name: ev_sessions_served, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_sessions_served_count]}
+  - {name: ev_sessions_unserved, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_sessions_unserved_count]}
+  - {name: ev_served_ratio, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_served_ratio]}
+  - {name: ev_wait_hours_mean, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_wait_mean_h]}
+  - {name: ev_energy_not_delivered, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_energy_not_delivered_kwh]}
+  - {name: ev_charger_utilization, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_queue_charger_utilization_ratio]}
   # OE2 Emisiones de CO2
   - {name: carbon_emissions, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: true, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_ratio_to_baseline_total_ratio]}
   - {name: carbon_emissions_control, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_total_control_kgco2]}
@@ -132,6 +140,12 @@ citylearn_v3_kpis:
   - {name: carbon_emissions_daily_average_control, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_daily_average_control_kgco2]}
   - {name: carbon_emissions_daily_average_baseline, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_daily_average_baseline_kgco2]}
   - {name: carbon_emissions_daily_average_delta, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_daily_average_delta_kgco2]}
+  # SPEC-016 D-V6-97 (propietario, 2026-12-05): CO2 directo evitado por los VE y red menos directo (kg CO2), control y
+  # linea base; el delta sale en district_emissions_*_delta_kgco2. Fuera de los 26 comparables (hypotheses.yaml)
+  - {name: ev_co2_avoided_direct, axis: co2_emissions, objective: OE2, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_ev_avoided_direct_control_kgco2]}
+  - {name: ev_co2_avoided_direct_baseline, axis: co2_emissions, objective: OE2, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_ev_avoided_direct_baseline_kgco2]}
+  - {name: co2_net_direct_indirect, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_net_direct_indirect_control_kgco2]}
+  - {name: co2_net_direct_indirect_baseline, axis: co2_emissions, objective: OE2, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_emissions_net_direct_indirect_baseline_kgco2]}
   # OE3 Costos energeticos
   - {name: electricity_cost, axis: energy_cost, objective: OE3, sense: minimize, ratio_to_baseline: true, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_cost_ratio_to_baseline_total_ratio]}
   - {name: electricity_cost_control, axis: energy_cost, objective: OE3, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_cost_total_control_eur]}

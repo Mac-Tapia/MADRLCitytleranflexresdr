@@ -1,0 +1,42 @@
+# SPEC-016 D-V6-85 (owner 2026-12-05): EV pilot by the declared use of each building.
+# Iquitos has no electric vehicles in the parkings of the inventory today, so the EV layer is a pilot. The charging points
+# PC depends on the use the inventory declares (CityLearn/data/buildingcsv/building.csv, column Tipo_Uso_CityLearn):
+#   PC, charging points: one recharging point for every per_spaces parking spaces (EPBD 2024 art. 14(1))
+# This amends D-V6-76 for the EV layer only: the operating schedules, the HVAC norms and the loads stay without a type.
+# A site that adds a use not listed here stops the build (universality, SPEC-017): the owner maps it first.
+schema_version: 1
+decision: SPEC-016 D-V6-85
+inventory_column: Tipo_Uso_CityLearn
+
+# D-V6-94 (owner 2026-12-05, answer 'No, solo cambia el PC'): the PE no longer depends on the use. The PE steps by
+# use of D-V6-85 (10 % institutional fleets, 5 % public access) are retired; the official PE per class lives in
+# configs/dataset/ev_v6.yaml (classes.<class>.penetration) and the use sets only the PC below.
+
+charging_point_groups:
+  office:
+    uses: [Office, Office_Critical]
+    per_spaces: 2
+    minimum_spaces: 5
+    origin: cited
+    source: "Directive (EU) 2024/1275 (EPBD recast), art. 14(1), last subparagraph: new office buildings and office
+      buildings undergoing major renovation with more than five parking spaces, 'at least one recharging point for
+      every two parking spaces' (https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202401275). Peru sets
+      no minimum (D.S. 036-2023-EM, D.S. 022-2020-EM); the pilot is treated as a major renovation of the parking"
+  other_non_residential:
+    uses: [Healthcare, Healthcare_Hospital, Industrial, Industrial_Port, Laboratory, Assembly_Military, Retail,
+           Commercial_Mall, MultiFamily_Hotel, Education, Assembly]
+    per_spaces: 5
+    minimum_spaces: 5
+    origin: cited
+    source: "Directive (EU) 2024/1275 (EPBD recast), art. 14(1)(a): new non-residential buildings and those
+      undergoing major renovation with more than five car parking spaces, 'at least one recharging point for every
+      five car parking spaces' (https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:L_202401275); the
+      existing-building minimum of art. 14(2)(a), one for every 10 spaces by 1 January 2027, is the lower bound it
+      replaces. The pilot is treated as a major renovation of the parking"
+
+installed_sockets:
+  rule: queue_need_within_charging_points
+  origin: design_rule
+  source: "D-V6-85: the sockets installed per class stay the 95th percentile of the queue need (D-V6-43) in
+    dual-socket units (D-V6-38); the charging points of PC are the infrastructure the pilot allows, and the build
+    stops if the installed sockets exceed them"

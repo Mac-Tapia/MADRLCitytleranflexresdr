@@ -40,7 +40,7 @@ flowchart LR
     subgraph SIM["③ Simulador"]
         direction TB
         V2["CityLearn v2 base\nFisica edificios\nBESS + PV + EV\nKPIs oficiales"]
-        V3["CityLearn v3 propuesto\nDec-POMDP 14 agentes\nCTDE: critic centralizado\nRecompensa thesis_indicators_v8"]
+        V3["CityLearn v3 propuesto\nDec-POMDP 14 agentes\nCTDE: critic centralizado\nRecompensa thesis_indicators_v9"]
         V2 -->|"se extiende con\ncapa experimental"| V3
     end
 
@@ -352,7 +352,7 @@ flowchart LR
     end
 
     subgraph PERFILES["Perfil comun vigente"]
-        PV8["thesis_indicators_v8\nmismo perfil para HAPPO, MATD3 y MAAC"]
+        PV8["thesis_indicators_v9\nmismo perfil para HAPPO, MATD3 y MAAC"]
     end
 
     REW_FUNC --> PESOS

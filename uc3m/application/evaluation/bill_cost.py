@@ -85,9 +85,12 @@ def load_bill_tariffs(path: Path) -> Dict[RateKey, BillRate]:
 def bill_components(trace, rates: Mapping[RateKey, BillRate]) -> Optional[Dict[str, float]]:
     dt = trace.hours_per_step
     energy = demand = fixed = 0.0
+    purchase = credit = 0.0    # SPEC-018 D-18.19: energy = purchase - credit, reported apart for the thesis
     moments = [datetime.fromisoformat(stamp) for stamp in trace.timestamps]
     months = sorted({(moment.year, moment.month) for moment in moments})
+    per_building = {}          # audit 2026-12-05: the same bill per building (sums to the district)
     for name in trace.building_ids:
+        start = (energy, demand, fixed, purchase, credit)
         number = _inventory_number(trace, name)
         if number is None:
             return None
@@ -98,15 +101,24 @@ def bill_components(trace, rates: Mapping[RateKey, BillRate]) -> Optional[Dict[s
             if rate is None:
                 return None
             steps = [t for t, moment in enumerate(moments) if (moment.year, moment.month) == (year, month)]
+            bought = math.fsum(max(power[t], 0.0) for t in steps)*dt*rate.energy_usd_kwh
             if export_price is None:
                 energy += math.fsum(power[t] for t in steps)*dt*rate.energy_usd_kwh
+                sold = -math.fsum(min(power[t], 0.0) for t in steps)*dt*rate.energy_usd_kwh   # net billing
             else:
                 energy += math.fsum(max(power[t], 0.0) for t in steps)*dt*rate.energy_usd_kwh
                 energy += math.fsum(min(power[t], 0.0)*export_price[t] for t in steps)*dt
+                sold = -math.fsum(min(power[t], 0.0)*export_price[t] for t in steps)*dt
+            purchase += bought
+            credit += sold
             block_peak = max((power[t] for t in steps if moments[t].hour in PEAK_HOURS), default=0.0)
             demand += max(0.0, block_peak)*rate.demand_usd_kw_month
             fixed += rate.fixed_usd_month
-    return {'energy_usd': energy, 'demand_usd': demand, 'fixed_usd': fixed, 'total_usd': energy + demand + fixed}
+        e, d, f, p, c = (now - before for now, before in zip((energy, demand, fixed, purchase, credit), start))
+        per_building[name] = {'energy_usd': e, 'demand_usd': d, 'fixed_usd': f, 'total_usd': e + d + f,
+                              'energy_purchase_usd': p, 'export_credit_usd': c}
+    return {'energy_usd': energy, 'demand_usd': demand, 'fixed_usd': fixed, 'total_usd': energy + demand + fixed,
+            'energy_purchase_usd': purchase, 'export_credit_usd': credit, 'buildings': per_building}
 
 
 def bill_measures(rates: Mapping[RateKey, BillRate]) -> Dict[str, Callable]:

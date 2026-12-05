@@ -218,7 +218,8 @@ def test_every_layer_a_indicator_has_a_term_or_is_pending(payload):
                 assert status == 'defined' and weights[term] == 0.0, term
             else:
                 assert weights[term] > 0.0, term
-    assert profile['carbon_subweights'] == {'carbon_net': 0.5, 'carbon_delta': 0.0, 'carbon_ci_import': 0.5}
+    # SPEC-016 D-V6-97 (owner 2026-12-05): indirect half (grid) and direct half (EV) of the CO2 axis
+    assert profile['carbon_subweights'] == {'carbon_net': 0.25, 'carbon_delta': 0.0, 'carbon_ci_import': 0.25, 'carbon_ev_direct': 0.5}
     assert profile['cost_subweights'] == {'cost_net': 0.5, 'cost_delta': 0.0, 'cost_peak_billing': 0.5,
                                           'cost_price_signal': 0.0}
 

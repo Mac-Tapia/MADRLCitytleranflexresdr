@@ -2,10 +2,11 @@
 
 Monthly targets are the measured bills, completed without crossing years: a
 missing month is modeled only from the same building's measured months of the
-same year (on that year's cross-building seasonal shape) or, when the building
-has no measurement that year, from same-year measured peers of the same use
-type scaled by floor area. No value of a held-out year enters a training-year
-target. The hourly generation itself is an injected port (the dataset tools),
+same year (on that year's cross-building seasonal shape). SPEC-016 D-V6-76
+(owner 2026-12-05): no building is classified, so the former branch that
+modeled a building without measurements that year from same-year peers of the
+same use type is gone: such a building-year is rejected. No value of a
+held-out year enters a training-year target. The hourly generation itself is an injected port (the dataset tools),
 so this module stays free of simulator and dataframe libraries.
 """
 from __future__ import annotations
@@ -221,21 +222,19 @@ def add_second_supply(targets: Sequence[MonthlyRecord], building_id: int,
 
 
 def energy_only_records(building_id: int, rows: Sequence[Tuple[int, int, float]],
-                        records: Sequence[MonthlyRecord], inventory: Mapping[int, Mapping[str, object]],
+                        records: Sequence[MonthlyRecord], inventory: Mapping[int, Mapping[str, object]] = None,
                         *, source_label: str) -> List[MonthlyRecord]:
     """Measured monthly energy without a time-of-use split (e.g. a compiled report table).
 
-    The energy stays measured; only the peak/off-peak split is modeled, from the
-    same-month same-year bills of peers with the same use type.
+    The energy stays measured; only the peak/off-peak split is modeled, from the same-month same-year bills of every
+    other building of the site (SPEC-016 D-V6-76: no peer group by use type). ``inventory`` is not read.
     """
-    use_type = inventory[building_id]['use_type']
     by_key = {(r.building_id, r.year, r.month): r for r in records}
     out = []
     for year, month, energy in rows:
-        peers = sorted(b for b in inventory if b != building_id and inventory[b]['use_type'] == use_type
-                       and (b, year, month) in by_key)
+        peers = sorted(b for (b, y, m) in by_key if b != building_id and (y, m) == (year, month))
         if not peers:
-            raise ValueError(f'B{building_id:02d}:{year}-{month:02d} has no same-year {use_type} peer for its split')
+            raise ValueError(f'B{building_id:02d}:{year}-{month:02d} has no same-year measured bill for its split')
         peer_rows = [by_key[(b, year, month)] for b in peers]
         share = sum(r.peak_kwh for r in peer_rows)/sum(r.energy_kwh for r in peer_rows)
         out.append(MonthlyRecord(building_id, year, month, float(energy), energy*share, energy*(1 - share),
@@ -348,21 +347,10 @@ def complete_monthly_targets(records: Iterable[MonthlyRecord], inventory: Mappin
                         'same_year_shape_scaling', 'same_building_same_year',
                         tuple(r.label for r in fit) + tuple(f'shape:{item}' for item in shape_inputs)))
                     continue
-                use_type = inventory[building]['use_type']
-                peers = sorted(b for b in buildings if b != building
-                               and inventory[b]['use_type'] == use_type
-                               and (b, year, month) in measured and _fit_usable(measured[(b, year, month)]))
-                if not peers:
-                    raise ValueError(f'B{building:02d}:{year}-{month:02d} has no measurement and no '
-                                     f'same-year {use_type} peer; it cannot be modeled without leakage')
-                peer_records = [measured[(b, year, month)] for b in peers]
-                intensity = sum(r.energy_kwh for r in peer_records)/sum(float(inventory[b]['area_m2']) for b in peers)
-                share = sum(r.peak_kwh for r in peer_records)/sum(r.energy_kwh for r in peer_records)
-                energy = intensity*float(inventory[building]['area_m2'])
-                targets.append(MonthlyRecord(
-                    building, year, month, energy, energy*share, energy*(1 - share), 'modeled',
-                    'peer_intensity_same_year', 'same_year_observed_peers',
-                    tuple(r.label for r in peer_records)))
+                # SPEC-016 D-V6-76: no peer branch by use type; a building without a measured month that year is
+                # rejected instead of being modeled from other buildings.
+                raise ValueError(f'B{building:02d}:{year}-{month:02d} has no measured month in {year}; '
+                                 'D-V6-76 rejects a building-year without measurements (no peer by type)')
     return targets
 
 

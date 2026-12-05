@@ -31,7 +31,7 @@ def citylearn_frozen_adapters(bill_tariffs_path: Path = BILL_TARIFFS) -> SimpleN
     from uc3m.adapters.citylearn.policy_inference import (NoStorageReferencePolicy, RbcPolicy, load_native_policy,
                                                           run_frozen_episode)
     from uc3m.application.training.integrity import _file_sha256
-    from uc3m.application.evaluation.bill_cost import bill_measures, load_bill_tariffs
+    from uc3m.application.evaluation.bill_cost import bill_components, bill_measures, load_bill_tariffs
     digest = _file_sha256(bill_tariffs_path)
     rates = load_bill_tariffs(bill_tariffs_path)
     if _file_sha256(bill_tariffs_path) != digest:
@@ -39,5 +39,7 @@ def citylearn_frozen_adapters(bill_tariffs_path: Path = BILL_TARIFFS) -> SimpleN
     return SimpleNamespace(load_native_policy=load_native_policy, run_frozen_episode=run_frozen_episode,
                            rbc_policy=RbcPolicy, no_control_policy=NoStorageReferencePolicy,
                            bill_tariffs_sha256=digest,
+                           # SPEC-018 D-18.19: the bill of each frozen run, purchase and export credit apart
+                           bill_breakdown=lambda trace: bill_components(trace, rates),
                            extra_measures={'price_signal_deviation': _price_signal_deviation,
                                            **bill_measures(rates)})

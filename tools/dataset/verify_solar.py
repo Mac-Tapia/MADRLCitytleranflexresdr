@@ -1,4 +1,9 @@
 """
+HISTÓRICO (registrado el 2026-12-05, SPEC-019 FR-019.6): verifica la FV del dataset retirado del paquete
+CityLearn (citylearn_iquitos_2023_2025, edificios 2..17) con las coordenadas de Iquitos fijas y la altitud de 106 m que
+SPEC-017 P-017-6 sustituyó por la elevación medida del sitio. No forma parte de la cadena vigente: la FV de una
+campaña la calcula tools/dataset/fix_solar_pvlib.py desde la configuración del sitio.
+
 verify_solar.py
 ===============
 Verificación completa del cálculo de solar_generation:

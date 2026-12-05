@@ -87,7 +87,11 @@ def test_configured_campaign_audits_cleanly_before_the_pilot():
     report = amt.audit_campaign(manifest)
     assert report['campaign_id'].startswith('fresh_')
     import yaml
-    algorithms = yaml.safe_load((ROOT/amt.CONFIG).read_text(encoding='utf-8'))['algorithms']
-    assert report['stages']['pilot']['planned_treatments'] == len(algorithms) == 3     # SPEC-015 D-M3-26
+    config = yaml.safe_load((ROOT/amt.CONFIG).read_text(encoding='utf-8'))
+    algorithms, seeds = config['algorithms'], config['stages']['pilot']['seeds']
+    seeds = config['seeds'][seeds] if isinstance(seeds, str) else seeds              # named seed set
+    assert len(algorithms) == 3                                                       # SPEC-015 D-M3-26
+    # SPEC-018 D-18.3: the pilot runs every MADRL on each development seed (3 x 3 = 9 attempts).
+    assert report['stages']['pilot']['planned_treatments'] == len(algorithms)*len(seeds) == 9
     if not report['campaign_algorithms_pilot_verified']:
         assert report['pending'][0] == 'pilot_campaign_algorithms'

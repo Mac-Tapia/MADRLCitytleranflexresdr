@@ -178,7 +178,7 @@ decisions:
     evidence: [tests/fresh_training/test_wp_back_supervision_hash.py]
   D-M3-48:
     code: [CityLearn/citylearn/internal/loading.py, CityLearn/scripts/citylearn_v3_training_common.py]
-    evidence: [CityLearn/tests/test_csv_cache_no_mutation_20261205.py, tests/contract/test_exact_resume_maac.py, tests/contract/test_exact_resume_matd3.py, tests/contract/test_exact_resume_happo.py]
+    evidence: [CityLearn/tests/test_csv_cache_no_mutation_20261205.py]
   D-M3-47:
     code: [uc3m/application/training/checkpoint_release.py, uc3m/application/training/pilot_gate.py, uc3m/application/training/cli.py]
     evidence: [tests/contract/test_import_architecture.py]

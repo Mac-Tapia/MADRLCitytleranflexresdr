@@ -134,6 +134,36 @@ def _fix_devices(building: Dict[str, object], sizes: Mapping[str, Mapping[str, f
         building[device] = config
 
 
+ARRIVAL_STEP_COLUMNS = ('arrival_step', 'departure_step')
+
+
+def _is_arrivals_table(header: Sequence[str]) -> bool:
+    """SPEC-016 D-V6-90: the online EV queue's arrivals table (ev_arrivals_B<nn>.csv) is a list of sessions with
+    absolute steps, not an hourly series of TOTAL_ROWS rows."""
+    return all(column in header for column in ARRIVAL_STEP_COLUMNS)
+
+
+def _write_arrivals_splits(output_dir: Path, name: str, header: Sequence[str], rows: Sequence[Sequence[str]]):
+    """D-V6-90 in the splits: each split keeps the sessions that arrive inside its window, with the steps relative to
+    the split start (its simulation starts at 0) and the departure (exclusive) cut at the window end. A session that
+    arrived before the window is not carried into it: each split is a self-contained year (module docstring)."""
+    arrival, departure = (list(header).index(c) for c in ARRIVAL_STEP_COLUMNS)
+    for split_id, _, start, length in SPLITS:
+        kept = []
+        for row in rows:
+            a, d = int(float(row[arrival])), int(float(row[departure]))
+            if start <= a < start + length:
+                row = list(row)
+                row[arrival], row[departure] = str(a - start), str(min(d, start + length) - start)
+                kept.append(row)
+        target = output_dir/split_id/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with open(target, 'w', newline='', encoding='utf-8') as stream:
+            writer = csv.writer(stream, lineterminator=chr(10))
+            writer.writerow(header)
+            writer.writerows(kept)
+
+
 def materialize_splits(dataset_dir: Path, output_dir: Path, *, campaign_id: str,
                        fixed_devices: Mapping[str, Mapping[str, Mapping[str, float]]] = None) -> SplitManifest:
     dataset_dir, output_dir = Path(dataset_dir), Path(output_dir)
@@ -151,6 +181,9 @@ def materialize_splits(dataset_dir: Path, output_dir: Path, *, campaign_id: str,
             reader = csv.reader(stream)
             header = next(reader)
             rows = list(reader)
+        if _is_arrivals_table(header):
+            _write_arrivals_splits(output_dir, name, header, rows)
+            continue
         if len(rows) != TOTAL_ROWS:
             raise ValueError(f'{name}: {len(rows)} rows, expected {TOTAL_ROWS}')
         for split_id, _, start, length in SPLITS:

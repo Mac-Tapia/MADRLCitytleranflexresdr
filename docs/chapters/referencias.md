@@ -179,9 +179,14 @@
 - Shoup, D. C. (2005). *The high cost of free parking*. Planners Press, American Planning Association.
 - Toyota (GB) PLC. (2025, 21 de marzo). *Toyota Hilux technical specifications*. https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf
 - Unidad de Planeación Minero Energética [UPME]. (2026). *Etiquetado energético de motocicletas*. Ministerio de Minas y Energía de Colombia. https://docs.upme.gov.co/DemandayEficiencia/Documents/Etiquetado_energético_de_motocicletas.pdf
+- Portland Bureau of Transportation. (2018, abril). *Performance Based Parking Management Manual*. https://www.portland.gov/sites/default/files/2020-04/portland-parking-management-manual-digital-version-april-2018_v3_reduced.pdf [uso: adopta como meta de planificación la ocupación pico de 0,85 de Shoup (2005), D-V6-83; página por verificar]
+- Metropolitan Washington Council of Governments [MWCOG] y District Department of Transportation [DDOT]. (s. f.). *Parking Management with Variable Pricing*. https://www.mwcog.org/assets/1/6/DDOT-report.pdf [año, autoría exacta y página por verificar; uso: ocupación pico de 0,85, D-V6-83]
+- Congreso de la República del Perú. (por verificar). *Informe de Investigación N.° 79/2014-2015*, p. 4. [título, año de publicación y URL por verificar; uso: cita el 91 % de vehículos menores en Iquitos del *Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021*]
+- *Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021*. (por verificar). [autor institucional, año y URL por verificar; consultado solo a través de Congreso de la República, Informe de Investigación N.° 79/2014-2015, p. 4]
+- Intergovernmental Panel on Climate Change [IPCC]. (2006). *2006 IPCC Guidelines for National Greenhouse Gas Inventories, Vol. 2: Energy* (cap. 2, Stationary Combustion, cuadro 2.2: gas/diésel 74 100 kg CO₂/TJ; cap. 3, Mobile Combustion, p. 3.16). [editores, editorial y URL por verificar; uso: factores de CO₂ por defecto del factor de red de cálculo propio, 0,6669 kg CO₂/kWh con eficiencia supuesta 0,40 (D-V6-67), y de los combustibles del RAGEI 2019]
 
 
 ---
 
 ### Estado
-**Lista unificada (APA 7; revisada el 2026-12-04 para `factura_v22`).** Las entradas marcadas «[por verificar]» tienen un dato bibliográfico no confirmado en la fuente primaria y no deben citarse en la versión final sin confirmarlo. Fuente canónica para el informe final Word y los capítulos Markdown. No mantener listas «complementarias» ni bibliografías por anexo: toda cita en-texto debe resolverse en esta sección única.
+**Lista unificada (APA 7; revisada el 2026-12-04 para `factura_v22`, retirada sin lanzarse; sección J ampliada el 2026-12-05).** Las entradas marcadas «[por verificar]» tienen un dato bibliográfico no confirmado en la fuente primaria y no deben citarse en la versión final sin confirmarlo. Fuente canónica para el informe final Word y los capítulos Markdown. No mantener listas «complementarias» ni bibliografías por anexo: toda cita en-texto debe resolverse en esta sección única.

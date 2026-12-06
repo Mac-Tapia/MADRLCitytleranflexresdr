@@ -150,3 +150,28 @@ def test_real_campaign_splits_reset_and_step():
     for split, row in report.items():
         assert row['reset_ok'] and row['steps'] >= 24 and row['finite'], (split, row)
         assert not row['predicted_fields_observed'], (split, row)
+
+
+def test_d_v6_90_arrivals_table_is_split_by_window_with_relative_steps(tmp_path):
+    # SPEC-016 D-V6-90: the online queue's arrivals table is a list of sessions with absolute steps; each split keeps
+    # the sessions that arrive inside its window, relative to the split start, with the departure cut at its end.
+    root = _dataset(tmp_path/'dataset')
+    header = ['electric_vehicle_id', 'vehicle_class', 'arrival_step', 'departure_step', 'trip_kwh']
+    sessions = [['EV_1', 'moto', 10, 18, 1.5],            # train
+                ['EV_1', 'moto', 8755, 8765, 1.0],        # arrives in train, departure cut at the train end
+                ['EV_2', 'pickup', 8770, 8780, 9.0],      # validation, steps relative to 8760
+                ['EV_2', 'pickup', 17544, 17550, 9.0]]    # test, first hour of 2025
+    with open(root/'ev_arrivals_B02.csv', 'w', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(header)
+        writer.writerows(sessions)
+    schema = json.loads((root/'schema.json').read_text(encoding='utf-8'))
+    schema['buildings']['Building_1']['electric_vehicle_arrivals'] = 'ev_arrivals_B02.csv'
+    (root/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
+    sp.materialize_splits(root, tmp_path/'splits', campaign_id='fresh_test_v1')
+    rows = {split: _rows(tmp_path/'splits'/split/'ev_arrivals_B02.csv')
+            for split in ('train_2023', 'validation_2024', 'test_2025')}
+    assert all(r[0] == header for r in rows.values())
+    assert [r[2:4] for r in rows['train_2023'][1:]] == [['10', '18'], ['8755', '8760']]
+    assert [r[:4] for r in rows['validation_2024'][1:]] == [['EV_2', 'pickup', '10', '20']]
+    assert [r[2:4] for r in rows['test_2025'][1:]] == [['0', '6']]

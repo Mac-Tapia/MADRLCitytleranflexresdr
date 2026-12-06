@@ -1,5 +1,7 @@
 # Módulo 8: campaña de entrenamiento en Colab
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 > **HISTÓRICO (2026-12-03):** este plan registra la preparación de las campañas `factura_v15` a `factura_v20`: 4 algoritmos con MASAC, dataset `iquitos_v6_trial13` del sitio anterior a D-V6-62, dos fases, un presupuesto de 4/288/108/144/72 tratamientos y la autorización del 29 de noviembre de 2026 para `factura_v16`. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62), presupuesto pilot=3, hpo_screen=24, hpo=81, confirm=108 y sensitivity=54, y autorización del propietario del 3 de diciembre de 2026 para pilot, hpo_screen y hpo encadenados (confirm y sensitivity exigen otra autorización). La guía vigente es `docs/architecture/runbook.md` junto con el tutorial `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`; el estado conciliado está en `specs/STATUS.md`.
 
 **Para:** el propietario del proyecto, que ejecuta la campaña.

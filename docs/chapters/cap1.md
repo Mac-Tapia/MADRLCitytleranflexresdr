@@ -92,7 +92,7 @@ Cada problema específico se corresponde con un objetivo, un par de hipótesis, 
 - No se modela la red eléctrica física; los resultados no constituyen validación de un despliegue real.
 - CityLearn v3 es una extensión experimental de la tesis, no una versión oficial de CityLearn.
 - Los perfiles horarios de cada edificio se obtienen de su facturación mensual medida; conservan la energía de cada mes, pero la forma horaria es modelada.
-- La FV ocupa el techo útil de cada edificio y algunos edificios superan el tope de potencia del proyecto de Reglamento de Generación Distribuida, que no está vigente (MINEM, 2024); la exportación de energía, incluida la de las camionetas bidireccionales, se valora al componente de generación, como supuesto de diseño sin base legal vigente.
+- La FV ocupa el techo útil de cada edificio y algunos edificios superan el tope de potencia del proyecto de Reglamento de Generación Distribuida, que no está vigente (MINEM, 2024); la exportación de energía, incluida la de las camionetas bidireccionales, se valora al precio en barra efectivo del sistema aislado de Iquitos, como supuesto de diseño sin base legal vigente.
 - El diseño se limita a tres algoritmos; otras familias, como la factorización de valor, quedan fuera del alcance.
 - Se excluyen el despliegue en campo, los sujetos humanos, el despacho económico de la generación y el análisis de estabilidad de la red.
 

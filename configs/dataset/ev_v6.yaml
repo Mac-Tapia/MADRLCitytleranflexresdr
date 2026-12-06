@@ -100,7 +100,30 @@ fleet_split:
 # official GHG inventory of mobile combustion uses the IPCC 2006 defaults (no country factor yet).
 fuel_co2:
   gasoline_kg_per_l: {value: 2.1602, origin: cited, source: "MTC / MINAM INFOCARBONO, RAGEI 2019 Energia - Combustion Movil (https://infocarbono.minam.gob.pe/wp-content/uploads/2023/05/Informe-_RAGEI-Energia_CM_2019_VF.pdf), table 22 p. 44: gasolina para motores 69 300 kg CO2/TJ (IPCC 2006 vol. 2 ch. 3 p. 3.16), table 25 p. 45: gasolina 1.18E-04 TJ/gal; 8.1774 kg/gal / 3.785411 L/gal = 2.1602 kg/L (computed). Table 26 p. 47 lists country-specific factors as pending"}
-  diesel_kg_per_l: {value: 2.6426, origin: cited, source: "RAGEI 2019 Combustion Movil (MTC / MINAM), table 22: gas/diesel oil 74 100 kg CO2/TJ; table 25: diesel 1.35E-04 TJ/gal; 10.0035 kg/gal / 3.785411 = 2.6426 kg/L (computed); the 5 % biodiesel of B5 is biogenic and not deducted, declared"}
+  diesel_kg_per_l: {value: 2.6426, origin: cited, source: "RAGEI 2019 Combustion Movil (MTC / MINAM), table 22: gas/diesel oil 74 100 kg CO2/TJ; table 25: diesel 1.35E-04 TJ/gal; 10.0035 kg/gal / 3.785411 = 2.6426 kg/L (computed); per litre of fossil diesel; the 5 % biodiesel of B5 is biogenic and deducted by fuel_fossil_share (D-V6-123)"}
+
+# SPEC-016 D-V6-123 (owner, 2026-12-06: "la red publica en Iquitos es a diesel B5"; "esto esta relacionado con
+# emision de CO2 directas e indirectas"): the direct CO2 term uses the same fuel criterion as the grid factor
+# (configs/dataset/grid_emissions.yaml): only the fossil volume of the fuel sold in Peru counts (IPCC 2006 Vol. 2
+# Ch. 1 sec. 1.4.2.1). The schema factor of a class is tailpipe_co2_kg_per_km x the fossil share of its fuel.
+fuel_fossil_share:
+  diesel:
+    value: 0.95
+    origin: cited
+    source: >-
+      DS N. 021-2007-EM, Reglamento para la Comercializacion de Biocombustibles, modified by DS 064-2008-EM,
+      091-2009-EM and 061-2010-EM: Diesel B5 (95 % Diesel No. 2 + 5 % Biodiesel B100) mandatory nationwide from
+      2011-01-01; the same Diesel B5 the Iquitos plants burn (grid_emissions.yaml)
+  gasoline:
+    value: 1.0
+    origin: assumption
+    reason: >-
+      no gasohol (7.8 % ethanol) mandate verified for Loreto: the national schedule of DS 021-2007-EM art. 8 did
+      not list Loreto among the departments where it entered into force, and the 2026 Loreto measures concern
+      84-octane gasoline (RM 255-2026-MINEM/DM); the gasoline vehicle is counted 100 % fossil
+# Fuel of the combustion vehicle each class replaces, as the tailpipe source of the class states (D-V6-97):
+# gasoline motorcycle (UPME), gasoline mototaxi (Enfoque UTE 2024), diesel pickup (Toyota Hilux 2.4 diesel).
+class_fuel: {moto: gasoline, mototaxi: gasoline, pickup: diesel}
 
 # D-V6-23, D-V6-27 and D-V6-28. Sources audited: docs/audits/cargadores_vehiculos_20261107/clases_vehiculo.md
 classes:

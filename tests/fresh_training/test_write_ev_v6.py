@@ -99,7 +99,11 @@ def test_the_online_queue_contract_is_written(written):
                           'stays_connected': spec.stays_connected,
                           # D-V6-97: the factors of the direct CO2 avoided, from ev_v6.yaml
                           'kwh_per_km': RULES['classes'][kind]['kwh_per_km']['value'],
-                          'tailpipe_co2_kg_per_km': RULES['classes'][kind]['tailpipe_co2_kg_per_km']['value']}
+                          # D-V6-123: times the fossil volume share of the class fuel (Diesel B5 0.95)
+                          'tailpipe_co2_kg_per_km': RULES['classes'][kind]['tailpipe_co2_kg_per_km']['value']
+                          * RULES['fuel_fossil_share'][RULES['class_fuel'][kind]]['value']}
+    assert schema['electric_vehicle_classes']['pickup']['tailpipe_co2_kg_per_km'] == pytest.approx(0.249*0.95)
+    assert schema['electric_vehicle_classes']['moto']['tailpipe_co2_kg_per_km'] == pytest.approx(0.0481)
     for b in (1, 13):
         entry = schema['buildings'][f'Building_{b}']
         assert entry['electric_vehicle_arrivals'] == f'ev_arrivals_Building_{b}.csv'

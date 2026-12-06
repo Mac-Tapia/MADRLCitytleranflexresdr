@@ -1,5 +1,7 @@
 # Diagnóstico y propuesta de organización del proyecto
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 > **Nota 2026-07-29:** propuesta histórica (jun-2026). `tools/reports/` ya no existe; equivalentes actuales en `tools/dataset/` y `tools/training/` (ver `AUDITORIA_TOOLS_2026-07-29.md`).
 
 > **Situación vigente (2026-12-03):** las cifras de este diagnóstico (sitio anterior a D-V6-62, 12 jobs = 4 algoritmos × 3 escenarios) son de junio de 2026. La campaña vigente `factura_v21` usa `data/campaigns/iquitos_v6_trial14`, con 14 edificios y 14 agentes (SPEC-016 D-V6-62), y en ella compiten HAPPO, MATD3 y MAAC; MASAC se retiró (SPEC-015 D-M3-26). Flujo vigente: `docs/architecture/runbook.md`.

@@ -216,14 +216,14 @@
       "sha256": "8caac96d74784e84c7500006066d9284595bb36acbff30d743879044ac6f2dfe",
       "bytes": 2045,
       "source_uri": "https://estadisticas.bcrp.gob.pe/estadisticas/series/api/PN01210PM/json/2023-1/2025-12",
-      "obtained_at": "2026-12-06T04:51:42.402227+00:00",
+      "obtained_at": "2026-12-06T14:16:00.855422+00:00",
       "source_type": "official_statistic",
       "measured": true,
       "available_at": "monthly average",
       "license_or_access_note": "Banco Central de Reserva del Peru (BCRP), public statistics API",
       "approved_role": "official_statistic",
       "generated_by": null,
-      "notes": "SPEC-016 D-V6-107: series PN01210PM \"Tipo de cambio - promedio del periodo (S/ por US$) - Bancario - Promedio\", PEN per USD of each month; copied from C:\\Users\\Lenovo Legion\\AppData\\Local\\Temp\\claude\\s\\922631726817\\scratchpad\\fx\\bcrp_pn01210pm.json, a response of the same URL; sha256 8caac96d74784e84c7500006066d9284595bb36acbff30d743879044ac6f2dfe"
+      "notes": "SPEC-016 D-V6-107: series PN01210PM \"Tipo de cambio - promedio del periodo (S/ por US$) - Bancario - Promedio\", PEN per USD of each month; copied from C:\\Users\\LENOVO~1\\AppData\\Local\\Temp\\claude\\s\\922631726817\\scratchpad\\fx_input\\bcrp_pn01210pm.json, a response of the same URL; sha256 8caac96d74784e84c7500006066d9284595bb36acbff30d743879044ac6f2dfe"
     },
     {
       "path": "data/campaigns/iquitos_v6_trial27/raw/osinergmin/pliego_iquitos_2022-12-04.html",
@@ -815,10 +815,10 @@
     },
     {
       "path": "data/campaigns/iquitos_v6_trial27/raw/weather/nasa_power_2023_utc.json",
-      "sha256": "8c8ef7307617286432aedab3b58c321da5a3fa48b18aec1ca6c38b001a1ed0ea",
+      "sha256": "2fd058de97f14049eb820bc9175bb68acfa8979a6d84de1f23bab4724b60fbd0",
       "bytes": 971680,
       "source_uri": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M,RH2M,ALLSKY_SFC_SW_DWN,ALLSKY_SFC_SW_DIFF,ALLSKY_SFC_SW_DNI,WS10M&community=RE&longitude=-73.2538&latitude=-3.7491&start=20230101&end=20240101&format=JSON&time-standard=UTC",
-      "obtained_at": "2026-12-06T14:15:57.459487+00:00",
+      "obtained_at": "2026-12-06T16:16:12.043043+00:00",
       "source_type": "weather_reanalysis",
       "measured": false,
       "available_at": "observed hour (reanalysis)",
@@ -829,10 +829,10 @@
     },
     {
       "path": "data/campaigns/iquitos_v6_trial27/raw/weather/nasa_power_2024_utc.json",
-      "sha256": "f6580f03ed113e10c0fe805ccf8d69e88c51323b686fc702a4131fb3d9aa9579",
-      "bytes": 974174,
+      "sha256": "bc7810b208e7ecb869c62d50667f215602950f58e1565ffbf4351c7d4361cb7a",
+      "bytes": 974173,
       "source_uri": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M,RH2M,ALLSKY_SFC_SW_DWN,ALLSKY_SFC_SW_DIFF,ALLSKY_SFC_SW_DNI,WS10M&community=RE&longitude=-73.2538&latitude=-3.7491&start=20240101&end=20250101&format=JSON&time-standard=UTC",
-      "obtained_at": "2026-12-06T14:15:59.005941+00:00",
+      "obtained_at": "2026-12-06T16:16:14.006594+00:00",
       "source_type": "weather_reanalysis",
       "measured": false,
       "available_at": "observed hour (reanalysis)",
@@ -843,10 +843,10 @@
     },
     {
       "path": "data/campaigns/iquitos_v6_trial27/raw/weather/nasa_power_2025_utc.json",
-      "sha256": "69fd93fb44abd91ac89bcc77db2c1433bd3387102a38a1c13e607b11ff2ef017",
+      "sha256": "d719b9f1f68a2bdb13af6a818ebeed1df78629d6196b5c4e165ff88ac0abe5b0",
       "bytes": 971782,
       "source_uri": "https://power.larc.nasa.gov/api/temporal/hourly/point?parameters=T2M,RH2M,ALLSKY_SFC_SW_DWN,ALLSKY_SFC_SW_DIFF,ALLSKY_SFC_SW_DNI,WS10M&community=RE&longitude=-73.2538&latitude=-3.7491&start=20250101&end=20260101&format=JSON&time-standard=UTC",
-      "obtained_at": "2026-12-06T14:16:00.851918+00:00",
+      "obtained_at": "2026-12-06T16:16:16.087711+00:00",
       "source_type": "weather_reanalysis",
       "measured": false,
       "available_at": "observed hour (reanalysis)",
@@ -856,7 +856,7 @@
       "notes": "UTC converted to America/Lima; filled hours (<= 3 h gaps): {} Corrected by month and hour with NOAA Global Hourly, station 84377099999 (Coronel FAP Francisco Secada Vignetta, Iquitos), TMP with good quality flags."
     }
   ],
-  "manifest_hash": "bc0d57415ae3513a4ada624ac0f2f803ee7a20e686842d7ccb7a5970c9a7ed35",
+  "manifest_hash": "2b1954b7009def63f194b76269a8198350d96f9c78060e6eb4e556f28bef7266",
   "campaign_id": "fresh_iquitos_20261206_v6_trial27",
   "billing_currency": "PEN",
   "external_modules": {
@@ -945,7 +945,7 @@
       "unit": "kWh/month",
       "origin": "measured",
       "assumption": false,
-      "source": "raw/buildingcsv/B_XX.csv of the site buildings (D-V6-109)",
+      "source": "raw/buildingcsv/Building_<k>.csv of the site buildings (D-V6-109, D-V6-118)",
       "method": "measured bills; missing months modeled without crossing years (quality_flags.csv)"
     },
     {
@@ -1664,56 +1664,56 @@
     {
       "name": "carbon_intensity",
       "scope": "district",
-      "value": 0.6945229752767621,
+      "value": 0.6936907221990355,
       "unit": "kgCO2/kWh",
       "origin": "measured",
       "assumption": false,
       "source": "configs/dataset/grid_emissions.yaml (MINEM Anuario Estadistico de Electricidad, Anexos 7 and 9)",
       "reason": "SPEC-016 D-V6-106: fuel of the Iquitos plants over their production",
       "period": "2023",
-      "formula": "CI_year = sum_fuel(gal x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records)",
+      "formula": "CI_year = sum_fuel(gal x fossil volume share x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records; Diesel B5 burns 95 % fossil diesel, D-V6-123)",
       "fuel_gal": {
         "residual_6": 22897086,
         "diesel_2": 626851
       },
       "production_mwh": 383826.91,
-      "co2_kg": 266576607.52448598
+      "co2_kg": 266257166.3973242
     },
     {
       "name": "carbon_intensity",
       "scope": "district",
-      "value": 0.7069035052374621,
+      "value": 0.7064690402213937,
       "unit": "kgCO2/kWh",
       "origin": "measured",
       "assumption": false,
       "source": "configs/dataset/grid_emissions.yaml (MINEM Anuario Estadistico de Electricidad, Anexos 7 and 9)",
       "reason": "SPEC-016 D-V6-106: fuel of the Iquitos plants over their production",
       "period": "2024",
-      "formula": "CI_year = sum_fuel(gal x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records)",
+      "formula": "CI_year = sum_fuel(gal x fossil volume share x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records; Diesel B5 burns 95 % fossil diesel, D-V6-123)",
       "fuel_gal": {
         "residual_6": 25790344,
         "diesel_2": 357852
       },
       "production_mwh": 419734.96,
-      "co2_kg": 296712114.494706
+      "co2_kg": 296529754.33856505
     },
     {
       "name": "carbon_intensity",
       "scope": "district",
-      "value": 0.7069035052374621,
+      "value": 0.7064690402213937,
       "unit": "kgCO2/kWh",
       "origin": "assumption",
       "assumption": true,
       "source": "configs/dataset/grid_emissions.yaml (MINEM Anuario Estadistico de Electricidad, Anexos 7 and 9)",
       "reason": "MINEM has not published the 2025 Anuario (searched 2026-12-05); the last measured year is used and declared",
       "period": "2025",
-      "formula": "CI_year = sum_fuel(gal x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records)",
+      "formula": "CI_year = sum_fuel(gal x fossil volume share x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records; Diesel B5 burns 95 % fossil diesel, D-V6-123)",
       "fuel_gal": {
         "residual_6": 25790344,
         "diesel_2": 357852
       },
       "production_mwh": 419734.96,
-      "co2_kg": 296712114.494706,
+      "co2_kg": 296529754.33856505,
       "same_as": 2024
     },
     {
@@ -1789,6 +1789,17 @@
       "origin": "assumption",
       "assumption": true,
       "reason": "typical diesel density at 15 C; 0.83-0.86 moves CI within 0.68-0.72",
+      "status": null
+    },
+    {
+      "name": "diesel_2_biogenic_volume_fraction",
+      "scope": "district",
+      "value": 0.05,
+      "unit": "",
+      "origin": "cited",
+      "assumption": false,
+      "source": "DS N. 021-2007-EM, Reglamento para la Comercializacion de Biocombustibles, modified by DS 064-2008-EM, 091-2009-EM and 061-2010-EM: Diesel B5 (95 % Diesel No. 2 + 5 % Biodiesel B100) mandatory from 2011-01-01; Osinergmin Informe N. 216-2026-GRT, sec. 3 (fuel prices): the diesel for generation is the Petroperu product Diesel B5 / B5 S-50",
+      "reason": "see config",
       "status": null
     },
     {
@@ -2211,13 +2222,13 @@
     {
       "name": "pv_capex_usd_per_wp",
       "scope": "district",
-      "value": 1.0,
+      "value": 0.7025,
       "unit": "",
-      "origin": "assumption",
-      "assumption": true,
-      "source": "none in repository",
-      "reason": "rooftop commercial PV installed in an isolated Amazon city (river logistics); the upstream example uses 1.67 USD/W",
-      "status": "assumption_pending_user_verification"
+      "origin": "cited",
+      "assumption": false,
+      "source": "MINEM, Informe N. 004-2024-MINEM/DGE-DCE (annex of RD N. 0001-2024-MINEM/DGE, 2024-01-04), sec. 3.6 \"Presupuesto del proyecto\": Central Solar Planta Fotovoltaica Milagros, San Juan Bautista, Maynas, Loreto, 20 MW (24 MWdc), budget of works 16 861 120,18 USD including IGV; https://cdn.www.gob.pe/uploads/document/file/5727754/5086144-rd-0001-2024-minem-dge.pdf",
+      "reason": "PV investment in Iquitos itself (river logistics and jungle taxes included). Limitation: a ground-mounted utility-scale project budget (2021-2023), not an executed rooftop cost, so it is a lower bound for rooftop PV; the +/-30 % capex sensitivity of the builder covers 0.49-0.91 USD/Wp. Cross-check: Central Solar Rubi (Moquegua, 2018) 165 MUSD / (560 880 x 320 Wp) = 0.92 USD/Wp (Osinergmin 2019, Energias renovables: experiencia y perspectivas en la ruta del Peru hacia la transicion energetica, pp. 86-87).",
+      "status": "cited"
     },
     {
       "name": "pv_om_fraction_of_capex_per_year",
@@ -2398,14 +2409,56 @@
       "name": "export_credit_rule",
       "scope": "district",
       "value": {
-        "price_ratio_to_purchase": 1.0,
+        "sizing_lp_export_price": "hourly effective busbar price (D-V6-121)",
         "curtailment_allowed": false
       },
       "unit": "",
       "origin": "user_decision",
       "assumption": false,
-      "source": "user decision 2026-11-01 (coordinator relay)",
-      "reason": "All buildings are connected to the public grid and nothing is wasted: surplus PV goes first to the building's BESS and the rest is injected and credited at the building's purchase price (net billing). No such tariff scheme exists in Iquitos today; the user chose it knowingly as a scenario."
+      "source": "user decisions 2026-11-01 (no curtailment) and 2026-12-06 (export at the effective busbar price, D-V6-121); tools/dataset/export_tariff_periods.yaml",
+      "reason": "All buildings are connected to the public grid and nothing is wasted: surplus PV goes first to the building's BESS and the rest is injected and credited at the effective busbar price of Electro Oriente MT in force (generation component of the tariff, draft DG regulation RM 439-2024-MINEM/DM art. 13.2.c). No such scheme is in force in Iquitos today; it is a declared design scenario."
+    },
+    {
+      "name": "export_price_effective_busbar",
+      "scope": "2023",
+      "value": {
+        "mean": 36.229863,
+        "min": 31.7,
+        "max": 40.83
+      },
+      "unit": "ctm S/kWh (mean, min, max)",
+      "origin": "cited",
+      "assumption": false,
+      "source": "Osinergmin, Precios en Barra Efectivos de los Sistemas Aislados, monthly sheets PBA (data/tariffs/osinergmin/ pba_manifest.json lists each sheet with its URL and SHA-256); method: Osinergmin Informe N. 216-2026-GRT, Fijacion de los Precios en Barra del periodo mayo 2026 - abril 2027, sec. 6 (pp. 74-85).",
+      "reason": "effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in force, paid to every exported kWh: PV, BESS and V2G (D-V6-121); before compensation 77.589836 ctm S/kWh (avoided cost, not paid)"
+    },
+    {
+      "name": "export_price_effective_busbar",
+      "scope": "2024",
+      "value": {
+        "mean": 29.03388,
+        "min": 26.45,
+        "max": 31.73
+      },
+      "unit": "ctm S/kWh (mean, min, max)",
+      "origin": "cited",
+      "assumption": false,
+      "source": "Osinergmin, Precios en Barra Efectivos de los Sistemas Aislados, monthly sheets PBA (data/tariffs/osinergmin/ pba_manifest.json lists each sheet with its URL and SHA-256); method: Osinergmin Informe N. 216-2026-GRT, Fijacion de los Precios en Barra del periodo mayo 2026 - abril 2027, sec. 6 (pp. 74-85).",
+      "reason": "effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in force, paid to every exported kWh: PV, BESS and V2G (D-V6-121); before compensation 78.025956 ctm S/kWh (avoided cost, not paid)"
+    },
+    {
+      "name": "export_price_effective_busbar",
+      "scope": "2025",
+      "value": {
+        "mean": 32.761041,
+        "min": 28.47,
+        "max": 34.74
+      },
+      "unit": "ctm S/kWh (mean, min, max)",
+      "origin": "cited",
+      "assumption": false,
+      "source": "Osinergmin, Precios en Barra Efectivos de los Sistemas Aislados, monthly sheets PBA (data/tariffs/osinergmin/ pba_manifest.json lists each sheet with its URL and SHA-256); method: Osinergmin Informe N. 216-2026-GRT, Fijacion de los Precios en Barra del periodo mayo 2026 - abril 2027, sec. 6 (pp. 74-85).",
+      "reason": "effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in force, paid to every exported kWh: PV, BESS and V2G (D-V6-121); before compensation 77.954877 ctm S/kWh (avoided cost, not paid)"
     },
     {
       "name": "export_settlement_citylearn",
@@ -2414,8 +2467,8 @@
       "unit": "",
       "origin": "user_decision",
       "assumption": false,
-      "source": "SPEC-016 D-V6-69 (owner 2026-12-04); tools/dataset/export_tariff_periods.yaml; schema.json export_tariff and community_market.enabled = false",
-      "reason": "imported energy at the building purchase price of each hour, exported energy at the export price series electricity_export_pricing (generation component: Osinergmin PEMP of Electro Oriente MT, 048-2025-OS/CD and 070-2026-OS/CD), never at the purchase price; a design assumption without a legal basis in force (draft DG regulation RM 439-2024-MINEM/DM, art. 13.2.c). CityLearn settles it in citylearn/building.py update_variables through citylearn/v3/export_tariff.py; no local peer market is simulated because none is documented for Iquitos. Datasets without export_tariff (trial14 and earlier) kept net_billing_at_hourly_purchase_price"
+      "source": "SPEC-016 D-V6-69, D-V6-121; tools/dataset/export_tariff_periods.yaml; data/tariffs/osinergmin/busbar_electro_oriente.csv; schema.json export_tariff and community_market.enabled = false",
+      "reason": "imported energy at the building purchase price of each hour, exported energy at the export price series electricity_export_pricing (generation component: effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in force), never at the purchase price; the same price pays the PV surplus, the BESS discharge and the V2G discharge of the vans, because the building net is settled; a design assumption without a legal basis in force (draft DG regulation RM 439-2024-MINEM/DM, art. 13.2.c). CityLearn settles it in citylearn/building.py update_variables through citylearn/v3/export_tariff.py; no local peer market is simulated because none is documented for Iquitos. Datasets without export_tariff (trial14 and earlier) kept net_billing_at_hourly_purchase_price"
     },
     {
       "name": "grid_supply_mapping",
@@ -2468,12 +2521,12 @@
     {
       "name": "bess_kwh",
       "scope": "Building_1",
-      "value": 247.5,
+      "value": 270.59999999999997,
       "unit": "kWh",
       "origin": "model",
       "assumption": true,
       "source": "audit/der_sizing_microgrids.json",
-      "reason": "MicroGrids LP optimum 246.1 kWh in whole catalog modules (D-V6-116); verified with prosumpy and in CityLearn v3 (audit/bess_peak_shaving_check.json)"
+      "reason": "MicroGrids LP optimum 269.6 kWh in whole catalog modules (D-V6-116); verified with prosumpy and in CityLearn v3 (audit/bess_peak_shaving_check.json)"
     },
     {
       "name": "energy_price_usd_per_kwh",
@@ -2734,7 +2787,7 @@
       "origin": "model",
       "assumption": true,
       "source": "audit/der_sizing_microgrids.json",
-      "reason": "MicroGrids LP optimum 26.8 kWh in whole catalog modules (D-V6-116); verified with prosumpy and in CityLearn v3 (audit/bess_peak_shaving_check.json)"
+      "reason": "MicroGrids LP optimum 27.5 kWh in whole catalog modules (D-V6-116); verified with prosumpy and in CityLearn v3 (audit/bess_peak_shaving_check.json)"
     },
     {
       "name": "energy_price_usd_per_kwh",
@@ -3158,7 +3211,25 @@
       "unit": "kgCO2/L",
       "origin": "cited",
       "assumption": false,
-      "source": "RAGEI 2019 Combustion Movil (MTC / MINAM), table 22: gas/diesel oil 74 100 kg CO2/TJ; table 25: diesel 1.35E-04 TJ/gal; 10.0035 kg/gal / 3.785411 = 2.6426 kg/L (computed); the 5 % biodiesel of B5 is biogenic and not deducted, declared"
+      "source": "RAGEI 2019 Combustion Movil (MTC / MINAM), table 22: gas/diesel oil 74 100 kg CO2/TJ; table 25: diesel 1.35E-04 TJ/gal; 10.0035 kg/gal / 3.785411 = 2.6426 kg/L (computed); per litre of fossil diesel; the 5 % biodiesel of B5 is biogenic and deducted by fuel_fossil_share (D-V6-123)"
+    },
+    {
+      "name": "ev_fuel_fossil_share_diesel",
+      "scope": "district",
+      "value": 0.95,
+      "unit": "fraction",
+      "origin": "cited",
+      "assumption": false,
+      "source": "DS N. 021-2007-EM, Reglamento para la Comercializacion de Biocombustibles, modified by DS 064-2008-EM, 091-2009-EM and 061-2010-EM: Diesel B5 (95 % Diesel No. 2 + 5 % Biodiesel B100) mandatory nationwide from 2011-01-01; the same Diesel B5 the Iquitos plants burn (grid_emissions.yaml)"
+    },
+    {
+      "name": "ev_fuel_fossil_share_gasoline",
+      "scope": "district",
+      "value": 1.0,
+      "unit": "fraction",
+      "origin": "assumption",
+      "assumption": true,
+      "reason": "no gasohol (7.8 % ethanol) mandate verified for Loreto: the national schedule of DS 021-2007-EM art. 8 did not list Loreto among the departments where it entered into force, and the 2026 Loreto measures concern 84-octane gasoline (RM 255-2026-MINEM/DM); the gasoline vehicle is counted 100 % fossil"
     },
     {
       "name": "ev_fleet_composition",

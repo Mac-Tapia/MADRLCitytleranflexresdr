@@ -19,7 +19,11 @@ a chapter contains a hand-written result figure or retired content.
 Usage (repository root, project environment)::
 
     .venv39-citylearn-v3/Scripts/python.exe tools/thesis/build_thesis_docx.py [--results-root DIR]
-        [--thesis-results DIR] [--check] [--no-article]
+        [--thesis-results DIR] [--check] [--no-article] [--refresh]
+
+SPEC-016 D-V6-124: every full build writes docs/thesis_build_stamp.json (sha256 of the resolved markdown and of both .docx).
+``--refresh`` rebuilds only when that stamp no longer matches; the dataset builder calls it at the end of a build,
+and tests/thesis/test_build_thesis_docx.py fails while docs/tesis.docx or docs/articulo.docx are stale.
 """
 from __future__ import annotations
 
@@ -43,6 +47,8 @@ MATRIX = CHAPTERS/'matriz_consistencia.yaml'
 TEMPLATE = REPO/'docs/thesis/plantilla_uni.docx'
 OUT_THESIS = REPO/'docs/tesis.docx'
 OUT_ARTICLE = REPO/'docs/articulo.docx'
+# What the two Word files were built from (write_stamp); tests/thesis checks that they are current.
+STAMP = REPO/'docs/thesis_build_stamp.json'
 
 MARKER = re.compile(r'<!--\s*tesis:([a-z_]+)((?:\s+[a-z_]+=[^\s>]+)*)\s*-->')
 CAMPAIGN_BLOCK = re.compile(r'<!-- campana:resultados:inicio -->.*?<!-- campana:resultados:fin -->', re.S)
@@ -329,6 +335,28 @@ class Build:
                                                                 'BESS (kWh)', 'BESS (kW)', 'Tomas de VE'], rows,
                           'Leído de ' + self.use(schema) + ' y ' + self.use(self.dataset_root/BUILDING_CSV) + '.')
 
+    def m_parametros_dataset(self) -> str:
+        """Every construction datum of the dataset, from its provenance.json: value, origin and source or reason.
+
+        A name repeated per building or per year is one row with its range; internal decision ids and the words
+        that name the project's owner are removed from the source text (check_text rules)."""
+        path = self.dataset_root/'provenance.json'
+        if not path.is_file():
+            return (f'*Pendiente: `{rel(path)}` se escribe al construir `{rel(self.dataset_root)}`; '
+                    'el cuadro de parámetros se genera entonces.*')
+        quantities = json.loads(path.read_text(encoding='utf-8'))['quantities']
+        groups: Dict[str, List[dict]] = {}
+        for q in quantities:
+            groups.setdefault(q['name'], []).append(q)
+        rows = [[f'`{name}`', provenance_scope(items), provenance_value(items), items[0].get('unit') or '',
+                 provenance_origin(items), provenance_source(items)] for name, items in groups.items()]
+        return self.table('Datos de construcción del conjunto de datos', ['Parámetro', 'Alcance', 'Valor', 'Unidad',
+                                                                         'Origen', 'Fuente o motivo'], rows,
+                          f'{len(quantities)} registros en {len(rows)} parámetros; un parámetro repetido por edificio '
+                          'o por año muestra su intervalo. Origen: medido, citado (fuente publicada), derivado '
+                          '(calculado de otros datos), modelo, regla de diseño, decisión de diseño o supuesto '
+                          'declarado con su motivo. Leído de ' + self.use(path) + '.')
+
     def m_decpomdp(self) -> str:
         path = REPO/self.matrix['sources']['dec_pomdp']
         data = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
@@ -452,6 +480,66 @@ class Build:
 
 
 BUILDING_CSV = 'raw/buildingcsv/building.csv'
+
+ORIGIN_ES = {'measured': 'medido', 'cited': 'citado', 'derived': 'derivado', 'model': 'modelo',
+             'design_rule': 'regla de diseño', 'user_decision': 'decisión de diseño', 'assumption': 'supuesto'}
+OWNER_WORDS = re.compile(r'\((?:[^()]*\b(?:owner|propietario|due[ñn]o)\b[^()]*)\)|\b(?:the )?(?:owner|propietario|due[ñn]o)\b'
+                         r'(?:\s*,?\s*\d{4}-\d{2}-\d{2})?', re.I)
+
+
+def provenance_text(text: object) -> str:
+    """Source or reason text for the thesis: no internal decision id and no word naming the owner."""
+    text = DECISION_ID.sub('', '' if text is None else str(text))
+    text = OWNER_WORDS.sub('', text)
+    text = re.sub(r'\(\s*[,;:]*\s*\)', '', text)
+    text = re.sub(r'\s*([,;:])(\s*[,;:])+', r'\1', text)
+    text = re.sub(r'\(\s*[,;:]\s*', '(', text)
+    text = re.sub(r'\s+([,;:)])', r'\1', text)
+    text = re.sub(r'\s{2,}', ' ', text).strip(' ,;:.-')
+    return text.replace('\n', ' ')
+
+
+def provenance_value(items: List[dict]) -> str:
+    values = [q['value'] for q in items]
+    numbers = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if len(values) > 1 and len(numbers) == len(values):
+        low, high = min(numbers), max(numbers)
+        return f'{low:.4g}' if low == high else f'{low:.4g} – {high:.4g}'
+    if len(values) > 1:
+        return f'{len(values)} valores'
+    value = values[0]
+    if isinstance(value, float):
+        return f'{value:.4g}'
+    if isinstance(value, dict) and len(value) > 6:
+        inner = [v for v in value.values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        span = f': {min(inner):.4g} – {max(inner):.4g}' if len(inner) == len(value) else ''
+        return f'{len(value)} valores ({next(iter(value))} a {list(value)[-1]}){span}'
+    if isinstance(value, dict):
+        return '; '.join(f'{k}: {provenance_value([{"value": v}])}' for k, v in value.items())
+    if isinstance(value, list):
+        return ', '.join(str(v) for v in value)
+    return provenance_text(value)
+
+
+def provenance_scope(items: List[dict]) -> str:
+    scopes = sorted({str(q.get('scope', '')) for q in items})
+    if scopes == ['district']:
+        return 'sitio'
+    return scopes[0] if len(scopes) == 1 else f'{len(scopes)} ámbitos'
+
+
+def provenance_origin(items: List[dict]) -> str:
+    return ', '.join(sorted({ORIGIN_ES.get(q['origin'], q['origin']) for q in items}))
+
+
+def provenance_source(items: List[dict]) -> str:
+    texts = []
+    for q in items:
+        for key in ('source', 'reason', 'method'):
+            text = provenance_text(q.get(key))
+            if text and text not in texts:
+                texts.append(text)
+    return ' / '.join(texts[:3]) + (' / …' if len(texts) > 3 else '')
 
 
 def building_names(b: 'Build') -> Dict[str, str]:
@@ -819,12 +907,54 @@ def build(results_root: Optional[Path], thesis_results: Optional[Path], *, check
     annex = '# Anexo A. Trazabilidad de las decisiones de diseño\n\n' + b.m_trazabilidad()
     check_text(b, 'anexo', annex)
     markdown = front_lists(b, '\n\n'.join(parts + [annex]))
+    b.markdown = {'tesis': markdown, 'articulo': article_markdown(b, parts)}
     if check or b.problems:
         return b
     pandoc(markdown, OUT_THESIS, toc=True)
     if article:
-        pandoc(article_markdown(b, parts), OUT_ARTICLE, toc=False)
+        pandoc(b.markdown['articulo'], OUT_ARTICLE, toc=False)
+        write_stamp(b)
     return b
+
+
+def markdown_digest(b: Build) -> Dict[str, str]:
+    return {name: hashlib.sha256(text.encode('utf-8')).hexdigest() for name, text in b.markdown.items()}
+
+
+def write_stamp(b: Build) -> None:
+    """Record what the Word files were built from: the sha256 of the resolved markdown of the thesis and the article
+    (every chapter, marker and source digest is in it) and of the two .docx written from it."""
+    stamp = {'builder': rel(Path(__file__)), 'markdown_sha256': markdown_digest(b),
+             'docx_sha256': {rel(OUT_THESIS): sha(OUT_THESIS), rel(OUT_ARTICLE): sha(OUT_ARTICLE)}}
+    STAMP.write_text(json.dumps(stamp, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+
+
+def stale_documents(b: Build) -> List[str]:
+    """Why docs/tesis.docx and docs/articulo.docx do not match the repository, or [] when they do."""
+    if not STAMP.is_file():
+        return [f'falta {rel(STAMP)}']
+    stamp = json.loads(STAMP.read_text(encoding='utf-8'))
+    out = []
+    for name, digest in markdown_digest(b).items():
+        if stamp['markdown_sha256'].get(name) != digest:
+            out.append(f'{name}: el contenido cambió desde la última construcción')
+    for path in (OUT_THESIS, OUT_ARTICLE):
+        if not path.is_file() or stamp['docx_sha256'].get(rel(path)) != sha(path):
+            out.append(f'{rel(path)} no es el escrito por la última construcción')
+    return out
+
+
+def refresh(results_root: Optional[Path] = None, thesis_results: Optional[Path] = None) -> List[str]:
+    """Rebuild the thesis and the article only when they are stale; returns what was stale ([] if current).
+
+    Called at the end of the dataset build so that a new dataset updates both Word files without a manual step."""
+    b = build(results_root, thesis_results, check=True, article=True)
+    if b.problems:
+        raise SystemExit('tesis: ' + '; '.join(b.problems))
+    stale = stale_documents(b)
+    if stale:
+        build(results_root, thesis_results, check=False, article=True)
+    return stale
 
 
 def article_markdown(b: Build, parts: List[str]) -> str:
@@ -855,7 +985,12 @@ def main(argv=None) -> int:
     parser.add_argument('--thesis-results', type=Path, help='folder with thesis_results.json and resultados_cap5.md')
     parser.add_argument('--check', action='store_true', help='validate only; exit 1 on any problem')
     parser.add_argument('--no-article', action='store_true')
+    parser.add_argument('--refresh', action='store_true', help='rebuild both Word files only if they are stale')
     args = parser.parse_args(argv)
+    if args.refresh:
+        stale = refresh(args.results_root, args.thesis_results)
+        print('actualizados: ' + '; '.join(stale) if stale else f'{rel(OUT_THESIS)} y {rel(OUT_ARTICLE)} al día')
+        return 0
     b = build(args.results_root, args.thesis_results, check=args.check, article=not args.no_article)
     print(f'resultados: {rel(b.results_root)}; interpretación: {rel(b.thesis_results)}')
     for chapter, sources in b.sources.items():

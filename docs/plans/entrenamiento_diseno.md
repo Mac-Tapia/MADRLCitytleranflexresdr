@@ -2,6 +2,8 @@
 
 # Nueva campaña MADRL desde cero: diseño y contrato científico
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 Fecha: 2026-11-01, America/Lima. Estado: diseño para implementación; no implementado ni entrenado.
 
 > **Situación vigente (2026-12-03).** Este documento conserva el diseño inicial del 2026-11-01. La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), con dataset `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes; los tres edificios con datos modelados salen del sitio (SPEC-016 D-V6-62). Cambios frente a las tablas de abajo:
@@ -377,7 +379,7 @@ La instrucción posterior del usuario pide renombrar carpetas y archivos para el
 
 Política: `lower_snake_case`, ASCII, objetivo de 24 caracteres por carpeta/40 por archivo; sin cadenas >=6 dígitos, fechas ISO ni hashes en componentes propios. IDs cortos funcionales (`e1`, `seed_1001`, `try_01`, `001`) permanecen. README/AGENTS/LICENSE/pyproject y nombres de backend/tooling obligatorios se conservan con rol/excepción explícitos. No renombrar dependencias, raíz autorizada, entorno o rutas congeladas/activas.
 
-Ejemplos de destino: plan `docs/plans/entrenamiento.md`, diseño `docs/design/entrenamiento.md`, handoff `docs/plans/encargo.md`, diagnóstico `docs/audits/historicos.md`; mantenimiento `data/maintenance/historicos`, `layout`, `github`, `names`; configuración `configs/experiments/iquitos.yaml`. Datos/resultados nuevos usan alias corto `iquitos` bajo `data/campaigns/` y `outputs/campaigns/`, con tratamiento/semilla/intento inequívocos.
+Ejemplos de destino: plan `docs/plans/entrenamiento.md`, diseño `docs/plans/entrenamiento_diseno.md`, handoff `docs/plans/encargo.md`, diagnóstico `docs/audits/historicos.md`; mantenimiento `data/maintenance/historicos`, `layout`, `github`, `names`; configuración `configs/experiments/iquitos.yaml`. Datos/resultados nuevos usan alias corto `iquitos` bajo `data/campaigns/` y `outputs/campaigns/`, con tratamiento/semilla/intento inequívocos.
 
 El campaign_id completo, fecha, protocolo, seed y hashes permanecen en manifests; el alias de ruta no reemplaza identidad. El runner resuelve rutas desde ese manifiesto y rechaza alias ocupados o asociados a otro fingerprint. No sobrescribir, truncar identidades ni recrear resultados históricos retirados. Hashes compuestos por paths se recalculan antes del freeze; nunca se cambia retroactivamente una aceptación para hacer pasar un rename.
 

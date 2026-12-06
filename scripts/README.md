@@ -1,6 +1,6 @@
 # scripts/ — orquestación operativa (PowerShell + CLIs MADRL)
 
-Inventario canónico verificado **2026-07-29**.
+Inventario canónico verificado **2026-12-06**.
 Redacción DOCX de tesis: carpeta única **`tools/thesis/`**
 (ver `tools/thesis/README.md`).
 
@@ -46,6 +46,14 @@ Los únicos `.py` de tesis permitidos aquí son **shims** (<1 KB) que delegan en
 La estadística inferencial tiene un solo motor (SPEC-015 D-M3-28, m8):
 `python -m uc3m.application.pipeline analyze`, que usa `uc3m/application/evaluation/fresh_analysis.py`.
 La batería no paramétrica de `scripts/` se retiró.
+
+### Subcarpetas
+
+| Carpeta | Contenido |
+|---------|-----------|
+| `quality/` | Compuertas por fase (`run_foundation_gates.ps1`, `run_fresh_training_gates.ps1`, `run_orchestration_gates.ps1`), rutas de instrucciones de skills y verificación del checkout de CI |
+| `skills/` | `register_local_skills.ps1`: registro local de las skills de `tools/skills/` |
+| `maintenance/` | Registros ejecutables de mantenimientos ya hechos (consolidación, renombrado de rutas, retiro de históricos); se conservan como procedencia |
 
 ### Shims → `tools/thesis/`
 

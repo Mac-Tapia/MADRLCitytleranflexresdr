@@ -2,6 +2,8 @@
 
 # Auditoría de Cumplimiento — Borrador de Tesis MADRL CityLearn Iquitos
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 **Fecha de auditoría:** 2026-06-25  
 **Alcance:** `docs/Borrador_Tesis_MADRL_CityLearn_Iquitos.docx`, `tools/thesis/generate_borrador_tesis_docx.py`, `docs/chapters/*.md`  
 **Referencia estructural:** `docs/informedetesis.txt`  

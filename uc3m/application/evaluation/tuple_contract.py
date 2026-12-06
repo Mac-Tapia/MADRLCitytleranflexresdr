@@ -11,7 +11,8 @@ the contract fail:
   piece of equipment (D-V6-1: air conditioning, chargers and BESS; D-V6-108: the DHW tank where the schema declares
   one) has its action, except the ones an owner decision defers in ``DEFERRED_ACTIONS`` (none since D-V6-53); no
   washing machine (D-V6-1);
-- ``observation_violations``: every observation the reward reads is in the agent's observation O_i.
+- ``observation_violations``: every observation the reward reads is in the agent's observation O_i (D-V6-125: the
+  pending direct CO2 credit too, where the direct term applies).
 """
 from __future__ import annotations
 
@@ -38,6 +39,8 @@ DEFERRED_ACTIONS = {}
 # D-V6-53: what the comfort term of the reward reads, required in O_i when the buildings have thermal dynamics.
 THERMAL_OBSERVATIONS = ('indoor_dry_bulb_temperature', 'indoor_dry_bulb_temperature_cooling_set_point',
                         'occupant_count')
+# SPEC-016 D-V6-125: the pending credit of the spread direct CO2 term, required when the direct term applies.
+DIRECT_OBSERVATIONS = ('ev_direct_co2_credit',)
 
 
 def term_violations(terms: Mapping[str, tuple], subweights: Mapping[str, float], catalog: Mapping) -> List[str]:
@@ -126,9 +129,13 @@ def action_violations(agent: str, action_names: Sequence[str], *, chargers: Iter
 
 
 def observation_violations(agent: str, observation_names: Sequence[str], *, billed: bool,
-                           thermal: bool = False, grid: bool = False) -> List[str]:
-    required = (REWARD_OBSERVATIONS + (BILL_OBSERVATIONS if billed else ()) + (THERMAL_OBSERVATIONS if thermal else ())
-                + (GRID_OBSERVATIONS if grid else ()))
+                           thermal: bool = False, grid: bool = False, direct: bool = False,
+                           storage: bool = True) -> List[str]:
+    """``storage`` (SPEC-016 D-V6-120): the building has a BESS; without one the reward's BESS cycling term does not
+    apply and its SOC is not observed, so it is not required."""
+    reward = REWARD_OBSERVATIONS if storage else tuple(n for n in REWARD_OBSERVATIONS if n != 'electrical_storage_soc')
+    required = (reward + (BILL_OBSERVATIONS if billed else ()) + (THERMAL_OBSERVATIONS if thermal else ())
+                + (GRID_OBSERVATIONS if grid else ()) + (DIRECT_OBSERVATIONS if direct else ()))
     # Audit 2026-12-05 (I4): with normalized observations a periodic one is observed as its cosine and sine.
     present = set(observation_names)
     return [f'{agent}: the reward reads {name!r}, which is not in O_i' for name in required

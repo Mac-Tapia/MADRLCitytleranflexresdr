@@ -7,7 +7,7 @@ on:
     branches: [master, main]
   workflow_dispatch:
 
-# Portable CPU checks of the candidate commit (T13, docs/design/entrenamiento.md §13.3).
+# Portable CPU checks of the candidate commit (T13, docs/plans/entrenamiento_diseno.md §13.3).
 # They do not run native learners, GPU, CityLearn simulations or the campaign dataset:
 # native acceptance stays local, behind the local root guard, which is not invoked
 # here. On this runner the checkout identity is verified instead by

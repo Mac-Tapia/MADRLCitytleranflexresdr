@@ -1,5 +1,7 @@
 # Plan de implementación completa: cierre de SPEC-000 a SPEC-016
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 > **Para agentes:** sub-skill requerido: `superpowers:subagent-driven-development` (recomendado) o `superpowers:executing-plans`, tarea por tarea. Los pasos usan casillas (`- [ ]`). Antes de editar, leer `C:/Users/Lenovo Legion/.agents/COORDINATION.md`, `C:/Users/Lenovo Legion/.agents/skills/team-agent-orchestration/SKILL.md`, [AGENTS.md](../../AGENTS.md) y [AGENT_HARNESS.md](../architecture/AGENT_HARNESS.md).
 
 **Objetivo:** cerrar todos los specs sin pendientes, módulo por módulo, y dejar el entrenamiento (módulo 8) como única etapa restante, que se ejecuta solo con autorización.
@@ -255,7 +257,7 @@ Necesita plan detallado propio: `docs/plans/modulo5_flujo.md`.
   - Validar con `python tools/skills/validate_skills.py` y registrar con `scripts/skills/register_local_skills.ps1`.
   - Decidir sobre el hook heredado `.claude/auto_save.sh`: recomendación, archivarlo fuera del árbol activo con registro en el manifiesto de higiene.
 - **Tarea 7.2: invocación real y eficiencia.** Un registro por skill, cliente, tarea, tokens o tiempo y resultado, en `data/audits/skill_invocation_log.json`. La validación estática no cierra esta puerta.
-- **Tarea 7.3: licencias (SPEC-001).** Con aprobación del propietario, publicar los pedidos de `docs/research/license_requests.md` (acción externa). Registrar la fecha y el enlace de cada pedido. La excepción vence el 2027-06-30: nunca se inventa una licencia.
+- **Tarea 7.3: licencias (SPEC-001).** Con aprobación del propietario, publicar los pedidos de `docs/decisions/licencias.md` (acción externa). Registrar la fecha y el enlace de cada pedido. La excepción vence el 2027-06-30: nunca se inventa una licencia.
 - **Cierre:** puerta, STATUS y publicación. SPEC-001 queda en `verified_with_exceptions` hasta que lleguen las respuestas.
 
 ---

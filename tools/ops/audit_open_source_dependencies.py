@@ -272,7 +272,7 @@ def _parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument(
         "--registry",
         type=Path,
-        default=PROJECT_ROOT / "docs/research/repository_registry.yaml",
+        default=PROJECT_ROOT / "governance/repository_registry.yaml",
     )
     return parser.parse_args(argv)
 

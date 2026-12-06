@@ -102,8 +102,8 @@ def test_carbon_factor_of_each_year_is_measured_from_the_plant_fuel():
     from uc3m.application.dataset import grid_carbon as gc
     factors = gc.yearly_carbon_intensity(gc.load_grid_emissions(REPO/'configs/dataset/grid_emissions.yaml'),
                                          (2023, 2024, 2025))
-    assert factors[2023]['value'] == pytest.approx(0.6945, abs=5e-4) and factors[2023]['origin'] == 'measured'
-    assert factors[2024]['value'] == pytest.approx(0.7069, abs=5e-4) and factors[2024]['origin'] == 'measured'
+    assert factors[2023]['value'] == pytest.approx(0.6937, abs=5e-4) and factors[2023]['origin'] == 'measured'
+    assert factors[2024]['value'] == pytest.approx(0.7065, abs=5e-4) and factors[2024]['origin'] == 'measured'
     assert factors[2025]['value'] == factors[2024]['value'] and factors[2025]['origin'] == 'assumption'
     assert factors[2025]['same_as'] == 2024 and factors[2025]['reason']
 
@@ -150,12 +150,15 @@ def test_microgrids_optimal_and_prosumpy_check_recorded():
     assert 'material_change' in sizing['sensitivity']
 
 
-def test_export_credited_at_purchase_price_without_curtailment():
+def test_export_credited_at_the_capped_busbar_price_without_curtailment():
+    # SPEC-016 D-V6-121: the LP credits each exported kWh at the effective busbar price of its hour, capped at the
+    # purchase energy price of that hour, so the mean credit never exceeds the mean purchase price.
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
     for b in SITE:
         row = sizing['buildings'][str(b)]
         assert row['lp']['curtailed_kwh'] == pytest.approx(0.0, abs=1e-6), b
-        assert row['lp']['export_price_usd_per_kwh'] == pytest.approx(row['price_usd_per_kwh']), b
+        assert 'D-V6-121' in row['lp']['export_price_rule'], b
+        assert 0.0 < row['lp']['export_price_usd_per_kwh'] <= row['price_usd_per_kwh'] + 1e-12, b
         assert row['lp']['lost_load_kwh'] == pytest.approx(0.0, abs=1e-6), b
     # Local peer trading is a different mechanism: the community market stays off.
     assert _schema()['community_market']['enabled'] is False

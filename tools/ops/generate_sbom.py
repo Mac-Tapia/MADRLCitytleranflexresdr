@@ -106,7 +106,7 @@ def _installed_distributions() -> List[Dict[str, Optional[str]]]:
 
 
 def _pinned_submodules(project_root: Path) -> List[Dict[str, Optional[str]]]:
-    manifest = audit_dependencies(project_root, project_root / "docs/research/repository_registry.yaml")
+    manifest = audit_dependencies(project_root, project_root / "governance/repository_registry.yaml")
     records = []
     for submodule in manifest["submodules"]:
         tree = subprocess.run(

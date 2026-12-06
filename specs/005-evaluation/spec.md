@@ -2,7 +2,7 @@
 
 **Estado:** `partial/pending_experiment`  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-12-03 (criterio 2 conciliado con SPEC-015 D-M3-24 en D-M3-28; FR-005.4 y criterio 1 alineados con `factura_v21`, SPEC-015 D-M3-26; antes 2026-10-31)
 
 ## Propósito

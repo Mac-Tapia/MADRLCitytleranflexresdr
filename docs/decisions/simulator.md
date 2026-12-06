@@ -12,7 +12,7 @@ The current architecture uses `NativeBackend` which delegates to CityLearn launc
 
 ## Rationale
 
-1. The 4 CityLearn launchers (`train_citylearn_v3_{happo,masac,matd3,maac}.py`) manage their own environment lifecycle internally.
+1. The 4 CityLearn launchers (`train_citylearn_v3_{happo,masac,matd3,maac}.py`) manage their own environment lifecycle internally. (2026-12-06 note: MASAC was retired on 2026-12-03, SPEC-015 D-M3-26; three launchers remain: HAPPO, MATD3, MAAC.)
 2. Refactoring them to accept an injected `SimulatorPort` would require significant changes to working training code with no scientific benefit for the thesis.
 3. The port definition enables future in-process integration without breaking the current architecture.
 

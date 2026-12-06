@@ -101,7 +101,7 @@ consolidation:
     .superpowers: "agent scratch and pytest temp trees of agent sessions; not project content"
     tools/skills/notebooklm-mcp/data/browser_state: "gitignored browser profile of a local MCP client (runtime state, may hold session data)"
   # Mentions inside these roots are records, not active consumers.
-  record_roots: [governance, data/maintenance, docs/audits, docs/design, docs/plans]
+  record_roots: [governance, data/maintenance, docs/audits, docs/plans]
   # Paths produced by a run; an index may name them before they exist.
   runtime_reference_roots: [outputs, data/campaigns, data/maintenance]
   # Per-run artifact names written relative to an attempt directory (README run

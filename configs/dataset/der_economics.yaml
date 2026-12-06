@@ -11,12 +11,24 @@
 schema_version: 1
 currency: USD
 pv:
+  # SPEC-016 D-V6-122 (owner, 2026-12-06: "en Osinergmin debe haber costos de generación FV de otro sistema";
+  # "ya existen centrales FV en Loreto"): the investment of the only PV plant of the Iquitos isolated system with a
+  # published budget. 16 861 120,18 USD / 24 000 000 Wp DC = 0.70255 USD/Wp, IGV included as Osinergmin includes
+  # 100 % of the IGV in the costs of the jungle isolated systems (Informe 216-2026-GRT, sec. 6.4, p. 80).
   capex_usd_per_wp:
-    value: 1.00
-    status: assumption_pending_user_verification
-    source: none in repository
-    reason: rooftop commercial PV installed in an isolated Amazon city (river logistics); the upstream example uses 1.67 USD/W
-    reference_to_verify: IRENA Renewable Power Generation Costs (latest edition, commercial rooftop PV) or NREL ATB commercial PV
+    value: 0.7025
+    status: cited
+    source: >-
+      MINEM, Informe N. 004-2024-MINEM/DGE-DCE (annex of RD N. 0001-2024-MINEM/DGE, 2024-01-04), sec. 3.6
+      "Presupuesto del proyecto": Central Solar Planta Fotovoltaica Milagros, San Juan Bautista, Maynas, Loreto,
+      20 MW (24 MWdc), budget of works 16 861 120,18 USD including IGV;
+      https://cdn.www.gob.pe/uploads/document/file/5727754/5086144-rd-0001-2024-minem-dge.pdf
+    reason: >-
+      PV investment in Iquitos itself (river logistics and jungle taxes included). Limitation: a ground-mounted
+      utility-scale project budget (2021-2023), not an executed rooftop cost, so it is a lower bound for rooftop PV;
+      the +/-30 % capex sensitivity of the builder covers 0.49-0.91 USD/Wp. Cross-check: Central Solar Rubi
+      (Moquegua, 2018) 165 MUSD / (560 880 x 320 Wp) = 0.92 USD/Wp (Osinergmin 2019, Energias renovables:
+      experiencia y perspectivas en la ruta del Peru hacia la transicion energetica, pp. 86-87).
   om_fraction_of_capex_per_year:
     value: 0.015
     status: repository_example
@@ -124,15 +136,21 @@ grid_supply_mapping:
   lost_load_probability: 0.0
   value_of_lost_load_usd_per_wh: 0.0
 export:
+  # SPEC-016 D-V6-121 (owner, 2026-12-06): the sizing LP credits PV and BESS exports with the hourly effective
+  # busbar price in force (tools/dataset/export_tariff_periods.yaml), the series the simulation pays to PV, BESS and
+  # V2G. price_ratio_to_purchase applies only to a caller without that series (net billing, the 2026-11-01 rule).
   price_ratio_to_purchase: 1.0
   curtailment_allowed: false
   status: design_rule
-  source: user decision 2026-11-01 (coordinator relay)
+  source: >-
+    user decisions 2026-11-01 (no curtailment) and 2026-12-06 (export at the effective busbar price, D-V6-121);
+    tools/dataset/export_tariff_periods.yaml
   origin: user_decision
   reason: >-
     All buildings are connected to the public grid and nothing is wasted: surplus PV goes first to the
-    building's BESS and the rest is injected and credited at the building's purchase price (net billing).
-    No such tariff scheme exists in Iquitos today; the user chose it knowingly as a scenario.
+    building's BESS and the rest is injected and credited at the effective busbar price of Electro Oriente MT in
+    force (generation component of the tariff, draft DG regulation RM 439-2024-MINEM/DM art. 13.2.c). No such
+    scheme is in force in Iquitos today; it is a declared design scenario.
 sensitivity:
   origin: implementation_rule
   note: set in 7a73c299 without a recorded source; pending owner confirmation (SPEC-017 P-017-4)

@@ -1,5 +1,7 @@
 # Historia de Creación del Proyecto — MADRL CityLearn v3 Iquitos
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`. MASAC se retiró el 2026-12-03 (SPEC-015 D-M3-26): compiten tres MADRL, HAPPO, MATD3 y MAAC.
+
 **Proyecto:** Multi-agente de aprendizaje por refuerzo profundo para gestión coordinada de flexibilidad energética, emisiones de carbono y costos energéticos en comunidades inteligentes  
 **Autor:** Mac Tapia — mac.tapia.c@uni.pe  
 **Universidad:** Universidad Nacional de Ingenieria - UNI (UNI) — Maestría  

@@ -1,5 +1,7 @@
 # Hoja de ruta por módulos hasta el entrenamiento
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`
 **Revisión:** 2026-11-08 · **Fuente de pendientes:** [STATUS](../../specs/STATUS.md), `git log` y [remediación integrada](remediacion_integrada.md)
 

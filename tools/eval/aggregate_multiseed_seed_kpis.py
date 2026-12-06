@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """Aggregate multi-seed MADRL KPIs (unit = seed) and bridge to stats batteries.
 
-HISTORICAL (2026-12-03): v4 channel aggregation (the campaign's MADRL). The current evaluation of factura_v21
-(HAPPO, MATD3 and MAAC) is uc3m/application/evaluation/fresh_analysis.py.
+HISTORICAL (2026-12-03): v4 channel aggregation (the campaign's MADRL). The current evaluation of the campaign
+(factura_v24: HAPPO, MATD3 and MAAC) is uc3m/application/evaluation/fresh_analysis.py.
 
 Scans a campaign ``output_root`` for completed jobs under
 ``{ALGO}/{E}`` (seed 0) and ``{ALGO}/{E}_sk`` (seed k>0), extracts a primary

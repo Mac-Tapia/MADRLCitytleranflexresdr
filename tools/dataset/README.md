@@ -11,8 +11,8 @@ gestionado está bajo `data/campaigns/`. El contrato y las autorizaciones se
 describen en [el runbook](../../docs/architecture/runbook.md). La construcción
 no habilita por sí sola el entrenamiento ni la aceptación científica.
 
-El constructor v6 vigente (`--dataset-version v6 --bess-design-rule`, `iquitos_v6_trial15`) aplica, entre otras,
-estas decisiones de SPEC-016 (2026-12-04):
+El constructor v6 vigente (`--dataset-version v6`; la orden completa está en el runbook) construyó
+`iquitos_v6_trial27` el 2026-12-06 (hash `ea3ee5ef…`). Aplica, entre otras, estas decisiones de SPEC-016:
 
 - FV por techo: los módulos pvlib SAPM que caben en `Area_Techada_m2 × 0,63`, sin cota de carga; el LP de
   MicroGrids queda solo como auditoría (`pv_kwp_lp`) (D-V6-73).
@@ -24,11 +24,19 @@ estas decisiones de SPEC-016 (2026-12-04):
 - Edificios `Building_0`…`Building_13` en el orden del inventario, cada uno con `original_id` (`Building_0`…`Building_13`);
   `audit/building_id_map.json` (sha256 en `dataset_build_manifest.json`) y `building_ids.py`, que da el nombre a
   partir del ID original (`dataset_name`). Las fuentes y las auditorías por número usan el ID original (D-V6-74).
+- FV por techo con las pérdidas de sistema de PVWatts v5 (D-V6-119); acciones solo sobre los equipos que existen,
+  verificadas por el simulador v3 en `v3_device_check.json` (D-V6-120).
+- Exportación de FV, BESS y V2G al precio en barra efectivo de Electro Oriente MT de la hoja Osinergmin vigente
+  de cada mes, con tope en el precio de compra de energía de la hora (`export_credit`, D-V6-121); capex FV
+  0,7025 USD/Wp (D-V6-122); diésel B5 con su 5 % biogénico (D-V6-123).
+- Al terminar, regenera `docs/tesis.docx` y `docs/articulo.docx` si su origen cambió (D-V6-124).
 
-Las 15 compuertas de `dataset_acceptance.json` en v6: `hourly_balance`, `citylearn_balance`, `microgrids_optimal`,
-`tariff_history_complete`, `tariff_crosscheck`, `csv_integrity`, `bess_verified`, `v3_operational`,
-`pv_roof_sized`, `ev_fleet_written`, `peak_contrast`, `indoor_temperature_in_range`, `thermal_bounds_decided`,
-`every_building_g2v_and_v2g` y `bess_rule_shaves_peak`. `dataset_verified` exige todas.
+Las 21 compuertas de `dataset_acceptance.json` en trial27: `hourly_balance`, `citylearn_balance`,
+`microgrids_optimal`, `tariff_history_complete`, `tariff_crosscheck`, `csv_integrity`, `bess_verified`,
+`v3_operational`, `pv_roof_sized`, `ev_fleet_written`, `ev_pilot_minimum`, `ev_sockets_within_charging_points`,
+`ev_every_class_has_a_socket`, `ev_online_queue_written`, `ev_direct_co2_factors`, `peak_contrast`,
+`indoor_temperature_in_range`, `thermal_bounds_decided`, `schedule_reproduces_bill`, `every_building_g2v_and_v2g`
+y `bess_shaves_peak`. `dataset_verified` exige todas.
 
 ## Tarifas oficiales (módulo 1, SPEC-013)
 
@@ -72,8 +80,6 @@ Integridad del workflow (fuera de esta carpeta):
 |--------|-----|
 | `buildingcsv_inputs.py` | Biblioteca de inventario/mediciones (importada por varios) |
 
-Documentación auxiliar: `dataset_docs/`.
-
 Stubs históricos (`calibrate_buildings.py`, `diagnostico_dataset.py`, etc.) fueron
-**eliminados** en auditoría 2026-07-29; usar solo los scripts listados arriba.
-Ver `docs/AUDITORIA_TOOLS_2026-07-29.md`.
+**eliminados** en la auditoría del 2026-07-29 (su informe ya no está en el árbol; queda en el historial de git);
+usar solo los scripts listados arriba.

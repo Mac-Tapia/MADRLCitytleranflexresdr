@@ -23,4 +23,4 @@ El Word se genera; no se edita. `python tools/thesis/build_thesis_docx.py` escri
 
 Fuentes del esqueleto: `matriz_consistencia.yaml` (problemas, objetivos, hipótesis, ejes, análisis, resultados, conclusiones, recomendaciones y figuras) y `cap1_objetivos.md` (texto literal que también comprueba `configs/thesis/hypotheses.yaml`).
 
-`auditoria.md` y `auditoria_final.md` son registros de auditoría de capítulos anteriores; no forman parte del Word.
+Las auditorías de capítulos anteriores están en `docs/audits/capitulos_borrador.md` y `docs/audits/capitulos_cap4_7.md`; no forman parte del Word.

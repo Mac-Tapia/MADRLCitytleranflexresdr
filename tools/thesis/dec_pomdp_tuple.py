@@ -41,6 +41,8 @@ def _block(name: str) -> str:
         return 'meteorologia'
     if base in EXOGENOUS:
         return 'senal_exogena'
+    if base == 'ev_direct_co2_credit':         # SPEC-016 D-V6-125: pending direct CO2 credit of the reward
+        return 'credito_co2_directo'
     if base.startswith('ev_socket_'):          # SPEC-016 D-V6-111: each controlled socket
         return 'vehiculos_por_toma'
     if base.startswith('ev_'):
@@ -90,7 +92,7 @@ def measure() -> dict:
                 agents.append({
                     'agent': agent, 'building': building.name, 'name': declared.get('name'),
                     'vehicle_classes': sorted({n.split('_')[1] for n in names
-                                               if n.startswith('ev_') and not n.startswith('ev_socket_')}),
+                                               if _block(n) == 'vehiculos_por_clase'}),
                     'chargers': len(chargers),
                     # own values of the building (calendar, weather, exogenous signals, its devices)
                     'own_values': sum(len(blocks.get(k, ())) for k in ('calendario', 'meteorologia', 'senal_exogena',
@@ -185,17 +187,18 @@ def render(t: dict) -> str:
         '| \\(\\mathcal{A}_i\\) | BESS, aire acondicionado y una acción por toma de VE del edificio, cada canal en una rejilla de 5 niveles | `v3/action_grid.py` |',
         '| \\(\\mathcal{T}\\) | Física horaria de v2 y v3 con exógenos leídos del dataset | `citylearn.py`, `v3/` |',
         '| \\(R\\) | Recompensa multiobjetivo de tres ejes (flexibilidad, CO₂, costo) más penalidades; pago común `team_mean` | `v3/reward.py` |',
-        '| \\(\\mathcal{O}_i\\) | Bloques: calendario, meteorología, edificio, señales exógenas, VE por clase, VE por toma, red pública, factura, deuda, tiempo restante | `CityLearnDecPOMDPEnv.observation_names` |',
+        '| \\(\\mathcal{O}_i\\) | Bloques: calendario, meteorología, edificio, señales exógenas, VE por clase, VE por toma, red pública, factura, deuda, crédito de CO₂ directo (D-V6-125), tiempo restante | `CityLearnDecPOMDPEnv.observation_names` |',
         '| \\(\\Omega\\) | Determinista: \\(o_i\\) es función del estado; sin predicciones en los splits | `uc3m/application/dataset/splits.py` |',
         '| \\(\\gamma\\) | Rejilla de la HPO | `configs/algorithms/native.yaml` |',
         '| \\(H\\) | Un split anual horario; su fin es un límite de tiempo | `episode_time_steps` |',
         '| \\(b_0\\) | `reset` del schema del split con su semilla | `make_citylearn_v3_env` |',
         '',
-        'Dimensiones universales: \\(d_{o_i}=b_i+7c_i+4s_i+|G|+|F|+2\\), con \\(b_i\\) los valores propios del edificio '
+        'Dimensiones universales: \\(d_{o_i}=b_i+7c_i+4s_i+|G|+|F|+2+k\\), con \\(b_i\\) los valores propios del edificio '
         '(21 normalizados, porque mes, tipo de día y hora pasan a seno y coseno, más el SOC del tanque de ACS donde lo hay, D-V6-108), '
         '\\(c_i\\) las clases de vehículo del edificio, \\(s_i\\) sus tomas (conectado, SOC, energía pendiente y horas a la salida '
-        'de cada una, D-V6-111), \\(|G|\\) los campos de la red pública, \\(|F|\\) los de la factura, y 2 la deuda del cargo por '
-        'potencia y el tiempo restante del episodio (D-V6-112); \\(d_{a_i}=2+n_i^{\\mathrm{ch}}+h_i\\), con \\(h_i=1\\) si el '
+        'de cada una, D-V6-111), \\(|G|\\) los campos de la red pública, \\(|F|\\) los de la factura, 2 la deuda del cargo por '
+        'potencia y el tiempo restante del episodio (D-V6-112), y \\(k=1\\) el crédito pendiente del CO₂ directo cuando el '
+        'término directo se aplica en el sitio (D-V6-125); \\(d_{a_i}=2+n_i^{\\mathrm{ch}}+h_i\\), con \\(h_i=1\\) si el '
         'edificio tiene tanque de ACS; \\(d_{s^{\\mathrm c}}=\\sum_i d_{o_i}+|E|\\), con \\(E\\) los acumuladores solo del crítico.',
         '',
         '## 2. Instancia para los agentes del sitio',

@@ -34,7 +34,7 @@ constraints:
 
 # Excepciones aprobadas por el propietario (SPEC-001, opción C). No convierten el
 # código en abierto: la puerta las informa como verified_with_exceptions y vuelven
-# a bloquear al vencer. Pedidos de licencia: docs/research/license_requests.md.
+# a bloquear al vencer. Pedidos de licencia: docs/decisions/licencias.md.
 # Alcance común: reproducir localmente los experimentos de la tesis; no incluir
 # este código en paquetes ni en imágenes publicadas (tests/contract/test_dependency_roles.py).
 exceptions:

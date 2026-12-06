@@ -1,7 +1,7 @@
 {
  "dataset_root": "data/campaigns/iquitos_v6_trial27",
  "split": "train_2023",
- "schema_sha256": "27c608358a491e9dff0be0b626c7de647f7990d78b7a3334572895b469f2fa5a",
+ "schema_sha256": "29d76885e318b0d0155351ef24fca42dda30a7c7f13c0c6ea3d31534de2cff01",
  "normalized_observations": true,
  "reward_profile": "thesis_indicators_v9",
  "reward_aggregation": "team_mean",
@@ -16,7 +16,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -36,6 +36,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -100,6 +101,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -118,7 +120,7 @@
    ],
    "chargers": 6,
    "own_values": 21,
-   "d_o": 77,
+   "d_o": 78,
    "d_a": 8,
    "actions": [
     "electrical_storage",
@@ -140,6 +142,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -219,6 +222,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -237,7 +241,7 @@
    ],
    "chargers": 6,
    "own_values": 21,
-   "d_o": 77,
+   "d_o": 78,
    "d_a": 8,
    "actions": [
     "electrical_storage",
@@ -259,6 +263,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -338,6 +343,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -355,7 +361,7 @@
    ],
    "chargers": 4,
    "own_values": 22,
-   "d_o": 63,
+   "d_o": 64,
    "d_a": 7,
    "actions": [
     "dhw_storage",
@@ -376,6 +382,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -441,6 +448,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -458,7 +466,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -478,6 +486,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -542,6 +551,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -559,7 +569,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -579,6 +589,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -643,6 +654,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -660,7 +672,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -680,6 +692,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -744,6 +757,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -762,7 +776,7 @@
    ],
    "chargers": 6,
    "own_values": 20,
-   "d_o": 76,
+   "d_o": 77,
    "d_a": 7,
    "actions": [
     "cooling_device",
@@ -783,6 +797,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -861,6 +876,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -878,7 +894,7 @@
    ],
    "chargers": 4,
    "own_values": 22,
-   "d_o": 63,
+   "d_o": 64,
    "d_a": 7,
    "actions": [
     "dhw_storage",
@@ -899,6 +915,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -964,6 +981,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -981,7 +999,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -1001,6 +1019,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -1065,6 +1084,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -1082,7 +1102,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -1102,6 +1122,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -1166,6 +1187,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -1183,7 +1205,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -1203,6 +1225,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -1267,6 +1290,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -1285,7 +1309,7 @@
    ],
    "chargers": 6,
    "own_values": 20,
-   "d_o": 76,
+   "d_o": 77,
    "d_a": 7,
    "actions": [
     "cooling_device",
@@ -1306,6 +1330,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -1384,6 +1409,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -1401,7 +1427,7 @@
    ],
    "chargers": 4,
    "own_values": 21,
-   "d_o": 62,
+   "d_o": 63,
    "d_a": 6,
    "actions": [
     "electrical_storage",
@@ -1421,6 +1447,7 @@
     "red_publica": 5,
     "factura": 4,
     "deuda_cargo_potencia": 1,
+    "credito_co2_directo": 1,
     "tiempo_restante": 1
    },
    "observations": [
@@ -1485,6 +1512,7 @@
     "bill_demand_usd_kw_month",
     "bill_export_usd_kwh",
     "bill_demand_charge_debt",
+    "ev_direct_co2_credit",
     "episode_remaining_fraction"
    ],
    "observation_bounds": [
@@ -1493,9 +1521,9 @@
    ]
   }
  ],
- "sum_d_o": 928,
+ "sum_d_o": 942,
  "sum_d_a": 92,
- "critic_state_dim": 931,
+ "critic_state_dim": 945,
  "critic_extra": [
   "critic_day_max_abs_power",
   "critic_day_mean_abs_power",

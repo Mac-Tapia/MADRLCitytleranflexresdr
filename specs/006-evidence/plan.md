@@ -2,7 +2,7 @@
 
 Contrato: [spec.md](spec.md). Fuente detallada: `docs/plans/agentes.md (tareas 1–4, 9)`.  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-10-31
 
 ## Secuencia

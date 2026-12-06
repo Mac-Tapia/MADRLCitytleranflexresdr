@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9 del entorno `.venv39-citylearn-v3`, pytest, PyTorch y backends locales ya adoptados. Ninguna actualización de stack se deriva de escribir este plan.
 
-**Spec:** [Estado de SPEC-000–012](../../specs/STATUS.md), [diseño de entrenamiento](../design/entrenamiento.md), [remediación P00–P18](remediacion_auditoria.md), [cuaderno Colab](cuaderno_colab.md), [traspaso](traspaso_sesiones.md), [respuesta íntegra del Revisor A preservada](../audits/integracion_auditorias_20261101/revision_final_auditoria.md).
+**Spec:** [Estado de SPEC-000–012](../../specs/STATUS.md), [diseño de entrenamiento](../plans/entrenamiento_diseno.md), [remediación P00–P18](remediacion_auditoria.md), [cuaderno Colab](cuaderno_colab.md), [traspaso](traspaso_sesiones.md), [respuesta íntegra del Revisor A preservada](../audits/integracion_auditorias_20261101/revision_final_auditoria.md).
 
 **Estado de esta entrega:** plan integrado único para Revisor A y Revisor B; la implementación avanza por tareas y su estado real está en las actas, no en las casillas. Fecha de integración: 2026-11-01, America/Lima. Los estados experimentales permanecen falsos. El HEAD observado y hashes exactos están en [la matriz](remediacion_integrada.json).
 
@@ -268,7 +268,7 @@ Para comprobar si la coordinación mejora el trabajo, y no suponerlo, cada acta 
 
 **Hallazgos de la revisión I13 ([detalle](../audits/revision_semantica_20261102/hallazgos_revisor_a.md)):** R-A-002, R-A-005, R-A-017, R-A-050, R-A-072, R-A-073, R-A-140.
 
-**Archivos propios previstos:** `configs/objective_policies.yaml`, `configs/scenarios.yaml`, `configs/experiments/iquitos.yaml`, `configs/algorithms/native.yaml`, `docs/design/entrenamiento.md`. Los que no existan deben registrarse como propuesta antes de crearse.
+**Archivos propios previstos:** `configs/objective_policies.yaml`, `configs/scenarios.yaml`, `configs/experiments/iquitos.yaml`, `configs/algorithms/native.yaml`, `docs/plans/entrenamiento_diseno.md`. Los que no existan deben registrarse como propuesta antes de crearse.
 
 **Entradas:** contrato y evidencia hash-verificada de las tareas predecesoras; las fuentes específicas están en la matriz JSON. **Salida:** acta de tarea `data/maintenance/integracion/<cut_id>/I02/acceptance.json` con los campos comunes definidos abajo.
 

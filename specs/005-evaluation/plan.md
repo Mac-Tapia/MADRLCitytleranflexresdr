@@ -2,7 +2,7 @@
 
 Contrato: [spec.md](spec.md). Fuente detallada: `docs/plans/objetivos.md (tareas 6–8) y plan del jurado (tarea 5)`.  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-10-31
 
 ## Secuencia

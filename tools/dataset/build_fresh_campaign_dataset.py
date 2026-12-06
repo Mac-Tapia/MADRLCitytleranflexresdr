@@ -537,31 +537,72 @@ EXPORT_TARIFF_PATH = Path(__file__).resolve().parent/'export_tariff_periods.yaml
 EXPORT_SETTLEMENT = 'export_tariff_series'   # SPEC-016 D-V6-69; trial14 and earlier: net_billing_at_hourly_purchase_price
 
 
-def export_price_usd_kwh(index: pd.DatetimeIndex, fx, path: Path = EXPORT_TARIFF_PATH):
-    """SPEC-016 D-V6-69: export price per hour [USD/kWh] = PEMP of Electro Oriente MT in force (ctm S/kWh) / 100 /
-    PEN-per-USD of the hour's month (D-V6-107); hours outside every declared period take the declared fallback.
+def export_price_usd_kwh(index: pd.DatetimeIndex, fx, path: Path = EXPORT_TARIFF_PATH, busbar: Path = None):
+    """SPEC-016 D-V6-69, D-V6-121: export price per hour [USD/kWh] = effective busbar price of Electro Oriente MT of
+    the monthly Osinergmin sheet (PBA) in force in that hour (ctm S/kWh; peak column in the 18:00-23:00 block, off-peak
+    column otherwise) / 100 / PEN-per-USD of the hour's month (D-V6-107). No fallback: an hour before the first sheet
+    or a sheet without a price stops the build.
 
-    Returns (prices, audit) with the hours covered by each resolution and by the fallback."""
+    Returns (prices, audit): every sheet used with its hours and prices, the yearly mean, minimum and maximum in
+    ctm S/kWh and USD/kWh, and the busbar price before compensation (the system's avoided cost, never paid)."""
     table = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
-    for row in [*table['periods'], table['fallback']]:
-        if not str(row.get('source') or '').strip():
-            raise ValueError(f'{path}: export price {row.get("resolution")!r} has no source')
-    pen = np.full(len(index), float(table['fallback']['pemp_ctm_pen_kwh'])/100.0)
-    covered = np.zeros(len(index), dtype=bool)
-    audit = {'decision': table['decision'], 'column': table['column'], 'periods': [], 'file': _rel(Path(path))}
+    if not str(table.get('source') or '').strip():
+        raise ValueError(f'{path}: the export price has no source')
+    busbar = Path(busbar) if busbar is not None else ROOT/table['busbar_table']
+    sheets = pd.read_csv(busbar, parse_dates=['valid_from']).sort_values('valid_from').reset_index(drop=True)
+    columns = [table['peak_column'], table['offpeak_column'], *table['reference_columns']]
+    if sheets[columns].isna().any().any():
+        raise ValueError(f'{busbar}: a busbar sheet has no price in {columns}')
     naive = index.tz_localize(None) if index.tz is not None else index
-    for row in table['periods']:
-        start, end = (pd.Timestamp(d) for d in row['in_force'])
-        mask = (naive >= start) & (naive < end + pd.Timedelta(days=1))
-        pen[mask] = float(row['pemp_ctm_pen_kwh'])/100.0
-        covered |= mask
-        audit['periods'].append({'resolution': row['resolution'], 'in_force': row['in_force'],
-                                 'pemp_ctm_pen_kwh': row['pemp_ctm_pen_kwh'], 'hours': int(mask.sum())})
-    audit['fallback'] = {**table['fallback'], 'hours': int((~covered).sum())}
+    row = np.searchsorted(sheets['valid_from'].values, naive.values, side='right') - 1
+    if (row < 0).any():
+        raise ValueError(f'{busbar}: no busbar sheet in force at {naive[row < 0][0]} (first sheet '
+                         f'{sheets["valid_from"].iloc[0].date()})')
+    peak = np.isin(naive.hour, PEAK_BLOCK_HOURS)
+
+    def hourly(peak_column, offpeak_column):
+        return np.where(peak, sheets[peak_column].to_numpy(float)[row], sheets[offpeak_column].to_numpy(float)[row])
+    ctm = hourly(table['peak_column'], table['offpeak_column'])
+    reference = hourly(*table['reference_columns'])
     rate = np.array([float(fx[(int(y), int(m))]) for y, m in zip(index.year, index.month)])   # D-V6-107
-    audit['usd_kwh_by_year'] = {int(y): sorted({round(v, 6) for v in (pen/rate)[index.year == y]})
-                                for y in sorted(set(index.year))}
-    return pen/rate, audit
+    usd = ctm/100.0/rate
+    used = sorted(set(row.tolist()))
+    def shown(p):
+        try:
+            return _rel(Path(p))
+        except ValueError:   # a fixture outside the repository
+            return Path(p).as_posix()
+    audit = {'decision': table['decision'], 'column': table['column'], 'file': shown(path),
+             'busbar_table': shown(busbar), 'source': ' '.join(str(table['source']).split()),
+             'peak_block_hours': list(PEAK_BLOCK_HOURS),
+             'sheets': [{'valid_from': str(sheets['valid_from'].iloc[i].date()),
+                         'resolutions': str(sheets['resolutions'].iloc[i]),
+                         'effective_peak_ctm_pen_kwh': float(sheets[table['peak_column']].iloc[i]),
+                         'effective_offpeak_ctm_pen_kwh': float(sheets[table['offpeak_column']].iloc[i]),
+                         'busbar_before_compensation_ctm_pen_kwh': float(sheets[table['reference_columns'][0]].iloc[i]),
+                         'hours': int((row == i).sum())} for i in used],
+             'resolution_checks': table.get('resolution_checks') or []}
+
+    def stats(values, mask):
+        return {'mean': round(float(values[mask].mean()), 6), 'min': round(float(values[mask].min()), 6),
+                'max': round(float(values[mask].max()), 6)}
+    audit['by_year'] = {int(y): {'effective_ctm_pen_kwh': stats(ctm, index.year == y),
+                                 'usd_kwh': stats(usd, index.year == y),
+                                 'before_compensation_ctm_pen_kwh': stats(reference, index.year == y)}
+                        for y in sorted(set(index.year))}
+    return usd, audit
+
+
+def export_credit(export_price, energy_price) -> np.ndarray:
+    """SPEC-016 D-V6-121(e), D-V6-69: the credit of an exported kWh is the effective busbar price, never above the
+    purchase energy price of the same building and hour. In 2023 some monthly sheets put the effective busbar price
+    above the building's energy charge; paying more for a kWh sold than for a kWh bought would make the sizing LP buy
+    and resell grid energy without bound and pay arbitrage the hourly net settlement of the bill does not give."""
+    export_price = np.asarray(export_price, dtype=float)
+    energy_price = np.asarray(energy_price, dtype=float)
+    if export_price.shape != energy_price.shape:
+        raise ValueError(f'export price {export_price.shape} and energy price {energy_price.shape} differ')
+    return np.minimum(export_price, energy_price)
 
 
 def pricing_frame(price: np.ndarray, export_price: np.ndarray = None) -> pd.DataFrame:
@@ -970,10 +1011,14 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
         _, price_audit = hourly_pricing_usd(weather_full.index, measured, fx)  # bill-average audit only
         signals = design['tariff_signals']
         export_price, design['export_tariff'] = export_price_usd_kwh(weather_full.index, fx)   # D-V6-69
-        _write_json(audit_dir/'export_tariff.json', design['export_tariff'])
+        capped = {}
         for building in request.buildings:  # official tariff: each building's own energy charge per hour
-            pricing_frame(signals[building]['energy_usd_kwh'], export_price).to_csv(
-                out/f'pricing_{building}.csv', index=False, float_format='%.9f')
+            energy = signals[building]['energy_usd_kwh']
+            credit = export_credit(export_price, energy)          # D-V6-121(e): never above the purchase price
+            capped[f'Building_{building}'] = int((credit < export_price).sum())
+            pricing_frame(energy, credit).to_csv(out/f'pricing_{building}.csv', index=False, float_format='%.9f')
+        design['export_tariff']['capped_at_purchase_price_hours'] = capped
+        _write_json(audit_dir/'export_tariff.json', design['export_tariff'])
         # SPEC-016 D-V6-117: the skeleton holds the site's buildings only; no legacy building table is read.
         schema = v6.site_schema(request.buildings, n_hours=len(calendar_index))
         # D-V6-69: the export price is the column electricity_export_pricing of every pricing CSV, with its source.
@@ -981,8 +1026,9 @@ def make_generator(weather_frames, measured, targets, tariffs, fx, raw_dir: Path
             'mode': 'series', 'column': 'electricity_export_pricing', 'unit': 'USD/kWh',
             'kind': 'design assumption without a legal basis in force (draft DG regulation, RM 439-2024-MINEM/DM)',
             'series_source': (f"{design['export_tariff']['decision']}; {design['export_tariff']['file']} "
-                              f"(Osinergmin PEMP Electro Oriente MT: 048-2025-OS/CD 30.71 and 070-2026-OS/CD 33.35 "
-                              f"ctm S/kWh; fallback 33.35 for hours without an obtained resolution), "
+                              f"(effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in "
+                              f"force, {design['export_tariff']['busbar_table']}, D-V6-121, capped at the "
+                              f"building's purchase energy price of the hour, D-V6-121(e)), "
                               f"PEN->USD BCRP {FX_SERIES} monthly (D-V6-107)")}
         chilled = float(registry['chilled_water_target_c']['value'])
         reference = (float(registry['reference_outdoor_temperature_c']) - chilled)/(chilled + 273.15)
@@ -1295,6 +1341,9 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
     usable = float(economics['pv']['usable_area_fraction']['value'])
     index_2023 = pd.date_range(f'{DESIGN_YEAR}-01-01', periods=8760, freq='h')
     peak_flag = np.isin(index_2023.hour, PEAK_BLOCK_HOURS).astype(int)
+    # SPEC-016 D-V6-121: the LP credits PV and BESS exports with the hourly series the simulation pays (the effective
+    # busbar price in force), not with the purchase price; the same series pays the V2G discharge in CityLearn.
+    export_2023, _ = export_price_usd_kwh(index_2023, fx)
     workroot = audit_dir/'microgrids_runs'
     base, scaled = {}, {s: {} for s in SENSITIVITY_SCALES}
     rows = {}
@@ -1311,7 +1360,8 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
         load_bound = None if roof_sized else sd.load_bound_kwp(load.sum(), per_kwp[:8760], max_ratio)
         pv_bound = roof if roof_sized else min(roof, load_bound)
         energy = signals[building]['energy_usd_kwh'][:8760]
-        tariff = {'energy_price': energy, 'period_month': index_2023.month.to_numpy(), 'peak_period': peak_flag,
+        tariff = {'energy_price': energy, 'export_price': export_credit(export_2023, energy),
+                  'period_month': index_2023.month.to_numpy(), 'peak_period': peak_flag,
                   'demand_charge': {m: signals[building]['demand_usd_kw_month'][(DESIGN_YEAR, m)] for m in range(1, 13)}}
         price = float(energy.mean())
         lp = sd.solve_microgrids(load, per_kwp, price, pv_bound, economics, workroot/f'Building_{building}', tariff=tariff)
@@ -1690,7 +1740,8 @@ def _q(name, value, origin, *, scope='district', unit='', source='', reason='', 
 
 
 def _from_config(name, entry, scope='district', unit=''):
-    origin = entry.get('origin') or {'repository_example': 'cited', 'design_rule': 'design_rule',
+    # a 'cited' status stays cited (D-V6-122: the PV capex of the Milagros plant budget is no assumption)
+    origin = entry.get('origin') or {'repository_example': 'cited', 'design_rule': 'design_rule', 'cited': 'cited',
                                      'assumption_pending_user_verification': 'assumption'}.get(entry.get('status'), 'assumption')
     if origin == 'cited' and entry.get('status') == 'repository_example':
         reason = 'upstream MicroGrids example value, not Iquitos data; to be verified by the user'
@@ -1706,7 +1757,7 @@ def provenance_quantities(design, targets, campaign_root):
     q = []
     measured = sum(t.provenance == 'measured' for t in targets)
     q.append(_q('monthly_energy_targets', {'measured': measured, 'modeled': len(targets) - measured}, 'measured',
-                unit='kWh/month', source='raw/buildingcsv/B_XX.csv of the site buildings (D-V6-109)',
+                unit='kWh/month', source='raw/buildingcsv/Building_<k>.csv of the site buildings (D-V6-109, D-V6-118)',
                 method='measured bills; missing months modeled without crossing years (quality_flags.csv)'))
     q.append(_q('tou_scaling_rule', 'scale TOU blocks to the printed total when they differ by >2 % '
                 '(ratio 0.5..2), else keep registers; a shifted printed-total column is never used',
@@ -1812,15 +1863,26 @@ def provenance_quantities(design, targets, campaign_root):
                     reason=f'LP net present cost optimum for {design["bess_model"].name} (round trip, depth of '
                            'discharge and kW/kWh of the catalog), rounded to whole catalog modules'))
     export = economics['export']
-    q.append(_q('export_credit_rule', {'price_ratio_to_purchase': export['price_ratio_to_purchase'],
+    q.append(_q('export_credit_rule', {'sizing_lp_export_price': 'hourly effective busbar price (D-V6-121)',
                                        'curtailment_allowed': export['curtailment_allowed']},
-                'user_decision', source=export['source'], reason=' '.join(export['reason'].split())))
+                'user_decision', source=' '.join(str(export['source']).split()),
+                reason=' '.join(export['reason'].split())))
+    tariff_audit = design.get('export_tariff') or {}
+    for year, row in sorted((tariff_audit.get('by_year') or {}).items()):
+        q.append(_q('export_price_effective_busbar', row['effective_ctm_pen_kwh'], 'cited', scope=str(year),
+                    unit='ctm S/kWh (mean, min, max)', source=tariff_audit.get('source', ''),
+                    reason=('effective busbar price of Electro Oriente MT of the monthly Osinergmin sheet in force, '
+                            'paid to every exported kWh: PV, BESS and V2G (D-V6-121); before compensation '
+                            f"{row['before_compensation_ctm_pen_kwh']['mean']} ctm S/kWh (avoided cost, not paid)")))
     q.append(_q('export_settlement_citylearn', EXPORT_SETTLEMENT, 'user_decision',
-                source=('SPEC-016 D-V6-69 (owner 2026-12-04); tools/dataset/export_tariff_periods.yaml; schema.json '
-                        'export_tariff and community_market.enabled = false'),
+                source=('SPEC-016 D-V6-69, D-V6-121; tools/dataset/export_tariff_periods.yaml; '
+                        'data/tariffs/osinergmin/busbar_electro_oriente.csv; schema.json export_tariff and '
+                        'community_market.enabled = false'),
                 reason='imported energy at the building purchase price of each hour, exported energy at the export '
-                       'price series electricity_export_pricing (generation component: Osinergmin PEMP of Electro '
-                       'Oriente MT, 048-2025-OS/CD and 070-2026-OS/CD), never at the purchase price; a design '
+                       'price series electricity_export_pricing (generation component: effective busbar price of '
+                       'Electro Oriente MT of the monthly Osinergmin sheet in force), never at the purchase price; '
+                       'the same price pays the PV surplus, the BESS discharge and the V2G discharge of the vans, '
+                       'because the building net is settled; a design '
                        'assumption without a legal basis in force (draft DG regulation RM 439-2024-MINEM/DM, art. '
                        '13.2.c). CityLearn settles it in citylearn/building.py update_variables through '
                        'citylearn/v3/export_tariff.py; no local peer market is simulated because none is documented '
@@ -2216,6 +2278,11 @@ def main(argv=None):
         import dec_pomdp_tuple
         dec_pomdp_tuple.main([])
         log('bill rate table and Dec-POMDP tuple rewritten for the configured campaign')
+        # SPEC-016 D-V6-124: a new dataset changes the construction table, figures and tuple of the thesis and the
+        # article; both Word files are rebuilt here when their stamp no longer matches, never by hand.
+        import build_thesis_docx
+        stale = build_thesis_docx.refresh()
+        log('thesis and article: ' + ('rebuilt (' + '; '.join(stale) + ')' if stale else 'already current'))
     else:
         log(f'{_rel(campaign_root)} is not the configured dataset_root ({configured}): derived tables left as they are')
     return 0
@@ -2393,6 +2460,9 @@ def ev_provenance_quantities(version, buildings, fleet=None):
         q.append(_ev_v6_entry(f'ev_{cls}_tailpipe_co2_kg_per_km', row['tailpipe_co2_kg_per_km'], 'kgCO2/km'))
     for key, entry in rules['fuel_co2'].items():
         q.append(_ev_v6_entry(f'ev_fuel_co2_{key}', entry, 'kgCO2/L'))
+    # D-V6-123: fossil volume share of each fuel; the schema tailpipe factor is the class value times it
+    for fuel, entry in rules['fuel_fossil_share'].items():
+        q.append(_ev_v6_entry(f'ev_fuel_fossil_share_{fuel}', entry, 'fraction'))
     composition = rules['fleet_split']
     q.append(_q('ev_fleet_composition', dict(composition['composition']), composition['origin'],
                 source=composition['source']))

@@ -6,6 +6,7 @@
 #   D-V6-85: EV pilot by declared use; the installed sockets must fit in its charging points (PC)
 #   D-V6-90: online queue in CityLearn: arrivals table, drivers' thresholds, class parameters, sockets all AWAY
 #   D-V6-97: kwh_per_km and tailpipe_co2_kg_per_km of each class in the schema (direct CO2 avoided KPI)
+#   D-V6-123: the schema tailpipe factor counts only the fossil volume of the class fuel (Diesel B5 95 %)
 """Chargers and EVs of the FIFO queue into a CityLearn schema (SPEC-016 T1, docs/plans/modulo3b_iquitos_v6.md).
 
 For each building it runs the queue (uc3m.application.dataset.ev_queue.building_charging), writes one
@@ -207,6 +208,16 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operation
         kind: {'battery_kwh': spec.battery_kwh, 'session_kwh': spec.session_kwh,
                'stays_connected': spec.stays_connected,
                'kwh_per_km': float(_value(rules['classes'][kind]['kwh_per_km'])),
-               'tailpipe_co2_kg_per_km': float(_value(rules['classes'][kind]['tailpipe_co2_kg_per_km']))}
+               'tailpipe_co2_kg_per_km': fossil_tailpipe_co2_kg_per_km(rules, kind)}
         for kind in rules['classes'] for spec in (q.vehicle_class(kind, rules),)}
     return report
+
+
+def fossil_tailpipe_co2_kg_per_km(rules: dict, kind: str) -> float:
+    """D-V6-123: tailpipe CO2 per km of the class x the fossil volume share of its fuel (Diesel B5 0.95, gasoline
+    1.0), the same criterion as the grid factor (uc3m.application.dataset.grid_carbon.fossil_volume_fraction)."""
+    fuel = rules['class_fuel'][kind]
+    share = float(_value(rules['fuel_fossil_share'][fuel]))
+    if not 0.0 < share <= 1.0:
+        raise ValueError(f'fossil share of {fuel} {share} outside (0, 1]')
+    return float(_value(rules['classes'][kind]['tailpipe_co2_kg_per_km']))*share

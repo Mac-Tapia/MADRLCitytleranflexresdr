@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9, PyTorch/TensorFlow (según algoritmo), CityLearn fork, pytest, Git, PowerShell/Bash.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 ## Global Constraints
 

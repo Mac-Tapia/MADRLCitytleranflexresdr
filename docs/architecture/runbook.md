@@ -3,8 +3,8 @@
 Campaña `fresh_iquitos_20261206_factura_v24`, alias de almacenamiento `iquitos_factura_v24`, sobre el dataset
 `data/campaigns/iquitos_v6_trial27` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74 y D-V6-109; SPEC-018 D-18.21) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Preparada el 2026-12-06; el commit y el ZIP `iquitos_factura_v24_<commit>_colab_modular_overlay.zip` se registran al publicarlo en `MyDrive/MADRL_campaigns/`.
-Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
-Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
+Pasos en Colab hasta el piloto: este runbook, sección 4; el [plan del módulo 8](../plans/modulo8_campana.md) es el registro histórico de las campañas v15–v20.
+Plan: `docs/plans/entrenamiento.md`; diseño: `docs/plans/entrenamiento_diseno.md`.
 Estado vigente: `specs/STATUS.md`.
 
 Remediación actual: [contrato v1 y diferencias con el PT](../decisions/contrato_v1_pt.md). Preparar una campaña nueva congela el contrato de algoritmos, todas las entradas, supervisión y aplicabilidad de KPI; una campaña de un corte anterior no se vuelve válida editando hashes manualmente.
@@ -40,7 +40,7 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 
 El dataset activo ya está construido y no hay que rehacerlo:
 `data/campaigns/iquitos_v6_trial27/dataset_acceptance.json` tiene
-`dataset_verified=true`, 21 de 21 puertas y hash `263dde3d…`.
+`dataset_verified=true`, 21 de 21 puertas y hash `ea3ee5ef…`.
 
 Un dataset nuevo lleva otro alias y otra campaña. trial27 se construyó con esta orden:
 
@@ -139,7 +139,7 @@ ponderados (`supervision.max_constraint_dominance_ratio`).
 
 ## 4. Ejecutar una etapa (solo con decisión escrita del propietario)
 
-Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_campana.md).
+Registro histórico de los pasos de las campañas v15–v20: [plan del módulo 8](../plans/modulo8_campana.md).
 
 1. El propietario deja escrita su decisión, con fecha y etapa. No se edita
    `configs/experiments/iquitos.yaml`, porque entra en la identidad de la campaña:

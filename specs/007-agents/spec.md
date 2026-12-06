@@ -1,7 +1,7 @@
 # SPEC-007 — Skills abiertos y harness local
 
 Estado: instalación implementada; aceptación de comportamiento/eficiencia parcial.
-Deriva del [diseño aprobado](../../docs/design/modernizacion.md), sin sustituir las tareas de tesis o campaña.
+Deriva del [diseño aprobado](../../docs/plans/modernizacion_diseno.md), sin sustituir las tareas de tesis o campaña.
 
 ## Requisitos
 

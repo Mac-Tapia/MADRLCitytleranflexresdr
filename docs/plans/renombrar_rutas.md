@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9/PyTorch y herramientas existentes; PowerShell para mover en Windows; pytest para contratos; sin cambios de stack ni dependencias.
 
-**Spec actual:** `docs/design/entrenamiento.md`, §§12–14. **Plan principal actual:** `docs/plans/entrenamiento.md`, tarea T14.
+**Spec actual:** `docs/plans/entrenamiento_diseno.md`, §§12–14. **Plan principal actual:** `docs/plans/entrenamiento.md`, tarea T14.
 
 La instrucción posterior del propietario autoriza ejecutar este plan. Las tablas
 son la propuesta original; el mapa exacto y el estado real se consultan en
@@ -104,7 +104,7 @@ Prefijos relativos de la tabla son actuales; los destinos de docs/plans y docs/d
 |---|---|
 | `docs/plans/entrenamiento.md` | `docs/plans/entrenamiento.md` |
 | `docs/plans/encargo.md` | `docs/plans/encargo.md` |
-| `docs/design/entrenamiento.md` | `docs/design/entrenamiento.md` |
+| `docs/plans/entrenamiento_diseno.md` | `docs/plans/entrenamiento_diseno.md` |
 | `docs/audits/historicos.md` | `docs/audits/historicos.md` |
 | `docs/plans/fundacion.md` | `docs/plans/fundacion.md` |
 | `docs/plans/jurado.md` | `docs/plans/jurado.md` |
@@ -113,7 +113,7 @@ Prefijos relativos de la tabla son actuales; los destinos de docs/plans y docs/d
 | `docs/plans/orquestacion.md` | `docs/plans/orquestacion.md` |
 | `docs/plans/correcciones.md` | `docs/plans/correcciones.md` |
 | `docs/plans/agentes.md` | `docs/plans/agentes.md` |
-| `docs/design/modernizacion.md` | `docs/design/modernizacion.md` |
+| `docs/plans/modernizacion_diseno.md` | `docs/plans/modernizacion_diseno.md` |
 | `docs/audits/jurado.md` | `docs/audits/jurado.md` |
 | `docs/audits/der.md` | `docs/audits/der.md` |
 | `docs/audits/vehiculos.md` | `docs/audits/vehiculos.md` |
@@ -183,7 +183,7 @@ docs/
   plans/entrenamiento.md
   plans/encargo.md
   plans/renombrar_rutas.md
-  design/entrenamiento.md
+  plans/entrenamiento_diseno.md
   audits/historicos.md
   chapters/
 data/

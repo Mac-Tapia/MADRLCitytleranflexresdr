@@ -90,10 +90,16 @@ def test_the_normalized_observation_satisfies_the_contract():
                                 normalize_observations=True)
     try:
         violations = []
-        for agent in env.possible_agents:
+        core = env.env
+        while not hasattr(core, 'buildings'):
+            core = core.env
+        for agent, building in zip(env.possible_agents, core.buildings):
             names = env.observation_names(agent)
             assert 'hour_cos' in names and 'hour' not in names
-            violations += tc.observation_violations(agent, names, billed=True, thermal=True, grid=True)
+            # SPEC-016 D-V6-120: Building_7 and Building_12 of trial27 have no BESS, so no SOC is required
+            storage = float(getattr(building.electrical_storage, 'capacity', 0.0) or 0.0) > 0.0
+            violations += tc.observation_violations(agent, names, billed=True, thermal=True, grid=True,
+                                                    storage=storage)
         assert violations == []
         assert tc.observation_violations('B', ['hour_cos'], billed=False)        # sine missing: still a violation
     finally:
@@ -134,8 +140,21 @@ def test_every_observation_the_reward_reads_is_in_each_agents_observation(active
     thermal = any(b.get('dynamics') for b in schema['buildings'].values())
     assert thermal                                             # D-V6-53: every v6 building has its 5R1C dynamics
     violations = []
-    for agent in env.possible_agents:
+    # SPEC-016 D-V6-125: the direct CO2 term applies to the buildings with EV class factors (all 14 in trial27)
+    direct = any(v is not None for v in core.reward_function._baseline_refs.get('carbon_ev_direct_term') or [])
+    assert direct
+    without_bess = []
+    for agent, building in zip(env.possible_agents, core.buildings):
+        declared = (schema['buildings'][building.name].get('electrical_storage') or {}).get('attributes') or {}
+        storage = float(declared.get('capacity') or 0.0) > 0.0
+        if not storage:
+            without_bess.append(building.name)
         # D-V6-99: the public grid connection point the shared flexibility terms read is in every O_i
         violations += tc.observation_violations(agent, env.observation_names(agent), billed=billed, thermal=thermal,
-                                                grid=True)
+                                                grid=True, direct=direct, storage=storage)
     assert violations == []
+    assert without_bess == ['Building_7', 'Building_12']                     # D-V6-120 on trial27
+    assert tc.observation_violations('B', list(tc.REWARD_OBSERVATIONS), billed=False, storage=True) == []
+    assert tc.observation_violations('B', ['hour', 'net_electricity_consumption', 'electricity_pricing',
+                                           'carbon_intensity'], billed=False, storage=False) == []
+    assert tc.observation_violations('B', list(tc.REWARD_OBSERVATIONS), billed=False, direct=True)   # credit missing

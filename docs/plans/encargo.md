@@ -11,7 +11,7 @@ Implementa secuencialmente este plan:
 docs/plans/entrenamiento.md
 
 Lee primero su especificación:
-docs/design/entrenamiento.md
+docs/plans/entrenamiento_diseno.md
 
 Lee también el inventario de borrado y el diagnóstico causal:
 docs/audits/historicos.md

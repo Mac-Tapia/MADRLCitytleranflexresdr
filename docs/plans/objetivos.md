@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9, dataclasses, NumPy, SciPy, PyYAML, pytest, MO-Gymnasium/MORL-Baselines solo después de un spike de compatibilidad y licencia.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 **Spec Kit slices covered:** `SPEC-002` and `SPEC-005`.
 

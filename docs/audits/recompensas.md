@@ -1,5 +1,7 @@
 # Informe de validacion de recompensas multiobjetivo MADRL
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 > **HISTÓRICO: dataset `citylearn_iquitos_2023_2025` retirado (2026-11-01); vigente `iquitos_v6_trial14` (14 edificios).** Este informe describe el dataset retirado y no cambia de contenido. El estado vigente está en `specs/016-iquitos-v6/spec.md` (D-V6-62), `configs/experiments/iquitos.yaml` y `specs/STATUS.md`.
 
 **Fecha:** 2026-06-13

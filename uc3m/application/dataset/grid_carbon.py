@@ -23,8 +23,9 @@ import numpy as np
 import yaml
 
 DECISION = 'SPEC-016 D-V6-106'
-FORMULA = ('CI_year = sum_fuel(gal x L/gal x density / 1e6 x NCV x EF) / (production_MWh x 1000), '
-           'kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records)')
+FORMULA = ('CI_year = sum_fuel(gal x fossil volume share x L/gal x density / 1e6 x NCV x EF) / (production_MWh x '
+           '1000), kgCO2/kWh (IPCC 2006 Vol. 2 Ch. 2 eq. 2.1 on the plant fuel records; Diesel B5 burns 95 % fossil '
+           'diesel, D-V6-123)')
 
 
 def load_grid_emissions(path: Path) -> dict:
@@ -35,14 +36,26 @@ def load_grid_emissions(path: Path) -> dict:
     return cfg
 
 
+def fossil_volume_fraction(row: Mapping) -> float:
+    """1 - the biogenic volume share of a blended fuel (SPEC-016 D-V6-123: Diesel B5 is 5 % biodiesel B100 and 95 %
+    Diesel No. 2). IPCC 2006 (Vol. 2, Ch. 1, sec. 1.4.2.1) reports the CO2 of the biomass fraction as an information
+    item, not in the energy-sector total, so only the fossil volume is burned at the fossil factors."""
+    entry = row.get('biogenic_volume_fraction')
+    share = 0.0 if entry is None else float(entry['value'])
+    if not 0.0 <= share < 1.0:
+        raise ValueError(f'biogenic volume fraction {share} outside [0, 1)')
+    return 1.0 - share
+
+
 def fuel_co2_kg(fuel_gal: Mapping[str, float], fuels: Mapping, litres_per_gallon: float) -> Dict[str, float]:
-    """CO2 of each fuel [kg] from its volume in US gallons (D-V6-106)."""
+    """Fossil CO2 of each fuel [kg] from its volume in US gallons (D-V6-106; blends by D-V6-123)."""
     out = {}
     for name, gallons in fuel_gal.items():
         if name not in fuels:
             raise ValueError(f'fuel {name!r} has no emission factor, calorific value and density')
         row = fuels[name]
-        mass_gg = float(gallons)*litres_per_gallon*float(row['density_kg_per_l']['value'])/1e6
+        mass_gg = (float(gallons)*fossil_volume_fraction(row)*litres_per_gallon
+                   *float(row['density_kg_per_l']['value'])/1e6)
         energy_tj = mass_gg*float(row['net_calorific_value_tj_per_gg']['value'])
         out[name] = energy_tj*float(row['emission_factor_kg_per_tj']['value'])
     return out
@@ -102,6 +115,8 @@ def config_quantities(cfg: Mapping) -> Tuple[Tuple[str, Mapping], ...]:
     """(name, entry) of every cited or assumed constant of the configuration, for the provenance (D-V6-106)."""
     rows = [('litres_per_gallon', cfg['litres_per_gallon'])]
     for fuel, row in cfg['fuels'].items():
-        for key in ('emission_factor_kg_per_tj', 'net_calorific_value_tj_per_gg', 'density_kg_per_l'):
-            rows.append((f'{fuel}_{key}', row[key]))
+        for key in ('emission_factor_kg_per_tj', 'net_calorific_value_tj_per_gg', 'density_kg_per_l',
+                    'biogenic_volume_fraction'):
+            if key in row:
+                rows.append((f'{fuel}_{key}', row[key]))
     return tuple(rows)

@@ -1,5 +1,7 @@
 # Informe de optimizacion CityLearn MADRL y seguridad VRAM
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 > **HISTÓRICO (2026-12-03):** describe 12 entrenamientos locales de junio de 2026 (4 algoritmos × 3 escenarios) en una RTX 4060 Laptop de 8 GB, sobre el dataset retirado `citylearn_iquitos_2023_2025`. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26) en una sola fase en una H100 de Colab, con reservas del pico medido × 1,10 (D-M3-27), sobre `iquitos_v6_trial14` (14 edificios, SPEC-016 D-V6-62).
 
 **Fecha:** 2026-06-12  

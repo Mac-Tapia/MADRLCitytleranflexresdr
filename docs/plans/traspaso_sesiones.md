@@ -1,5 +1,7 @@
 # Traspaso entre sesiones — remediación MADRL (2026-11-01)
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 Nota para cualquier sesión (Revisor A, Revisor B u otra) que retome este trabajo. Describe
 quién escribe qué, los contratos acordados entre sesiones, el estado verificado y lo
 pendiente. No sustituye a [specs/STATUS.md](../../specs/STATUS.md) ni acredita

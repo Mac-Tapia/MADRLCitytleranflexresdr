@@ -39,7 +39,21 @@ fuels:
     emission_factor_kg_per_tj: {value: 77400, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 2, Table 2.2, Residual Fuel Oil'}
     net_calorific_value_tj_per_gg: {value: 40.4, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 1, Table 1.2, Residual Fuel Oil'}
     density_kg_per_l: {value: 0.96, origin: assumption, reason: 'typical residual fuel oil density at 15 C; no Peruvian product sheet retrieved; 0.94-0.99 moves CI within 0.68-0.72'}
+  # SPEC-016 D-V6-123 (owner, 2026-12-06: "la red publica en Iquitos es a diesel B5"): the plants' diesel ("D2" in
+  # the MINEM records) is the commercial Diesel B5, 95 % Diesel No. 2 and 5 % biodiesel B100, mandatory nationwide
+  # since 2011-01-01; only the fossil 95 % counts (IPCC 2006 Vol. 2 Ch. 1 sec. 1.4.2.1). The bulk of the Iquitos
+  # fuel is Residual No. 6 (97 % in 2023 and 99 % in 2024 by volume, MINEM Anexo 9; Osinergmin Informe
+  # 216-2026-GRT sec. 6.4: Typical System E, Iquitos, is the only isolated system on Petroleo Industrial No. 6),
+  # which carries no biodiesel.
   diesel_2:
+    biogenic_volume_fraction:
+      value: 0.05
+      origin: cited
+      source: >-
+        DS N. 021-2007-EM, Reglamento para la Comercializacion de Biocombustibles, modified by DS 064-2008-EM,
+        091-2009-EM and 061-2010-EM: Diesel B5 (95 % Diesel No. 2 + 5 % Biodiesel B100) mandatory from 2011-01-01;
+        Osinergmin Informe N. 216-2026-GRT, sec. 3 (fuel prices): the diesel for generation is the Petroperu
+        product Diesel B5 / B5 S-50
     emission_factor_kg_per_tj: {value: 74100, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 2, Table 2.2, Gas/Diesel Oil'}
     net_calorific_value_tj_per_gg: {value: 43.0, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 1, Table 1.2, Gas/Diesel Oil'}
     density_kg_per_l: {value: 0.845, origin: assumption, reason: 'typical diesel density at 15 C; 0.83-0.86 moves CI within 0.68-0.72'}

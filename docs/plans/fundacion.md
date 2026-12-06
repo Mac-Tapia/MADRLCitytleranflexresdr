@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9 estándar, PyYAML, pytest, PowerShell, Spec Kit MIT, CycloneDX opcional solo si su licencia y compatibilidad se verifican.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 **Spec Kit slices covered:** `SPEC-000` and `SPEC-001`.
 
@@ -171,7 +171,7 @@ git commit -m "feat: enforce open source dependency policy"
 
 **Files:**
 - Create: `tools/ops/audit_open_source_dependencies.py`
-- Create: `docs/research/repository_registry.yaml`
+- Create: `governance/repository_registry.yaml`
 - Test: `tests/ops/test_open_source_dependency_audit.py`
 - Produce: `data/audits/open_source_dependency_manifest.json`
 
@@ -196,7 +196,7 @@ Expected: `ok=false` mientras existan dependencias requeridas con licencia no co
 - [ ] **Step 4: Commit**
 
 ```powershell
-git add tools/ops/audit_open_source_dependencies.py tests/ops/test_open_source_dependency_audit.py docs/research/repository_registry.yaml data/audits/open_source_dependency_manifest.json
+git add tools/ops/audit_open_source_dependencies.py tests/ops/test_open_source_dependency_audit.py governance/repository_registry.yaml data/audits/open_source_dependency_manifest.json
 git commit -m "feat: audit open source supply chain"
 ```
 

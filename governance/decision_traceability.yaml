@@ -549,6 +549,26 @@ decisions:
   D-V6-116:
     code: [uc3m/application/dataset/bess_sizing.py, tools/dataset/size_der_microgrids.py, tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/der_economics.yaml]
     evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py, tests/fresh_training/test_builder_v6_mode.py]
+  D-V6-124:
+    code: [tools/thesis/build_thesis_docx.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/thesis/test_build_thesis_docx.py]
+  D-V6-125:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py,
+           uc3m/application/evaluation/tuple_contract.py, tools/thesis/dec_pomdp_tuple.py]
+    evidence: [CityLearn/tests/test_reward_ev_direct_spread_20261206.py, CityLearn/tests/test_wp_env_d_v6_75_20261204.py,
+               tests/fresh_training/test_v3_tuple_contract.py]
+  D-V6-121:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, tools/dataset/size_der_microgrids.py,
+           configs/dataset/der_economics.yaml, CityLearn/citylearn/v3/reward.py]
+    evidence: [tests/fresh_training/test_export_busbar_price.py, tests/fresh_training/test_fx_bcrp_v6.py,
+               CityLearn/tests/test_reward_cost_delta_settle_20261206.py]
+  D-V6-122:
+    code: [configs/dataset/der_economics.yaml, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_export_busbar_price.py]
+  D-V6-123:
+    code: [uc3m/application/dataset/grid_carbon.py, configs/dataset/grid_emissions.yaml, configs/dataset/ev_v6.yaml,
+           tools/dataset/write_ev_v6.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_grid_carbon_v6.py, tests/fresh_training/test_write_ev_v6.py, tests/fresh_training/test_ev_sizing_v6.py]
   D-V6-120:
     code: [tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/v3/thermal.py, tools/dataset/split_campaign.py,
            uc3m/adapters/citylearn/v3_device_check.py, uc3m/application/training/fresh_campaign.py]

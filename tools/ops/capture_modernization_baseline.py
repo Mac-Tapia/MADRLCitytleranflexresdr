@@ -18,7 +18,7 @@ EXPECTED_ORIGIN = "https://github.com/Mac-Tapia/MADRLCitytleranflexresdr.git"
 CANONICAL_FILES = (
     "README.md",
     "pyproject.toml",
-    "docs/design/modernizacion.md",
+    "docs/plans/modernizacion_diseno.md",
     "docs/plans/modernizacion.md",
 )
 SOURCE_ROOTS = ("uc3m", "tests", "tools", "configs", "scripts", "governance")

@@ -24,7 +24,8 @@ schema_version: 1
 #
 # Conventions: flexibility on the bidirectional district net power |P|; cost = imported energy x purchase price
 # + exported energy x export price. Since factura_v22 (SPEC-016 D-V6-69, SPEC-018 D-18.9, owner 2026-12-04) the
-# export price is the generation component of Osinergmin 070-2026-OS/CD (0.3335 S/kWh, series 'export_price' of the
+# export price is, since 2026-12-06 (SPEC-016 D-V6-121), the effective busbar price of Electro Oriente MT of the
+# monthly Osinergmin sheet in force (before: the generation component, 0.3335 S/kWh; series 'export_price' of the
 # trace, CityLearn electricity_export_pricing); datasets without export_tariff (trial14 and earlier) keep the owner
 # decision of 2026-11-01, net billing at the purchase price (p_exp = p_imp). Carbon is not priced:
 # CO2 = net consumption x carbon intensity (xi_disp = xi; Building emission no longer

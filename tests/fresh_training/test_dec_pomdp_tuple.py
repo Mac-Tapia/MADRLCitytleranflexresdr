@@ -39,7 +39,9 @@ def test_every_agent_satisfies_the_universal_dimensions(measured):
         bess = int('electrical_storage' in agent['actions'])
         assert ('electrical_storage_soc' in agent['observations']) is bool(bess), agent['agent']
         assert agent['own_values'] == 20 + bess + tank, agent['agent']
-        assert agent['d_o'] == agent['own_values'] + 7*c + 4*s + grid + bill + 2, agent['agent']
+        # debt + remaining fraction (D-V6-112) + the pending direct CO2 credit where the direct term applies (D-V6-125)
+        credit = int('ev_direct_co2_credit' in agent['observations'])
+        assert agent['d_o'] == agent['own_values'] + 7*c + 4*s + grid + bill + 2 + credit, agent['agent']
         assert agent['observation_blocks'].get('vehiculos_por_toma', 0) == 4*s, agent['agent']
         assert agent['observations'][-1] == 'episode_remaining_fraction', agent['agent']
         assert agent['d_a'] == 1 + bess + s + tank, agent['agent']

@@ -1,7 +1,7 @@
 # Tareas — SPEC-005
 
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-12-03 (FR-005.5 y FR-005.6 según SPEC-015 D-M3-28; antes 2026-10-31)
 
 `[x]` = archivo verificado en el árbol el 2026-10-31; no implica aceptación.

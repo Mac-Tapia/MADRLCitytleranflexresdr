@@ -2,7 +2,7 @@
 
 Contrato: [spec.md](spec.md). Fuente detallada: `SPEC-000/FR-005 y solicitud del usuario de 2026-10-31 (flujo completo desde la creación del dataset)`.  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-10-31
 
 ## Secuencia

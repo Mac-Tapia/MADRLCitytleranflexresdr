@@ -165,6 +165,18 @@ moves:
   configs/experiments/fresh_iquitos_v1.yaml: configs/experiments/iquitos.yaml
   configs/algorithms/fresh_native.yaml: configs/algorithms/native.yaml
   configs/evaluation/fresh_kpis.yaml: configs/evaluation/kpis.yaml
+  # Docs reorganization authorized by the owner on 2026-12-06 ("verifica que nada este duplicado, juntalos y
+  # elimina carpetas vacias y duplicadas"): docs/design, docs/research and docs/failures are folded away.
+  docs/design/entrenamiento.md: docs/plans/entrenamiento_diseno.md
+  docs/design/modernizacion.md: docs/plans/modernizacion_diseno.md
+  docs/research/repository_registry.yaml: governance/repository_registry.yaml
+  docs/research/license_requests.md: docs/decisions/licencias.md
+  docs/failures/agent_publish.md: docs/audits/agent_publish.md
+  docs/chapters/auditoria.md: docs/audits/capitulos_borrador.md
+  docs/chapters/auditoria_final.md: docs/audits/capitulos_cap4_7.md
+  docs/scalable_decpomdp.pdf: docs/architecture/_refs/scalable_decpomdp.pdf
+  # Root review of the same day: the owner-supplied research plan (PT) joins the thesis sources, bytes unchanged.
+  PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx: docs/thesis/PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx
 duplicates:
   docs/architecture/PLANO_INTEGRADO_CITYLEARN_V3_MADRL.png: docs/architecture/PLANO_REAL_IMPLEMENTADO_CITYLEARN_V3_MADRL.png
   docs/architecture/_refs/citylearn_v2_docs.jpg: docs/architecture/_refs/citylearn_v2_environment.jpg

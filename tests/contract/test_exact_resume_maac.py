@@ -27,7 +27,7 @@ sys.path.insert(0, str(REPO))
 from tests.contract import resume_refusals as refusals  # noqa: E402
 
 LAUNCHER = SCRIPTS/'train_citylearn_v3_maac.py'
-# The dataset of the configured campaign (iquitos_v6_trial14 in factura_v21, SPEC-016 D-V6-62).
+# The dataset of the configured campaign (iquitos_v6_trial27 in factura_v24, SPEC-016 D-V6-62).
 SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
     /'splits/train_2023/schema.json'
 EPISODES = 3

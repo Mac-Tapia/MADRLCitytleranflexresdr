@@ -7,7 +7,7 @@
   `RUN_STAGE` en la celda 7.2. No se guardan copias por etapa ("piloto", "oficial").
 - Paquete de cambios y dataset: `outputs/colab_delivery/colab_modular_overlay.zip`.
 - Generador reproducible del paquete: `python -B tools/colab/build_colab_bundle.py`.
-- Pasos, puertas y limitaciones del piloto: [plan del módulo 8](../plans/modulo8_campana.md).
+- Pasos, puertas y limitaciones del piloto: [runbook](runbook.md), sección 4. El [plan del módulo 8](../plans/modulo8_campana.md) es el registro histórico de las campañas v15–v20.
 
 El cuaderno modular (`madrl_citylearn_v3_modular_colab.ipynb`) y su generador se
 retiraron el 2026-11-28 por decisión del propietario; sus celdas de evaluación,

@@ -1,13 +1,13 @@
 # Manual de Instalacion de Dependencias — CityLearn v3 MADRL
 
 **Proyecto:** `MADRLCitytleranflexresdr`
-**Ultima actualizacion:** 2026-06-16
-**Entornos cubiertos:** Windows local (RTX 4060) y AWS Linux (entrenamiento en la nube)
+**Ultima actualizacion:** 2026-12-06
+**Entornos cubiertos:** Windows local (RTX 4060); el entrenamiento se ejecuta en Colab H100 (`docs/architecture/runbook.md`). El entrenamiento en AWS se retiró.
 
-Este manual documenta que dependencias instalar, en que orden y en que archivos del repositorio estan definidas, para poder entrenar sin errores de compatibilidad los 3 MADRL que compiten en la campaña vigente `factura_v21` (HAPPO, MATD3, MAAC). MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro; su backend ya no forma parte del repositorio.
+Este manual documenta que dependencias instalar, en que orden y en que archivos del repositorio estan definidas, para poder entrenar sin errores de compatibilidad los 3 MADRL que compiten en la campaña vigente `factura_v24` (HAPPO, MATD3, MAAC; estado en `specs/STATUS.md`). MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro; su backend ya no forma parte del repositorio.
 
 Desde 2026-06-16 todas las dependencias del proyecto estan consolidadas en un
-unico archivo en la raiz: **`requirements.txt`**. Windows y AWS instalan a
+unico archivo en la raiz: **`requirements.txt`**. Windows y Colab instalan a
 partir de ese mismo archivo (antes habia listas duplicadas en el script de
 Windows).
 
@@ -16,7 +16,7 @@ Windows).
 | Requisito | Version/detalle | Para que |
 | --------- | ---------------- | -------- |
 | Python | 3.9 (exacto, no 3.10+) | Compatibilidad MARLlib/Ray 1.8.0 |
-| Git | con soporte de submodules | Clonar repo principal + 9 submodulos |
+| Git | con soporte de submodules | Clonar repo principal + 8 submodulos (`.gitmodules`) |
 | `uv` (astral) | ultima | Crea el venv 3.9 reproducible |
 | PowerShell 7 (`pwsh.exe`) | local Windows | Lanzar entrenamiento |
 | Driver NVIDIA | >=560.94 | Soporte CUDA 12.6 |
@@ -116,13 +116,13 @@ $Python = ".\.venv39-citylearn-v3\Scripts\python.exe"
 
 # Paso 8 — smoke test especifico del proyecto (falla si algo critico no esta listo).
 # --schema-path es obligatorio: no hay dataset por defecto (SPEC-016 D-V6-117). El esquema es el del
-# dataset de configs/experiments/iquitos.yaml (iquitos_v6_trial27, en construccion el 2026-12-06).
+# dataset de configs/experiments/iquitos.yaml (iquitos_v6_trial27; su estado y hash en specs/STATUS.md).
 & $Python -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict `
     --schema-path "data\campaigns\iquitos_v6_trial27\splits\train_2023\schema.json" `
     --scenario E1
 ```
 
-## 6. Librerias clave y por que la version esta fija
+## 5. Librerias clave y por que la version esta fija
 
 | Libreria | Version fija | Por que no se puede subir |
 | -------- | ------------- | -------------------------- |
@@ -134,7 +134,7 @@ $Python = ".\.venv39-citylearn-v3\Scripts\python.exe"
 | `torch` | `2.8.0+cu126` | Version validada con RTX 4060 (CUDA 12.6) |
 | `scikit-learn` | `<=1.2.2` | Compatibilidad de API con doe_xstock/CityLearn |
 
-## 7. Verificacion final
+## 6. Verificacion final
 
 Antes de lanzar una corrida larga, confirmar:
 

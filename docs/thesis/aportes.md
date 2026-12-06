@@ -1,5 +1,7 @@
 # Aportes al Motor de Simulación CityLearn — MADRL Tesis UNI
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 **Proyecto:** Gestión Coordinada de Flexibilidad Energética, CO₂ y Costos mediante MADRL en Comunidades Inteligentes (CityLearn v3, Dataset Iquitos)  
 **Autor:** Mac Tapia — mac.tapia.c@uni.pe  
 **Fork:** github.com/Mac-Tapia/CityLearn.git  

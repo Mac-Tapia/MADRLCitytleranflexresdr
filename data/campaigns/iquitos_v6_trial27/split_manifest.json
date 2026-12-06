@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "campaign_id": "fresh_iquitos_20261206_v6_trial27",
-  "source_dataset_sha256": "263dde3dea375486906bf37cfd5e7d2efbd7f61b9b7fad0a68075298f86064a5",
+  "source_dataset_sha256": "ea3ee5ef59dc7909a67549924b5c893f35cd71422ec88920f1353b299bb6812c",
   "splits": [
     {
       "split_id": "train_2023",
@@ -10,7 +10,7 @@
       "start": "2023-01-01T00:00:00-05:00",
       "end": "2023-12-31T23:00:00-05:00",
       "rows": 8760,
-      "sha256": "6ea1a143820b23f7f65ab75915ef8ed3226be76a8c44c93b658538751665fe5d"
+      "sha256": "a68fd365687ffb7fc372495a9b2648ddb96b13be43a7b05da686561a6a37bc25"
     },
     {
       "split_id": "validation_2024",
@@ -19,7 +19,7 @@
       "start": "2024-01-01T00:00:00-05:00",
       "end": "2024-12-31T23:00:00-05:00",
       "rows": 8784,
-      "sha256": "97610ac039cef75f3d83f86fbbc837741c7378e9823984bc4e2b9b429bf4ad11"
+      "sha256": "28f9796e8aed33ca2a5048cbd775db87461c88f9d8f0b6fc4b0ccdad1647f59c"
     },
     {
       "split_id": "test_2025",
@@ -28,14 +28,14 @@
       "start": "2025-01-01T00:00:00-05:00",
       "end": "2025-12-31T23:00:00-05:00",
       "rows": 8760,
-      "sha256": "45f7711946b0fdd298a706243ca2d6ea19ae97b25804efd17f116c1bb145ad16"
+      "sha256": "a3d9930e84e39ef3f8d457d2e10d2fc8f2b97250feff3026975e906aabf5888a"
     }
   ],
   "fit_dependencies": {
     "normalizer": "train_2023 only",
     "predicted_fields": "deactivated"
   },
-  "dataset_hash": "263dde3dea375486906bf37cfd5e7d2efbd7f61b9b7fad0a68075298f86064a5",
+  "dataset_hash": "ea3ee5ef59dc7909a67549924b5c893f35cd71422ec88920f1353b299bb6812c",
   "fixed_device_sizes": {
     "Building_0": {
       "cooling_device": {

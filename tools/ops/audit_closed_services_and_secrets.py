@@ -47,7 +47,7 @@ SECRET_NAMES = {
 # Inventories that record closed services as excluded or optional, not as runtime.
 INVENTORY_PATHS = {
     "tools/skills/registry.yaml",
-    "docs/research/repository_registry.yaml",
+    "governance/repository_registry.yaml",
     # Tree inventories and the layout registry list the gitignored browser profile of the
     # local legacy connector tools/skills/notebooklm-mcp/ by path; they do not use the service.
     "governance/repository_layout.yaml",

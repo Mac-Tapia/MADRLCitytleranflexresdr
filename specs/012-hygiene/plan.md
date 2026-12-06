@@ -2,7 +2,7 @@
 
 Contrato: [spec.md](spec.md). Fuente detallada: `Solicitud del usuario de 2026-10-31: proyecto limpio, sin archivos sueltos, duplicados u obsoletos y sin etiquetas de agentes`.  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-10-31
 
 ## Secuencia

@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9, python-docx, PyMuPDF/LibreOffice según disponibilidad abierta, pytest, Markdown, BibTeX/APA, PowerShell, Zotero local opcional.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 **Spec Kit slices covered:** `SPEC-006` and `SPEC-007`.
 

@@ -158,3 +158,50 @@ def test_hypothesis_text_must_equal_the_decision_rule(chapters, tmp_path, monkey
     path.write_text(yaml.safe_dump(rule, allow_unicode=True), encoding='utf-8')
     edit_matrix(chapters, lambda m: m['sources'].update(hypotheses_rule=str(path)))
     assert 'HE21 difiere' in problems(run(tmp_path))
+
+
+def test_the_thesis_and_the_article_in_docs_are_built_from_the_current_repository():
+    # SPEC-016 D-V6-124 (owner, 2026-12-06: «esto se debe actualizar de forma automática»): the Word files match the
+    # chapters, configuration, dataset and results; tools/thesis/build_thesis_docx.py --refresh rebuilds them
+    b = bt.build(None, None, check=True, article=True)
+    assert b.problems == []
+    assert bt.stale_documents(b) == [], 'run tools/thesis/build_thesis_docx.py --refresh'
+
+
+def test_a_changed_chapter_makes_the_word_files_stale(chapters, tmp_path, monkeypatch):
+    stamp = tmp_path/'stamp.json'
+    monkeypatch.setattr(bt, 'STAMP', stamp)
+    b = run(tmp_path)
+    stamp.write_text(json.dumps({'markdown_sha256': bt.markdown_digest(b),
+                                 'docx_sha256': {bt.rel(p): bt.sha(p) for p in (bt.OUT_THESIS, bt.OUT_ARTICLE)}}),
+                     encoding='utf-8')
+    assert bt.stale_documents(run(tmp_path)) == []
+    edit(chapters/'cap3.md', '## 3.4 Datos: conjunto de datos de Iquitos', '## 3.4 Datos: conjunto de datos de Iquitos\n\nFrase nueva.')
+    stale = bt.stale_documents(run(tmp_path))
+    assert 'tesis: el contenido cambió desde la última construcción' in stale
+    assert 'articulo: el contenido cambió desde la última construcción' in stale    # cap3 is in the article
+
+
+def test_every_dataset_construction_datum_is_tabulated_with_its_origin_and_source(tmp_path):
+    # cap3 §3.4 shows every provenance quantity of the dataset (owner, 2026-12-06: «en la tesis deberían aparecer
+    # todos los datos de construcción del dataset; debe estar justificado»)
+    root = tmp_path/'dataset'
+    root.mkdir()
+    rows = [{'name': 'pv_capex', 'scope': 'district', 'value': 0.7025, 'unit': 'USD/Wp', 'origin': 'cited',
+             'source': 'MINEM Milagros budget (SPEC-016 D-V6-122; owner, 2026-12-06)'},
+            {'name': 'bess_kwh', 'scope': 'Building_0', 'value': 0, 'origin': 'derived', 'source': 'LP'},
+            {'name': 'bess_kwh', 'scope': 'Building_1', 'value': 120.0, 'origin': 'derived', 'source': 'LP'},
+            {'name': 'split', 'scope': 'district', 'value': {'measured': 504, 'modeled': 0}, 'origin': 'measured',
+             'source': 'bills'},
+            {'name': 'rate', 'scope': 'district', 'value': 0.08, 'origin': 'assumption', 'reason': 'no source'}]
+    (root/'provenance.json').write_text(json.dumps({'quantities': rows}), encoding='utf-8')
+    b = bt.Build(None, None)
+    b.dataset_root, b.chapter = root, 'cap3.md'
+    table = b.m_parametros_dataset()
+    assert '| `pv_capex` | sitio | 0.7025 | USD/Wp | citado | MINEM Milagros budget |' in table
+    assert '| `bess_kwh` | 2 ámbitos | 0 – 120 |  | derivado | LP |' in table
+    assert 'measured: 504; modeled: 0' in table and '| supuesto | no source |' in table
+    assert not bt.DECISION_ID.search(table) and 'owner' not in table
+    assert '5 registros en 4 parámetros' in table
+    (root/'provenance.json').unlink()
+    assert 'Pendiente' in b.m_parametros_dataset()

@@ -3,8 +3,8 @@
 _physical_trace carries, per building, 'export_price' = Building.electricity_export_pricing (citylearn.v3.
 export_tariff), declared in USD/kWh beside 'price'; kpi_contract energy_cost settles an exported kWh at it. The
 per-step trace (version 3) records the same series. The real 48-step episodes of test_step_trace run on the
-configured dataset: iquitos_v6_trial15 declares export_tariff (the generation component, below the purchase price);
-a dataset without it (trial14) keeps net billing, export price equal to the purchase price. The settlement itself
+configured dataset, iquitos_v6_trial27, which declares export_tariff (the effective busbar price capped at the
+purchase price, D-V6-121); a dataset without it (trial14 and earlier) keeps net billing, export price equal to the purchase price. The settlement itself
 is checked on a stub core whose export price differs from the purchase price.
 """
 import json
@@ -54,7 +54,7 @@ def test_energy_cost_settles_the_export_at_the_export_price(tmp_path):
 
 def test_the_real_episode_records_the_export_price(tmp_path_factory):
     """The export price of the configured dataset, in the KPI trace and in the step trace alike: with export_tariff
-    (trial15, D-V6-69) it is the generation component, never above the purchase price and below it in some hour;
+    (trial15, D-V6-69) it is the effective busbar price (D-V6-121), never above the purchase price and below it in some hour;
     without it, net billing (citylearn.v3.export_tariff.NET_BILLING_SOURCE), equal to the purchase price."""
     import yaml
     from tests.fresh_training.test_step_trace import REPO

@@ -1,4 +1,4 @@
-# Export price of the grid connection (SPEC-016 D-V6-69; SPEC-018 D-18.9). Read by
+# Export price of the grid connection (SPEC-016 D-V6-69, D-V6-121; SPEC-018 D-18.9). Read by
 # tools/dataset/build_fresh_campaign_dataset.py (export_price_usd_kwh) and written as the column
 # electricity_export_pricing [USD/kWh] of every pricing_<b>.csv; CityLearn reads it (citylearn/v3/export_tariff.py).
 #
@@ -7,28 +7,51 @@
 # approved as of EDERA-PUCP, Revista Juridica Ambiental n. 1, April 2026, p. 45). The draft limits distributed
 # generation to renewables and cogeneration (arts. 3.8-3.9): battery and EV discharge are not covered. V2G with
 # export is therefore a DESIGN ASSUMPTION WITHOUT A LEGAL BASIS IN FORCE, valued with the draft's regulatory scenario.
-# The generation component is the effective busbar price (PEMP) of Electro Oriente in MT, fixed by Osinergmin for
-# the isolated systems. Imports keep the purchase price; there is no net compensation at the full price.
-decision: "propietario, 2026-12-04: exportación valorada con el componente de generación (precio en barra efectivo de Electro Oriente MT), D-V6-69"
+# Imports keep the purchase price; there is no net compensation at the full price.
+#
+# SPEC-016 D-V6-121 (owner, 2026-12-06: "calcula el precio en barra segun la normativa para Iquitos"): the generation
+# component is the EFFECTIVE busbar price of Electro Oriente in MT IN FORCE IN THE HOUR, i.e. the energy price at
+# generation level after the Compensation Mechanism for Isolated Systems, read from the monthly Osinergmin busbar
+# sheets (PBA) already ingested in data/tariffs/osinergmin/busbar_electro_oriente.csv (SPEC-013, tools/dataset/
+# ingest_osinergmin_pba.py). How Osinergmin forms it (Informe 216-2026-GRT, sec. 6, pp. 74-85):
+#   1. Isolated-system busbar price = efficient average cost of generation and transmission of the company's isolated
+#      systems, investment + operation + maintenance (Ley 28832, general provisions; RLCE art. 130; LCE arts. 8, 47).
+#   2. Iquitos is Typical Isolated System E (thermal, Residual No. 6 from the Iquitos refinery, includes the Genrent
+#      cold-reserve plant); 100 % of the IGV is added to cost in the jungle exemption zone.
+#   3. Power price PPM = fixed cost of a basic diesel plant (Typical A); energy price = (total cost - PPM revenue) /
+#      energy; the company price is the energy-weighted mean of its typical systems (E, I, L, and the PV+BESS systems
+#      S San Lorenzo, SR Requena, ST Tamshiyacu).
+#   4. The MCSA (Ley 28832 art. 30; DS 069-2006-EM; Res. 167-2007-OS/CD) compensates part of the difference with the
+#      SEIN busbar price; the result is the effective busbar price that enters the regulated user tariff.
+#   5. Each month the PBA sheet updates the prices by the fuel-price formulas: that sheet is the price in force.
+# Peak and off-peak hours take the peak and off-peak effective prices of the sheet (in Iquitos they are equal).
+# One price for every exported kWh (owner, 2026-12-06: "usa el mismo precio para cuando el EV se conecta V2G"):
+# CityLearn settles the building's hourly net, so the kWh a bidirectional van discharges to the grid (V2G), the
+# PV surplus and the BESS discharge are all paid this same series; no other export price exists in the project.
+# The busbar price before compensation (columns barra_*) is recorded in the audit as the avoided cost of the system,
+# never as the export payment.
+decision: "propietario, 2026-12-04 y 2026-12-06: exportación valorada con el componente de generación, el precio en barra efectivo de Electro Oriente MT vigente en cada hora (hoja PBA mensual de Osinergmin), D-V6-69 y D-V6-121"
 column: electricity_export_pricing
-unit_source: ctm S/kWh (PEMP), converted with the same BCRP monthly PEN/USD rate (PN01210PM) of the hour's month as the import price (SPEC-016 D-V6-107)
-periods:
+busbar_table: data/tariffs/osinergmin/busbar_electro_oriente.csv
+peak_column: efectivo_peak
+offpeak_column: efectivo_offpeak
+reference_columns: [barra_peak, barra_offpeak]
+unit_source: ctm S/kWh, converted with the same BCRP monthly PEN/USD rate (PN01210PM) of the hour's month as the import price (SPEC-016 D-V6-107)
+source: >-
+  Osinergmin, Precios en Barra Efectivos de los Sistemas Aislados, monthly sheets PBA (data/tariffs/osinergmin/
+  pba_manifest.json lists each sheet with its URL and SHA-256); method: Osinergmin Informe N. 216-2026-GRT, Fijacion
+  de los Precios en Barra del periodo mayo 2026 - abril 2027, sec. 6 (pp. 74-85).
+# Base values of the annual resolutions, kept to cross-check the sheets (the monthly sheet starts from them):
+resolution_checks:
   - resolution: Osinergmin Res. 048-2025-OS/CD
     in_force: ["2025-05-01", "2026-04-30"]
     pemp_ctm_pen_kwh: 30.71
     source: >-
       Article 4, Cuadro N. 13 (pp. 27-28), Electro Oriente MT, PEMP 30,71 ctm S/kWh;
-      https://www.osinergmin.gob.pe/Resoluciones/pdf/2025/Osinergmin-048-2025-OS-CD.pdf (row checked with a
-      table-aware text extraction: a plain layout extraction shifts the company names by one row).
+      https://www.osinergmin.gob.pe/Resoluciones/pdf/2025/Osinergmin-048-2025-OS-CD.pdf
   - resolution: Osinergmin Res. 070-2026-OS/CD
     in_force: ["2026-05-01", "2027-04-30"]
     pemp_ctm_pen_kwh: 33.35
     source: >-
-      Cuadro N. 12 (p. 27), Electro Oriente MT, PEMP 33,35 ctm S/kWh;
-      https://www.osinergmin.gob.pe/Resoluciones/pdf/2026/Osinergmin-070-2026-OS-CD.pdf
-# Hours outside every period above (2023-01-01 to 2025-04-30: the resolutions in force then were not obtained)
-# take this value, declared as applied, not as the price in force at the time.
-fallback:
-  resolution: Osinergmin Res. 070-2026-OS/CD
-  pemp_ctm_pen_kwh: 33.35
-  source: "value of 2026 applied to the periods without an obtained resolution (owner rule, 2026-12-04)"
+      Informe N. 216-2026-GRT, Cuadro N. 6.7 (p. 84), Electro Oriente MT, PEMP = PEMF 33,35 ctm S/kWh, PPM
+      31,18 S/kW-mes; before compensation (Cuadro N. 6.5) 77,73 ctm S/kWh

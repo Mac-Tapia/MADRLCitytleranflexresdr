@@ -1,5 +1,7 @@
 # Justificacion del Diseno Experimental: Tres Escenarios y Entrenamiento Paralelo
 
+> **Registro histórico** (nota del 2026-12-06): las campañas y datasets que este documento llama vigentes ya no lo son; el estado vigente está en `specs/STATUS.md` y `configs/experiments/iquitos.yaml`.
+
 **Fecha:** 2026-06-12
 **Contexto:** Tesis MADRL CityLearn v3 Iquitos — Diseno de 12 corridas oficiales (4 algoritmos × 3 escenarios)
 **Codigo de referencia:** `CityLearn/citylearn/reward_function.py:526-530`, `CityLearn/scripts/launch_citylearn_v3_official_training.ps1`

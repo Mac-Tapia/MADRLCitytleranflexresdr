@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9, pytest, Ruff, Pyright, Spec Kit, PowerShell, JSON/YAML, herramientas open source con ejecución local.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 ## Conciliación de estado — 2026-10-31
 

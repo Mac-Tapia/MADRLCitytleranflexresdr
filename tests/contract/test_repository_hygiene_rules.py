@@ -12,8 +12,6 @@ RECORD_ROOTS = ('docs/', 'data/', 'tools/skills/', 'specs/', 'external/', 'CityL
 ALLOWED_ROOT_FILES = {
     '.dockerignore', '.gitattributes', '.gitignore', '.gitmodules', 'AGENTS.md', 'CLAUDE.md', 'CityLearn', 'Dockerfile',
     'README.md', 'pyproject.toml', 'pyrightconfig.json', 'requirements.txt', 'uv.lock',
-    # canonical thesis plan: the README and immutable audits cite this path
-    'PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx',
 }
 
 

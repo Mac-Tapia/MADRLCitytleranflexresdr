@@ -2,7 +2,7 @@
 
 **Estado:** `partial/blocked`  
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`  
-**Diseño:** [aprobado](../../docs/design/modernizacion.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
+**Diseño:** [aprobado](../../docs/plans/modernizacion_diseno.md) · **Estado conciliado:** [STATUS](../STATUS.md)  
 **Revisión:** 2026-10-31
 
 ## Propósito
@@ -14,7 +14,7 @@ Garantizar que toda dependencia requerida tenga licencia OSI verificada, procede
 - **FR-001.1** — Política `governance/open_source_policy.yaml` evaluada por `uc3m/governance/open_source.py`; licencia ausente o ambigua bloquea.
 - **FR-001.2** — Inventario de paquetes Python, submódulos y `external/` con SPDX, commit y propósito en `data/audits/open_source_dependency_manifest.json`.
 - **FR-001.3** — SBOM local (CycloneDX o SPDX) generado sin red obligatoria.
-- **FR-001.4** — Registro de repositorios de investigación rechazados (C-MORL, código SustainGym) con URL y causa en `docs/research/repository_registry.yaml`.
+- **FR-001.4** — Registro de repositorios de investigación rechazados (C-MORL, código SustainGym) con URL y causa en `governance/repository_registry.yaml`.
 - **FR-001.5** — Escaneo de secretos y servicios cerrados con clasificación `critical`/`excluded_legacy`/`documentation_only`.
 
 ## Criterios de aceptación

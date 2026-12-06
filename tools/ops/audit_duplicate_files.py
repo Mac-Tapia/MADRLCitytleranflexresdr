@@ -52,7 +52,7 @@ TEXT_SUFFIXES = frozenset({'.py', '.md', '.ps1', '.psm1', '.yaml', '.yml', '.jso
 SEMANTIC_SUFFIXES = frozenset({'.py', '.md', '.ps1', '.psm1', '.yaml', '.yml', '.toml', '.sh', '.bat',
                                '.cmd', '.cfg', '.ini', '.ipynb', '.rst'})
 DEFAULT_RECORD_ROOTS: Tuple[str, ...] = ('governance', 'data/maintenance', 'docs/audits',
-                                         'docs/design', 'docs/plans')
+                                         'docs/plans')
 MAX_TEXT_BYTES = 2*1024*1024
 MIN_LINE_CHARS = 8
 COMMON_LIMIT = 25          # a line/function shared by more files is boilerplate, not a clone signal

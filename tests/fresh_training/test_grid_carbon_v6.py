@@ -47,11 +47,28 @@ def test_the_factor_is_the_fuel_co2_over_the_production_by_hand(tmp_path):
     assert factors[2024]['same_as'] == 2023 and factors[2024]['reason'] == 'not published'
 
 
+def test_diesel_b5_counts_only_its_fossil_volume(tmp_path):
+    path = _fixture(tmp_path)
+    cfg = yaml.safe_load(path.read_text(encoding='utf-8'))
+    cfg['fuels']['diesel_2']['biogenic_volume_fraction'] = {'value': 0.05, 'origin': 'cited', 'source': 'DS 021-2007-EM'}
+    path.write_text(yaml.safe_dump(cfg), encoding='utf-8')
+    factors = gc.yearly_carbon_intensity(gc.load_grid_emissions(path), (2023,))
+    assert factors[2023]['co2_kg_by_fuel']['diesel_2'] == pytest.approx(0.95*100.0*L_PER_GAL*0.845/1e6*43.0*74100)
+    assert factors[2023]['co2_kg_by_fuel']['residual_6'] == pytest.approx(1000.0*L_PER_GAL*0.96/1e6*40.4*77400)
+    cfg['fuels']['diesel_2']['biogenic_volume_fraction']['value'] = 1.0
+    path.write_text(yaml.safe_dump(cfg), encoding='utf-8')
+    with pytest.raises(ValueError):
+        gc.yearly_carbon_intensity(gc.load_grid_emissions(path), (2023,))
+
+
 def test_the_configured_minem_records_give_the_expected_factors():
     cfg = gc.load_grid_emissions(CONFIG)
     factors = gc.yearly_carbon_intensity(cfg, (2023, 2024, 2025))
-    assert factors[2023]['value'] == pytest.approx(0.6945, abs=5e-4)
-    assert factors[2024]['value'] == pytest.approx(0.7069, abs=5e-4)
+    # D-V6-123: the diesel share burns as Diesel B5, 95 % fossil (0.6945 and 0.7069 counted it 100 % fossil)
+    assert factors[2023]['value'] == pytest.approx(0.6937, abs=5e-4)
+    assert factors[2024]['value'] == pytest.approx(0.7065, abs=5e-4)
+    assert cfg['fuels']['diesel_2']['biogenic_volume_fraction']['value'] == 0.05
+    assert 'biogenic_volume_fraction' not in cfg['fuels']['residual_6']
     assert factors[2025]['value'] == factors[2024]['value'] and factors[2025]['origin'] == 'assumption'
     # the per-plant sums written next to the totals add up (Genrent + Wartsila)
     assert cfg['years'][2023]['fuel_gal'] == {'residual_6': 22837237 + 59849, 'diesel_2': 46863 + 579988}

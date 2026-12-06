@@ -1,7 +1,7 @@
 {
   "campaign_id": "fresh_iquitos_20261206_v6_trial27",
-  "dataset_hash": "263dde3dea375486906bf37cfd5e7d2efbd7f61b9b7fad0a68075298f86064a5",
-  "source_manifest_hash": "bc0d57415ae3513a4ada624ac0f2f803ee7a20e686842d7ccb7a5970c9a7ed35",
+  "dataset_hash": "ea3ee5ef59dc7909a67549924b5c893f35cd71422ec88920f1353b299bb6812c",
+  "source_manifest_hash": "2b1954b7009def63f194b76269a8198350d96f9c78060e6eb4e556f28bef7266",
   "balance_checks": 1512,
   "balance_failures": [],
   "balance_failure_count": 0,
@@ -56,5 +56,5 @@
     "sha256": "5aacb245cc548fde1ccd1f24433c25c396f95b9c80b9fd18c992ec7776b55a09",
     "decision": "SPEC-016 D-V6-74, D-V6-118 (owner, 2026-12-04, 2026-12-06)"
   },
-  "checked_at": "2026-12-06T14:53:01.919794+00:00"
+  "checked_at": "2026-12-06T16:40:01.257761+00:00"
 }

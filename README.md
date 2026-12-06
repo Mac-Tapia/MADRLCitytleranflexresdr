@@ -8,7 +8,7 @@ CityLearn aporta el simulador base y el fork incorpora la capa experimental v3; 
 
 La implementación y sus verificaciones actuales se registran en las especificaciones ([estado](specs/STATUS.md)) y en la [trazabilidad de decisiones](governance/decision_traceability.yaml); los informes de remediación de 2026-11 se retiraron del árbol el 2026-12-06 y siguen en el historial de Git.
 
-Corte documental: 2026-12-06. **Campaña vigente: `factura_v24`** (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`, [SPEC-018](specs/018-campana-factura-v22/spec.md) D-18.21) sobre el dataset `iquitos_v6_trial27` (hash `263dde3d…`, 21/21 puertas), con el perfil de recompensa `thesis_indicators_v9` y las cinco etapas autorizadas; preparada, todavía sin entrenar. `factura_v23` (dataset `iquitos_v6_trial24`) se retiró sin lanzarse el 2026-12-06 tras la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114); `factura_v22` y `factura_v21` también se retiraron sin lanzarse. **No se acredita todavía un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
+Corte documental: 2026-12-06. **Campaña vigente: `factura_v24`** (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`, [SPEC-018](specs/018-campana-factura-v22/spec.md) D-18.21) sobre el dataset `iquitos_v6_trial27` (hash `ea3ee5ef…`, 21/21 puertas), con el perfil de recompensa `thesis_indicators_v9` y las cinco etapas autorizadas; preparada, todavía sin entrenar. `factura_v23` (dataset `iquitos_v6_trial24`) se retiró sin lanzarse el 2026-12-06 tras la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114); `factura_v22` y `factura_v21` también se retiraron sin lanzarse. **No se acredita todavía un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
 
 El propietario decidió conservar el contrato **v1** y documentar sus diferencias con el PT. La fuente metodológica vigente es el [registro de contrato v1](docs/decisions/contrato_v1_pt.md), junto con la configuración ejecutable. Las medidas del adaptador, los controles activos y las variantes de acciones por backend deben declararse: no hay equivalencia automática de capacidad entre los métodos.
 
@@ -19,7 +19,7 @@ La lectura mecánica del árbol no equivale a revisión semántica de cada archi
 
 ## Contrato experimental
 
-La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v24` sobre `data/campaigns/iquitos_v6_trial27` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 21/21 puertas, hash `263dde3d…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
+La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v24` sobre `data/campaigns/iquitos_v6_trial27` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 21/21 puertas, hash `ea3ee5ef…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
 
 - **BESS:** se dimensiona por el balance de energía del bloque de punta (D-V6-104) y se simula con las curvas de la ficha del catálogo, no con las curvas genéricas de CityLearn (D-V6-114, `CityLearn/citylearn/v3/battery.py`).
 - **Pico horario:** nunca supera la máxima demanda facturada (D-V6-105, Osinergmin Res. 206-2013-OS/CD).
@@ -28,13 +28,37 @@ La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `fac
 - **ACS:** Building_3 y Building_8 tienen tanque de agua caliente con acción (D-V6-108).
 - **Observaciones:** cotas de la factura congeladas en train (D-V6-110), 4 valores por toma de VE (D-V6-111) y el tiempo restante del episodio (D-V6-112).
 
+### Precios, costos y emisiones del dataset (SPEC-016 D-V6-121 a D-V6-123, 2026-12-06)
+
+Cada dato de construcción del dataset queda en `audit/provenance.json` con su valor, origen (medido, citado, supuesto o regla de diseño), fuente y motivo. La tesis lo reproduce completo en el cuadro de parámetros de [cap3.md §3.4](docs/chapters/cap3.md). Los tres datos revisados el 2026-12-06 son estos:
+
+- **Precio de exportación = precio en barra efectivo de Iquitos (D-V6-121).**
+  - *Base legal.* Iquitos es un sistema aislado. Su precio en barra es el costo medio eficiente de generación y transmisión (Ley 28832 art. 30; RLCE art. 130).
+  - *Compensación.* El Sistema Típico E de Iquitos se abastece con Residual N.º 6. El Mecanismo de Compensación para Sistemas Aislados (DS 069-2006-EM; Res. 167-2007-OS/CD; RM 071-2026-MEM/DM) lo baja al precio efectivo. Osinergmin, Informe N.º 216-2026-GRT, sec. 6, pp. 74–85: Electro Oriente MT pasa de 77,73 ctm S/kWh antes de la compensación a 33,35 ctm S/kWh.
+  - *Serie horaria.* Cada hora toma el precio efectivo punta o fuera de punta de la hoja mensual PBA en vigor ([busbar_electro_oriente.csv](data/tariffs/osinergmin/busbar_electro_oriente.csv)), convertido con el tipo de cambio BCRP del mes. No hay valor fijo de respaldo. El crédito nunca supera el precio de energía de compra del edificio en esa hora (D-V6-121(e), regla de D-V6-69): en 2023 varias hojas ponen el precio efectivo, hasta 40,83 ctm S/kWh, sobre el cargo de energía, y sin el tope el LP compraba y revendía energía de la red sin límite. Las horas topadas por edificio quedan en `audit/export_tariff.json`. Medias: 36,23 (2023), 29,03 (2024) y 32,76 (2025) ctm S/kWh.
+  - *Un solo precio.* El excedente FV, la descarga del BESS y la descarga V2G de las camionetas reciben ese mismo precio, porque CityLearn liquida el neto del edificio. El LP de dimensionamiento de FV y BESS acredita la misma serie.
+  - *Eje de costo.* `cost_net`, `cost_refs` y `cost_delta` liquidan la importación a la tarifa de compra y la exportación a este precio. Los pesos por eje no cambian: el peso del costo es 0,25, 0,15 y 0,60 en E1, E2 y E3 ([objective_policies.yaml](configs/objective_policies.yaml)).
+  - Configuración: [export_tariff_periods.yaml](tools/dataset/export_tariff_periods.yaml).
+- **Inversión FV = central de Iquitos (D-V6-122).**
+  - 0,7025 USD/Wp con IGV: presupuesto de la Central Solar Planta Fotovoltaica Milagros, 16 861 120,18 USD para 24 MWdc. Fuente: MINEM, Informe N.º 004-2024-MINEM/DGE-DCE, anexo de la [RD N.º 0001-2024-MINEM/DGE](https://cdn.www.gob.pe/uploads/document/file/5727754/5086144-rd-0001-2024-minem-dge.pdf), sec. 3.6.
+  - Es una cota inferior para FV en techo. La sensibilidad de ±30 % cubre 0,49–0,91 USD/Wp.
+  - Contraste: la central Rubí costó 0,92 USD/Wp (Osinergmin, *La industria de la electricidad en el Perú*, 2019, pp. 86–87).
+  - Configuración: [der_economics.yaml](configs/dataset/der_economics.yaml).
+- **La tesis y el artículo se actualizan solos (D-V6-124).** `docs/tesis.docx` y `docs/articulo.docx` salen de [build_thesis_docx.py](tools/thesis/build_thesis_docx.py); `docs/thesis_build_stamp.json` guarda la huella de lo que contienen, el constructor del dataset ejecuta `--refresh` al terminar y la prueba de la tesis falla si quedan desfasados.
+- **Diésel B5 en el CO₂ indirecto y en el directo (D-V6-123).**
+  - El Diésel B5 (95 % Diésel N.º 2 + 5 % biodiésel) es obligatorio desde 2011 (DS 021-2007-EM y sus modificatorias). El CO₂ biogénico se informa aparte (IPCC 2006, vol. 2, cap. 1, sec. 1.4.2.1).
+  - *Red (CO₂ indirecto).* El 97–99 % del combustible de las centrales de Iquitos es Residual N.º 6, sin biodiésel (MINEM, Anuario 2023 y 2024, Anexo 9). El 5 % solo se descuenta del diésel. Factores: 0,6937 kg CO₂/kWh (2023) y 0,7065 (2024 y 2025); antes eran 0,6945 y 0,7069 ([grid_emissions.yaml](configs/dataset/grid_emissions.yaml)).
+  - *VE (CO₂ directo).* El mismo criterio rige el factor de escape de la camioneta diésel, 0,2366 kg/km ([ev_v6.yaml](configs/dataset/ev_v6.yaml)).
+  - Así, el eje CO₂ (directo e indirecto) y el eje de costo comparten el mismo combustible y el mismo precio de la red de Iquitos en las tres prioridades E1/E2/E3.
+
 Lo que ya traía trial15 y se conserva:
 
-- **FV:** llena el techo útil de cada edificio, con el perfil horario de pvlib (D-V6-73). El excedente se almacena en el BESS o se exporta, pagado a la tarifa de exportación del componente de generación (D-V6-69).
+- **FV:** llena el techo útil de cada edificio, con el perfil horario de pvlib (D-V6-73). El excedente se almacena en el BESS o se exporta, pagado al precio en barra efectivo del pliego vigente (D-V6-69, D-V6-121; ver abajo).
 - **Referencia sin control:** incluye la carga de VE sin gestión (D-V6-70).
 - **Cola de VE:** deja al menos una hora fuera entre sesiones (D-V6-72).
 - **Nombres:** los edificios se llaman `Building_0` … `Building_13` en el orden del inventario, el mismo código de las fuentes (D-V6-118) y el mapa `audit/building_id_map.json` (D-V6-74).
 - **Cargo por potencia:** el cargo del mes se reparte en los pasos siguientes, como mucho 10 veces la referencia del edificio por paso; su deuda pendiente es una observación local (D-V6-75).
+- **CO₂ directo:** el escape evitado por los VE se cuenta en el paso del viaje servido, un impulso que llegaba a 331 veces su media; se reparte con la misma regla, con su crédito pendiente como observación local (`ev_direct_co2_credit`), y `term_bound` baja de 662 a 46,8 en trial27 (D-V6-125).
 
 ### Capa de vehículos eléctricos del dataset (SPEC-016, decisiones del 2026-12-05)
 
@@ -65,7 +89,8 @@ La capa de VE de `iquitos_v6_trial27` es un **piloto**, porque Iquitos no tiene 
   - Factores de combustible: RAGEI 2019 (MTC/MINAM, valores por defecto IPCC 2006).
   - Por clase: moto 0,0481 (UPME); mototaxi 0,0831 (*Enfoque UTE* 2024, evidencia débil declarada); camioneta 0,249 kg/km (Toyota, WLTP).
   - Se suma al CO₂ indirecto de la red en el eje CO₂ con KPI nuevos (`ev_co2_avoided_direct`, `co2_net_direct_indirect`) que quedan fuera de los 26 comparables; los 26 no cambian (12/5/9).
-  - El factor de red de 0,6669 kg CO₂/kWh es un cálculo propio (IPCC 2006, diésel 74 100 kg CO₂/TJ, eficiencia supuesta 0,40); no existe un factor publicado para Iquitos.
+  - El factor de red ya no es el 0,6669 kg CO₂/kWh de diésel con eficiencia supuesta: es el medido de las centrales de Iquitos (D-V6-106) con el criterio B5 (D-V6-123), detallado abajo.
+  - El factor de la camioneta diésel en el esquema es 0,249 × 0,95 = 0,2366 kg/km: solo cuenta el diésel fósil del Diésel B5 (D-V6-123). Moto y mototaxi a gasolina cuentan al 100 % (supuesto declarado).
   - En la recompensa, el eje CO₂ se reparte en dos mitades: indirecta (red, 0,25 + 0,25) y directa (VE, 0,5). Los pesos E1/E2/E3 entre ejes no cambian (perfil `thesis_indicators_v9`).
 
 Código: [ev_v6.yaml](configs/dataset/ev_v6.yaml), [ev_pilot_by_use.yaml](configs/dataset/ev_pilot_by_use.yaml), [ev_sizing.py](uc3m/application/dataset/ev_sizing.py), [ev_queue.py](uc3m/application/dataset/ev_queue.py), [write_ev_v6.py](tools/dataset/write_ev_v6.py) y, en el fork de CityLearn, [`citylearn/v3/ev_queue.py`](https://github.com/Mac-Tapia/CityLearn/blob/fix/iquitos-distillation-madrl-docs/citylearn/v3/ev_queue.py) (visible en GitHub cuando se publique el submódulo), que extiende [`electric_vehicle_charger.py`](https://github.com/citylearn-project/CityLearn/blob/599a970669daf77f8409ce970aca79e9f03d9047/citylearn/electric_vehicle_charger.py) del CityLearn original.
@@ -126,7 +151,7 @@ Cada versión de la campaña (`factura_vNN`) tiene una identidad nueva en [iquit
 
 | Versión | Commit | Estado | Motivo y cambios |
 | --- | --- | --- | --- |
-| `factura_v24` | por registrar al publicar | preparada, sin entrenar (vigente) | Sobre `iquitos_v6_trial27` (hash `263dde3d…`, 21/21 puertas). Corrige la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114): BESS por balance de energía y con las curvas de su ficha, pico acotado por la factura, CO₂ medido, tipo de cambio mensual del BCRP, tanque de ACS, cotas congeladas en train, 4 observaciones por toma y tiempo restante. Mismas etapas, semillas y compuerta que `factura_v23` (SPEC-018 D-18.21). |
+| `factura_v24` | por registrar al publicar | preparada, sin entrenar (vigente) | Sobre `iquitos_v6_trial27` (hash `ea3ee5ef…`, 21/21 puertas). Corrige la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114): BESS por balance de energía y con las curvas de su ficha, pico acotado por la factura, CO₂ medido, tipo de cambio mensual del BCRP, tanque de ACS, cotas congeladas en train, 4 observaciones por toma y tiempo restante. Mismas etapas, semillas y compuerta que `factura_v23` (SPEC-018 D-18.21). |
 | `factura_v23` | — | retirada sin lanzarse (2026-12-06) | Sobre `iquitos_v6_trial24` (hash `03012dfa…`): horarios propios por edificio (D-V6-76), capa de VE por clase con cola en línea (D-V6-90 a D-V6-96) y perfil `thesis_indicators_v9` (D-V6-97). Retirada por la auditoría del 2026-12-05 (SPEC-018 D-18.21). |
 | `factura_v22` | `e13ac711` (preparación) | retirada sin lanzarse (2026-12-05) | Retirada por decisión del propietario del 2026-12-05 (SPEC-016 D-V6-76: ningún edificio se clasifica por tipo; dataset nuevo). Corrige todos los hallazgos de las seis auditorías del 2026-12-04 ([SPEC-018](specs/018-campana-factura-v22/spec.md)). **Algoritmos:** MATD3 es TD3, con actor y objetivos cada 2 actualizaciones del crítico, acción acotada con tanh y ruido del objetivo recortado (SPEC-015 D-M3-29). El fin del split es un límite de tiempo (D-M3-30). HAPPO hace 12 iteraciones PPO por año, 240 pasos de gradiente (D-M3-31). MAAC pondera la entropía por rama (D-M3-32). La salida continua se reescala a los límites de cada canal y γ = 0,99 (D-M3-33). Un punto de control con otras huellas de corrida o de código no se reanuda (D-M3-35). **Entorno y dataset `iquitos_v6_trial15`:** FV por techo con pvlib (SPEC-016 D-V6-73), camionetas con V2G en los 14 edificios (D-V6-63), tarifa de exportación (D-V6-69), referencia sin control con los VE sin gestión (D-V6-70), edificios `Building_0..13` con `original_id` (D-V6-74) y cargo por potencia repartido en la recompensa con su deuda como observación (D-V6-75). **Protocolo:** el piloto entrena las semillas 901-903 (9 intentos) con compuerta robusta (D-M3-36) y el cribado usa las mismas 3 semillas (72 intentos, SPEC-018 D-18.3). |
 | `factura_v21` | `50d28535` | retirada sin lanzarse (2026-12-04) | Las auditorías del 2026-12-04 confirmaron fallos de algoritmo, física y robustez. Había introducido las correcciones de aprendizaje D-M3-24: MATD3 actualiza en cada paso, con ruido de medio nivel de la rejilla y 3 episodios de calentamiento; HAPPO usa 4 minilotes. También la recompensa normalizada por eje con la corrida sin control (D-M3-25), la estadística por hipervolumen con IC bootstrap y referencia sin control (D-M3-28), los 3 MADRL HAPPO, MATD3 y MAAC (D-M3-26) y la salida de los tres edificios con datos modelados (SPEC-016 D-V6-62, dataset `iquitos_v6_trial14`). El ZIP de su primera preparación se borró de Drive el 2026-12-04 por decisión del propietario. |
@@ -144,8 +169,8 @@ Cada versión de la campaña (`factura_vNN`) tiene una identidad nueva en [iquit
 
 ## Tesis, historia y fuentes
 
-- [PT_TAPIA_ZAMBRANO original](PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx).
-- [Diseño del entrenamiento](docs/design/entrenamiento.md).
+- [PT_TAPIA_ZAMBRANO original](docs/thesis/PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx).
+- [Diseño del entrenamiento](docs/plans/entrenamiento_diseno.md).
 - [Observaciones del jurado](data/audits/jury_observations_manifest.json).
 - [Política de componentes y licencias](governance/open_source_policy.yaml).
 

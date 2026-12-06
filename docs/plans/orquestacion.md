@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9, dataclasses, pathlib, hashlib, JSON/CSV, pytest, PowerShell; MLflow/DVC solo tras puertas de necesidad y siempre locales.
 
-**Spec:** `docs/design/modernizacion.md`
+**Spec:** `docs/plans/modernizacion_diseno.md`
 
 **Spec Kit slices covered:** `SPEC-003`, `SPEC-004`, and `SPEC-008`.
 

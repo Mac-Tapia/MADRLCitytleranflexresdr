@@ -20,12 +20,15 @@ bounded below by the observed hourly peak and lost load is forbidden.
 
 Export (user decision 2026-11-01, overriding the earlier zero-export rule): every
 building is grid-connected and nothing is wasted. Surplus PV is stored or injected
-into the public grid (Allow_Curtailment = 0) and credited at the building's
-purchase price (Export_Price = Diesel_Unitary_Cost): net billing, which does not
-exist in Iquitos today and is a declared scenario. MicroGrids has a single
-marginal cost, therefore neither time-of-use arbitrage nor storage of surplus PV
-earns anything that export does not already earn: the LP has no economic reason
-to install a battery.
+into the public grid (Allow_Curtailment = 0). Since SPEC-016 D-V6-121 (owner,
+2026-12-06) the hourly mode credits every exported kWh, PV surplus or BESS
+discharge, with the series the simulation pays (``tariff['export_price']``: the
+effective busbar price of Electro Oriente MT in force, the dataset column
+electricity_export_pricing; the same price pays V2G in CityLearn). Only a caller
+without that series keeps net billing at the purchase price
+(export.price_ratio_to_purchase). With export paid below the purchase price, storing
+surplus PV for the building's own later consumption has value, so the LP can choose a
+battery for self-consumption and for the demand charge.
 
 Units: the LP is unit-homogeneous; this module feeds kW, kWh, USD/kW and USD/kWh
 (one PV unit = 1 kWp, PV_Nominal_Capacity = 1, Inverter_Efficiency = 1 because the
@@ -152,6 +155,29 @@ def fit_pv_modules(n_modules: int, annual_load_kwh: float, annual_pv_kwh, max_ra
 
 # ── MicroGrids LP ────────────────────────────────────────────────────────────
 
+def export_prices(tariff: Mapping, economics: Mapping) -> np.ndarray:
+    """Hourly export credit of the LP [USD/kWh].
+
+    SPEC-016 D-V6-121 (owner, 2026-12-06: "hay que hacer los mismos cálculos de los costos de barra en BESS, EV"):
+    the sizing credits every exported kWh, PV surplus or BESS discharge, with the same hourly series the simulation
+    pays, ``tariff['export_price']`` (the effective busbar price of Electro Oriente MT in force, the column
+    electricity_export_pricing of the dataset, capped at the purchase price of the hour, D-V6-121(e)). Only a caller without that series keeps net billing (purchase price x
+    ``export.price_ratio_to_purchase``)."""
+    prices = np.asarray(tariff['energy_price'], dtype=float)
+    series = tariff.get('export_price')
+    if series is None:
+        return prices*float(economics['export']['price_ratio_to_purchase'])
+    series = np.asarray(series, dtype=float)
+    if series.shape != prices.shape or not np.isfinite(series).all() or (series < 0).any():
+        raise ValueError(f'export price series {series.shape} does not match the energy price {prices.shape} '
+                         'or is not finite and non-negative')
+    if (series > prices + 1e-12).any():
+        # D-V6-121(e): the grid is a generator at the purchase price in this LP, so a credit above it in any hour
+        # makes buying and reselling the same kWh unbounded; the caller caps the series (export_credit).
+        raise ValueError(f'export credit above the purchase price in {int((series > prices + 1e-12).sum())} hours')
+    return series
+
+
 def _write_inputs(workdir: Path, demand_kwh: np.ndarray, pv_kwh_per_kwp: np.ndarray, price: float,
                   economics: Mapping, capex_scale: float, tariff: Mapping = None) -> Path:
     workdir.mkdir(parents=True, exist_ok=True)
@@ -191,11 +217,11 @@ def _write_inputs(workdir: Path, demand_kwh: np.ndarray, pv_kwh_per_kwp: np.ndar
     lines.append('param: Scenario_Weight :=\n1   1;\n')
     if tariff:
         # Hourly tariff (fork change docs/contributions/MicroGrids/CHANGES.md#tarifa-horaria-demanda).
-        ratio = float(economics['export']['price_ratio_to_purchase'])
         prices = list(tariff['energy_price'])
         lines.append('param Grid_Energy_Price :=\n' + '\n'.join(f'1 {t} {v!r}' for t, v in enumerate(prices, 1)) + ';\n')
         lines.append('param Export_Price_Hourly :=\n'
-                     + '\n'.join(f'1 {t} {ratio*v!r}' for t, v in enumerate(prices, 1)) + ';\n')
+                     + '\n'.join(f'1 {t} {float(v)!r}' for t, v in enumerate(export_prices(tariff, economics), 1))
+                     + ';\n')
         lines.append('param Period_Month :=\n'
                      + '\n'.join(f'{t} {int(v)}' for t, v in enumerate(tariff['period_month'], 1)) + ';\n')
         lines.append('param Peak_Period :=\n'
@@ -291,10 +317,13 @@ def solve_microgrids(demand_kwh: np.ndarray, pv_kwh_per_kwp: np.ndarray, price: 
                 'battery_in_kwh': float(series(instance.Energy_Battery_Flow_In).sum())})
     if tariff:
         prices = np.asarray(tariff['energy_price'], dtype=float)
-        ratio = float(economics['export']['price_ratio_to_purchase'])
+        credit = export_prices(tariff, economics)
         peaks = {int(m): float(value(instance.Peak_Demand[1, m])) for m in instance.months}
-        out.update({'export_price_usd_per_kwh': float(prices.mean())*ratio,
-                    'export_revenue_year_usd': float((export*prices).sum())*ratio,
+        out.update({'export_price_usd_per_kwh': float(credit.mean()),
+                    'export_price_rule': ('hourly effective busbar price (SPEC-016 D-V6-121)'
+                                          if tariff.get('export_price') is not None else
+                                          'purchase price x price_ratio_to_purchase (net billing)'),
+                    'export_revenue_year_usd': float((export*credit).sum()),
                     'grid_energy_cost_year_usd': float((grid*prices).sum()),
                     'demand_charge_year_usd': float(sum(tariff['demand_charge'][m]*peaks[m] for m in peaks)),
                     'monthly_peak_block_max_kw': peaks,

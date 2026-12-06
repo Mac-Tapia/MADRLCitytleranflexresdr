@@ -1136,20 +1136,24 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
         assert bess is (row['bess_kwh'] > 0) and bess is ('electrical_storage_soc' in row['observations'])
         # SPEC-016 D-V6-99: the public grid connection point; D-V6-75: the bill state plus the pending demand charge
         # of the spread reward; D-V6-98: the export price of the public grid; D-V6-103: the headroom to the import
-        # and export limits of the connection point; D-V6-112: the remaining episode fraction, always last.
-        assert row['observations'][-11:] == ['grid_district_net_power', 'grid_day_max_abs_power',
+        # and export limits of the connection point; D-V6-125: the pending direct CO2 credit after the debt;
+        # D-V6-112: the remaining episode fraction, always last.
+        assert row['observations'][-12:] == ['grid_district_net_power', 'grid_day_max_abs_power',
                                              'grid_day_mean_abs_power', 'grid_import_headroom',
                                              'grid_export_headroom', 'bill_month_block_peak_kw',
                                              'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh',
-                                             'bill_demand_charge_debt', 'episode_remaining_fraction']
-        classes = [n.split('_')[1] for n in row['observations'] if n.startswith('ev_') and n.endswith('_soc_mean')]
+                                             'bill_demand_charge_debt', 'ev_direct_co2_credit',
+                                             'episode_remaining_fraction']
+        classes = [n.split('_')[1] for n in row['observations']
+                   if n.startswith('ev_') and n.endswith('_soc_mean') and not n.startswith('ev_socket_')]
         sockets = [n for n in row['observations'] if n.startswith('ev_socket_') and n.endswith('_connected')]
         chargers = [a for a in row['actions'] if a.startswith('electric_vehicle_storage_')]
         assert len(sockets) == len(chargers)                                       # D-V6-111: 4 per socket
         tank = 'dhw_storage' in row['actions']                                     # D-V6-108: Building_3 and Building_8
         assert tank == ('dhw_storage_soc' in row['observations'])
         # SPEC-016 D-V6-91: 5 per class plus the online queue (queue_count, queue_pending_kwh)
-        assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 5 + 5 + 1
+        # grid 5, bill 4 + debt 1, the direct CO2 credit 1 (D-V6-125) and the remaining fraction 1
+        assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 5 + 5 + 1 + 1
     assert sum('dhw_storage' in row['actions'] for row in rows) == 2
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     assert '20 valores propios' in section and '7 valores por clase' in section and 'D-V6-120' in section
@@ -1157,6 +1161,8 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '3 del punto de conexión con la red pública' in section and 'D-V6-99' in section
     assert '4 por toma de VE' in section and 'D-V6-111' in section and 'D-V6-110' in section
     assert '`episode_remaining_fraction`' in section and 'D-V6-112' in section and 'D-V6-108' in section
+    assert '1 del crédito pendiente del CO₂ directo' in section and '`ev_direct_co2_credit`' in section
+    assert 'D-V6-125' in section and 'Σ 942 y 945' in section
 
 
 def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
@@ -1809,7 +1815,8 @@ def test_tutorial_bill_formula_separates_import_and_export_at_the_export_price()
     bill = next(line for line in formulas.splitlines() if '`bill_cost_total`' in line and line.startswith('| E3'))
     assert r'P^{+}_{b,t}' in bill and r'p^{\mathrm{exp}}_{t}\,P^{-}_{b,t}' in bill and r'-\Delta t' in bill
     assert r'P^{+}_{b,t}=\max(P_{b,t},0)' in formulas and r'P^{-}_{b,t}=\max(-P_{b,t},0)' in formulas
-    assert 'D-18.9' in formulas and '0,3335 S/kWh' in formulas and 'componente de generación' in formulas
+    # SPEC-016 D-V6-121 (2026-12-06) replaced the generation component of D-18.9 by the effective busbar price, capped
+    assert 'D-V6-121' in formulas and 'precio en barra efectivo' in formulas and 'con tope en el precio de compra' in formulas
     # SPEC-016 D-V6-69: bill_cost.py credits the export with the trace series export_price; without it (trial14) the
     # export is net billing at the energy rate. The pending-integration note is gone.
     assert "`export_price`" in formulas and '`bill_cost.py`' in formulas and 'trial14' in formulas
@@ -1996,3 +2003,34 @@ def test_tutorial_text_states_the_decisions_of_2026_12_04():
     for relative in NOTEBOOKS[:2]:
         text = '\n'.join(_source(c) for c in _load(relative)['cells'])
         assert f'{screen} intentos' in text and 'D-M3-36' in text, relative
+
+
+# AGENTS.md: the only origin of this project. Colab opens the notebook straight from GitHub, so the button must name
+# this repository, a branch that exists and the notebook's own path; a renamed notebook or a moved branch breaks it.
+COLAB_REPOSITORY = 'Mac-Tapia/MADRLCitytleranflexresdr'
+COLAB_LINK = re.compile(r'https://colab\.research\.google\.com/github/([^/]+/[^/]+)/blob/([^)\s]+?)/'
+                        r'(examples_madrl_v3/[^)\s]+\.ipynb)')
+
+
+def test_every_open_in_colab_button_opens_this_notebook_from_this_repository():
+    import subprocess
+    branches = set()
+    for relative in ALL_NOTEBOOKS:
+        header = _source(_load(relative)['cells'][0])
+        # the badge as Markdown or as the HTML Colab itself writes; either way the title cell carries a link
+        assert 'https://colab.research.google.com/assets/colab-badge.svg' in header and COLAB_LINK.search(header), \
+            relative
+        links = [m for c in _load(relative)['cells'] for m in COLAB_LINK.findall(_source(c))]
+        assert links, relative
+        for repository, branch, path in links:
+            assert repository == COLAB_REPOSITORY, (relative, repository)
+            assert path == relative, (relative, path)            # the button opens this very notebook
+            branches.add(branch)
+    assert len(branches) == 1, branches                          # every notebook opens from the same branch
+    branch = branches.pop()
+    refs = subprocess.run(['git', '-C', str(REPO), 'for-each-ref', '--format=%(refname:short)',
+                           'refs/heads', 'refs/remotes'], capture_output=True, text=True)
+    known = {r.split('/', 1)[1] if r.startswith('origin/') else r for r in refs.stdout.split()}
+    if refs.returncode != 0 or not known:
+        pytest.skip('no git refs to check the branch against')
+    assert branch in known, (branch, sorted(known))

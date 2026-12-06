@@ -286,3 +286,11 @@ def test_direct_co2_factors_follow_their_cited_fuel_and_consumption(rules):
     assert tailpipe['pickup']['value'] == pytest.approx((0.241 + 0.257)/2)                   # Toyota WLTP range
     for entry in tailpipe.values():
         assert entry['origin'] == 'cited' and 'D-V6-97' in entry['source']
+    # D-V6-123: the same fuel criterion as the grid factor; Diesel B5 is 95 % fossil, gasoline counted 100 %
+    share = rules['fuel_fossil_share']
+    assert rules['class_fuel'] == {'moto': 'gasoline', 'mototaxi': 'gasoline', 'pickup': 'diesel'}
+    assert share['diesel']['value'] == 0.95 and share['diesel']['origin'] == 'cited'
+    assert 'DS N. 021-2007-EM' in share['diesel']['source']
+    assert share['gasoline']['value'] == 1.0 and share['gasoline']['reason']
+    grid = yaml.safe_load((REPO/'configs/dataset/grid_emissions.yaml').read_text(encoding='utf-8'))
+    assert 1 - grid['fuels']['diesel_2']['biogenic_volume_fraction']['value'] == share['diesel']['value']

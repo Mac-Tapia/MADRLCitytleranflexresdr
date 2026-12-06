@@ -96,9 +96,9 @@ def test_prices_use_the_rate_of_their_month(tmp_path, monkeypatch):
     # 4 PEN/kWh is 1 USD/kWh at 4.0 in January and 2 USD/kWh at 2.0 in February (no peak share)
     assert np.allclose(frame['electricity_pricing'], [1.0, 2.0, 2.0, 2.0])
     assert [row['pen_per_usd'] for row in audit] == [4.0, 2.0]
-    table = {'decision': 'D-V6-69', 'column': 'electricity_export_pricing', 'periods': [],
-             'fallback': {'resolution': 'x', 'pemp_ctm_pen_kwh': 40.0, 'source': 'fixture'}}
-    path = tmp_path/'export.yaml'
-    path.write_text(yaml.safe_dump(table), encoding='utf-8')
-    export, _ = bf.export_price_usd_kwh(index, fx, path)
+    # D-V6-121: the export price is the effective busbar price of the sheet in force, at the same monthly rate
+    busbar = tmp_path/'busbar.csv'
+    busbar.write_text('valid_from,resolutions,barra_peak,barra_offpeak,efectivo_peak,efectivo_offpeak\n'
+                      '2023-01-04,x,80.0,80.0,40.0,40.0\n', encoding='utf-8')
+    export, _ = bf.export_price_usd_kwh(index, fx, busbar=busbar)
     assert np.allclose(export, [0.1, 0.2, 0.2, 0.2])

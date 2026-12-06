@@ -20,6 +20,18 @@ source-backed algorithm implementations for thesis-grade experiments.
 - `MAAC`: original MAAC repository.
 - `MARLlib`: MARL framework used for environment/algorithm orchestration.
 
+Build-time references of the dataset builder (`tools/dataset/`), never imported by `uc3m/` or `CityLearn/`
+(roles and licences in `governance/dependency_roles.yaml`):
+
+- `MicroGrids`: LP that sizes PV and BESS per building (fork changes in
+  `docs/contributions/MicroGrids/CHANGES.md`).
+- `prosumpy`: `dispatch_max_sc`, to verify self-consumption, import and peak with and without BESS (unmodified).
+- `evcc`: values cited from its template and `core/loadpoint.go` (not executed).
+
+`backends.lock.json` pins the commit of each algorithm backend; its `citylearn_v3_training_config` block is the
+2026-05-04 alignment record (old dataset and output root), reported as metadata only. The current campaign is
+declared in `configs/experiments/iquitos.yaml`.
+
 The thesis compares exactly three MADRL: HAPPO, MATD3 and MAAC. The MASAC backend
 (`external/MARL`) was retired on 2026-12-03 (SPEC-015 D-M3-26) and is recommended
 as future work. The local `off-policy` copy no longer carries the dispatch branches,

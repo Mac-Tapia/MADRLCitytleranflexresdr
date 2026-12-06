@@ -19,6 +19,12 @@ su pipeline y el módulo de rutas de los Word: los sustituye `build_thesis_docx.
 `docs/chapters/`; ningún script edita ya el Word a mano. El regenerador de la Tesis, los parches Cap. 3–4 y el
 verificador del canal v4 se retiraron el 2026-12-03 (SPEC-015 D-M3-26).
 
+Actualización automática (SPEC-016 D-V6-124, 2026-12-06): cada construcción completa escribe
+`docs/thesis_build_stamp.json` con el sha256 del markdown resuelto de la tesis y del artículo y de los dos `.docx`.
+`build_thesis_docx.py --refresh` reconstruye ambos solo si la huella ya no coincide; el constructor del dataset lo
+ejecuta al terminar, y `tests/thesis/test_build_thesis_docx.py` falla mientras los Word estén desfasados respecto de
+los capítulos, la configuración, el dataset o los resultados.
+
 ## Módulos de soporte (no son CLI principales)
 
 | Módulo | Rol |

@@ -313,3 +313,14 @@ def test_tutorial_8_6_draws_every_figure_from_real_traces_with_labelled_axes(dat
                 assert panel.get_xlabel() or shared_x, (name, panel.get_title())
                 assert panel.get_ylabel() or shared_y, (name, panel.get_title())
     plt.close('all')
+
+
+def test_representative_buildings_are_taken_among_the_buildings_with_a_bess():
+    """SPEC-016 D-V6-120: a building without BESS is never the 'smallest BESS' of figures 6 to 10."""
+    from uc3m.application.evaluation.step_trace import representative_buildings
+    static = {'bess': {'Building_0': {'capacity_kwh': 300.0}, 'Building_7': {'capacity_kwh': 0.0},
+                       'Building_9': {'capacity_kwh': 50.0}, 'Building_12': {'capacity_kwh': 0.0},
+                       'Building_3': {'capacity_kwh': 120.0}}}
+    buildings = ['Building_0', 'Building_3', 'Building_7', 'Building_9', 'Building_12']
+    assert representative_buildings(static, buildings) == ['Building_0', 'Building_3', 'Building_9']
+    assert representative_buildings({'bess': {}}, ['Building_7', 'Building_12']) == ['Building_7', 'Building_12']

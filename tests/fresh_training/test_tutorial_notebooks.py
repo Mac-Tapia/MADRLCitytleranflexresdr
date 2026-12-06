@@ -46,7 +46,8 @@ RETIRED_PATTERNS = (
     r'citylearn_iquitos_2023_2025', r'DEFAULT_17_BUILDING_EV_SCHEMA', r'make_citylearn_v3_project_env',
     r'citylearn_v3_madrl',
 )
-RETIRED_SEEDS = re.compile(r'(?<![\w.])(42|123|456)(?![\w.])')
+# a decision id such as D-V6-123 is not a seed: the number after a hyphen is not checked
+RETIRED_SEEDS = re.compile(r'(?<![\w.-])(42|123|456)(?![\w.])')
 RETIRED_DESIGN = re.compile(r'4\s*[x×]\s*3\s*[x×]\s*3(?!\d)')
 REPO_PATH = re.compile(r"(?<![\w./-])((?:CityLearn|configs|data|docs|examples_madrl_v3|external|governance|outputs"
                        r"|scripts|specs|tests|tools|uc3m)/[\w./-]*)")
@@ -680,6 +681,8 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert 'última actividad' not in rows[0]
     assert 'MAAC' in rows[1] and ' entrenando ' in rows[1] and rows[1].endswith('episode 1/3')
     assert rows[2].lstrip().startswith('MATD3') and ' sin actividad ' in rows[2] and 'hace 30.0 min' in rows[2]
+    # Owner 2026-12-06: each row names its scenario, so one algorithm's E1, E2 and E3 rows are told apart.
+    assert rows[2].split()[1] == 'E1/seed_901/try_01' and rows[0].split()[1] == 'happo/try_01'
     # MATD3 writes its steps only to live_progress.json: an advancing global_step is activity even with a
     # silent child.log, and a frozen one is not, however recently the heartbeat rewrote the file.
     live = stopped / 'outputs' / 'live_progress.json'
@@ -744,7 +747,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
             {'global_step': 39540, 'episode_step': 4500, 'episode_time_steps': 8760, 'completed_episode_count': 4,
              'fps': 5.0}), encoding='utf-8')
     screen_rows = namespace['stage_progress_lines'](tmp_path, 'hpo_screen')
-    assert [r.split()[1] for r in screen_rows] == ['config_01/seed_902/try_01', 'config_02/seed_902/try_01']
+    assert [r.split()[1] for r in screen_rows] == ['E1/config_01/seed_902/try_01', 'E1/config_02/seed_902/try_01']
     assert '64.5 % · episodio 5/7, paso 4500/8760, gs 39540, 5 pasos/s' in screen_rows[0]
     assert 'fin del episodio en ~14 min, fin del intento en ~73 min' in screen_rows[0]
     namespace['_STEP_SEEN'].clear()
@@ -2034,3 +2037,41 @@ def test_every_open_in_colab_button_opens_this_notebook_from_this_repository():
     if refs.returncode != 0 or not known:
         pytest.skip('no git refs to check the branch against')
     assert branch in known, (branch, sorted(known))
+
+
+def test_every_figure_the_tutorial_shows_is_also_saved_in_drive():
+    """Owner 2026-12-06: the dataset, reward-weight, training-curve and KPI figures are kept in Drive, ordered in
+    MADRL_campaigns/<alias>/<campaign_id>/figures/ (datos/, <stage>/, <stage>_<split>/...), never only shown."""
+    tutorial = _load('examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb')
+    for cell in tutorial['cells']:
+        if cell['cell_type'] != 'code':
+            continue
+        source = _source(cell)
+        shown = source.count('plt.show()')
+        saved = (source.count('save_figure(') + source.count('save_data_figure(') + source.count('.savefig(')
+                 - source.count('def save_figure(') - source.count('def save_data_figure('))
+        assert saved >= shown, (cell.get('id'), shown, saved)
+    preview = next(_source(c) for c in tutorial['cells'] if c.get('id') == 'dataset_preview_32')
+    assert "DRIVE_ROOT).parent / 'figures' / 'datos'" in preview
+    assert 'figures/datos/' in next(_source(c) for c in tutorial['cells'] if c.get('id') == 'dataset_preview_32_md')
+
+
+def test_figure_5_reads_one_training_curve_per_attempt(tmp_path):
+    """A finished attempt copies the timeseries.csv of its data folder to its run root too; Figure 5 reads it once."""
+    import pandas as pd
+    tutorial = _load('examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb')
+    source = next(_source(c) for c in tutorial['cells'] if 'def learning_curve_frame(' in _source(c))
+    tree = ast.parse(source)
+    function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'learning_curve_frame')
+    namespace = {'pd': pd, 'Path': Path}
+    exec(compile(ast.Module(body=[function], type_ignores=[]), 'cell', 'exec'), namespace)
+    run = tmp_path/'try_01'/'native'/'E1'
+    (run/'data').mkdir(parents=True)
+    frame = pd.DataFrame({'episode': [0, 0, 1, 1], 'reward_mean': [1.0, 3.0, 4.0, 6.0]})
+    frame.to_csv(run/'data'/'timeseries.csv', index=False)
+    frame.to_csv(run/'timeseries.csv', index=False)
+    attempt = SimpleNamespace(attempt_root=tmp_path/'try_01', algorithm='HAPPO', scenario='E1', seed=0, accepted=True)
+    curves = namespace['learning_curve_frame']([attempt])
+    assert curves['episode'].tolist() == [0, 1] and curves['reward_mean'].tolist() == [2.0, 5.0]
+    (run/'data'/'timeseries.csv').unlink()                     # an attempt with only one file still has its curve
+    assert len(namespace['learning_curve_frame']([attempt])) == 2

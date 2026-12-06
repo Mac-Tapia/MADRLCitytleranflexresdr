@@ -463,7 +463,7 @@ FIGURE_RULES = {
              'highest mean outdoor temperature. With no full week, the whole trace is used and marked partial',
     'duration_curve': 'Fig. 7a: district net load of the episode sorted from highest to lowest, per seed',
     'daily_profile': 'Fig. 7b: per building, mean net load of each hour of the day over the full days',
-    'representative_buildings': 'largest, median and smallest BESS capacity of the schema',
+    'representative_buildings': 'largest, median and smallest BESS capacity among the buildings with a BESS',
     'levels': 'Fig. 8a: per equipment class, share of the steps whose action_sent is nearest to each level of the '
               'grid recorded in the trace (citylearn.v3.action_grid), summed over buildings and seeds; EV sockets '
               'only in hours with a connected EV',
@@ -538,7 +538,10 @@ def _bess_capacity(static: Mapping[str, Any], building: str) -> float:
 
 
 def representative_buildings(static: Mapping[str, Any], buildings: Sequence[str]) -> List[str]:
-    ordered = sorted(buildings, key=lambda b: (_bess_capacity(static, b), b))
+    """Largest, median and smallest BESS among the buildings that have one (SPEC-016 D-V6-120: Building_7 and
+    Building_12 of trial27 have none, and a 0 kWh pick drew a flat SOC panel); all buildings when none has a BESS."""
+    with_bess = [b for b in buildings if _bess_capacity(static, b) > 0.0] or list(buildings)
+    ordered = sorted(with_bess, key=lambda b: (_bess_capacity(static, b), b))
     picks = [ordered[-1], ordered[len(ordered)//2], ordered[0]]
     return list(dict.fromkeys(picks))
 

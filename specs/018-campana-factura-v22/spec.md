@@ -55,7 +55,7 @@ Siguen vigentes las decisiones anteriores: solo 3 MADRL (HAPPO, MATD3 y MAAC; SP
   - Vidrio de 6 mm: U 5,70 (p. 75).
   - Resistencias superficiales Rsi/Rse: muro 0,06/0,11 (p. 36) y techo 0,17/0,05 (p. 59).
   - https://cdn.www.gob.pe/uploads/document/file/2366726/72%20EM.110%20CONFORT%20T%C3%89RMICO%20Y%20LUM%C3%8DNICO%20CON%20EFICIENCIA%20ENERG%C3%89TICA.pdf
-- **NBR 15220-3, proyecto de 2003 (Tabla D.4).** Cubierta de teja o fibrocemento sin cielo raso: U 4,55-4,60; con cielo raso de madera: 2,00. https://labeee.ufsc.br/sites/default/files/projetos/normalizacao/Termica_parte3_SET2004.pdf
+- **NBR 15220-3, proyecto de 2003 (Tabla D.4).** Cubierta de teja o fibrocemento sin cielo raso: U 4,55-4,60; con cielo raso de madera: 2,00. https://labeee.ufsc.br/sites/default/files/projetos/normalizacao/Termica_parte3_SET2004.pdf Valores confirmados el 2026-12-05 en la norma publicada ABNT NBR 15220-3:2005, Tabla D.4, p. 28 (y Tabla C.2, p. 22: cubierta leve refletora FSo ≤ 6,5 %; Tabla 23, p. 10: zona 8): https://labeee.ufsc.br/sites/default/files/publicacoes/15220_3.pdf
 - **ASHRAE 90.1-2022, addendum bf (Tabla 5.5-1, CZ1).** Muro másico U-3,293 sin requisito de aislamiento. https://www.ashrae.org/file%20library/technical%20resources/standards%20and%20guidelines/standards%20addenda/90_1_2022_bf_20250731.pdf
 - **Cálculo derivado.** U = 1/(Σe/k + Rsi + Rse), con los valores de EM.110. H_tr/A_piso va de ≈1,0 W/m²K (varias plantas, losa y poco vidrio) a ≈9,0 W/m²K (una planta con calamina sin cielo raso). Es una derivación con supuestos de geometría, no una cifra publicada. Siempre que el inventario lo permita, el valor se fija por edificio.
 

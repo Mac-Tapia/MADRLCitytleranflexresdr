@@ -23,7 +23,7 @@ SOURCE = 'inventario del sitio (building.csv, columna Tipo_Uso_CityLearn): uso d
 
 
 def _key(identifier: str) -> str:
-    """B_02, B02 and B2 name the same inventory building (separators and leading zeros ignored)."""
+    """Building_0 and BUILDING0 name the same building (separators and case ignored; one code, D-V6-118)."""
     text = str(identifier).replace('_', '').replace('-', '').strip().upper()
     return re.sub(r'(?<=\D)0+(?=\d)', '', text)
 
@@ -59,7 +59,7 @@ def describe_sample(dataset_root: Path, inventory_csv: Path) -> List[Dict[str, o
         row = inventory.get(_key(original))
         if row is None:
             raise ValueError(f'{dataset_name} ({original}) is not in the inventory {inventory_csv}')
-        rows.append({'building': dataset_name, 'original_id': original, 'name': row.get('Nombre_Edificio'),
+        rows.append({'building': dataset_name, 'name': row.get('Nombre_Edificio'),
                      'declared_use': (row.get(USE_COLUMN) or '').strip() or None,
                      'roofed_area_m2': _area(row.get('Area_Techada_m2'))})
     return rows
@@ -70,8 +70,8 @@ def sample_markdown(rows: List[Dict[str, object]]) -> str:
     uses = sorted({str(r['declared_use']) for r in rows if r['declared_use']})
     lines = [f'Muestra de {len(rows)} edificios con {len(uses)} usos declarados distintos. Fuente: {SOURCE}. '
              'El uso no entra en el dataset ni en el modelo; cada edificio tiene su horario inferido de sus facturas.',
-             '', '| Edificio | ID original | Nombre | Uso declarado | Área techada (m²) |', '|---|---|---|---|---|']
+             '', '| Edificio | Nombre | Uso declarado | Área techada (m²) |', '|---|---|---|---|']
     for r in rows:
         area = '' if r['roofed_area_m2'] is None else f"{r['roofed_area_m2']:,.0f}".replace(',', ' ')
-        lines.append(f"| {r['building']} | {r['original_id']} | {r['name']} | {r['declared_use'] or 'sin dato'} | {area} |")
+        lines.append(f"| {r['building']} | {r['name']} | {r['declared_use'] or 'sin dato'} | {area} |")
     return '\n'.join(lines) + '\n'

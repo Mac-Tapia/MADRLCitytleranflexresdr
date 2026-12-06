@@ -102,7 +102,7 @@ def test_baseline_kpi_from_physical_trace(runs):
     report = kc.compute_fresh_kpis(rbc.trace, reference.trace, catalog, extra_measures=measures)
     result = kc.validate_kpi_report(report, catalog)
     assert result.passed, result.reasons
-    assert rbc.trace.currency == 'USD' and 'World Bank' in rbc.trace.currency_provenance
+    assert rbc.trace.currency == 'USD' and 'BCRP' in rbc.trace.currency_provenance       # D-V6-107
     assert len(rbc.trace.timestamps) == STEPS and rbc.trace.timestamps[0].startswith('2024-01-01T00:00:00')
 
 

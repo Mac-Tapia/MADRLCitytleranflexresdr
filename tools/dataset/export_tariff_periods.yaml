@@ -11,7 +11,7 @@
 # the isolated systems. Imports keep the purchase price; there is no net compensation at the full price.
 decision: "propietario, 2026-12-04: exportación valorada con el componente de generación (precio en barra efectivo de Electro Oriente MT), D-V6-69"
 column: electricity_export_pricing
-unit_source: ctm S/kWh (PEMP), converted with the same World Bank PEN/USD annual rate of the hour's year as the import price (--fx-from)
+unit_source: ctm S/kWh (PEMP), converted with the same BCRP monthly PEN/USD rate (PN01210PM) of the hour's month as the import price (SPEC-016 D-V6-107)
 periods:
   - resolution: Osinergmin Res. 048-2025-OS/CD
     in_force: ["2025-05-01", "2026-04-30"]

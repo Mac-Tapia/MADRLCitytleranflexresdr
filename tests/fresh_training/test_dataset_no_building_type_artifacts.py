@@ -3,9 +3,9 @@
 Each building has its own schedule, inferred from its own bills (configs/dataset/building_operation.yaml). This
 test fails if a type key, an archetype schedule name or a value of the inventory's Tipo_Uso_CityLearn column appears
 in the operation registry, the norms and EV rules, the site configuration, the dataset code, or the artifacts of
-iquitos_v6_trial24 (schema, building metadata, audits, acceptance, provenance and build manifest). The raw copies
+the configured dataset (dataset_root of configs/experiments/iquitos.yaml, iquitos_v6_trial27: schema, building metadata, audits, acceptance, provenance and build manifest). The raw copies
 of the inventory (raw/) are the measured source and are not scanned; building names are not scanned either.
-The trial24 artifacts are required (never skipped): build the dataset first.
+Its artifacts are required (never skipped): build the dataset first.
 
 D-V6-85 (owner 2026-12-05) amends this for the EV pilot only: the declared use sets its PE and PC, read from
 configs/dataset/ev_pilot_by_use.yaml into the inventory field ev_pilot_use. The use may appear in artifacts only under
@@ -19,7 +19,8 @@ import pytest
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
-TRIAL24 = REPO/'data/campaigns/iquitos_v6_trial24'
+# the configured dataset (configs/experiments/iquitos.yaml): iquitos_v6_trial27 since SPEC-018 D-18.21
+ACTIVE = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 
 TYPE_KEYS = ('canonical_type', 'peer_group', 'use_type', 'use_types', 'building_type', 'building_types',
              'tipo_uso', 'Tipo_Uso', 'private_use_types', 'day_factors_weekday_saturday_sunday', 'bldg_type')
@@ -27,7 +28,7 @@ ARCHETYPES = ('office_daytime', 'office_24h', 'airport_extended', 'retail_extend
               'university_daytime', 'school_daytime', 'healthcare_24h', 'port_extended', 'industrial_shift',
               'laboratory_24h', 'municipal_office', 'industrial_shipyard', 'emergency_operations_office_24h',
               'police_school',
-              # v5 type labels of tools/dataset/generate_iquitos_dataset.py
+              # v5 type labels of the retired v2 dataset generator (removed 2026-12-06; kept in the git history)
               'salud_24h', 'hotelero_24h', 'transporte_24h', 'portuario_24h', 'universitario', 'administrativo')
 # values of the inventory column Tipo_Uso_CityLearn (CityLearn/data/buildingcsv/building.csv)
 USE_TYPE_VALUES = ('Assembly', 'Assembly_Military', 'Commercial_Mall', 'Education', 'Healthcare',
@@ -93,45 +94,45 @@ def test_no_type_in_the_dataset_code(path):
     assert _findings('\n'.join(lines), values=False) == [], path
 
 
-def _trial24_artifacts():
-    dataset = TRIAL24/'dataset'
-    assert (dataset/'schema.json').is_file(), 'iquitos_v6_trial24 missing: build it first (never skipped)'
-    paths = [dataset/'schema.json', dataset/'building_metadata.json', TRIAL24/'dataset_acceptance.json',
-             TRIAL24/'provenance.json', TRIAL24/'dataset_build_manifest.json']
-    paths += sorted((TRIAL24/'audit').glob('*.json'))
+def _active_artifacts():
+    dataset = ACTIVE/'dataset'
+    assert (dataset/'schema.json').is_file(), 'configured dataset missing: build it first (never skipped)'
+    paths = [dataset/'schema.json', dataset/'building_metadata.json', ACTIVE/'dataset_acceptance.json',
+             ACTIVE/'provenance.json', ACTIVE/'dataset_build_manifest.json']
+    paths += sorted((ACTIVE/'audit').glob('*.json'))
     return paths
 
 
-def test_no_type_in_the_trial24_artifacts():
+def test_no_type_in_the_active_dataset_artifacts():
     findings = {}
-    for path in _trial24_artifacts():
+    for path in _active_artifacts():
         text = json.dumps(_strip_names(json.loads(path.read_text(encoding='utf-8'))), ensure_ascii=False)
         found = _findings(text)
         if found:
-            findings[path.relative_to(TRIAL24).as_posix()] = found
+            findings[path.relative_to(ACTIVE).as_posix()] = found
     assert findings == {}
 
 
-def test_trial24_carries_every_buildings_own_schedule_inside_the_dataset():
+def test_the_active_dataset_carries_every_buildings_own_schedule_inside_the_dataset():
     import hashlib
-    audit_path = TRIAL24/'audit/building_operation.json'
+    audit_path = ACTIVE/'audit/building_operation.json'
     audit = json.loads(audit_path.read_text(encoding='utf-8'))
     registry = yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
     # SPEC-019 D-19.5: N buildings from the site's registry, never a fixed number
     assert len(audit['buildings']) == len(registry['buildings']) > 0
-    assert sorted(row['original_id'] for row in audit['buildings'].values()) == sorted(f'B{int(b):02d}' for b in registry['buildings'])
+    assert sorted(row['original_id'] for row in audit['buildings'].values()) == sorted(f'Building_{int(b)}' for b in registry['buildings'])
     for name, row in audit['buildings'].items():
         for key in ('original_id', 'open_h', 'close_h', 'open_days', 'holidays_open', 'origin', 'method',
                     'fit_error', 'passes_schedule_gate', 'fit'):
             assert key in row, (name, key)
         assert 'alternatives_meeting_criteria' in row['fit'] and 'indistinguishable' in row['fit'], name
-    metadata = json.loads((TRIAL24/'dataset/building_metadata.json').read_text(encoding='utf-8'))
+    metadata = json.loads((ACTIVE/'dataset/building_metadata.json').read_text(encoding='utf-8'))
     inside = metadata['building_operation']
     assert inside['audit_sha256'] == hashlib.sha256(audit_path.read_bytes()).hexdigest()
     assert set(inside['buildings']) == set(audit['buildings'])
     # the schedules travel inside building_metadata.json, so the recorded dataset_hash covers them
     from uc3m.application.dataset.construction import hash_directory
-    manifest = json.loads((TRIAL24/'dataset_build_manifest.json').read_text(encoding='utf-8'))
-    files, dataset_hash = hash_directory(TRIAL24/'dataset')
+    manifest = json.loads((ACTIVE/'dataset_build_manifest.json').read_text(encoding='utf-8'))
+    files, dataset_hash = hash_directory(ACTIVE/'dataset')
     assert dataset_hash == manifest['dataset_hash'] and 'building_metadata.json' in manifest['files']
     assert files['building_metadata.json'] == manifest['files']['building_metadata.json']

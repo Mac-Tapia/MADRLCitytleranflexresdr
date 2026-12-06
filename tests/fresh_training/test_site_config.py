@@ -18,8 +18,7 @@ ORIGINS = {'measured', 'cited', 'design_rule', 'assumption', 'assumption_pending
            'implementation_rule'}
 SCANNED = sorted((REPO/'uc3m/application/dataset').glob('*.py')) + [
     REPO/'uc3m/application/evaluation/bill_cost.py',
-    *[REPO/'tools/dataset'/name for name in ('distill_building_loads.py', 'evaluate_dataset.py',
-                                             'generate_b01_billing.py', 'buildingcsv_inputs.py',
+    *[REPO/'tools/dataset'/name for name in ('distill_building_loads.py', 'buildingcsv_inputs.py',
                                              'build_fresh_campaign_dataset.py')]]
 HARD_CODED_BLOCK = re.compile(r'[({\[]\s*18\s*,\s*19\s*,\s*20\s*,\s*21\s*,\s*22\s*[)}\]]')
 

@@ -1,7 +1,7 @@
 """SPEC-015 FR-015.7 (D03, owner decision D-M3-6): native action interfaces with masks.
 
-Actions are padded to the largest equipment count of the district. On iquitos_v5, 16 of the 17
-buildings have 2 of the 4 padded actuators, so 4 of the 9 discrete axis actions moved equipment
+Actions are padded to the largest equipment count of the district. On iquitos_v5, all buildings but
+one had 2 of the 4 padded actuators, so 4 of the 9 discrete axis actions moved equipment
 that does not exist and acted as a no-op. A discrete agent must never choose an action without
 equipment; the equipment behind every action comes from the schema's action_names.
 """
@@ -94,7 +94,7 @@ def test_continuous_outputs_without_equipment_are_inert_and_declared(maac_env):
 def test_equipment_names_are_the_schema_action_names_of_all_14_buildings(maac_env):
     adapter = maac_env.adapter
     schema_names = adapter._core_env().action_names
-    assert len(adapter.agents) == 14   # SPEC-016 D-V6-62: B01, B06 and B11 are out of the site
+    assert len(adapter.agents) == 14   # SPEC-016 D-V6-62: one agent per building of the site
     for index, agent in enumerate(adapter.agents):
         assert adapter.action_names_by_agent[agent] == list(schema_names[index]), agent
         assert not any(name.startswith('action_') for name in adapter.action_names_by_agent[agent]), agent

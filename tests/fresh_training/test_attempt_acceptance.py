@@ -200,7 +200,7 @@ from uc3m.application.training import fresh_campaign as fc  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = REPO/'configs/experiments/iquitos.yaml'
-# SPEC-016 D-V6-62: one agent per building of the configured dataset (14 since iquitos_v6_trial14; 17 until factura_v20).
+# SPEC-016 D-V6-62: one agent per building of the configured dataset (14 since iquitos_v6_trial14).
 CAMPAIGN_AGENTS = sum(1 for building in json.loads(
     (REPO/yaml.safe_load(CONFIG.read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023/schema.json')
     .read_text(encoding='utf-8'))['buildings'].values() if building.get('include', True))
@@ -246,13 +246,13 @@ def two_phase_manifest(tmp_path):
 
 def test_expected_owners_are_declared_per_backend():
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
-    happo = fc.expected_optimizer_owners('HAPPO', algorithm_config, n_agents=17)
-    assert happo == tuple(f'actor_agent{i}' for i in range(17)) + ('critic',)
+    happo = fc.expected_optimizer_owners('HAPPO', algorithm_config, n_agents=14)
+    assert happo == tuple(f'actor_agent{i}' for i in range(14)) + ('critic',)
     assert fc.expected_optimizer_owners('MAAC', algorithm_config, n_agents=3) == MAAC_OWNERS
-    maac = fc.expected_optimizer_owners('MAAC', algorithm_config, n_agents=17)
-    assert len(maac) == 18 and maac[-1] == 'maac_critic' and maac[0] == 'maac_agent0_policy'
-    matd3 = fc.expected_optimizer_owners('MATD3', algorithm_config, n_agents=17)
-    assert len(matd3) == 34 and matd3[:2] == ('policy_0/actor', 'policy_0/critic')
+    maac = fc.expected_optimizer_owners('MAAC', algorithm_config, n_agents=14)
+    assert len(maac) == 15 and maac[-1] == 'maac_critic' and maac[0] == 'maac_agent0_policy'
+    matd3 = fc.expected_optimizer_owners('MATD3', algorithm_config, n_agents=14)
+    assert len(matd3) == 28 and matd3[:2] == ('policy_0/actor', 'policy_0/critic')
 
 
 def test_completion_with_binding_uses_the_single_evidence_rule(tmp_path):

@@ -198,7 +198,7 @@ def fifo_queue(sessions: Sequence[Session], *, chargers: int, vehicle_class: Veh
     its own last disconnection, on any socket of the building, so CityLearn sees it leave (1 -> other) and makes
     the trip of the next connection. Before, only the socket it left rested: in a 24 h building a pickup that stays
     until closing (24:00) and comes back at 00:00 was moved to another free socket in the same hour, and the
-    runtime dropped its trip (iquitos_v6_trial14: 1089 of 153 126 connections, B09, B12 and B17, 11.6 MWh).
+    runtime dropped its trip (iquitos_v6_trial14: 1089 of 153 126 connections, Building_6, Building_8 and Building_13, 11.6 MWh).
 
     SPEC-016 D-V6-84: with ``plug_thresholds`` (one per vehicle) a vehicle plugs in only when it arrives at or below
     its driver's charge level at start of charge, or when it could not make the next mean trip without charging;
@@ -460,7 +460,7 @@ def building_charging(building: int, plan, *, operation, rules: Mapping, days: S
         mean = float(plan.fleet[kind])                       # D-V6-86: planned EVs = mean daily arrivals
         n_vehicles = poisson_pool(mean, pool_quantile)
         pools[kind] = n_vehicles
-        ids = [f'B{building:02d}_{kind}_{v + 1:02d}' for v in range(n_vehicles)]
+        ids = [f'Building_{building}_{kind}_{v + 1:02d}' for v in range(n_vehicles)]
         vehicles += ids
         owner.update({i: kind for i in ids})
         draws = [_sessions(kind, spec, rules, vehicles=n_vehicles, operation=operation, holidays=holidays, days=days,
@@ -521,7 +521,7 @@ def building_charging(building: int, plan, *, operation, rules: Mapping, days: S
         result = fifo_queue(sessions, chargers=n_sockets, vehicle_class=spec, gap_h=gap, plug_thresholds=plug)
         skipped[kind] = result.skipped
         tables = charger_tables(result, chargers=n_sockets, hours=hours, vehicle_class=spec, ids=ids)
-        chargers += [(f'B{building:02d}_{kind}_unit_{c//per_unit + 1:02d}_socket_{c % per_unit + 1}', kind, t)
+        chargers += [(f'Building_{building}_{kind}_unit_{c//per_unit + 1:02d}_socket_{c % per_unit + 1}', kind, t)
                      for c, t in enumerate(tables)]
         factors[kind] = load_factor(result, chargers=n_sockets, hours=hours, vehicle_class=spec)
         planned += planned_charging_kwh(result, hours=hours, vehicle_class=spec)

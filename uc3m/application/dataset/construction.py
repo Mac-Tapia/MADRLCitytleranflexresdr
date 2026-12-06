@@ -49,7 +49,7 @@ class MonthlyRecord:
 
     @property
     def label(self) -> str:
-        return f'B{self.building_id:02d}:{self.year}-{self.month:02d}'
+        return f'Building_{self.building_id}:{self.year}-{self.month:02d}'
 
     def as_row(self):
         return {'building_id': self.building_id, 'year': self.year, 'month': self.month,
@@ -168,7 +168,7 @@ def parse_billing_csv(path: Path, building_id: int, *,
         # printed total is audit only.
         record = MonthlyRecord(building_id, year, month, peak + offpeak, peak, offpeak,
                                'measured', 'billing', 'measured',
-                               (f'B{building_id:02d}:{year}-{month:02d}',), tuple(flags),
+                               (f'Building_{building_id}:{year}-{month:02d}',), tuple(flags),
                                load_factor, amount)
         records.append(record)
     keys = [(r.year, r.month) for r in records]
@@ -190,7 +190,7 @@ def add_second_supply(targets: Sequence[MonthlyRecord], building_id: int,
     own = {(t.year, t.month): t for t in targets if t.building_id == building_id}
     overlap = [key for key in rows if key in own and own[key].energy_kwh > 0 and rows[key][0] > 0]
     if not overlap:
-        raise ValueError(f'B{building_id:02d}: no month measures both supplies')
+        raise ValueError(f'Building_{building_id}: no month measures both supplies')
     ratio = sum(rows[k][0] for k in overlap)/sum(own[k].energy_kwh for k in overlap)
     factors = sorted(rows[k][0]/(rows[k][1]*24*monthrange(*k)[1]) for k in overlap if rows[k][1] > 0)
     typical_factor = factors[len(factors)//2]
@@ -234,7 +234,7 @@ def energy_only_records(building_id: int, rows: Sequence[Tuple[int, int, float]]
     for year, month, energy in rows:
         peers = sorted(b for (b, y, m) in by_key if b != building_id and (y, m) == (year, month))
         if not peers:
-            raise ValueError(f'B{building_id:02d}:{year}-{month:02d} has no same-year measured bill for its split')
+            raise ValueError(f'Building_{building_id}:{year}-{month:02d} has no same-year measured bill for its split')
         peer_rows = [by_key[(b, year, month)] for b in peers]
         share = sum(r.peak_kwh for r in peer_rows)/sum(r.energy_kwh for r in peer_rows)
         out.append(MonthlyRecord(building_id, year, month, float(energy), energy*share, energy*(1 - share),
@@ -285,7 +285,7 @@ def _year_shape(measured: Mapping[Tuple[int, int, int], MonthlyRecord], year: in
             mean = sum(r.energy_kwh for r in months.values())/12.0
             ratios.append(months[month].energy_kwh/mean)
         shape[month] = sum(ratios)/len(ratios)
-    return shape, tuple(f'B{b:02d}:{year}' for b in complete)
+    return shape, tuple(f'Building_{b}:{year}' for b in complete)
 
 
 @dataclass(frozen=True)
@@ -304,7 +304,7 @@ class DeclaredBackcast:
 def _backcast(building, year, month, rule, measured):
     sources = [measured.get((building, rule.from_year, m)) for m in range(1, 13)]
     if any(s is None for s in sources):
-        raise ValueError(f'B{building:02d}: a declared backcast needs all 12 measured months of {rule.from_year}')
+        raise ValueError(f'Building_{building}: a declared backcast needs all 12 measured months of {rule.from_year}')
     source = sources[month - 1]
     energy = rule.scale*source.energy_kwh
     share = source.peak_kwh/source.energy_kwh
@@ -349,7 +349,7 @@ def complete_monthly_targets(records: Iterable[MonthlyRecord], inventory: Mappin
                     continue
                 # SPEC-016 D-V6-76: no peer branch by use type; a building without a measured month that year is
                 # rejected instead of being modeled from other buildings.
-                raise ValueError(f'B{building:02d}:{year}-{month:02d} has no measured month in {year}; '
+                raise ValueError(f'Building_{building}:{year}-{month:02d} has no measured month in {year}; '
                                  'D-V6-76 rejects a building-year without measurements (no peer by type)')
     return targets
 

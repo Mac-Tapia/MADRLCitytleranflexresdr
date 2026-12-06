@@ -296,20 +296,6 @@ def test_short_name_alone_cannot_certify_unexecuted_map(tmp_path):
     assert not report['migration_verified']
 
 
-def test_imported_canonical_docs_path_is_rebased(tmp_path):
-    import ast
-    put(tmp_path, 'docs/report_20260101.json', '{}')
-    put(tmp_path, 'tools/consumer.py', 'from thesis_word_canons import DOCS\n'
-        'REPORT = DOCS / "report_20260101.json"\n')
-    batch = prepare(tmp_path, {'docs/report_20260101.json': 'docs/audits/word/report.json'})
-    update = next(r for r in batch['references'] if r['old_path'] == 'tools/consumer.py')
-    tree = ast.parse(names.reference_bytes(update))
-    tree.body = [node for node in tree.body if isinstance(node, ast.Assign)]
-    namespace = {'DOCS': tmp_path/'docs'}
-    exec(compile(tree, 'consumer.py', 'exec'), namespace)
-    assert namespace['REPORT'] == tmp_path/'docs/audits/word/report.json'
-
-
 def test_default_native_root_resolves_after_parameter_binding(tmp_path):
     put(tmp_path, 'old.md')
     batch = prepare(tmp_path, {'old.md': 'new.md'})

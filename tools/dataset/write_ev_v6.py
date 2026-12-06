@@ -144,15 +144,15 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operation
             pd.DataFrame(away_table(hours)).to_csv(dataset_dir/csv_name, index=False)
             chargers[name] = charger_entry(name, kind, csv_name, rules)
             unit, socket = name.rsplit('_unit_', 1)[1].split('_socket_')
-            chargers[name]['hardware'].update({'physical_charger_id': f'B{building:02d}_{kind}_unit_{unit}',
+            chargers[name]['hardware'].update({'physical_charger_id': f'Building_{building}_{kind}_unit_{unit}',
                                                'socket_count_per_physical_unit':
                                                    int(_value(rules['charging_unit']['sockets_per_unit'])),
                                                'outlet_index': int(socket)})
-        # by inventory ID: Building_<b> while building, Building_<k> with original_id after D-V6-74
+        # the dataset code Building_<k> (D-V6-74, D-V6-118)
         entry = schema['buildings'][bi.dataset_name(schema, building)]
         entry['chargers'] = chargers
-        # D-V6-90: the exogenous arrivals of the building, named by inventory ID (stable across D-V6-74 renaming)
-        arrivals_csv = f'ev_arrivals_B{building:02d}.csv'
+        # D-V6-90: the exogenous arrivals of the building, named by its dataset code (D-V6-118)
+        arrivals_csv = f'ev_arrivals_Building_{building}.csv'
         arrivals_table(charging.sessions).to_csv(dataset_dir/arrivals_csv, index=False)
         entry['electric_vehicle_arrivals'] = arrivals_csv
         thresholds = charging.plug_thresholds or {}
@@ -160,7 +160,7 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operation
             evs[ev] = ev_entry(kind, rules, thresholds.get(ev))
         # D-V6-85/88: the installed sockets (analytic formula with FC, D-V6-87) must fit in the pilot's charging points
         if len(chargers) > int(plan.chargers):
-            raise SystemExit(f'B{building:02d}: {len(chargers)} sockets exceed the {plan.chargers} charging points of '
+            raise SystemExit(f'Building_{building}: {len(chargers)} sockets exceed the {plan.chargers} charging points of '
                              f'the pilot (PC group {plan.charging_point_group!r}, D-V6-85)')
         report[building] = {'chargers': len(chargers), 'vehicles': len(charging.vehicles),
                             'class_chargers': {k: sum(1 for _, c, _ in charging.chargers if c == k) for k in plan.fleet},

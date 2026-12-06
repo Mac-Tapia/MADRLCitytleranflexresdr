@@ -26,13 +26,13 @@ def _core(tmp_path, export):
     (tmp_path/'provenance.json').write_text(json.dumps({'billing_currency': 'PEN', 'pen_per_usd': 3.7}),
                                            encoding='utf-8')
     building = SimpleNamespace(
-        name='B1', net_electricity_consumption=np.array(NET), electric_vehicle_chargers=[],
+        name='Building_0', net_electricity_consumption=np.array(NET), electric_vehicle_chargers=[],
         electrical_storage=SimpleNamespace(energy_balance=np.zeros(len(NET))),
         pricing=SimpleNamespace(electricity_pricing=np.array(PRICE)),
         electricity_export_pricing=np.array(export),
         carbon_intensity=SimpleNamespace(carbon_intensity=np.full(len(NET), 0.5)))
     # A CityLearnEnv always carries its schema; D-V6-74 reads the inventory number of each building from it.
-    return SimpleNamespace(buildings=[building], schema={'buildings': {'B1': {'original_id': 'B01'}}})
+    return SimpleNamespace(buildings=[building], schema={'buildings': {'Building_0': {'original_id': 'Building_0'}}})
 
 
 def test_energy_cost_settles_the_export_at_the_export_price(tmp_path):
@@ -40,7 +40,7 @@ def test_energy_cost_settles_the_export_at_the_export_price(tmp_path):
     from uc3m.application.evaluation.kpi_contract import _quantity
     trace, _, _ = _physical_trace(_core(tmp_path, EXPORT), len(NET), tmp_path, 'train_2023')
     assert trace.units['export_price'] == 'USD/kWh' == trace.units['price']
-    assert trace.series_by_building['B1']['export_price'] == pytest.approx(EXPORT)
+    assert trace.series_by_building['Building_0']['export_price'] == pytest.approx(EXPORT)
     by_hand = 2.0*0.2 + (-3.0)*0.08 + 1.0*0.25 + (-1.0)*0.07          # import at the price, export at its own
     net_billing = sum(p*c for p, c in zip(NET, PRICE))                 # every kWh at the purchase price
     assert _quantity(trace, 'energy_cost') == pytest.approx(by_hand)

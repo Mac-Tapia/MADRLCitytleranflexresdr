@@ -1,0 +1,386 @@
+{
+  "decision": "SPEC-016 D-V6-120",
+  "probe_steps": 168,
+  "splits": {
+    "train_2023": {
+      "agents": 14,
+      "actions": {
+        "Building_0": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_2"
+        ],
+        "Building_1": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_2"
+        ],
+        "Building_2": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_2"
+        ],
+        "Building_3": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_2"
+        ],
+        "Building_4": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_2"
+        ],
+        "Building_5": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_2"
+        ],
+        "Building_6": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_2"
+        ],
+        "Building_7": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_2"
+        ],
+        "Building_8": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_2"
+        ],
+        "Building_9": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_2"
+        ],
+        "Building_10": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_2"
+        ],
+        "Building_11": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_2"
+        ],
+        "Building_12": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_2"
+        ],
+        "Building_13": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_2"
+        ]
+      },
+      "problems": []
+    },
+    "validation_2024": {
+      "agents": 14,
+      "actions": {
+        "Building_0": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_2"
+        ],
+        "Building_1": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_2"
+        ],
+        "Building_2": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_2"
+        ],
+        "Building_3": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_2"
+        ],
+        "Building_4": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_2"
+        ],
+        "Building_5": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_2"
+        ],
+        "Building_6": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_2"
+        ],
+        "Building_7": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_2"
+        ],
+        "Building_8": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_2"
+        ],
+        "Building_9": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_2"
+        ],
+        "Building_10": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_2"
+        ],
+        "Building_11": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_2"
+        ],
+        "Building_12": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_2"
+        ],
+        "Building_13": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_2"
+        ]
+      },
+      "problems": []
+    },
+    "test_2025": {
+      "agents": 14,
+      "actions": {
+        "Building_0": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_0_pickup_unit_01_socket_2"
+        ],
+        "Building_1": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_1_pickup_unit_01_socket_2"
+        ],
+        "Building_2": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_2_pickup_unit_01_socket_2"
+        ],
+        "Building_3": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_3_pickup_unit_01_socket_2"
+        ],
+        "Building_4": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_4_pickup_unit_01_socket_2"
+        ],
+        "Building_5": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_5_pickup_unit_01_socket_2"
+        ],
+        "Building_6": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_6_pickup_unit_01_socket_2"
+        ],
+        "Building_7": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_7_pickup_unit_01_socket_2"
+        ],
+        "Building_8": [
+          "dhw_storage",
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_8_pickup_unit_01_socket_2"
+        ],
+        "Building_9": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_9_pickup_unit_01_socket_2"
+        ],
+        "Building_10": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_10_pickup_unit_01_socket_2"
+        ],
+        "Building_11": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_11_pickup_unit_01_socket_2"
+        ],
+        "Building_12": [
+          "cooling_device",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_mototaxi_unit_01_socket_2",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_12_pickup_unit_01_socket_2"
+        ],
+        "Building_13": [
+          "electrical_storage",
+          "cooling_device",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_moto_unit_01_socket_2",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_1",
+          "electric_vehicle_storage_Building_13_pickup_unit_01_socket_2"
+        ]
+      },
+      "problems": []
+    }
+  },
+  "problems": [],
+  "ok": true
+}

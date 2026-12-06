@@ -45,8 +45,8 @@ launch:
   native_bridges:
     uc3m/adapters/algorithms/native.py: "Adapter that builds the native trainer command for the fresh CLI; never an entrypoint itself."
   # Files that name trainer scripts without starting them.
-  mentions_only:
-    tools/figures/generate_architecture_pngs.py: "Renders trainer file names as diagram labels; subprocess only runs the image renderer."
+  # (tools/figures/generate_architecture_pngs.py, the only entry, was deleted on 2026-12-06 with the v4 channel.)
+  mentions_only: {}
   # Removed launch paths (recoverable from git cb2d7c7). Native launchers that
   # live inside the CityLearn dependency are protected and are not listed here.
   retired:
@@ -115,20 +115,13 @@ consolidation:
     data/campaigns: "assets, splits and campaigns keep their identity by provenance"
     data/maintenance/dataset_builds: "failed build attempts kept as evidence; never reused or concatenated"
     data/audits: "immutable audit records (governance/naming.yaml immutable_roots)"
-  evidence_snapshot_roots:
-    docs/audits/deep_20261101: "audit cut: inspection_cut/ keeps originals matched by hash to files.csv and recheck/ reproduces the checks (report.md, lines 21-23)"
+  evidence_snapshot_roots: {}   # the dated audit cuts were deleted on 2026-12-06 (D-V6-118)
   per_package_files:
     "tools/skills/*/LICENSE.txt": "each skill package ships its own license file"
     "tools/skills/*/*-mcp.cmd": "per-package MCP launcher; resolves its own package through %~dp0"
     "docs/contributions/*/CHANGES.md": "one change log per external submodule; identity is the submodule (governance/naming.yaml exceptions)"
   # D-03: bridges kept only while a caller needs them; no logic of their own.
   facades:
-    tools/check_training_dataset_ready.py:
-      canonical: tools/dataset/check_training_dataset_ready.py
-      reason: "CityLearn launch scripts (protected dependency) call the old path"
-    scripts/generate_borrador_tesis_docx.py:
-      canonical: tools/thesis/generate_borrador_tesis_docx.py
-      reason: "compatibility entrypoint after consolidation into tools/thesis/"
     scripts/thesis_doctoral_sections.py:
       canonical: tools/thesis/thesis_doctoral_sections.py
       reason: "compatibility import shim after consolidation into tools/thesis/"
@@ -148,7 +141,6 @@ consolidation:
     naming.registry: governance/naming.yaml
     maintenance.historical_retirement: scripts/maintenance/retire_historical_outputs.ps1
     maintenance.consolidation: scripts/maintenance/consolidate_repository.ps1
-    figure.plano: docs/architecture/plano.png
     figure.citylearn_v2_environment: docs/architecture/_refs/citylearn_v2_environment.jpg
   required_paths_by_phase:
     A:

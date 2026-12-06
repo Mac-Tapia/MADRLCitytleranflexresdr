@@ -4,6 +4,7 @@ The building set comes from the site's operation registry, never from a constant
 has its own operation block (inferred from its bills); a building with a type, a peer group or a shared schedule,
 or without a valid operation block, is rejected by name, never filled in.
 """
+import re
 from pathlib import Path
 
 import pytest
@@ -33,11 +34,12 @@ def test_iquitos_site_declares_its_years_and_place_with_origin():
 
 
 def test_the_building_set_comes_from_the_registry():
-    # SPEC-019 D-19.5: N buildings, the ones the registry declares (no fixed number); SPEC-016 D-V6-62: B01, B06 and
-    # B11 left the registry, so they leave the site
+    # SPEC-019 D-19.5: N buildings, the ones the registry declares (no fixed number); SPEC-016 D-V6-62: the site keeps
+    # only buildings with a measured bill file, and every measured bill file belongs to a site building
     site = st.site_buildings(REGISTRY, NORMS)
     assert site == tuple(sorted(int(b) for b in REGISTRY['buildings'])) and len(site) > 0
-    assert not {1, 6, 11} & set(site)
+    bills = {int(path.stem.split('_')[1]) for path in (REPO/'CityLearn/data/buildingcsv').glob('Building_*.csv')}   # D-V6-118
+    assert set(site) == bills
     two = _registry({7: REGISTRY['buildings'][7], 3: REGISTRY['buildings'][3]})
     assert st.site_buildings(two, NORMS) == (3, 7)
 
@@ -69,13 +71,15 @@ def test_the_hourly_index_follows_the_years_and_leap_days():
 
 
 def test_the_builder_keeps_no_building_year_or_place_constant():
-    for literal in ('tuple(range(1, 18))', 'YEARS = (2023', '-3.7491', "'America/Lima'", '26304',
-                    '8784 if year == 2024', '/17 within'):
+    for literal in ('YEARS = (2023', '-3.7491', "'America/Lima'", '26304', '8784 if year == 2024'):
         assert literal not in BUILDER, literal
+    # no fixed building count: neither a literal range of building numbers nor a literal denominator in a report
+    for pattern in (r'range\(\s*\d+\s*,\s*\d+\s*\)\)', r'/\d+ within'):
+        assert re.search(pattern, BUILDER) is None, pattern
     assert 'site_buildings(' in BUILDER and 'SITE.years' in BUILDER
 
 
-@pytest.mark.parametrize('name', ['fix_solar_pvlib.py', 'dimension_ev_chargers.py'])
+@pytest.mark.parametrize('name', ['fix_solar_pvlib.py'])
 def test_the_helpers_of_the_builder_take_the_place_and_years_from_the_site(name):
     source = (REPO/'tools/dataset'/name).read_text(encoding='utf-8')
     for literal in ('-3.7491', "'America/Lima'", '"America/Lima"', '106\n', 'YEARS = [2023', 'year == 2024'):

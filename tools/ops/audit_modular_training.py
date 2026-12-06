@@ -34,12 +34,20 @@ ALGORITHMS = frozenset(THESIS_ALGORITHMS)
 LATER_STAGES = ('hpo_screen', 'hpo', 'confirm', 'sensitivity')   # SPEC-015 D-M3-12: hpo_screen precedes hpo
 
 
+def _saved_agents(root: Path, algorithm: str) -> int:
+    """Agents of a native checkpoint bundle, read from the files it saved (no fixed building count, SPEC-019 D-19.5)."""
+    if algorithm == 'HAPPO':
+        return max((len(list(p.parent.glob('actor_agent*.pt'))) for p in root.rglob('actor_agent0.pt')), default=0)
+    if algorithm == 'MATD3':
+        return max((len(list(p.parent.parent.glob('policy_*'))) for p in root.rglob('policy_0/actor.pt')), default=0)
+    return 0   # MAAC saves one bundle for every agent
+
+
 def audit(output_root):
     """Native-smoke evidence of a runner output root (kept for the runner integration test).
 
-    HISTORICAL (2026-12-03): the native smoke ran on the inherited 17-building dataset
-    citylearn_iquitos_2023_2025, hence ``checkpoint_bundle(..., 17)``; the configured campaign is audited by
-    ``audit_campaign`` (factura_v21: 3 algorithms, 14 buildings in iquitos_v6_trial14).
+    The agent count comes from each run's own checkpoint bundle; the configured campaign is audited by
+    ``audit_campaign`` (factura_v24 on iquitos_v6_trial27: one agent per building of its schema).
     """
     rows = []
     for path in sorted(iter_evidence_paths(output_root)):
@@ -50,8 +58,8 @@ def audit(output_root):
             spec = json.loads((path.parent/'experiment.json').read_text(encoding='utf-8'))
             algorithm = spec['algorithm']
             native = path.parent/normalize_scenario_dir(spec['scenario_id'], spec['seed'])
-            # Historical smoke on the inherited 17-building dataset, not a universal agent count.
-            checkpoints = checkpoint_bundle(native/'checkpoints', algorithm, 17)
+            checkpoints = checkpoint_bundle(native/'checkpoints', algorithm,
+                                            _saved_agents(native/'checkpoints', algorithm))
             result = json.loads((native/'results.json').read_text(encoding='utf-8'))
             valid = (manifest.status.value == 'verified' and manifest.verify_files(path.parent)
                      and bool(checkpoints)

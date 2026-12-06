@@ -79,8 +79,8 @@ def test_missing_stale_or_abnormal_system_condition_hands_the_point_to_the_rbc(c
 
 
 def _dispatches():
-    return [gc.BuildingDispatch('B01', 'SED-01', base_kw=50.0, controllable_kw=(30.0, -5.0)),
-            gc.BuildingDispatch('B02', 'SED-01', base_kw=30.0, controllable_kw=(10.0,))]
+    return [gc.BuildingDispatch('Building_1', 'SED-01', base_kw=50.0, controllable_kw=(30.0, -5.0)),
+            gc.BuildingDispatch('Building_0', 'SED-01', base_kw=30.0, controllable_kw=(10.0,))]
 
 
 def test_import_excess_scales_charging_proportionally():
@@ -89,7 +89,7 @@ def test_import_excess_scales_charging_proportionally():
     assert result.planned_kw == pytest.approx(115.0)
     assert result.projected_kw == pytest.approx(100.0)
     assert result.scale_import == pytest.approx(1 - 15.0/40.0)
-    assert result.controllable_kw['B01'][1] == pytest.approx(-5.0)      # discharge is never cut for import
+    assert result.controllable_kw['Building_1'][1] == pytest.approx(-5.0)      # discharge is never cut for import
     assert result.residual_import_kw == 0.0
 
 
@@ -103,14 +103,14 @@ def test_unabsorbable_import_is_reported_not_hidden():
 
 def test_export_excess_scales_discharge_and_zero_export_limit_holds():
     decision = gc.PointDecision('SED-01', gc.MADRL, 100.0, 0.0, ())
-    exporting = [gc.BuildingDispatch('B01', 'SED-01', base_kw=5.0, controllable_kw=(-25.0,))]
+    exporting = [gc.BuildingDispatch('Building_1', 'SED-01', base_kw=5.0, controllable_kw=(-25.0,))]
     result = gc.project_point(exporting, decision)
     assert result.projected_kw == pytest.approx(0.0)
     assert result.scale_export == pytest.approx(1 - 20.0/25.0)
 
 
 def test_dispatches_are_grouped_per_connection_point_and_never_mixed():
-    mixed = _dispatches() + [gc.BuildingDispatch('B03', 'SED-02', 1.0, (1.0,))]
+    mixed = _dispatches() + [gc.BuildingDispatch('Building_1', 'SED-02', 1.0, (1.0,))]
     groups = gc.group_by_point(mixed)
     assert sorted(groups) == ['SED-01', 'SED-02'] and len(groups['SED-01']) == 2
     with pytest.raises(ValueError):
@@ -137,9 +137,9 @@ def test_envelope_and_condition_need_aware_ordered_times():
 
 
 @pytest.mark.parametrize('dispatch', [
-    gc.BuildingDispatch('B01', 'SED-01', float('nan'), (1.0,)),
-    gc.BuildingDispatch('B01', 'SED-01', 1.0, (float('nan'),)),
-    gc.BuildingDispatch('B01', 'SED-01', 1.0, (float('inf'),)),
+    gc.BuildingDispatch('Building_1', 'SED-01', float('nan'), (1.0,)),
+    gc.BuildingDispatch('Building_1', 'SED-01', 1.0, (float('nan'),)),
+    gc.BuildingDispatch('Building_1', 'SED-01', 1.0, (float('inf'),)),
 ])
 def test_non_finite_dispatch_is_refused_not_projected(dispatch):
     with pytest.raises(ValueError):

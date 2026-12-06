@@ -580,7 +580,7 @@ def interpret_mirror(mirror_root: Path, output_dir: Path, rule: Mapping, *, veri
 
 def _write_atomic(path: Path, text: str) -> None:
     staging = path.with_name(path.name + '.tmp')
-    staging.write_text(text, encoding='utf-8')
+    staging.write_bytes(text.encode('utf-8'))   # LF on every platform: the markdown is hashed
     os.replace(staging, path)
 
 
@@ -769,10 +769,10 @@ def render_markdown(results: Mapping, rule: Mapping) -> str:
                     [[s, v.get('planned_treatments'), v.get('attempts_listed'), v.get('accepted')]
                      for s, v in inventory.items()])
     buildings = (results.get('energy') or {}).get('buildings') or {}
-    lines += ['Edificios del sitio, identificados por su nombre en el dataset y su original_id, con su horario de '
-              'operación (D-V6-60):', '']
-    lines += _table(['Edificio', 'original_id', 'Horario de operación'],
-                    [[name, info.get('original_id') or '—', _hours_text(info)] for name, info in buildings.items()])
+    lines += ['Edificios del sitio, identificados por su código en el dataset (D-V6-118) y su nombre, con su horario '
+              'de operación (D-V6-60):', '']
+    lines += _table(['Edificio', 'Nombre', 'Horario de operación'],
+                    [[name, info.get('name') or '—', _hours_text(info)] for name, info in buildings.items()])
     lines += ['## 5.1-bis Entrenamiento (pilot, hpo_screen, hpo: descriptivo)', '']
     lines += _table(['Etapa', 'Aceptados por algoritmo/escenario'],
                     [[s, ', '.join(f'{c}: {n}' for c, n in (inventory.get(s) or {}).get('accepted_by_cell', {}).items())

@@ -117,11 +117,13 @@ def test_missing_rate_is_unavailable_not_zero(name, rates):
     assert bill_components(trace([1.0]*48, name=name), rates) is None
 
 
-# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; the bill table keeps the inventory ID.
+# SPEC-016 D-V6-74, D-V6-118: the bill table is keyed by the building index; original_id, when present, wins.
 def test_the_bill_reads_the_rate_of_the_inventory_building_not_of_the_dataset_name():
     from uc3m.application.evaluation.bill_cost import schema_building_numbers
-    numbers = schema_building_numbers({'Building_0': {'original_id': 'B01'}, 'Building_7': {}})
+    numbers = schema_building_numbers({'Building_0': {'original_id': 'Building_1'}, 'Building_7': {}})
     assert numbers == {'Building_0': 1, 'Building_7': 7}      # original_id first, the name's number without it
+    with pytest.raises(ValueError):
+        schema_building_numbers({'Building_0': {'original_id': 'B02'}})   # the old inventory code (D-V6-118)
     power = profile({18: 7.0, 12: 30.0}, {22: 3.0})
     plain = trace(power, name='Building_1')
     zero = trace(power, name='Building_0')
@@ -193,9 +195,13 @@ def test_peak_billing_indicator_comes_from_the_bill():
 # ── versioned table ──────────────────────────────────────────────────────────
 
 def test_table_covers_every_building_and_month():
+    # The site's buildings come from its operation registry (SPEC-019 D-19.5; SPEC-016 D-V6-62).
+    from uc3m.application.dataset.site import load_default_site, site_buildings
+    site = load_default_site()
+    buildings = set(site_buildings(yaml.safe_load((REPO/site.files['building_operation']).read_text(encoding='utf-8'))))
     rates = load_bill_tariffs(TABLE)
-    assert len(rates) == 17*36
-    assert {key[0] for key in rates} == set(range(1, 18)) and {key[1] for key in rates} == {2023, 2024, 2025}
+    assert len(rates) == len(buildings)*36
+    assert {key[0] for key in rates} == buildings and {key[1] for key in rates} == {2023, 2024, 2025}
 
 
 def test_table_agrees_with_what_sized_the_dataset():
@@ -208,11 +214,10 @@ def test_table_agrees_with_what_sized_the_dataset():
 
 def test_table_energy_agrees_with_the_dataset_price_files():
     rates = load_bill_tariffs(TABLE)
-    # SPEC-016 D-V6-62: the versioned table keeps the 17 supplies; the active dataset prices only its 14 buildings
+    # SPEC-016 D-V6-62: the active dataset prices only the site's buildings
     site = sorted(yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))['buildings'])
-    assert site == [2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17]
-    # SPEC-016 D-V6-74: the pricing file of a building carries its dataset name (pricing_<k> for Building_k), and
-    # its inventory number comes from original_id.
+    assert site == list(range(14))   # D-V6-118: Building_0..13
+    # SPEC-016 D-V6-74, D-V6-118: the pricing file of a building carries its code (pricing_<k> for Building_k).
     from tools.dataset import building_ids as bi
     schema = json.loads((ACTIVE/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
     assert sorted(bi.originals_by_name(schema).values()) == site

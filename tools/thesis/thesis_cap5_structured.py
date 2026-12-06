@@ -1,6 +1,7 @@
 """HISTÓRICO (2026-12-03): genera el Cap. 5 del borrador Word
-con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
-docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14). Las cifras v4 de un
+con el dataset del paquete CityLearn ya borrado (SPEC-016 D-V6-117). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v24 sobre iquitos_v6_trial27: los 14
+edificios del sitio, Building_0..13, SPEC-016 D-V6-62; el número sale siempre del esquema). Las cifras v4 de un
 algoritmo retirado (SPEC-015 D-M3-26) se omitieron; Kruskal-Wallis, Friedman y rankings
 citados se calcularon entonces con ese grupo incluido.
 
@@ -171,7 +172,7 @@ IMPACT_CRITERIA = [
     (
         "C4",
         "KPIs desagregados por edificio por eje",
-        "17 edificios × E1/E2/E3",
+        "Edificios del sitio × E1/E2/E3",
         "Descriptivo OE.1–OE.3",
         "building_objectives_by_algorithm.csv",
     ),
@@ -198,7 +199,7 @@ def _inventory_rows() -> list[list[str]]:
             )
             rows.append(
                 [
-                    f"B{int(r['building_id']):02d}",
+                    f"Building_{int(r['building_id'])}",
                     (r.get("nombre") or "")[:42],
                     r.get("ev_total", ""),
                     controlled[:55],
@@ -335,7 +336,7 @@ def _desc_oe_block(doc, p, heading, add_table, *, oe_key: str, section: str, dis
     p(
         doc,
         f"Criterios C3/C4 en {oe_display}: el KPI primario se interpreta a nivel distrito "
-        f"(Tabla {section}) y a nivel de los 17 edificios (figura precedente). "
+        f"(Tabla {section}) y a nivel de cada edificio del sitio (figura precedente). "
         "El criterio C5 (control de recursos) se documenta en §5.4.5.",
     )
 
@@ -513,7 +514,7 @@ def _otros_og_block(doc, p, heading, add_table, fig_counter) -> None:
     p(
         doc,
         "Performance comparison por MADRL (distrito y edificio, 50 episodios Drive): "
-        "efecto primario distrital vs baseline (4 algoritmos) y heterogeneidad de 17 edificios. "
+        "efecto primario distrital vs baseline y heterogeneidad entre los edificios del sitio. "
         "Descriptivo; no decide HE.",
     )
     for algo in ("MATD3", "MAAC", "HAPPO"):
@@ -565,7 +566,7 @@ def _control_recursos_block(doc, p, heading, add_table, fig_counter) -> None:
         "solo es atribuible si los agentes controlan recursos energeticos (DER). "
         "Recursos controlados: BESS (electrical_storage), cargadores EV/V2G y carga desplazable "
         "(washing_machine). Recursos no controlados: non_shiftable_load, refrigeracion/ACS "
-        "modeladas y generacion FV fija. Inventario: 17 edificios, 185 cargadores EV.",
+        "modeladas y generacion FV fija. Inventario: el del esquema de la campaña.",
     )
     inv = _inventory_rows()
     if inv:
@@ -595,24 +596,25 @@ def _control_recursos_block(doc, p, heading, add_table, fig_counter) -> None:
     p(
         doc,
         "Desagregacion completa por edificio de los tres ejes (OE.1 flexibilidad, OE.2 CO2, "
-        "OE.3 costo) en las 17 tarjetas siguientes. Cumple C4+C5 de forma conjunta.",
+        "OE.3 costo) en una tarjeta por edificio. Cumple C4+C5 de forma conjunta.",
     )
     por_edificio = MO_DIR / "por_edificio"
     if por_edificio.is_dir():
-        for i in range(1, 18):
-            path = por_edificio / f"drive_building_B{i:02d}_objectives.png"
+        # one card per building found on disk; no fixed count (SPEC-019 D-19.5)
+        for path in sorted(por_edificio.glob("drive_building_*_objectives.png")):
+            building = path.name[len("drive_building_"):-len("_objectives.png")]
             if path.is_file():
                 fig_counter[0] += 1
                 add_figure(
                     doc,
                     path,
-                    f"Figura 5.{fig_counter[0]}. Edificio B{i:02d} — objetivos OE.1/OE.2/OE.3 "
+                    f"Figura 5.{fig_counter[0]}. Edificio {building} — objetivos OE.1/OE.2/OE.3 "
                     "(distrito→edificio; C4+C5).",
                 )
     p(
         doc,
         "Veredicto C5: el control de recursos esta documentado a nivel distrito (trazas E1–E3) "
-        "y a nivel edificio (inventario BESS/EV/carga flexible + 17 tarjetas multiobjetivo). "
+        "y a nivel edificio (inventario BESS/EV/carga flexible + una tarjeta multiobjetivo por edificio). "
         "Sin C5 no se declara cumplimiento completo de OG/OE ni demostracion de HE.",
     )
 

@@ -13,10 +13,9 @@ WEIGHT_PATTERN = re.compile(
 )
 SCAN_EXTENSIONS = {'.py', '.yaml', '.yml', '.json', '.toml', '.cfg', '.ini'}
 EXCLUDED_DIRS = {'tests', '.superpowers', '.specify', 'external', '__pycache__', 'outputs', 'agent-skills'}
-GENERATOR_ALLOWLIST = {
-    'tools/figures/generate_architecture_pngs.py',
-    'tools/thesis/generate_borrador_tesis_docx.py',
-}
+# Generators allowed to echo the canonical weights; the two v4-channel generators that were listed here
+# (generate_architecture_pngs.py and generate_borrador_tesis_docx.py) were deleted on 2026-12-06.
+GENERATOR_ALLOWLIST: set = set()
 MAX_FILE_SIZE = 512_000
 
 

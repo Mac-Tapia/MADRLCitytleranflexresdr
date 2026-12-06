@@ -17,7 +17,7 @@ CONFIG = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(enco
 CAMPAIGN = REPO/CONFIG['dataset_root']
 ALGORITHMS = list(CONFIG['algorithms'])   # SPEC-015 D-M3-26: HAPPO, MATD3 and MAAC
 EPISODE_STEPS = 168
-# one agent per building of the site: 14 since SPEC-016 D-V6-62 (B01, B06 and B11 left it)
+# one agent per building of the site: 14 since SPEC-016 D-V6-62
 N_AGENTS = 14
 EPISODES = 2
 EXTRA = {'MATD3': ['--batch-size', '64'], 'MAAC': ['--batch-size', '64'], 'HAPPO': []}

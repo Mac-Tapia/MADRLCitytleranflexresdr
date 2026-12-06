@@ -59,7 +59,7 @@ La lectura se hace con `read_step_trace(folder, candidate, columns=None)` (`uc3m
 Errores claros:
 
 - `StepTraceMissing` (subclase de `FileNotFoundError`): el manifiesto no registra la traza del candidato (evaluación anterior a D-18.6 o sin traza), o falta el archivo registrado.
-- `StepTraceCorrupt` (subclase de `ValueError`): el sha256 del npz o del esquema difiere, el esquema no es de la versión o del candidato, falta una columna, un archivo no se puede leer, o el manifiesto no es JSON o su `step_traces` no es ni `not_recorded_for_stage` ni un objeto (auditoría B11).
+- `StepTraceCorrupt` (subclase de `ValueError`): el sha256 del npz o del esquema difiere, el esquema no es de la versión o del candidato, falta una columna, un archivo no se puede leer, o el manifiesto no es JSON o su `step_traces` no es ni `not_recorded_for_stage` ni un objeto (auditoría hallazgo 11).
 - `FileNotFoundError`: la carpeta no tiene `evaluation_manifest.json`.
 
 `frozen_runs.json` no cambia: `_run_record` excluye `step_trace`.

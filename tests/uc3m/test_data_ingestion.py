@@ -24,8 +24,8 @@ from uc3m.data import (
 
 class TestDatasetManifest:
     def test_valid_manifest(self):
-        m = DatasetManifest(name="iquitos", source_uri="file:///x", buildings=17, hours=8760)
-        assert m.buildings == 17
+        m = DatasetManifest(name="iquitos", source_uri="file:///x", buildings=14, hours=8760)
+        assert m.buildings == 14
         assert m.to_dict()["name"] == "iquitos"
 
     def test_rejects_zero_buildings(self):

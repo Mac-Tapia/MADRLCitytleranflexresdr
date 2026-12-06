@@ -21,7 +21,6 @@ from distill_building_loads import (  # noqa: E402
     compute_managed_energy,
     build_month_year_index,
     forecast_missing_measurements,
-    ETA_BY_BLDG,
     T_TARGET,
     COP_CLIP_LOW,
     COP_CLIP_HIGH,
@@ -29,6 +28,9 @@ from distill_building_loads import (  # noqa: E402
     BUILDINGS_WITH_DATA,
 )
 from buildingcsv_inputs import load_building_inventory, load_monthly_measurements  # noqa: E402
+
+# The 14 buildings of the site, Building_0..13 (SPEC-016 D-V6-62, D-V6-118).
+SITE = list(range(14))
 
 
 class TestComputeCOPArray:
@@ -186,21 +188,22 @@ class TestBuildingCsvInputs:
 
     def test_inventory_source_of_truth(self):
         inventory = load_building_inventory()
-        assert len(inventory) == 17
-        assert inventory[2].name == "MUNICIPALIDAD DISTRITAL DE SAN JUAN BAUTISTA"
-        assert inventory[5].area_techada_m2 == pytest.approx(1141.89)
-        assert inventory[17].sistemas_refrigeracion_grandes == "Scientific Ultra-Freezers (-80C)"
+        # SPEC-016 D-V6-62/D-V6-117: the inventory holds exactly the 14 site buildings
+        assert sorted(inventory) == SITE
+        assert inventory[0].name == "MUNICIPALIDAD DISTRITAL DE SAN JUAN BAUTISTA"
+        assert inventory[3].area_techada_m2 == pytest.approx(1141.89)
+        assert inventory[13].sistemas_refrigeracion_grandes == "Scientific Ultra-Freezers (-80C)"
 
-    def test_monthly_parser_ignores_b04_blank_rows(self):
+    def test_monthly_parser_ignores_the_blank_rows_of_building_2(self):
         measurements = load_monthly_measurements()
-        b04 = measurements[measurements["building_id"] == 4]
-        assert len(b04) == 36
-        assert b04["energia_total_kwh"].sum() == pytest.approx(4_047_486.86, abs=0.01)
+        rows = measurements[measurements["building_id"] == 2]
+        assert len(rows) == 36
+        assert rows["energia_total_kwh"].sum() == pytest.approx(4_047_486.86, abs=0.01)
 
-    def test_monthly_parser_handles_b09_blank_column(self):
+    def test_monthly_parser_handles_the_blank_column_of_building_6(self):
         measurements = load_monthly_measurements()
         jan = measurements[
-            (measurements["building_id"] == 9)
+            (measurements["building_id"] == 6)
             & (measurements["year"] == 2023)
             & (measurements["month"] == 1)
         ].iloc[0]
@@ -208,32 +211,12 @@ class TestBuildingCsvInputs:
         assert jan["energia_fuera_punta_kwh"] == pytest.approx(2352.4543)
         assert jan["energia_total_kwh"] == pytest.approx(2914.5452)
 
-    def test_b06_has_only_measured_operating_months(self):
-        measurements = load_monthly_measurements()
-        b06 = measurements[measurements["building_id"] == 6]
-        assert len(b06) == 28
-        assert not ((b06["year"] == 2023) & (b06["month"] < 9)).any()
-
-    def test_forecast_completes_b06_missing_2023_months(self):
-        raw = load_monthly_measurements()
-        completed = forecast_missing_measurements(raw)
-        b06 = completed[completed["building_id"] == 6]
-        forecast = b06[b06["record_type"] == "forecast"]
-        assert len(b06) == 36
-        assert len(forecast) == 8
-        assert set(forecast["year"]) == {2023}
-        assert set(forecast["month"]) == set(range(1, 9))
-        assert (forecast["energia_total_kwh"] > 0).all()
-        assert (forecast["forecast_method"] == "calendar_month_mean_overlap_scaled").all()
-
-
 class TestMedidasReales:
     """Tests de configuración del dict MEDIDAS_REALES."""
 
     def test_all_buildings_present(self):
-        """MEDIDAS_REALES tiene B02-B17 y excluye B01."""
-        expected = set(range(2, 18))
-        assert set(MEDIDAS_REALES.keys()) == expected
+        """MEDIDAS_REALES tiene exactamente los 14 edificios del sitio."""
+        assert sorted(MEDIDAS_REALES.keys()) == SITE
 
     def test_buildings_with_data_list(self):
         """BUILDINGS_WITH_DATA == sorted(MEDIDAS_REALES.keys())."""
@@ -247,90 +230,14 @@ class TestMedidasReales:
                     assert kwh > 0, f"B{bldg_id} {year}-{month:02d}: kWh={kwh}"
 
     def test_three_years_per_building_when_available(self):
-        """Cada edificio tiene datos 2023-2025; B06 empieza en setiembre 2023."""
+        """Cada edificio del sitio tiene datos 2023-2025."""
         for bldg_id, years in MEDIDAS_REALES.items():
             assert 2023 in years, f"B{bldg_id} sin datos 2023"
             assert 2024 in years, f"B{bldg_id} sin datos 2024"
             assert 2025 in years, f"B{bldg_id} sin datos 2025"
 
     def test_completed_month_counts(self):
-        """La destilacion completa todos los edificios B02-B17 a 36 meses."""
+        """La destilacion completa los 14 edificios del sitio a 36 meses."""
         for bldg_id, years in MEDIDAS_REALES.items():
             count = sum(len(months) for months in years.values())
             assert count == 36, f"B{bldg_id}: {count} meses"
-
-    def test_eta_by_bldg_keys_match(self):
-        """ETA_BY_BLDG cubre los edificios con medicion y tambien B01."""
-        assert set(MEDIDAS_REALES.keys()).issubset(set(ETA_BY_BLDG.keys()))
-        assert 1 in ETA_BY_BLDG
-
-    def test_eta_values_plausible(self):
-        """Los factores Carnot eta están en un rango razonable (0.1, 0.3)."""
-        for bldg_id, eta in ETA_BY_BLDG.items():
-            assert 0.10 < eta < 0.30, f"B{bldg_id}: eta={eta} fuera de rango"
-
-    def test_hospital_consumption_higher_than_school(self):
-        """Hospital Regional (B11) consume más que Colegio CNI (B15)."""
-        kwh_hospital = MEDIDAS_REALES[11][2023][1]
-        kwh_school   = MEDIDAS_REALES[15][2023][1]
-        assert kwh_hospital > kwh_school
-
-
-class TestCalibrationIntegration:
-    """Tests de calibración que requieren el dataset completo."""
-
-    @pytest.mark.parametrize("bldg_id", list(range(2, 18)))
-    def test_calibration_delta_near_zero(self, bldg_id, dataset_dir):
-        """Después de calibrar, Δ% ≈ 0 para todos los edificios."""
-        from distill_building_loads import calibrate_building, load_schema, load_weather
-
-        if not (dataset_dir / f"Building_{bldg_id}.csv").exists():
-            pytest.skip(f"Building_{bldg_id}.csv no encontrado")
-        if not (dataset_dir / "weather.csv").exists():
-            pytest.skip("weather.csv no encontrado")
-
-        schema  = load_schema()
-        t_out   = load_weather()
-
-        report = calibrate_building(bldg_id, schema, t_out,
-                                    dry_run=True, report_only=False)
-
-        assert not report.empty, f"B{bldg_id}: reporte vacío"
-        delta_values = np.asarray(report["delta_%"], dtype=float)
-        max_delta = float(np.nanmax(np.abs(delta_values)))
-        assert max_delta < 0.01, (
-            f"B{bldg_id}: Δ% máximo = {max_delta:.4f}% — debería ser < 0.01%"
-        )
-
-    def test_building_1_is_not_distilled(self, dataset_dir):
-        """B01 se mantiene fuera de la destilacion porque no existe B_01.csv."""
-        from distill_building_loads import calibrate_building, load_schema, load_weather
-
-        if not (dataset_dir / "Building_1.csv").exists():
-            pytest.skip("Dataset no disponible")
-
-        schema = load_schema()
-        t_out  = load_weather()
-
-        report = calibrate_building(1, schema, t_out, dry_run=True)
-        assert report.empty
-
-    def test_report_has_required_columns(self, dataset_dir):
-        """El reporte de calibración tiene todas las columnas esperadas."""
-        from distill_building_loads import calibrate_building, load_schema, load_weather
-
-        if not (dataset_dir / "Building_13.csv").exists():
-            pytest.skip("Building_13.csv no encontrado")
-
-        schema = load_schema()
-        t_out  = load_weather()
-        report = calibrate_building(13, schema, t_out, dry_run=True)
-
-        required_cols = {
-            "year", "mes", "E_medido_kWh", "E_total_syn",
-            "E_gest_kWh", "E_ns_orig", "scale_factor",
-            "E_cal_tot", "delta_%", "E_punta_medido_kWh",
-            "E_fuera_punta_medido_kWh", "E_non_shiftable_cal_kWh",
-            "E_cooling_elec_cal_kWh", "E_dhw_elec_cal_kWh",
-        }
-        assert required_cols.issubset(set(report.columns))

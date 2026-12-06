@@ -14,14 +14,10 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 CODE = ('uc3m', 'tools/dataset', 'tools/thesis', 'tools/eval', 'CityLearn/citylearn/v3')
 CONFIGS = ('configs',)
-# Validators of the retired CityLearn package dataset (citylearn_iquitos_2023_2025), whose 17 buildings are
-# part of what they certify; each declares itself HISTÓRICO and is outside the current chain.
-HISTORICAL = {
-    'tools/dataset/check_training_dataset_ready.py': 'retired v2 package dataset, 17 buildings by definition',
-    'tools/dataset/deep_dataset_analysis.py': 'retired v2 package dataset, 17 buildings by definition',
-    'tools/eval/objective_analysis.py': 'v4 channel analysis of the inherited 17-building dataset',
-    'tools/dataset/verify_solar.py': 'PV check of the retired v2 package dataset (buildings 2..17, fixed Iquitos site)',
-}
+# Validators of a retired dataset whose building count is part of what they certify; each must declare itself
+# HISTÓRICO and stay outside the current chain. Empty since 2026-12-06 (D-V6-117): the inherited package
+# dataset and its v4 analysis (tools/eval/objective_analysis.py) were deleted.
+HISTORICAL: dict = {}
 COUNT_NAMES = ('n_buildings', 'num_buildings', 'building_count', 'buildings_count', 'n_agents', 'num_agents',
                'expected_buildings', 'number_of_buildings')
 

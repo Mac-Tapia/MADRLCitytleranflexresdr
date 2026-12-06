@@ -227,14 +227,6 @@ def _rewrite_python_paths(text, root, consumer, mapping):
     except SyntaxError:
         return text
     values = {'__file__': str(root/consumer)}
-    # These two imported constants are the project's documented Word path
-    # contract. Resolve them without executing any Word patcher or imports.
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and node.module in {
-                'thesis_word_canons', 'tools.thesis.thesis_word_canons'}:
-            for alias in node.names:
-                if alias.name in {'DOCS', 'REPO'}:
-                    values[alias.asname or alias.name] = root/'docs' if alias.name == 'DOCS' else root
 
     def value(node):
         if isinstance(node, ast.Constant) and isinstance(node.value, (str, int)):

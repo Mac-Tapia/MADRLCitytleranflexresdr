@@ -2,10 +2,9 @@
 
 Probes of 2026-12-02 on train_2023: full cooling drove the 5R1C air of Building_1 to -24.35 C while every agent
 observed, and the comfort penalty priced, the uncontrolled data temperature (25.33 C whatever the action); and with
-one 20 kWh reference for the 17 buildings the carbon terms of B1, B6, B10, B11 and B12 sat at term_bound in 88-100 %
-of the hours. All of it lives in citylearn/v3 (thermal, reward) and the v3 Dec-POMDP, never in the v2 original.
-SPEC-016 D-V6-62 took B01, B06 and B11 out of the site: the probes use B02 (the office of B01's schedule) and the
-large loads B10 and B12 that saturated with them.
+one 20 kWh reference for every building of the dataset then active (iquitos_v6_trial13, the site before D-V6-62) the
+carbon terms of five buildings, Building_7 and Building_8 among them, sat at term_bound in 88-100 % of the hours. All of it lives in citylearn/v3 (thermal, reward) and the v3 Dec-POMDP, never in the v2 original.
+Since SPEC-016 D-V6-62 the probes use site buildings: Building_0 and the large loads Building_7 and Building_8 that saturated.
 """
 import json
 import sys
@@ -24,9 +23,9 @@ SCHEMA = REPO/CAMPAIGN['dataset_root']/'splits/train_2023/schema.json'
 sys.path.insert(0, str(REPO/'tools/dataset'))
 import building_ids as bi  # noqa: E402
 
-# SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
+# SPEC-016 D-V6-74, D-V6-118: one code, Building_0..13; probes look them up by that number.
 _NAMES = json.loads(SCHEMA.read_text(encoding='utf-8')) if SCHEMA.is_file() else None
-B02, B10, B12 = ((bi.dataset_name(_NAMES, 2), bi.dataset_name(_NAMES, 10), bi.dataset_name(_NAMES, 12))
+Building_0, Building_7, Building_8 = ((bi.dataset_name(_NAMES, 0), bi.dataset_name(_NAMES, 7), bi.dataset_name(_NAMES, 8))
                  if _NAMES else (None, None, None))
 
 
@@ -76,7 +75,7 @@ def test_full_cooling_changes_what_the_agent_observes():
         core, actions = _cooling(env, level)
         for _ in range(14):
             observations, *_ = env.step(actions)
-        seen[level] = dict(zip(env.observation_names(B02), observations[B02]))[
+        seen[level] = dict(zip(env.observation_names(Building_0), observations[Building_0]))[
             'indoor_dry_bulb_temperature']
         env.close()
     assert seen[1.0] < seen[0.0] - 1.0
@@ -128,13 +127,13 @@ def _ci_import_run(action):
 def test_each_building_reward_reference_follows_its_own_load_and_the_terms_stop_saturating():
     # SPEC-015 D-M3-25 (2026-12-03): each term is divided by its own mean magnitude without control, per building
     # (carbon_import_term for carbon_ci_import), so without control it has mean magnitude about 1 and does not sit at
-    # term_bound (with one 20 kWh reference B1, B6, B10, B11 and B12 saturated in 88-100 % of the hours). A policy
+    # term_bound (with one 20 kWh reference five buildings, Building_7 and Building_8 among them, saturated in 88-100 % of the hours). A policy
     # that imports much more than the uncontrolled run is clipped at term_bound = 4 x that mean by design: holding
     # BESS, EV and cooling at 0.5 for 47 h imports 5-6 x more and saturates up to about half of the steps (measured
     # on trial14 2026-12-03), so the D-M3-23 check "< 25 % at 0.5" no longer describes the reward.
     names, reward, sat_idle, norm_idle = _ci_import_run(0.0)
     scales = dict(zip(names, reward.metadata['building_reference_scales']))
-    assert scales[B10] > 10 and scales[B12] > 10 and min(scales.values()) >= 1.0
+    assert scales[Building_7] > 10 and scales[Building_8] > 10 and min(scales.values()) >= 1.0
     refs = np.asarray(reward._baseline_refs['carbon_import_term'], dtype=float)
     assert reward._baseline_refs['method'] == 'uncontrolled_mean_magnitude'
     assert refs.size == len(names) and (refs > 0).all() and refs.max() > 10*refs.min()   # each building its own

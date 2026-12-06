@@ -32,12 +32,9 @@ PLANS = es.district_ev_plan(INVENTORY, RULES)
 YEAR = [date(2023, 1, 1) + timedelta(days=d) for d in range(365)]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 SPLIT = REPO/CAMPAIGN['dataset_root']/'splits/train_2023'
-# SPEC-016 D-V6-74: names of B03 and B17 in the configured split (Building_3/17 in trial14, Building_1/13 from trial15)
-_SPLIT_SCHEMA = json.loads((SPLIT/'schema.json').read_text(encoding='utf-8')) if (SPLIT/'schema.json').exists() else {}
-B03 = bi.dataset_name(_SPLIT_SCHEMA, 3) if _SPLIT_SCHEMA else 'Building_3'
-B17 = bi.dataset_name(_SPLIT_SCHEMA, 17) if _SPLIT_SCHEMA else 'Building_17'
-# The ``written`` fixture writes into a synthetic schema whose keys are Building_<inventory number>.
-W03, W17 = 'Building_3', 'Building_17'
+# SPEC-016 D-V6-74, D-V6-118: one building code; the fixture writes a synthetic schema keyed Building_<k>.
+W03, W17 = 'Building_1', 'Building_13'
+Building_1, Building_13 = W03, W17
 
 
 def _schema(buildings):
@@ -48,15 +45,15 @@ def _schema(buildings):
 @pytest.fixture(scope='module')
 def written(tmp_path_factory):
     out = tmp_path_factory.mktemp('ev')
-    schema = _schema((3, 17))
-    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (3, 17)}, operations=OPERATIONS, rules=RULES,
+    schema = _schema((1, 13))
+    report = wv.write_ev_fleet(out, schema, plans={b: PLANS[b] for b in (1, 13)}, operations=OPERATIONS, rules=RULES,
                                days=YEAR)
     return out, schema, report
 
 
 def test_every_charger_gets_its_csv_and_schema_entry_and_old_ones_are_replaced(written):
     out, schema, report = written
-    for b in (3, 17):
+    for b in (1, 13):
         chargers = schema['buildings'][f'Building_{b}']['chargers']
         assert 'old_charger' not in chargers and len(chargers) == report[b]['chargers']
         # physical units never outnumber the vehicles (sockets may: a pickup keeps its socket, D-V6-42)
@@ -66,16 +63,16 @@ def test_every_charger_gets_its_csv_and_schema_entry_and_old_ones_are_replaced(w
             frame = pd.read_csv(out/entry['charger_simulation'])
             assert list(frame.columns) == list(q.CHARGER_COLUMNS) + [q.TRIP_COLUMN] and len(frame) == 8760, name
     assert 'EV_OLD' not in schema['electric_vehicles_def']
-    assert sum(report[3]['class_chargers'].values()) == report[3]['chargers'] and set(report[3]['load_factor']) == set(es.CLASSES)
+    assert sum(report[1]['class_chargers'].values()) == report[1]['chargers'] and set(report[1]['load_factor']) == set(es.CLASSES)
 
 
 def test_every_ev_of_the_arrivals_exists_with_its_class_battery(written):
     out, schema, report = written
     evs = schema['electric_vehicles_def']
     # D-V6-86: the schema declares the pool of each class (Poisson 99.9 % quantile of the planned daily arrivals)
-    pools = [n for b in (3, 17) for n in report[b]['daily_arrivals']['pool'].values()]
-    assert len(evs) == sum(pools) >= PLANS[3].vehicles + PLANS[17].vehicles
-    for b in (3, 17):
+    pools = [n for b in (1, 13) for n in report[b]['daily_arrivals']['pool'].values()]
+    assert len(evs) == sum(pools) >= PLANS[1].vehicles + PLANS[13].vehicles
+    for b in (1, 13):
         # D-V6-90: the vehicles come from the arrivals table (the sockets are filled online by CityLearn)
         arrivals = pd.read_csv(out/schema['buildings'][f'Building_{b}']['electric_vehicle_arrivals'])
         for ev, kind in arrivals[['electric_vehicle_id', 'vehicle_class']].drop_duplicates().itertuples(index=False):
@@ -103,9 +100,9 @@ def test_the_online_queue_contract_is_written(written):
                           # D-V6-97: the factors of the direct CO2 avoided, from ev_v6.yaml
                           'kwh_per_km': RULES['classes'][kind]['kwh_per_km']['value'],
                           'tailpipe_co2_kg_per_km': RULES['classes'][kind]['tailpipe_co2_kg_per_km']['value']}
-    for b in (3, 17):
+    for b in (1, 13):
         entry = schema['buildings'][f'Building_{b}']
-        assert entry['electric_vehicle_arrivals'] == f'ev_arrivals_B{b:02d}.csv'
+        assert entry['electric_vehicle_arrivals'] == f'ev_arrivals_Building_{b}.csv'
         arrivals = pd.read_csv(out/entry['electric_vehicle_arrivals'])
         assert list(arrivals.columns) == list(wv.ARRIVAL_COLUMNS)
         keys = list(zip(arrivals['arrival_step'], arrivals['electric_vehicle_id']))
@@ -153,7 +150,7 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, operations=OPERATIONS, rules=RULES,
+    wv.write_ev_fleet(split, schema, plans={1: PLANS[1]}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=24)
@@ -162,8 +159,8 @@ def test_citylearn_v3_loads_and_steps_the_written_fleet(tmp_path):
         actions = {a: np.zeros(env.action_space(a).shape, dtype=np.float32) for a in env.possible_agents}
         _, rewards, _, _, _ = env.step(actions)
         assert all(np.isfinite(float(r)) for r in rewards.values())
-        b3 = next(b for b in env.env.buildings if b.name == B03)
-        written = schema['buildings'][B03]['chargers']
+        b3 = next(b for b in env.env.buildings if b.name == Building_1)
+        written = schema['buildings'][Building_1]['chargers']
         assert len(b3.electric_vehicle_chargers) == len(written)
         pickups = [c for c in b3.electric_vehicle_chargers if c.max_discharging_power > 0]
         assert len(pickups) == sum(1 for e in written.values() if e['hardware']['vehicle_class'] == 'pickup')
@@ -201,7 +198,7 @@ def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
     split = tmp_path/'train_2023'
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
-    wv.write_ev_fleet(split, schema, plans={3: PLANS[3]}, operations=OPERATIONS, rules=RULES,
+    wv.write_ev_fleet(split, schema, plans={1: PLANS[1]}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_arrival_soc'] == 'endogenous'
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
@@ -214,10 +211,10 @@ def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
         for _ in range(steps - 2):
             env.step(zero)
         core = env.env._online_ev_queue.core
-        connected = [s for s in core.sessions if s.building == B03 and s.kind == 'moto' and s.connect is not None
+        connected = [s for s in core.sessions if s.building == Building_1 and s.kind == 'moto' and s.connect is not None
                      and s.connect >= 1]
         twice = [v for v in {s.vehicle for s in connected} if sum(1 for s in connected if s.vehicle == v) >= 2]
-        assert twice, 'no moto of B03 connects twice in four weeks: the check would be empty'
+        assert twice, 'no moto of Building_1 connects twice in four weeks: the check would be empty'
         first, second = sorted((s for s in connected if s.vehicle == twice[0]), key=lambda s: s.connect)[:2]
         ev = next(v for v in env.env.electric_vehicles if v.name == twice[0])
         soc = [float(x) for x in ev.battery.soc]
@@ -235,7 +232,7 @@ def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
         served = min(trip, max(0.0, left - floor)*capacity)
         assert soc[second.connect - 1] == pytest.approx(left - served/capacity, abs=1e-6)
         unserved = trip - served
-        b3 = next(b for b in env.env.buildings if b.name == B03)
+        b3 = next(b for b in env.env.buildings if b.name == Building_1)
         assert float(b3.electric_vehicle_unserved_trip_kwh.sum()) >= unserved - 1e-6
         assert soc[second.connect - 1] <= soc[first.connect - 1]            # never fuller without charging
     finally:
@@ -253,13 +250,13 @@ def test_pickup_discharge_is_physical_and_may_export(tmp_path):
     shutil.copytree(SPLIT, split)
     schema = json.loads((split/'schema.json').read_text(encoding='utf-8'))
     declared = schema.get('export_tariff')
-    # D-V6-94 leaves B17 one pickup (5 % official PE); this physics check raises the pickup PE so that several
+    # D-V6-94 leaves Building_13 one pickup (5 % official PE); this physics check raises the pickup PE so that several
     # pickups reach their plug-in threshold (D-V6-84) inside the two-week episode
     import copy
     many = copy.deepcopy(RULES)
     many['classes']['pickup']['penetration'] = dict(many['classes']['pickup']['penetration'], value=0.5)
-    plan17 = es.district_ev_plan({17: INVENTORY[17]}, many)[17]
-    wv.write_ev_fleet(split, schema, plans={17: plan17}, operations=OPERATIONS, rules=RULES,
+    plan17 = es.district_ev_plan({13: INVENTORY[13]}, many)[13]
+    wv.write_ev_fleet(split, schema, plans={13: plan17}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_discharge_limit'] == 'physical'
     # D-V6-69: the export tariff is declared by the dataset builder next to the pricing CSVs, never by the EV writer.
@@ -270,11 +267,11 @@ def test_pickup_discharge_is_physical_and_may_export(tmp_path):
     env = make_citylearn_v3_env(schema_path=split/'schema.json', scenario='E1', seed=0, episode_time_steps=336)
     try:
         env.reset()
-        b17 = next(b for b in env.env.buildings if b.name == B17)
+        b17 = next(b for b in env.env.buildings if b.name == Building_13)
         # trial15 declares its export tariff (D-V6-69); a schema without one (trial14) keeps net billing, declared
         source = export_tariff.describe(b17)['source']
         assert (source != export_tariff.NET_BILLING_SOURCE) == (declared is not None)
-        agent = env.possible_agents[[b.name for b in env.env.buildings].index(B17)]
+        agent = env.possible_agents[[b.name for b in env.env.buildings].index(Building_13)]
         names = list(b17.active_actions)
         action = np.zeros(env.action_space(agent).shape, dtype=np.float32)
         for i, n in enumerate(names):

@@ -4,8 +4,8 @@ import json
 def test_dataset_digest_covers_csv_bytes_and_rejects_missing_references(tmp_path):
     from uc3m.application.training.preflight import dataset_digest
     schema = tmp_path / 'schema.json'
-    schema.write_text(json.dumps({'buildings': {'B1': {'energy_simulation': 'B1.csv'}}}))
-    csv = tmp_path / 'B1.csv'
+    schema.write_text(json.dumps({'buildings': {'Building_0': {'energy_simulation': 'Building_0.csv'}}}))
+    csv = tmp_path / 'Building_0.csv'
     csv.write_text('load\n1\n')
     before = dataset_digest(schema)
     csv.write_text('load\n2\n')
@@ -27,8 +27,8 @@ def test_dataset_digest_is_the_same_on_windows_and_linux_checkouts(tmp_path):
     def dataset(name, newline):
         root = tmp_path / name
         root.mkdir()
-        (root / 'B1.csv').write_bytes(newline.join([b'hour,load', b'0,1.0', b'']))
-        schema = {'buildings': {'B1': {'energy_simulation': 'B1.csv'}}}
+        (root / 'Building_0.csv').write_bytes(newline.join([b'hour,load', b'0,1.0', b'']))
+        schema = {'buildings': {'Building_0': {'energy_simulation': 'Building_0.csv'}}}
         (root / 'schema.json').write_bytes(json.dumps(schema, indent=1).replace('\n', newline.decode()).encode())
         return root / 'schema.json'
 

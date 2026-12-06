@@ -7,42 +7,17 @@
   "current_results_layout": "<results_root>/<run_id>/{evidence.json, experiment.json} and <results_root>/<run_id>/<E1|E1_s<seed>>/{data, figures, figures/tables, checkpoints}; resolved by uc3m/application/evaluation/results_catalog.py (argument, then MADRL_RESULTS_ROOT, then outputs/campaign); only status=verified runs count",
   "derived_outputs_convention": "<results_root>/resumen_comparativo/{estadistica/analisis_cuantitativo_completo_50_episodios, multiobjetivo, performance_comparison} (no evidence.json there, so the catalog ignores it)",
   "counts": {
-    "total": 17,
-    "adapted": 5,
+    "total": 7,
+    "adapted": 1,
     "obsolete_old_campaign": 0,
-    "kept_by_owner": 11,
+    "kept_by_owner": 5,
     "retirement_guard": 1
   },
   "files": [
     {
-      "path": "tools/eval/objective_analysis.py",
-      "classification": "adapted",
-      "locates_data_via": "--results-root/--seed -> campaign_layout(root, seed)[(ALGO, E*)]/data/{results.json, building_kpis.csv, building_behavior_summary.csv, timeseries.csv, trace.csv}; episode_summary.csv of the same run only when results.json does not cover episodes 0..49; output default <root>/resumen_comparativo/estadistica/analisis_cuantitativo_completo_50_episodios; exit 2 naming missing/unverified treatments"
-    },
-    {
-      "path": "tools/eval/aggregate_colab_drive_kpis.py",
-      "classification": "adapted",
-      "locates_data_via": "--results-root/--seed -> campaign_layout(...)[(ALGO, E*)]/figures/tables/core_kpis.csv and data/results.json; output default <root>/resumen_comparativo; exit 2 and no ranking when a treatment or its core_kpis.csv is missing; no longer writes outputs/latest_colab_output_root.txt"
-    },
-    {
-      "path": "tools/eval/building_analysis.py",
-      "classification": "adapted",
-      "locates_data_via": "--results-root/--seed -> campaign_layout(...)[(ALGO, E*)]/data/{results.json, building_behavior_summary.csv}; schema from the MATD3/E1 run data/building_observation_action_schema.csv; output default <root>/resumen_comparativo/multiobjetivo; exit 2 on missing treatments or files"
-    },
-    {
-      "path": "tools/eval/performance_figures.py",
-      "classification": "adapted",
-      "locates_data_via": "--results-root/--seed -> campaign_layout(...) confirms one verified run per treatment and supplies run_id; reads derived tables from <root>/resumen_comparativo/{estadistica/analisis_cuantitativo_completo_50_episodios, multiobjetivo} (overridable); writes only under <root>/resumen_comparativo/performance_comparison (job figures in jobs/, verified run folders are not modified)"
-    },
-    {
       "path": "uc3m/multicriteria/artifacts.py",
       "classification": "adapted",
       "locates_data_via": "resolve_run_dir(repo, run_dir) returns the explicit results root or the catalog default root when it has verified runs; episode_summary_path/load_episode_reward_series use campaign_layout(root, seed)[(ALGO, E*)]/figures/tables/episode_summary.csv; district objectives and best_madrl_report from <root>/resumen_comparativo/; illustrative mode unchanged"
-    },
-    {
-      "path": "tools/eval/hypothesis.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
     },
     {
       "path": "tools/ops/audit_modular_training.py",
@@ -60,32 +35,7 @@
       "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
     },
     {
-      "path": "tools/figures/generate_architecture_pngs.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
-    },
-    {
-      "path": "tools/thesis/build_multiobjective_thesis_docx.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
-    },
-    {
-      "path": "tools/thesis/build_multiobjective_thesis_pdf.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
-    },
-    {
-      "path": "tools/thesis/generate_borrador_tesis_docx.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
-    },
-    {
       "path": "tools/thesis/thesis_doctoral_sections.py",
-      "classification": "kept_by_owner",
-      "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
-    },
-    {
-      "path": "tools/thesis/thesis_word_canons.py",
       "classification": "kept_by_owner",
       "reason": "Kept by the owner on 2026-11-08: used by tests, gates or the thesis build."
     },
@@ -154,5 +104,53 @@
     ],
     "decision": "SPEC-015 D-M3-28 (m8): a second statistical truth beside fresh_analysis; the single engine is uc3m/application/evaluation/fresh_analysis.py through `python -m uc3m.application.pipeline analyze`.",
     "evidence": "specs/015-modulo3-algoritmos/spec.md"
+  },
+  "retired_on_2026_12_06": {
+    "paths": [
+      "scripts/generate_borrador_tesis_docx.py",
+      "tools/eval/aggregate_colab_drive_kpis.py",
+      "tools/eval/hypothesis.py",
+      "tools/eval/objective_analysis.py",
+      "tools/eval/performance_figures.py",
+      "tools/figures/building_control.py",
+      "tools/figures/generate_architecture_pngs.py",
+      "tools/thesis/audit_decpomdp_crosschapter_word.py",
+      "tools/thesis/build_multiobjective_thesis_docx.py",
+      "tools/thesis/build_multiobjective_thesis_pdf.py",
+      "tools/thesis/fix_informe_impact_cap5_sync.py",
+      "tools/thesis/generate_borrador_tesis_docx.py",
+      "tools/thesis/patch_assets.py",
+      "tools/thesis/patch_cap2_control.py",
+      "tools/thesis/patch_cap2_decpomdp.py",
+      "tools/thesis/patch_cap36_decpomdp_crossref_docx.py",
+      "tools/thesis/patch_cap4_decpomdp_impl_align_docx.py",
+      "tools/thesis/patch_cap6_decpomdp_xref_docx.py",
+      "tools/thesis/patch_criteria.py"
+    ],
+    "decision": "Owner order 2026-12-06: no building count other than the site's may remain. These v4-channel generators were written for the retired CityLearn package dataset (deleted by SPEC-016 D-V6-117) and no live code, current test or notebook imported or ran them. The site has 14 buildings (Building_0..13, SPEC-016 D-V6-62).",
+    "evidence": "git history (deleted with git rm on 2026-12-06)"
+  },
+  "retired_on_2026_12_06_word_patchers": {
+    "paths": [
+      "tools/thesis/_audit_word_cap_ranges.py",
+      "tools/thesis/checklist_h0g_exploratoria_residuales.py",
+      "tools/thesis/patch_cap1_cap3_manual_docx.py",
+      "tools/thesis/patch_cap1_h0g_formal_decision_docx.py",
+      "tools/thesis/patch_cap3_hierarchy.py",
+      "tools/thesis/patch_cap6_conclusiones_desc_inf_docx.py",
+      "tools/thesis/patch_friedman.py",
+      "tools/thesis/patch_h0g_verdict.py",
+      "tools/thesis/patch_informe_resumen_friedman_docx.py",
+      "tools/thesis/patch_multicriteria_figures_docx.py",
+      "tools/thesis/patch_resumen_align_kpi_gains_docx.py",
+      "tools/thesis/patch_tesis_resumen_h0g_align_docx.py",
+      "tools/thesis/run_thesis_word_pipeline.py",
+      "tools/thesis/sync_cap5_to_canon_words.py",
+      "tools/thesis/thesis_word_canons.py",
+      "tools/thesis/update_pg_pe_oe_h_exact_docx.py",
+      "scripts/close_multicriteria.py"
+    ],
+    "decision": "Owner order 2026-12-06: sustituido por tools/thesis/build_thesis_docx.py. Hand patchers of the v4 Word documents, their pipeline and the module of the Word paths; no live code imported them after scripts/close_multicriteria.py declared its own paths.",
+    "evidence": "data/audits/repository_hygiene_manifest.json (entry of 2026-12-06, FR-012.4); git history (deleted with git rm on 2026-12-06)"
   }
 }

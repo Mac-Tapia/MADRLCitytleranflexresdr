@@ -1197,10 +1197,12 @@ def test_colab_training_globals_defaults_shape(tmp_path: Path):
     from citylearn_v3_training_common import colab_official_launcher_argv, colab_training_globals_defaults
 
     repo = tmp_path / "repo"
-    (repo / "CityLearn/data/datasets/citylearn_iquitos_2023_2025").mkdir(parents=True)
+    schema = repo / "data/campaigns/site/splits/train_2023/schema.json"   # SPEC-016 D-V6-117: no default schema
+    schema.parent.mkdir(parents=True)
     out = tmp_path / "run"
     out.mkdir()
-    cfg = colab_training_globals_defaults(repo, out, python_executable=sys.executable)
+    cfg = colab_training_globals_defaults(repo, out, python_executable=sys.executable, schema_path=schema)
+    assert cfg["SCHEMA_PATH"] == str(schema)
     assert cfg["OUTPUT_ROOT"] == str(out)
     assert int(cfg["HAPPO_ROLLOUT_THREADS"]) >= 1
     argv = colab_official_launcher_argv(cfg)
@@ -1441,6 +1443,7 @@ def test_build_official_launcher_argv_includes_skip_completed_flags():
         repo,
         output_root=repo / "outputs" / "_test_bootstrap",
         target_episodes=50,
+        schema_path=repo / "data/campaigns/site/splits/train_2023/schema.json",   # SPEC-016 D-V6-117: required
     )
     argv = mod.build_official_launcher_argv(cfg)
     assert "--execution-mode" in argv

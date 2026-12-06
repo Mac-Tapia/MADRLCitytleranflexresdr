@@ -33,18 +33,18 @@ from uc3m.application.dataset.construction import PEAK_HOURS
 
 RateKey = Tuple[int, int, int]  # building (inventory number), year, month
 _BUILDING = re.compile(r'Building_(\d+)')
-_ORIGINAL = re.compile(r'B?(\d+)')
+_ORIGINAL = re.compile(r'Building_(\d+)')
 
 
-# SPEC-016 D-V6-74: the table is keyed by the inventory number; trial15 names the buildings Building_0..13 and
-# records the inventory ID as original_id ('B04'). Without original_id the name's number is the inventory number.
+# SPEC-016 D-V6-74, D-V6-118: the table is keyed by the building index k of Building_k, the one code of the sources
+# and the dataset; original_id, when present, is that same code.
 def schema_building_numbers(buildings: Mapping[str, Mapping]) -> Dict[str, int]:
     numbers = {}
     for name, attributes in buildings.items():
         original = (attributes or {}).get('original_id')
         found = _ORIGINAL.fullmatch(str(original)) if original is not None else _BUILDING.fullmatch(name)
         if found is None:
-            raise ValueError(f'{name}: no inventory number (original_id {original!r})')
+            raise ValueError(f'{name}: no building index (original_id {original!r})')
         numbers[name] = int(found.group(1))
     return numbers
 

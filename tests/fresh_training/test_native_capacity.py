@@ -16,8 +16,10 @@ REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO/'CityLearn/scripts'
 NATIVE = REPO/'configs/algorithms/native.yaml'
 EPISODE = 8760
-# Measured on data/campaigns/iquitos_v1/splits/train_2023 (CityLearnV3BackendAdapter):
-AGENTS, OBS, JOINT_OBS, ACT = 17, 357, 6069, 44
+# Measured on data/campaigns/iquitos_v1/splits/train_2023 (CityLearnV3BackendAdapter), the site before D-V6-62;
+# its agent count is the joint observation over the local one.
+OBS, JOINT_OBS, ACT = 357, 6069, 44
+AGENTS = JOINT_OBS // OBS
 
 
 def _native():
@@ -42,7 +44,7 @@ def test_off_policy_replay_holds_five_episodes_or_the_whole_run():
         sys.path.insert(0, str(SCRIPTS))
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size
     native = _native()['algorithms']
-    # SPEC-016 D-V6-62: one policy per building of the configured dataset (14; 17 and 744600 until factura_v20).
+    # SPEC-016 D-V6-62: one policy per building of the configured dataset (14 since iquitos_v6_trial14).
     from tests.fresh_training.test_attempt_acceptance import CAMPAIGN_AGENTS
     total = int(native['MATD3']['fixed']['buffer_size'])
     assert total == 5*EPISODE*CAMPAIGN_AGENTS == 613200
@@ -62,7 +64,7 @@ def test_the_estimators_reproduce_the_historical_iquitos_v1_numbers():
     if str(SCRIPTS) not in sys.path:
         sys.path.insert(0, str(SCRIPTS))
     from citylearn_v3_training_common import effective_matd3_per_policy_buffer_size, estimate_matd3_replay_ram_gib
-    per_policy = effective_matd3_per_policy_buffer_size(744600, num_agents=AGENTS)
+    per_policy = effective_matd3_per_policy_buffer_size(5*EPISODE*AGENTS, num_agents=AGENTS)
     assert estimate_matd3_replay_ram_gib(per_policy_buffer=per_policy, num_agents=AGENTS, obs_dim=OBS,
                                          share_obs_dim=JOINT_OBS, act_dim=ACT) == pytest.approx(35.8, abs=0.05)
 

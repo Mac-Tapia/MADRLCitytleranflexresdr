@@ -6,8 +6,7 @@ schema_version: 1
 # not define one, the entry is definition_status: pending_owner.
 #
 # Layer A (thesis_indicators): the 9 indicators 3 axes x 3 dimensions of the thesis
-#   (docs/audits/deep_20261101/tesis.docx.txt Tabla 1.2 ~136-160, VD ~489-492,
-#   Tabla 2.1 ~548-600; docs/chapters/cap2.md §2.2.8 ~323-345). Values from the
+#   (docs/chapters/cap2.md §2.2.8 and the consistency matrix docs/chapters/matriz_consistencia.yaml). Values from the
 #   physical-trace cross-check below (uc3m/application/evaluation/kpi_contract.py).
 # Layer B (citylearn_v3_kpis + citylearn_v3_gain_rule): every KPI of the CityLearn
 #   v3 objective groups (CityLearn/citylearn/v3/objectives.py OE1/OE2/OE3), values
@@ -73,6 +72,11 @@ definitions:
      window: total, aggregation: sum, citylearn_v3_name: grid_export_control}
   - {name: battery_throughput, quantity: battery_throughput, unit: kWh, sense: exposure,
      level: district, window: total, aggregation: sum, citylearn_v3_name: battery_throughput_total}
+  # SPEC-016 D-V6-103 (owner 2026-12-05): energy over the connection-point limits (2655.5 kW import and export in
+  # iquitos_v6_trial27, sum of the 2023 bill maximum demand); diagnostic of the public grid, outside the primaries.
+  - {name: dso_excess_energy, quantity: dso_excess, unit: kWh, sense: minimize, level: district,
+     window: total, aggregation: sum,
+     convention: district_net_power_over_import_limit_plus_export_over_export_limit_times_step}
   # Thesis Layer A indicators that CityLearn evaluate_v2 does not produce.
   - {name: ci_weighted_consumption, quantity: ci_weighted_import, unit: kgCO2, sense: minimize,
      level: district, window: total, aggregation: sum,
@@ -159,7 +163,9 @@ citylearn_v3_kpis:
   - {name: cost_one_minus_load_factor_average, axis: energy_cost, objective: OE3, sense: minimize, ratio_to_baseline: true, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_energy_grid_shape_quality_load_factor_penalty_daily_average_to_baseline_ratio, district_energy_grid_shape_quality_load_factor_penalty_monthly_average_to_baseline_ratio]}
   - {name: price_signal_deviation, axis: energy_cost, objective: OE3, sense: minimize, ratio_to_baseline: false, source: derived_from_citylearn_v2_timeseries, citylearn_v2_names: [district_demand_response_price_signal_deviation_ratio]}
 citylearn_v3_gain_rule:
-  source: tools/eval/objective_analysis.py objective_kpi_rows (~200-250), scenario filter (~1150-1166)
+  # tools/eval/objective_analysis.py was deleted on 2026-12-06 (v4 channel); the rule is implemented in
+  # uc3m/application/evaluation/kpi_contract.py (comparable_kpi_gain_rows) and its origin stays in Git.
+  source: git 87856d69:tools/eval/objective_analysis.py objective_kpi_rows (~200-250), scenario filter (~1150-1166)
   formula: "gain = (-(value - baseline) if lower_is_better else (value - baseline)) / |baseline|; if |baseline| < 1e-12 the denominator is max(|value|, 1)"
   lower_is_better: "name not in citylearn.v3.objectives.HIGHER_IS_BETTER"
   comparable: "objectives._baseline_for gives a baseline: _control/_daily_average_control with a _baseline twin, _delta (baseline 0), RATIO_TO_BASELINE_KPIS (baseline 1), price_signal_deviation (its _baseline); *_baseline names excluded"
@@ -168,7 +174,7 @@ thesis_indicators:
   - {name: peak_average, axis: flexibility, dimension: 1, source: 'tesis.docx.txt:490,553; cap2.md:345-351', formula: "control / baseline of the mean daily peak of |P_com|", value_from: trace:district_daily_peak, citylearn_v3_name: peak_average, reward_term: daily_peak, definition_status: defined}
   - {name: ramping_average, axis: flexibility, dimension: 2, source: 'tesis.docx.txt:490,558; cap2.md:345-351', formula: "control / baseline of mean |P_com(t) - P_com(t-1)|", value_from: trace:district_ramping, citylearn_v3_name: ramping_average, reward_term: ramp, definition_status: defined}
   - {name: one_minus_load_factor_average, axis: flexibility, dimension: 3, source: 'tesis.docx.txt:490,563', formula: "control / baseline of the daily mean of 1 - mean|P_com|/max|P_com|", value_from: trace:one_minus_load_factor, citylearn_v3_name: one_minus_load_factor_average, reward_term: load_factor, definition_status: defined}
-  - {name: flex_composite, axis: flexibility, dimension: 3, source: 'tesis.docx.txt:179,490,563,1989; tools/eval/objective_analysis.py:56-60,730', formula: "mean of the peak_average, ramping_average and one_minus_load_factor_average ratios to baseline", value_from: derived:layer_a_ratios, definition_status: defined_in_repository_tools}
+  - {name: flex_composite, axis: flexibility, dimension: 3, source: 'tesis.docx.txt:179,490,563,1989; git 87856d69:tools/eval/objective_analysis.py:56-60,730', formula: "mean of the peak_average, ramping_average and one_minus_load_factor_average ratios to baseline", value_from: derived:layer_a_ratios, definition_status: defined_in_repository_tools}
   - {name: carbon_emissions_total, axis: co2_emissions, dimension: 1, source: 'tesis.docx.txt:491,568; cap2.md:329-335', formula: "sum_t sum_i xi_t * P_i_net(t) dt (xi_disp = xi)", value_from: trace:co2_total, citylearn_v3_name: carbon_emissions_control, reward_term: carbon_net, definition_status: defined}
   - {name: carbon_emissions_delta, axis: co2_emissions, dimension: 2, source: 'tesis.docx.txt:491,573', formula: "carbon_emissions_total(control) - carbon_emissions_total(baseline)", value_from: trace:co2_total.delta, citylearn_v3_name: carbon_emissions_delta, reward_term: carbon_delta, definition_status: defined}
   - {name: ci_weighted_consumption, axis: co2_emissions, dimension: 3, source: 'tesis.docx.txt:491,578', formula: "sum_t sum_i max(0, P_i_net(t)) * CI(t) dt (import weighted by hourly CI, literal reading)", value_from: trace:ci_weighted_consumption, reward_term: carbon_ci_import, definition_status: defined_literal_reading}
@@ -181,7 +187,9 @@ thesis_indicators:
   - {name: price_signal_deviation, axis: energy_cost, dimension: 3, source: 'tesis.docx.txt:492,593; CityLearn/citylearn/v3/objectives.py:360', formula: "CityLearn v3 price_signal_deviation over the episode", value_from: trace:price_signal_deviation, citylearn_v3_name: price_signal_deviation, reward_term: cost_price_signal, definition_status: defined_per_episode_reward_pending_owner}
   - {name: PAR, axis: flexibility, dimension: null, source: 'cap2.md:351 (cited only)', formula: null, definition_status: pending_owner, pending: "no formula in the thesis"}
   - {name: DPR, axis: flexibility, dimension: null, source: 'cap2.md:351 (cited only)', formula: null, definition_status: pending_owner, pending: "no formula in the thesis"}
-  - {name: dso_excess, axis: flexibility, dimension: null, source: 'cap2.md:345-349 beta2*max(0, P_com - P_lim_DSO)^2', formula: "max(0, P_com - P_lim_DSO)^2", reward_term: dso_excess, definition_status: pending_owner, pending: "P_lim_DSO has no value in the repository"}
+  # SPEC-016 D-V6-103 (owner 2026-12-05): limits from the 2023 bills, export equal to import (declared assumption);
+  # linear like the ramp (D-V6-64), not the squared form of cap2.md:345-349
+  - {name: dso_excess, axis: flexibility, dimension: null, source: 'cap2.md:345-349; SPEC-016 D-V6-103', formula: "sum_t [max(0, P_com(t) - L_imp) + max(0, -P_com(t) - L_exp)] dt", value_from: trace:dso_excess_energy, reward_term: dso_excess, definition_status: defined}
 
 # Scenario formulated for each CityLearn v3 objective (objectives.OBJECTIVE_AXES[...].scenario);
 # tests/fresh_training/test_kpi_catalog_complete.py fixes it against CityLearn.

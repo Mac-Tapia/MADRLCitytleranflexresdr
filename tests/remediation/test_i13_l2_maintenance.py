@@ -1,4 +1,4 @@
-"""L2-001/002/004/007/008/009/015: maintenance tools on disposable trees only.
+"""L2-001/002/004/007/008/009: maintenance tools on disposable trees only.
 
 Every written path lives under pytest's tmp_path. The only roots outside it are
 paths that are asserted not to exist and are handed to a read-only Plan phase
@@ -28,7 +28,6 @@ from tools.ops import historical_inventory as hi
 REPO = Path(__file__).resolve().parents[2]
 RENAME = REPO/'scripts/maintenance/rename_paths.ps1'
 RETIRE = REPO/'scripts/maintenance/retire_historical_outputs.ps1'
-ORCHESTRATE = REPO/'tools/dataset/orchestrate_citylearn_dataset.py'
 NO_PROCESSES = lambda: ()  # noqa: E731 - explicit empty process snapshot
 POWERSHELL = ['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File']
 
@@ -92,109 +91,6 @@ def test_l2_001_real_temp_root_still_plans(tmp_path):
     assert result.returncode == 0, result.stderr
     assert 'Ready: 1 moves' in result.stdout
     assert (root/'old.md').is_file() and not (root/'new.md').exists()
-
-
-# --- L2-002 close_multicriteria.py: rankings from the current run ---------------
-
-_spec = importlib.util.spec_from_file_location('i13_l2_close_multicriteria',
-                                               REPO/'scripts/close_multicriteria.py')
-cm = importlib.util.module_from_spec(_spec)
-sys.modules[_spec.name] = cm
-_spec.loader.exec_module(cm)
-FIXED_NUMBERS = ('0,9538', '0,8805', '0,8679')
-LEGACY_TEXT = 'El ranking evaluate_v2 4/4 sitúa a MAAC primero (0,9538).'
-CURRENT = {'MAAC': 0.6, 'HAPPO': 0.25, 'MATD3': 0.5}   # the thesis's three MADRL (SPEC-015 D-M3-26)
-CURRENT_TEXT = 'MAAC 0,6000 > MATD3 0,5000 > HAPPO 0,2500'
-
-
-def _regen(**extra):
-    return {'source': 'synthetic', 'algorithms': sorted(CURRENT), 'topsis_winner': 'MAAC',
-            'old_figure_sha256': {}, 'new_figure_sha256': {name: name for name in cm.MC_FIGS}, **extra}
-
-
-@pytest.fixture
-def word(monkeypatch, tmp_path):
-    """Run main() against an in-memory document; nothing opens a real .docx."""
-    state = SimpleNamespace(paragraphs=[SimpleNamespace(text=LEGACY_TEXT)], saves=0, media_calls=0, patch_calls=0,
-                            regen=_regen(evaluate_v2_ranking=dict(CURRENT)))
-
-    def _document(_path):
-        def save(_target):
-            state.saves += 1
-        return SimpleNamespace(paragraphs=state.paragraphs, save=save)
-
-    def _media(_path, _mapping):
-        state.media_calls += 1
-        return {'backup': 'none', 'replaced': [], 'n_replaced': 3}
-
-    real_patch = cm.patch_text
-
-    def _patch(*args):
-        state.patch_calls += 1
-        return real_patch(*args)
-
-    monkeypatch.setattr(cm, 'Document', _document)
-    monkeypatch.setattr(cm, 'REPO', tmp_path)
-    monkeypatch.setattr(cm, 'CANONS', (tmp_path/'synthetic_canon.docx',))
-    monkeypatch.setattr(cm, 'REPORT', tmp_path/'cierre.json')
-    monkeypatch.setattr(cm, 'BACKUP_DIR', tmp_path/'backups')
-    monkeypatch.setattr(cm, 'regenerate_artefacts', lambda: state.regen)
-    monkeypatch.setattr(cm, 'replace_media_in_docx', _media)
-    monkeypatch.setattr(cm, 'patch_text', _patch)
-    monkeypatch.setattr(cm, 'force_replace_mc_images_by_caption',
-                        lambda _path: pytest.fail('fallback must not run with synthetic media'))
-    return state
-
-
-def test_l2_002_word_text_comes_from_the_current_run(word):
-    assert cm.main() == 0
-    text = word.paragraphs[0].text
-    assert CURRENT_TEXT in text
-    assert not any(number in text for number in FIXED_NUMBERS)
-    assert word.saves == 1
-
-
-def test_l2_002_refuses_before_touching_word_without_a_current_ranking(word):
-    word.regen = _regen()
-    assert cm.main() != 0
-    assert word.media_calls == 0 and word.patch_calls == 0 and word.saves == 0
-    assert word.paragraphs[0].text == LEGACY_TEXT
-
-
-@pytest.mark.parametrize('scores', [
-    {'MAAC': 0.9},
-    {**CURRENT, 'MAAC': float('nan')},
-    {**CURRENT, 'MAAC': True},
-    {**CURRENT, 'OTHER': 0.1},
-])
-def test_l2_002_refuses_a_ranking_that_does_not_match_the_run(word, scores):
-    word.regen = _regen(evaluate_v2_ranking=scores)
-    assert cm.main() != 0
-    assert word.media_calls == 0 and word.saves == 0
-    assert word.paragraphs[0].text == LEGACY_TEXT
-
-
-def test_l2_002_stale_fixed_ranking_in_word_is_not_accepted(word):
-    word.paragraphs[0].text = 'El ranking evaluate_v2 4/4 sitúa a MAAC 0,9538 > MATD3 0,8805 > HAPPO 0,0000.'
-    assert cm.main() != 0
-    report = json.loads(cm.REPORT.read_text(encoding='utf-8'))
-    assert report['ok'] is False
-
-
-def test_l2_002_regeneration_publishes_only_what_the_pipeline_returned(monkeypatch, tmp_path):
-    figures = tmp_path/'figures'
-    for name in cm.MC_FIGS:
-        _write(figures/name, name)
-    monkeypatch.setattr(cm, 'FIG_DIR', figures)
-    monkeypatch.setattr(cm, 'OUT_DIR', tmp_path)
-    monkeypatch.setattr(cm, 'REPO', tmp_path)
-    result = {'source': 'real_drive_50ep_c1c6', 'provenance': {'MAAC': {'C1': 'real'}},
-              'decision_matrix': {'MAAC': {}}, 'ranking_consistency': {'topsis_winner': 'MAAC'}, 'extras': {}}
-    fake = SimpleNamespace(run_selection_pipeline=lambda **_kwargs: result)
-    monkeypatch.setitem(sys.modules, 'uc3m.multicriteria.pipeline', fake)
-    assert cm.regenerate_artefacts()['evaluate_v2_ranking'] is None
-    result['extras'] = {'evaluate_v2_ranking': {'MAAC': 0.5}}
-    assert cm.regenerate_artefacts()['evaluate_v2_ranking'] == {'MAAC': 0.5}
 
 
 # --- L2-004 retire_historical_outputs.ps1: ancestors right before each removal --
@@ -358,30 +254,3 @@ def test_l2_009_scan_consumers_does_not_follow_file_links(tmp_path, monkeypatch)
         monkeypatch.setattr(hi, '_is_reparse', lambda path: Path(path) == link or real_is_reparse(path))
     found = hi.scan_consumers(root, (('R-01', 'outputs/_drive_madrl'),))
     assert [row['path'] for row in found] == ['tools/real_consumer.py']
-
-
-# --- L2-015 orchestrate_citylearn_dataset.py: one dataset per build --------------
-
-def _orchestrate(tmp_path, *args):
-    manifest = tmp_path/'evidence/manifest.json'
-    result = subprocess.run([sys.executable, '-B', str(ORCHESTRATE), '--dry-run', '--skip-project-context-check',
-                             '--manifest-out', str(manifest), *args],
-                            capture_output=True, text=True, cwd=REPO, timeout=120)
-    return result, manifest
-
-
-def test_l2_015_custom_dataset_dir_is_refused_before_any_stage(tmp_path):
-    custom = tmp_path/'campaign/dataset'
-    result, manifest = _orchestrate(tmp_path, '--dataset-dir', str(custom))
-    assert result.returncode != 0, result.stdout
-    assert '--dataset-dir' in result.stderr
-    assert not manifest.exists() and not custom.exists()
-
-
-@pytest.mark.parametrize('args', [(), ('--dataset-dir', 'CityLearn/data/datasets/citylearn_iquitos_2023_2025'),
-                                  ('--dataset-dir', 'CityLearn\\data\\datasets\\citylearn_iquitos_2023_2025')])
-def test_l2_015_default_dataset_dir_still_plans_every_stage(tmp_path, args):
-    result, manifest = _orchestrate(tmp_path, *args)
-    assert result.returncode == 0, result.stderr
-    stages = json.loads(manifest.read_text(encoding='utf-8'))['stages']
-    assert stages and all(stage['status'] == 'dry_run' for stage in stages)

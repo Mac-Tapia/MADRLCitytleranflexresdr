@@ -1,2 +1,1 @@
-from uc3m.reward.axes import RewardAxes as RewardAxes
-from uc3m.reward.hphi import HPHI as HPHI
+"""Reward telemetry of the CityLearn v3 reward (term_telemetry); the reward itself is citylearn/v3/reward.py."""

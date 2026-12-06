@@ -38,7 +38,7 @@ its mean power in kW. Formulas, per building b and step t (sums over the split):
 
 District = sum of the buildings (an hours-split quantity only when every building has its hours). Each quantity is
 given for the three roles and as the difference control - no_control. Across seeds: mean and Student t interval of
-the 12 seeds (``fresh_analysis.t_interval``). Buildings are identified only by their dataset name and original_id.
+the 12 seeds (``fresh_analysis.t_interval``). Buildings are identified by their dataset code (Building_k, D-V6-118) and their inventory name.
 """
 from __future__ import annotations
 
@@ -218,9 +218,9 @@ def campaign_energy(attempts, split: str, schema: Mapping, hours: Mapping[str, M
     rows = []
     for (scenario, algorithm, role, building, quantity), values in sorted(per_cell.items()):
         known = [v for v in values if v is not None]
-        original = ((schema.get('buildings') or {}).get(building) or {}).get('original_id')
+        label = ((schema.get('buildings') or {}).get(building) or {}).get('name')
         rows.append({'scenario': scenario, 'algorithm': algorithm, 'role': role, 'building': building,
-                     'original_id': original, 'quantity': quantity, 'n_seeds': len(known),
+                     'name': label, 'quantity': quantity, 'n_seeds': len(known),
                      'mean': _sum(known)/len(known) if known and len(known) == len(values) else None,
                      'ci95': _interval(known) if known and len(known) == len(values) else None,
                      'note': None if len(known) == len(values) else 'sin horario'})
@@ -235,7 +235,7 @@ def campaign_energy(attempts, split: str, schema: Mapping, hours: Mapping[str, M
                                            'fixed_baseline': 'rbc_fixed'}.get(side, side),
                                   'n_seeds': len(known), 'mean_usd': _sum(known)/len(known),
                                   'ci95': _interval(known)})
-    buildings = {name: {'original_id': (spec or {}).get('original_id'), 'hours': public_hours(hours.get(name)),
+    buildings = {name: {'name': (spec or {}).get('name'), 'hours': public_hours(hours.get(name)),
                         'hours_status': 'resuelto' if public_hours(hours.get(name)) else
                         ((hours.get(name) or {}).get('reason') or 'sin horario')}
                  for name, spec in sorted((schema.get('buildings') or {}).items())

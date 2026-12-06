@@ -51,7 +51,6 @@ La batería no paramétrica de `scripts/` se retiró.
 
 | Shim | Destino |
 |------|---------|
-| `generate_borrador_tesis_docx.py` | `tools/thesis/generate_borrador_tesis_docx.py` |
 | `thesis_doctoral_sections.py` | `tools.thesis.thesis_doctoral_sections` |
 
 ### Legacy
@@ -59,7 +58,6 @@ La batería no paramétrica de `scripts/` se retiró.
 Los one-shots `_archive/` y `scripts/legacy_bat/` fueron **eliminados** (política 2026-07-29 DELETE).
 Los lanzadores locales de entrenamiento (`.bat`/`.ps1`) se retiraron el 2026-11-01: el entrenamiento
 se lanza solo con `python -m uc3m.application.training.cli --config ...` (ver `governance/repository_layout.yaml`, `launch`).
-Diagnóstico y límites actuales: `docs/audits/architecture_thesis_20261101/informe.md`.
 
 ## Ejecución
 

@@ -11,7 +11,7 @@
 
 ## 1. Contexto del Proyecto
 
-El proyecto surge de la necesidad de gestionar de forma coordinada los recursos energéticos distribuidos (DERs) en 17 edificios institucionales y comerciales reales de Iquitos, Perú. La red eléctrica de Iquitos es un sistema aislado (no conectado al SEIN) operado por Electro Oriente S.A., alimentado principalmente por generadores diésel con penetración solar creciente (~15% en 2022-2023), con una intensidad de carbono base de 0.790 kgCO₂/kWh. La tesis plantea comparar cuatro algoritmos MADRL (HAPPO, MASAC, MATD3, MAAC) sobre tres objetivos específicos (flexibilidad energética, reducción de CO₂, optimización de costos) usando CityLearn v2 como simulador base extendido con una capa CityLearn v3 propia.
+El proyecto surge de la necesidad de gestionar de forma coordinada los recursos energéticos distribuidos (DERs) en edificios institucionales y comerciales reales de Iquitos, Perú (el sitio vigente tiene 14 edificios, SPEC-016 D-V6-62). La red eléctrica de Iquitos es un sistema aislado (no conectado al SEIN) operado por Electro Oriente S.A., alimentado principalmente por generadores diésel con penetración solar creciente (~15% en 2022-2023), con una intensidad de carbono base de 0.790 kgCO₂/kWh. La tesis plantea comparar cuatro algoritmos MADRL (HAPPO, MASAC, MATD3, MAAC) sobre tres objetivos específicos (flexibilidad energética, reducción de CO₂, optimización de costos) usando CityLearn v2 como simulador base extendido con una capa CityLearn v3 propia.
 
 ---
 
@@ -41,14 +41,14 @@ El proyecto surge de la necesidad de gestionar de forma coordinada los recursos 
 | `Add MADRL skill technical audit` | Auditoría técnica del skill de tesis. |
 | `Integrate literature review skill for scientific support` | Soporte bibliográfico automatizado. |
 
-### Fase 3 — Evidencia experimental y arquitectura 17 agentes (2026-05-09 a 2026-05-14)
+### Fase 3 — Evidencia experimental y arquitectura multiagente del sitio anterior a D-V6-62 (2026-05-09 a 2026-05-14)
 
 | Commit | Descripción |
 |---|---|
 | `Add thesis document generation with real MADRL experimental results` | Generación de documento con resultados reales. |
 | `Replace all NC placeholders with specific APA in-text citations` | Normalización bibliográfica APA. |
-| `Document 17-building/17-agent MADRL architecture from real config` | Arquitectura real de 17 edificios documentada. |
-| `Add per-building KPI tables (17 agentes) to §3.3 of thesis` | Tablas KPI por edificio. |
+| Commit de documentación de la arquitectura MADRL (un agente por edificio) desde la configuración real | Arquitectura del sitio anterior a D-V6-62 documentada. |
+| Commit de tablas KPI por edificio en el §3.3 de la tesis | Tablas KPI por edificio. |
 | `Add MADRL statistical hypothesis evidence` | Suite de pruebas estadísticas (KW, MWU, Wilcoxon). |
 
 ### Fase 4 — Submódulos externos y framework UC3M (2026-05-21 a 2026-05-22)
@@ -115,7 +115,7 @@ El proyecto surge de la necesidad de gestionar de forma coordinada los recursos 
 | Rama de trabajo | `citylearn-v3-madrl` |
 | Ruta en proyecto | `CityLearn/` (raíz del submodulo) |
 | Commit referenciado | `54b1938e` (con 4 aportes originales al motor) |
-| Propósito | Simulador base de energía en edificios. Extendido con capa MADRL v3, 17 edificios Iquitos, EV/V2G, reward multiobjetivo, scripts de entrenamiento y validación. |
+| Propósito | Simulador base de energía en edificios. Extendido con capa MADRL v3, edificios de Iquitos, EV/V2G, reward multiobjetivo, scripts de entrenamiento y validación. |
 
 ### 3.2 Algoritmos MADRL — Forks de implementaciones académicas
 
@@ -180,7 +180,7 @@ Scripts de entrenamiento, validación y evaluación creados desde cero para el p
 |---|---|
 | `check_citylearn_v3_training_ready.py` | Gate de validación previo al entrenamiento. Verifica dataset, configuración y entorno. |
 | `run_citylearn_v3_env_smoke.py` | Smoke test: carga el entorno y ejecuta N pasos sin entrenamiento real. |
-| `validate_citylearn_v3_cooperative_ctde.py` | Valida el contrato cooperativo CTDE: 17 agentes, reward aggregation, estado global. |
+| `validate_citylearn_v3_cooperative_ctde.py` | Valida el contrato cooperativo CTDE: un agente por edificio, reward aggregation, estado global. |
 | `validate_citylearn_v3_objectives.py` | Valida que los objetivos OE1/OE2/OE3 estén correctamente configurados. |
 | `validate_citylearn_v3_reward_profiles.py` | Verifica los perfiles de recompensa por algoritmo y escenario. |
 
@@ -211,7 +211,7 @@ Todas las herramientas en `tools/` son creadas desde cero para el proyecto.
 
 | Archivo | Propósito |
 |---|---|
-| `generate_iquitos_dataset.py` | Generación del dataset base: series horarias de 17 edificios reales (2023-2025). |
+| `generate_iquitos_dataset.py` | Generación del dataset base: series horarias de los edificios reales del sitio anterior a D-V6-62 (2023-2025). |
 | `orchestrate_citylearn_dataset.py` | Orquestador principal del pipeline completo de dataset. Sincroniza todos los componentes. |
 | `calibrate_buildings.py` | Calibración de perfiles de consumo por edificio con datos reales. |
 | `dimension_ev_chargers.py` | Dimensionamiento de 185 tomas EV Mode 3 por edificio, tipo y concurrencia. |
@@ -219,11 +219,10 @@ Todas las herramientas en `tools/` son creadas desde cero para el proyecto.
 | `distill_building_loads.py` | Destilación de cargas de edificios desde datos brutos históricos. |
 | `fix_solar_pvlib.py` | Corrección de generación solar usando pvlib con datos PVGIS TMY. |
 | `rebuild_per_building_profiles.py` | Reconstrucción de perfiles de consumo por edificio. |
-| `sync_controlled_machines.py` | Sincronización de perfiles de lavadoras/cargas controladas (17 máquinas). |
+| `sync_controlled_machines.py` | Sincronización de perfiles de lavadoras/cargas controladas (una por edificio). |
 | `fix_and_validate.py` | Corrección y validación de inconsistencias en el dataset. |
 | `fix_schema_cooling.py` | Corrección de parámetros de enfriamiento en el schema JSON. |
 | `buildingcsv_inputs.py` | Generación de CSV de entrada para cada edificio. |
-| `generate_b01_billing.py` | Generación de perfil de facturación para el edificio B01 (Electro Oriente). |
 
 ### 6.2 Auditoría e integridad del dataset
 
@@ -322,17 +321,17 @@ CI(t) = 0.790 × (1 − 0.15 × min(GHI/1000, 1))
 
 ### 7.3 Dataset Iquitos 2023-2025 (creado en CityLearn/data/)
 
-Creado completamente desde cero con datos reales de 17 edificios institucionales/comerciales de Iquitos.
+Creado completamente desde cero con datos reales de edificios institucionales/comerciales de Iquitos. Es el dataset heredado del paquete, retirado y borrado (SPEC-016 D-V6-117).
 
 | Componente | Descripción | Cantidad |
 |---|---|---|
-| `schema.json` | Schema JSON oficial CityLearn con 17 edificios, DERs, EV, precios, carbono. | 1 archivo |
+| `schema.json` | Schema JSON oficial CityLearn con los edificios del sitio anterior a D-V6-62, DERs, EV, precios, carbono. | 1 archivo |
 | `weather.csv` | Series horarias de clima Iquitos (T_amb, GHI, HR, viento). | 1 archivo |
 | `carbon_intensity.csv` | Intensidad de carbono dinámica diesel+PV (modelo CI Arrhenius). | 1 archivo |
 | `pricing.csv` | Tarifas TOU Electro Oriente: 0.26 USD/kWh fuera punta, 0.38 USD/kWh punta. | 1 archivo |
-| `Building_X.csv` | Perfiles horarios de consumo por edificio (X=1..17). | 17 archivos |
+| `Building_X.csv` | Perfiles horarios de consumo por edificio. | uno por edificio |
 | `charger_X_Y.csv` | Series de cargadores EV Mode 3 por edificio/tipo/concurrencia. | 185 archivos |
-| `Washing_Machine_X.csv` | Series de cargas controladas (lavadoras) por edificio. | 17 archivos |
+| `Washing_Machine_X.csv` | Series de cargas controladas (lavadoras) por edificio. | uno por edificio |
 | **Total** | 222 CSV auditados · 0 NaN/Inf · 26,304 horas (2023-2025) | **222 archivos** |
 
 **Dimensionamiento de DERs validado:**
@@ -340,10 +339,10 @@ Creado completamente desde cero con datos reales de 17 edificios institucionales
 | DER | Cantidad | Capacidad |
 |---|---|---|
 | Paneles PV | — | 48,790.9 kWp totales |
-| BESS | 17 unidades | 26,266 kWh / 6,648 kW (post-dimensionamiento con EV) |
+| BESS | una por edificio | 26,266 kWh / 6,648 kW (post-dimensionamiento con EV) |
 | Cargadores EV | 185 tomas Mode 3 / 96 equipos físicos doble toma | 749.4 kW nominales |
 | EV en pool | 1,850 vehículos simulados | — |
-| Máquinas controladas | 17 lavadoras | 876.6 MWh/año |
+| Máquinas controladas | una lavadora por edificio | 876.6 MWh/año |
 
 ---
 
@@ -362,7 +361,7 @@ Creado completamente desde cero con datos reales de 17 edificios institucionales
 
 ### external/HARL (HAPPO)
 - Integración del wrapper `CityLearnHARLEnv` para compatibilidad con la API de observaciones/acciones de CityLearn v3.
-- Ajuste de hiperparámetros para 17 agentes heterogéneos.
+- Ajuste de hiperparámetros para agentes heterogéneos (uno por edificio).
 
 ### external/MARL (MASAC)
 - Integración del wrapper `CityLearnSMACDiscreteEnv` con discretización de acciones en bins.
@@ -423,9 +422,9 @@ MADRLCitytleranflexresdr/
 │   │   └── citylearn_iquitos_2023_2025/ ← Dataset completo (222 CSV)
 │   │       ├── schema.json
 │   │       ├── weather.csv / carbon_intensity.csv / pricing.csv
-│   │       ├── Building_1.csv ... Building_17.csv
+│   │       ├── Building_*.csv (uno por edificio)
 │   │       ├── charger_*.csv (185 archivos)
-│   │       └── Washing_Machine_*.csv (17 archivos)
+│   │       └── Washing_Machine_*.csv (uno por edificio)
 │   └── scripts/                        ← 16 scripts Python creados
 │       ├── train_citylearn_v3_happo.py
 │       ├── train_citylearn_v3_masac.py

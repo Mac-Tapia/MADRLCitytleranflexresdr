@@ -1,6 +1,6 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-05).** La campaña vigente es `factura_v22` (`fresh_iquitos_20261204_factura_v22`, SPEC-018; preparada el 2026-12-05 sobre `e13ac711`, sin entrenamiento), sobre el dataset `data/campaigns/iquitos_v6_trial15` (15/15 puertas, hash `c427cd73…`); `factura_v21` (`iquitos_v6_trial14`) se retiró el 2026-12-04 sin lanzarse. Sitio: 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
+> **Situación vigente (2026-12-06).** La campaña vigente es `factura_v24` (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`, SPEC-018 D-18.21; cinco etapas autorizadas, **sin entrenamiento**, `scientific_acceptance` falso), sobre el dataset `data/campaigns/iquitos_v6_trial27` (en construcción, hash `263dde3d…`). `factura_v22` (`iquitos_v6_trial15`) y `factura_v23` (`iquitos_v6_trial24`) se retiraron sin lanzarse, como antes `factura_v21` (`iquitos_v6_trial14`). Todo entorno se crea con el constructor único v3 `citylearn.dec_pomdp.make_citylearn_v3_simulator` (SPEC-016 D-V6-115); la batería usa las curvas de su ficha en `citylearn/v3/battery.py` (D-V6-114) y el BESS de cada edificio es el óptimo del LP de MicroGrids con la batería del catálogo PowerPlus LiFe2433P, sin regla de diseño (D-V6-116, que sustituye a D-V6-104). Recompensa `thesis_indicators_v9`; 26 KPI. Sitio: 14 edificios y 14 agentes (`Building_0..13` = Building_0, Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13); los tres edificios con datos modelados salen del sitio (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
 
 # Arquitectura y Flujo de Trabajo — MADRL CityLearn v3
 ## Sustentacion de Tesis
@@ -8,9 +8,9 @@
 **Proyecto:** Multi-agente de aprendizaje por refuerzo profundo para gestion coordinada de
 flexibilidad energetica, emisiones de carbono y eficiencia economica en comunidades inteligentes.
 
-**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial15`).
+**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial27`, en construcción).
 
-**Resultado principal:** pendiente; `factura_v22` aún no se ha entrenado. La corrida v4 (MATD3 primero,
+**Resultado principal:** pendiente; `factura_v24` aún no se ha entrenado. La corrida v4 (MATD3 primero,
 Kruskal-Wallis p = 0.0459) se retiró el 2026-11-01 y no es evidencia vigente.
 
 ---
@@ -31,9 +31,9 @@ flowchart LR
 
     subgraph DATOS["② Dataset Iquitos"]
         direction TB
-        RAW["Facturas electricas medidas\n14 edificios (sin B01, B06, B11)\nD-V6-62"]
+        RAW["Facturas electricas medidas\n14 edificios (sin los tres con datos modelados)\nD-V6-62"]
         PIPE["Pipeline destilacion\nNSL residual + EV + BESS\ntools/dataset/build_fresh_campaign_dataset.py"]
-        DS[("data/campaigns/iquitos_v6_trial15\nschema.json\n26 304 pasos horarios")]
+        DS[("data/campaigns/iquitos_v6_trial27\nsplits/*/schema.json\nen construccion")]
         RAW --> PIPE --> DS
     end
 
@@ -92,45 +92,37 @@ flowchart LR
 
 ## Diagrama 2 — Pipeline del Dataset Iquitos 2023-2025
 
-> Histórico (2026-12-03): pipeline del dataset de 17 edificios de la corrida v4. El dataset vigente es `data/campaigns/iquitos_v6_trial15` (14 edificios, SPEC-016 D-V6-62; hash `c427cd73…`), construido con `tools/dataset/build_fresh_campaign_dataset.py`.
+> Vigente (2026-12-06): dataset `data/campaigns/iquitos_v6_trial27` de `factura_v24` (en construcción), con los 14 edificios del sitio (`Building_0..13`; los tres edificios con datos modelados salieron, SPEC-016 D-V6-62). Las cifras del dataset (kWp, kWh, tomas, VE, dimensiones) se miden sobre trial27 cuando termine su construcción; este diagrama no fija ninguna.
 
 ```mermaid
 flowchart TD
-    subgraph INSUMOS["Insumos primarios (reales)"]
-        FAC["Facturas electricas\nB02-B17.csv\nkWh punta / fuera punta\nGastos reales 2023-2025"]
-        MET["Datos meteorologicos\nOpen-Meteo API\nGHI, T_amb, HR\nIquitos -3.74 lat"]
-        AUD["Auditoria tecnica\nAreas techadas\nTipos HVAC\nFlota EV por edificio"]
+    subgraph INSUMOS["Insumos primarios (raw/ del dataset)"]
+        FAC["Facturas electricas medidas\nBuilding_0..Building_13 (14 edificios)\nkWh punta / fuera de punta 2023-2025"]
+        MET["Clima\nraw/weather"]
+        TAR["Pliegos tarifarios Osinergmin\ny tipo de cambio BCRP\nraw/osinergmin, raw/fx"]
+        INV["Inventario del sitio\nbuilding.csv (solo filas del sitio)"]
     end
 
-    subgraph PIPELINE["Pipeline de generacion (tools/)"]
-        DEST["distill_building_loads.py\nNSL residual = E_medido - cooling/COP - DHW/COP\nBalance mensual < 0.1 percent error"]
-        GEN["generate_iquitos_dataset.py\nInterpolacion horaria\nPronostico meses faltantes\ncalendar_month_mean_overlap_scaled"]
-        SCHEMA["fix_schema_cooling.py\nAutosize safety factor\nchiller agua / multi-chiller\nprecision AC / ultra-freezers -80C"]
-        VALID["orchestrate_citylearn_dataset.py\nIntegridad 222 CSV\n26 304 filas x edificio\ncharger NaN check"]
+    subgraph PIPELINE["Constructor (tools/dataset/)"]
+        BUILD["build_fresh_campaign_dataset.py\nconfigs/dataset/*.yaml\nun bloque de operacion por edificio, sin tipo (D-V6-76)"]
     end
 
-    subgraph DATASET["Dataset final (CityLearn/data/datasets/)"]
+    subgraph DATASET["data/campaigns/iquitos_v6_trial27"]
         direction LR
-        BUILD["Building_X.csv x17\nNSL + cooling + DHW\n26 304 pasos horarios"]
-        WEATH["weather.csv\nGHI, T, HR, presion\nIquitos tropical"]
-        CARBON["carbon_intensity.csv\n0.671-0.790 kgCO2/kWh\nMINAM RAGEI 2019"]
-        PRICE["pricing.csv\nPunta 18-22h: 0.38 USD/kWh\nFuera punta: 0.26 USD/kWh"]
-        EV["charger_X_Y.csv x185\n96 equipos Modo 3\n1 850 EV en pool"]
-        SC["schema.json\n17 edificios registrados\nBESS + PV + EV por edificio"]
-        BUILD --- WEATH --- CARBON --- PRICE --- EV --- SC
+        SPLITS["train_2023 / validation_2024 / test_2025\nschema.json + Building_0..13"]
+        PROV["provenance.json\ndataset_acceptance.json"]
+        SPLITS --- PROV
     end
 
-    subgraph EDIFICIOS["17 edificios reales de Iquitos"]
-        B["B01 ELECTRO ORIENTE 6747 kWh BESS\nB03 AEROPUERTO 2363 kWh BESS\nB06 MALL AVENTURA 2541 kWh BESS\nB07 UNAP BIOLOGIA 984 kWh BESS\nB11 HOSPITAL REGIONAL 1901 kWh BESS\n... 12 edificios mas"]
+    subgraph EDIFICIOS["14 edificios del sitio, un agente cada uno"]
+        B["Building_0..13\nnombre real en raw/buildingcsv/building.csv"]
     end
 
-    FAC --> DEST
-    MET --> GEN
-    AUD --> SCHEMA
-    DEST --> VALID
-    GEN --> VALID
-    SCHEMA --> VALID
-    VALID --> DATASET
+    FAC --> BUILD
+    MET --> BUILD
+    TAR --> BUILD
+    INV --> BUILD
+    BUILD --> DATASET
     DATASET --> EDIFICIOS
 
     classDef ins fill:#fef3c7,stroke:#d97706,color:#1c1917
@@ -151,12 +143,12 @@ flowchart TD
 flowchart TD
     subgraph ENV["Entorno CityLearn v3 (simulacion horaria)"]
         direction LR
-        B1["Edificio 1\nBESS + PV + VE + A/C"]
-        B2["Edificio 2\nBESS + PV + VE + A/C"]
-        BN["... Edificio 14\nBESS + PV + VE + A/C"]
+        ED1["Edificio 1\nBESS + PV + VE + A/C"]
+        ED2["Edificio 2\nBESS + PV + VE + A/C"]
+        EDN["... Edificio 14\nBESS + PV + VE + A/C"]
         GRID(["Red electrica\nElectro Oriente\nSistema aislado diesel"])
-        B1 --- B2 --- BN
-        B1 & B2 & BN --> GRID
+        ED1 --- ED2 --- EDN
+        ED1 & ED2 & EDN --> GRID
     end
 
     subgraph OBS["Observaciones locales oᵢ(t) — dimension dₒᵢ por edificio"]
@@ -539,23 +531,21 @@ flowchart TD
         ENV3 --- COMM
     end
 
-    subgraph L3["Capa 3: Framework UC3M (wrapper universal)"]
+    subgraph L3["Capa 3: aplicacion UC3M (sobre CityLearn v3, D-V6-115)"]
         direction LR
-        UC3M_E["uc3m/env/uc3m_env.py\nUC3MEnv: Dec-POMDP 11-aria\nCompatible HARL + MARLlib + RLlib"]
-        UC3M_B["uc3m/env/bact.py\nBACTTensor 29D\nClima(7)+Geo(8)+Fisico(14)"]
-        UC3M_R["uc3m/reward/axes.py\nRewardAxes 7 ejes\nflex+co2+cost+ev+bess+resil+acs"]
-        UC3M_H["uc3m/reward/hphi.py\nHPHI: Holistic Pareto\nHypervolume Index 7D"]
-        UC3M_K["uc3m/kpis/evaluator.py\nKPIEvaluator\nnormalizados contra RBC"]
-        UC3M_E --- UC3M_B --- UC3M_R --- UC3M_H --- UC3M_K
+        UC3M_C["uc3m/application/training/cli.py\nCampana: prepare + 5 etapas"]
+        UC3M_D["uc3m/application/dataset\nsplits + normalizador congelado"]
+        UC3M_A["uc3m/adapters/citylearn\nmake_citylearn_v3_simulator"]
+        UC3M_K["uc3m/application/evaluation\n26 KPI + estadistica"]
+        UC3M_C --- UC3M_D --- UC3M_A --- UC3M_K
     end
 
     subgraph L4["Capa 4: Backends MADRL externos"]
         direction LR
         HARL["external/HARL/\nHAPPO: on-policy\nsequential trust region"]
-        MARL["external/MARL/src/\nMASAC: Q-mix + SAC discreto\nretirado de factura_v21"]
         OFFP["external/off-policy/\nMATD3: doble critico TD3"]
         MAAC_B["external/MAAC/\nMAAC: attention critic SAC"]
-        HARL --- MARL --- OFFP --- MAAC_B
+        HARL --- OFFP --- MAAC_B
     end
 
     subgraph L5["Capa 5: Launchers y orquestacion"]

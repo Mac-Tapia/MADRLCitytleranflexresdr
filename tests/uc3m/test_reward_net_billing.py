@@ -130,7 +130,7 @@ def _kpis(net):
     t0 = datetime.fromisoformat('2023-01-02T00:00:00-05:00')
     trace = kc.PhysicalTrace(
         timestamps=tuple((t0 + timedelta(hours=i)).isoformat() for i in range(24)), seconds_per_step=3600,
-        building_ids=('B1',), series_by_building={'B1': {'net_power': tuple(net)}},
+        building_ids=('Building_0',), series_by_building={'Building_0': {'net_power': tuple(net)}},
         district_series={'carbon_intensity': tuple(CARBON), 'price': tuple(PRICE)},
         units={'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh'},
         currency='USD', currency_provenance='tariff:synthetic', exogenous_hash='0'*64)

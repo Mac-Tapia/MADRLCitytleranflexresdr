@@ -78,7 +78,7 @@ Sigue el monolito modular de puertos y adaptadores (`uc3m/`), con la herramienta
 - **FR-013.6** — Cobertura: declara `pdf_only` y `sheet_only`; nunca interpola una vigencia sin PDF.
 - **FR-013.7** — Artefactos: `data/tariffs/osinergmin/busbar_electro_oriente.csv` y `pba_manifest.json` se versionan; los PDF no. `--offline` regenera ambos desde los PDF y verifica hashes, sin red.
 - **FR-013.8** — Conexión: el constructor escribe `audit/tariff_crosscheck.json`, añade la puerta `tariff_crosscheck` y falla si un pliego usado tiene punta distinta de fuera de punta (D3-035). Sin el CSV de barra, la puerta falla. Afecta solo a construcciones nuevas y no depende de D02, porque no cambia el precio.
-- **FR-013.9** — Tabla de factura: `tools/dataset/build_bill_tariffs.py` genera `data/tariffs/osinergmin/bill_tariffs.csv` con energía, potencia y cargo fijo por edificio y mes (17 × 36 = 612), con las reglas del constructor y sin red. Debe coincidir con `pricing_N.csv` y con la potencia que dimensionó `iquitos_v4`.
+- **FR-013.9** — Tabla de factura: `tools/dataset/build_bill_tariffs.py` genera `data/tariffs/osinergmin/bill_tariffs.csv` con energía, potencia y cargo fijo por edificio y mes (36 meses por edificio del sitio de entonces, anterior a D-V6-62), con las reglas del constructor y sin red. Debe coincidir con `pricing_N.csv` y con la potencia que dimensionó `iquitos_v4`.
 - **FR-013.10** — Costo evaluado: el eje `energy_cost` usa `bill_cost_total` (`uc3m/application/evaluation/bill_cost.py`), calculado desde la traza física y la tabla oficial, no desde el precio aplanado del simulador. Una tarifa ausente deja el KPI no disponible, nunca en cero. `energy_cost_total` queda como diagnóstico y `peak_billing` deja de estar pendiente.
 
 ## Fuera de alcance

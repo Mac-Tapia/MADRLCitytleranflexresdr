@@ -383,12 +383,11 @@ def test_m8_the_second_statistical_truth_is_retired():
 def test_m9_algorithm_lists_read_the_configured_campaign():
     configured = tuple(yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
                        ['algorithms'])
-    from tools.eval import hypothesis, objective_analysis
     from uc3m.multicriteria import criteria, scenarios
     assert tuple(scenarios.DEFAULT_PROTOCOL.algorithms) == configured
     assert tuple(criteria.ALGORITHMS) == configured
-    assert tuple(hypothesis.EXPECTED_ALGORITHMS) == configured
-    assert tuple(objective_analysis.ALGORITHMS) == configured
+    # tools/eval/hypothesis.py and objective_analysis.py (v4 channel) were deleted on 2026-12-06.
+    assert not (REPO/'tools/eval/hypothesis.py').exists() and not (REPO/'tools/eval/objective_analysis.py').exists()
 
 
 # --- m10 / m11: AHP and TOPSIS --------------------------------------------------------------------------------------

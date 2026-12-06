@@ -72,13 +72,20 @@ class NormalizerSpec:
     periodic_bounds: Bounds
     out_of_range_policy: str
     train_fit_hash: str
+    # SPEC-016 D-V6-101 (audit 2026-12-05, I1): the CityLearn v3 reward references and bill observation bounds
+    # fitted on the training split's uncontrolled run (citylearn.v3.reward.frozen_baseline_references); empty for a
+    # campaign without the v3 layer.
+    v3_references: Mapping[str, object] = field(default_factory=dict)
 
     def as_dict(self):
         def plain(b):
             return {k: {n: list(v) for n, v in row.items()} for k, row in b.items()}
-        return {'schema_version': 1, 'fit_scope': self.fit_scope, 'train_split_sha256': self.train_split_sha256,
-                'bounds': plain(self.bounds), 'periodic_bounds': plain(self.periodic_bounds),
-                'out_of_range_policy': self.out_of_range_policy, 'train_fit_hash': self.train_fit_hash}
+        payload = {'schema_version': 1, 'fit_scope': self.fit_scope, 'train_split_sha256': self.train_split_sha256,
+                   'bounds': plain(self.bounds), 'periodic_bounds': plain(self.periodic_bounds),
+                   'out_of_range_policy': self.out_of_range_policy, 'train_fit_hash': self.train_fit_hash}
+        if self.v3_references:
+            payload['v3_references'] = dict(self.v3_references)
+        return payload
 
     @classmethod
     def from_dict(cls, payload):
@@ -86,7 +93,14 @@ class NormalizerSpec:
             return {k: {n: (float(v[0]), float(v[1])) for n, v in row.items()} for k, row in b.items()}
         return cls(payload['fit_scope'], payload['train_split_sha256'], tuples(payload['bounds']),
                    tuples(payload.get('periodic_bounds', {})), payload['out_of_range_policy'],
-                   payload['train_fit_hash'])
+                   payload['train_fit_hash'], dict(payload.get('v3_references') or {}))
+
+    def with_v3_references(self, refs: Mapping[str, object]) -> 'NormalizerSpec':
+        """The same bounds plus the train v3 references; the fit hash covers them."""
+        body = json.dumps({'train_fit_hash': self.train_fit_hash, 'v3_references': refs}, sort_keys=True,
+                          default=str)
+        return NormalizerSpec(self.fit_scope, self.train_split_sha256, self.bounds, self.periodic_bounds,
+                              self.out_of_range_policy, hashlib.sha256(body.encode('utf-8')).hexdigest(), dict(refs))
 
 
 def _csv_references(payload) -> List[str]:
@@ -138,7 +152,7 @@ ARRIVAL_STEP_COLUMNS = ('arrival_step', 'departure_step')
 
 
 def _is_arrivals_table(header: Sequence[str]) -> bool:
-    """SPEC-016 D-V6-90: the online EV queue's arrivals table (ev_arrivals_B<nn>.csv) is a list of sessions with
+    """SPEC-016 D-V6-90: the online EV queue's arrivals table (ev_arrivals_Building_<k>.csv) is a list of sessions with
     absolute steps, not an hourly series of TOTAL_ROWS rows."""
     return all(column in header for column in ARRIVAL_STEP_COLUMNS)
 

@@ -127,7 +127,7 @@ def test_thesis_results_flag_a_protocol_with_other_algorithms(tmp_path):
     assert 'algorithms' in str(results['missing'])
 
 
-def test_thesis_results_energy_c5_from_traces_and_buildings_only_by_name_and_original_id(tmp_path):
+def test_thesis_results_energy_c5_from_traces_and_buildings_only_by_code_and_name(tmp_path):
     from tests.unit import test_thesis_energy_balance as eb
     dataset = tmp_path/'repo'
     split = dataset/'data/campaigns/x/splits/test_2025'
@@ -148,7 +148,7 @@ def test_thesis_results_energy_c5_from_traces_and_buildings_only_by_name_and_ori
                         dataset)
     assert energy['evaluations_used'] == 2 and energy['status'] == 'incomplete' and '2 de 108' in energy['reason']
     assert energy['hours_source'] == {'rule': 'x'}
-    assert energy['buildings']['Building_0'] == {'original_id': 'B02', 'hours_status': 'resuelto',
+    assert energy['buildings']['Building_0'] == {'name': 'EDIFICIO CERO', 'hours_status': 'resuelto',
                                                  'hours': {'opening': 8, 'closing': 18, 'open_days': 'lunes a viernes'}}
     lines = '\n'.join(tr._energy_section(energy, 'E1', 'flexibility'))
     assert 'Importación en punta' in lines and 'Política − sin control' in lines and 'flexibilidad (E1)' in lines
@@ -172,7 +172,9 @@ def test_thesis_results_report_lists_c1_c2_separately_and_no_building_class(tmp_
     assert 'Preguntas abiertas' not in text and 'P-18.4' in text
     # SPEC-016 D-V6-76: the operation registry has no class; the report never prints a building type.
     registry = yaml.safe_load((tr.REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
-    assert all(set(row) <= {'operation', 'dhw'} for row in registry['buildings'].values())
+    assert all(set(row) <= {'operation', 'dhw', 'public_source', 'bill_fit_limitation'}   # D-V6-77, D-V6-81
+               for row in registry['buildings'].values())
+    assert sorted(registry['buildings']) == list(range(len(registry['buildings'])))         # Building_k, D-V6-118
     written = text + (out/tr.RESULTS_JSON).read_text(encoding='utf-8')
     assert not any(label in written for label in ('canonical_type', 'peer_group', 'use_type', 'office_daytime',
                                                   'industrial_shift', 'Tipo_Uso_CityLearn'))

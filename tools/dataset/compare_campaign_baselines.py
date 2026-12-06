@@ -20,8 +20,9 @@ SPLITS = ('train_2023', 'validation_2024')
 POLICIES = ('no_storage_reference', 'rbc')
 SCENARIO_CATALOG = REPO/'configs/scenarios.yaml'
 BILL_TARIFFS = REPO/'data/tariffs/osinergmin/bill_tariffs.csv'
-# B01 2023 is a declared backcast from 2024; the dataset's limitations require a sensitivity without it.
-MODELED_BUILDINGS = ('Building_1',)
+# SPEC-016 D-V6-109: no site building is modeled (every one has its own measured bills), so the sensitivity excludes
+# none; with the renumbering of D-V6-74 a fixed building name here would drop a measured building.
+MODELED_BUILDINGS = ()
 
 
 def hourly_cost_co2(trace):
@@ -52,7 +53,7 @@ def load_rates():
 
 
 def modeled_in(trace):
-    """The modeled buildings this trace contains; SPEC-016 D-V6-62 took B01 out of the site (iquitos_v6_trial14)."""
+    """The modeled buildings this trace contains (none since SPEC-016 D-V6-62 and D-V6-109)."""
     return tuple(b for b in MODELED_BUILDINGS if b in trace.building_ids)
 
 

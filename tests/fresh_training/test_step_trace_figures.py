@@ -304,7 +304,7 @@ def test_tutorial_8_6_draws_every_figure_from_real_traces_with_labelled_axes(dat
     assert sorted(p.stem for p in (tmp_path/'figures').glob('*.png')) == sorted(figures)
     soc = figures['fig6_soc_bess_peak']
     assert sum(panel.get_visible() for panel in soc.axes) == len(data['buildings'])
-    # Audit B10: every visible panel has both axis labels, its own or the figure's.
+    # Audit Building_7: every visible panel has both axis labels, its own or the figure's.
     for name, fig in figures.items():
         shared_x = fig._supxlabel.get_text() if getattr(fig, '_supxlabel', None) else ''
         shared_y = fig._supylabel.get_text() if getattr(fig, '_supylabel', None) else ''

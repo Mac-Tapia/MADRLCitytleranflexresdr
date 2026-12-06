@@ -2,8 +2,7 @@
 
 Inventario de archivos Python directos actualizado **2026-11-08**. La historia
 de reorganización está en
-`data/audits/repository_hygiene_manifest.json` y
-`docs/audits/architecture_thesis_20261101/informe.md`.
+`data/audits/repository_hygiene_manifest.json`.
 
 ## Dominios de primer nivel
 
@@ -21,8 +20,10 @@ de reorganización está en
 La raíz `tools/` solo contiene:
 
 - `README.md` (este archivo)
-- `check_training_dataset_ready.py` — shim de compatibilidad (CityLearn launcher
-  aún llama la ruta antigua; delega en `tools/dataset/`)
+
+El shim `check_training_dataset_ready.py` y su validador de agentes fijos se borraron el 2026-12-06 con el
+dataset heredado del paquete y los lanzadores PS1 que lo llamaban (SPEC-016 D-V6-117). Ningún script tiene un
+esquema por defecto: cada entorno recibe el esquema del sitio con `--schema-path`.
 
 No hay scripts sueltos de dominio en la raíz. No hay `_archive/` bajo `tools/`.
 

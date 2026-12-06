@@ -74,8 +74,26 @@ cooling_cop_design:
   reason: 'D-V6-78 (owner 2026-12-05): one design COP for every building (no type), the legal minimum of a common commercial
     size class: a floor, real equipment may be better. Peru labels air conditioners (DS 009-2017-EM) but its class ranges
     were not obtained. Iquitos has no heating, so the no-heating row applies.'
+dhw_storage:
+  # SPEC-016 D-V6-108 (finding M6): a controllable DHW tank (CityLearn StorageTank, action 'dhw_storage') in every
+  # building whose block declares dhw. Capacity = hours_of_maximum_demand x max hourly dhw_demand of the design year.
+  hours_of_maximum_demand:
+    value: 3.0
+    origin: cited
+    assumption: false
+    source: 'CityLearn convention: StorageTank.autosize sets capacity = max(demand) x safety_factor (CityLearn/citylearn/energy_model.py);
+      Nweye et al. 2022, Energy and AI 10:100202, storage capacities as a multiple of the hours the storage can meet the
+      maximum annual cooling or DHW demand. 3.0 h is the most frequent dhw_storage safety_factor of the official datasets
+      citylearn_challenge_2020_climate_zone_1..4 and citylearn_challenge_2021 (values 1.5, 2.0 and 3.0; 3.0 in 4 of their 7
+      buildings with a DHW tank)'
+  loss_coefficient:
+    value: 0.008
+    origin: cited
+    assumption: false
+    source: 'dhw_storage loss_coefficient of every DHW tank of the official datasets citylearn_challenge_2020_climate_zone_1..4
+      and citylearn_challenge_2021 (CityLearn/data/datasets/*/schema.json)'
 buildings:
-  2:
+  0:
     operation:
       open_h: 8
       close_h: 23
@@ -103,6 +121,7 @@ buildings:
         alternatives_meeting_criteria: 0
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: low
       constraints:
@@ -139,7 +158,7 @@ buildings:
         peak-block energy within FEMP M&V 4.0 Table 4-2'
       note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
         bill fit and its error is reported in audit/schedule_gate.json
-  3:
+  1:
     operation:
       open_h: 7
       close_h: 21
@@ -169,6 +188,7 @@ buildings:
         alternatives_meeting_criteria: 11
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: low
       constraints:
@@ -190,7 +210,7 @@ buildings:
         says: the airport has night operations (temporarily suspended once, undated)
       note: 'no official operating hours: only the days are fixed (every day, holidays included); the hours come from the
         bills'
-  4:
+  2:
     operation:
       open_h: 8
       close_h: 22
@@ -218,6 +238,7 @@ buildings:
         passes_criteria: false
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: medium
       schedule:
@@ -242,9 +263,9 @@ buildings:
       - url: https://elpopular.pe/actualidad/noticias-peru/2023/09/14/mall-aventura-iquitos-inauguracion-2023-cuales-seran-proximas-tiendas-llegaran-centro-comercial-557256
         retrieved: '2026-12-05'
         says: Mall Aventura Iquitos opens Monday to Sunday 10:00 a.m. to 10 p.m.
-      note: the chain's schedule (owner 2026-12-05). The bills of B04 start in January 2023, before the Mall Aventura store
+      note: the chain's schedule (owner 2026-12-05). The bills of Building_2 start in January 2023, before the Mall Aventura store
         opened, so they are of another Tottus store of Iquitos; no source gives that store's own hours
-  5:
+  3:
     operation:
       open_h: 0
       close_h: 24
@@ -275,12 +296,14 @@ buildings:
       nominal_power_kw: 300.0
       origin: assumption_pending_user_verification
       assumption: true
-      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from tools/dataset/generate_iquitos_dataset.py
-        DHW_KWH_THERMAL_DAY and heater power from its SchemaBuilder DHW_NOMINAL_POWER, both without a recorded source. Declared
+      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from the retired v2 dataset generator
+        (DHW_KWH_THERMAL_DAY; removed 2026-12-06, kept in the git history) and heater power from its SchemaBuilder
+        DHW_NOMINAL_POWER, both without a recorded source. Declared
         for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
         To be replaced by an inventory datum.'
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: medium
       schedule:
@@ -306,7 +329,7 @@ buildings:
         retrieved: '2026-12-05'
         says: El Dorado Plaza Hotel, on the Plaza de Armas of Iquitos (Jr. Napo 258), now DoubleTree by Hilton
       note: 'a lodging service runs round the clock every day: the rooms are occupied every night'
-  7:
+  4:
     operation:
       open_h: 7
       close_h: 20
@@ -334,6 +357,7 @@ buildings:
         alternatives_meeting_criteria: 0
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: low
       constraints:
@@ -357,7 +381,7 @@ buildings:
         peak-block energy within FEMP M&V 4.0 Table 4-2'
       note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
         bill fit and its error is reported in audit/schedule_gate.json
-  8:
+  5:
     operation:
       open_h: 7
       close_h: 21
@@ -388,7 +412,7 @@ buildings:
       retrieved: '2026-12-05'
       note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
         D-V6-76 (1), marked without a public source'
-  9:
+  6:
     operation:
       open_h: 10
       close_h: 19
@@ -419,7 +443,7 @@ buildings:
       retrieved: '2026-12-05'
       note: 'web search 2026-12-05: no public source gives the schedule of this building; the schedule is the bill fit of
         D-V6-76 (1), marked without a public source'
-  10:
+  7:
     operation:
       open_h: 7
       close_h: 15
@@ -445,6 +469,7 @@ buildings:
         passes_criteria: false
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: medium
       schedule:
@@ -464,7 +489,7 @@ buildings:
           "Abierto desde 07am–3pm de Lunes a Viernes" (contact); head office Av. José Abelardo Quiñones Km 1.5, Belén'
       note: the public office hours of the regional government head office (official portal); the page does not name holidays,
         taken closed as for the public sector (holiday calendar of the site)
-  12:
+  8:
     operation:
       open_h: 0
       close_h: 24
@@ -495,12 +520,14 @@ buildings:
       nominal_power_kw: 200.0
       origin: assumption_pending_user_verification
       assumption: true
-      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from tools/dataset/generate_iquitos_dataset.py
-        DHW_KWH_THERMAL_DAY and heater power from its SchemaBuilder DHW_NOMINAL_POWER, both without a recorded source. Declared
+      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from the retired v2 dataset generator
+        (DHW_KWH_THERMAL_DAY; removed 2026-12-06, kept in the git history) and heater power from its SchemaBuilder
+        DHW_NOMINAL_POWER, both without a recorded source. Declared
         for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
         To be replaced by an inventory datum.'
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: medium
       schedule:
@@ -526,7 +553,7 @@ buildings:
         retrieved: '2026-12-05'
         says: 'Hospital III Iquitos: hospitalization services'
       note: emergency and hospitalization run round the clock; no source writes "24 h" explicitly
-  13:
+  9:
     operation:
       open_h: 11
       close_h: 19
@@ -567,7 +594,7 @@ buildings:
         peak-block energy within FEMP M&V 4.0 Table 4-2'
       note: the bills are the real grid import billed by the concessionaire and are never altered; the schedule is the best
         bill fit and its error is reported in audit/schedule_gate.json
-  14:
+  10:
     operation:
       open_h: 9
       close_h: 20
@@ -595,6 +622,7 @@ buildings:
         alternatives_meeting_criteria: 5
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: low
       constraints:
@@ -620,7 +648,7 @@ buildings:
         says: APN in-person document desk Monday to Friday 8:30 a.m. to 5:30 p.m. (national, December 2022)
       note: 'national desk hours, not of the Iquitos office: whole hours inside 8:30-17:30 must be open; opening and closing
         come from the bills'
-  15:
+  11:
     operation:
       open_h: 9
       close_h: 21
@@ -648,6 +676,7 @@ buildings:
         alternatives_meeting_criteria: 189
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: low
       constraints:
@@ -689,7 +718,7 @@ buildings:
           says: 'school year 2025: classes from 17 March (RM 556-2024-MINEDU) to Friday 19 December'
         note: national MINEDU calendar of public schools; dates not published (end of 2023, mid-year 2023, the October 2025
           week) are left open, never guessed
-  16:
+  12:
     operation:
       open_h: 7
       close_h: 18
@@ -715,6 +744,7 @@ buildings:
         passes_criteria: false
     public_source:
       found: true
+      origin: cited   # public page of the building, retrieved with its date (D-V6-77)
       retrieved: '2026-12-05'
       confidence: high
       schedule:
@@ -731,7 +761,7 @@ buildings:
           Sunday is the weekly rest day; art. III-D-410: paid rest on legal holidays'
       note: 'whole hours of the model: the 48-hour shift 07:30-17:55 occupies hours 7 to 17, so open_h 7 and close_h 18;
         no Saturday shift is published (the 48 hours fit Monday to Friday)'
-  17:
+  13:
     operation:
       open_h: 7
       close_h: 20

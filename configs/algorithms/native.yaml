@@ -25,7 +25,7 @@ runtime_flags: [--cuda]
 #   WP-ALG (2026-12-04): every v20 figure above was measured with the algorithms BEFORE the WP-ALG corrections
 #   (MATD3 without delayed actor, bounded actor or clipped target noise; no time-limit bootstrap in the 3 MADRL;
 #   HAPPO with one PPO iteration per year; MAAC entropy weighed K times) and on the trial13 dataset. They are a
-#   hypothesis for the grid, to be validated by the factura_v23 pilot, not evidence about the corrected learners.
+#   hypothesis for the grid, to be validated by the factura_v24 pilot, not evidence about the corrected learners.
 #   Each algorithm searches its author rate and one neighbour (hyperparameter_grid_override below):
 #   - on-policy HAPPO and the attention critic of MAAC, which take few gradient steps per year, search 5e-4 and 1e-3;
 #   - off-policy MATD3, which updates once per step, searches 3e-4 and 5e-4.
@@ -66,7 +66,7 @@ algorithms:
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
     # On-policy rollout: WP-ALG item 4 stores one 730-step fragment (12 per episode) instead of the whole 8760-step
     # episode (~1.2 GiB float32 obs + state until factura_v21), about a twelfth of it; the measured peak below is the
-    # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v23 pilot measures it.
+    # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v24 pilot measures it.
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5); num_mini_batch is 4
     # instead of the author's 1 (fixed above, SPEC-015 D-M3-24); bound by tests/fresh_training/test_author_capacity.py.
     # SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): the reservation is the measured peak x 1.10, rounded up; the
@@ -96,7 +96,7 @@ algorithms:
     hyperparameter_grid_override: {learning_rate: [0.0003, 0.0005]}
     # buffer_size > 16384 is the TOTAL across the 14 per-agent policies (native rule
     # effective_matd3_per_policy_buffer_size): 613200 // 14 = 43800 transitions per
-    # policy = five 8760-step episodes, the MAAC horizon (744600 with the 17 buildings until factura_v20; D-V6-62). SPEC-015 D-M3-13 (owner 2026-11-29, factura_v16):
+    # policy = five 8760-step episodes, the MAAC horizon (744600 on the site before D-V6-62, until factura_v20). SPEC-015 D-M3-13 (owner 2026-11-29, factura_v16):
     # MATD3's replay was 4.03 GiB on iquitos_v6_trial13 in factura_v16 (obs 39, joint 663, action 44); factura_v16/v17 reserved
     # ceil(1.10 x replay) = 8 GiB, below the 15.49 GiB the v17 pilot measured (D-M3-16 below).
     # Until factura_v15 it reserved the 40 GiB sized on iquitos_v1 (35.8 GiB; owner 2026-11-06), ten times its
@@ -133,7 +133,7 @@ algorithms:
     optimizer_owners: {per_agent: ['policy_{i}/actor', 'policy_{i}/critic'], shared: []}
     # SPEC-015 D-M3-16 (factura_v18): measured peak x 1.10. The per-policy replay (5 episodes) is preallocated, so
     # the peak does not grow with the stage. SPEC-015 D-M3-27: factura_v20 pilot with the trace on disk, 9.02 GiB
-    # (factura_v17: 15.49) with the 17-building replay of 744600 transitions, above the 14-building one (2.74 GiB).
+    # (factura_v17: 15.49) with the replay of 744600 transitions of the site before D-V6-62, above the 14-building one (2.74 GiB).
     measured_peaks: {source: 'factura_v20 Colab H100 2026-12-03, docs/audits/mediciones_factura_v20.json', path: pilot/matd3/e1/seed_901/try_01, episodes: 3,
                      ram_gib: 9.02, vram_reserved_gib: 0.189}
     runtime_requirements: {min_ram_gib: 10, min_vram_gib: 1, applies_from_episode_time_steps: 1000}
@@ -183,7 +183,7 @@ algorithms:
                      ram_gib: 2.71, vram_reserved_gib: 3.076}
     runtime_requirements: {min_ram_gib: 5, min_vram_gib: 4, applies_from_episode_time_steps: 1000}
     # SPEC-015 D-M3-21 (factura_v19): RAM the replay adds per 8760-step episode, 1.74 GiB / 21 episodes of
-    # transitions (183960, above), rounded up; used with the pilot's measured peak. Sized on 17 buildings: with the
+    # transitions (183960, above), rounded up; used with the pilot's measured peak. Sized on the site before D-V6-62: with the
     # 14 of iquitos_v6_trial14 the replay is 1.34 GiB (0.064 per episode), so 0.083 is kept as an upper bound.
     ram_growth_gib_per_episode: 0.083
     declared_limitations:

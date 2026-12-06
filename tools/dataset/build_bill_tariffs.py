@@ -1,14 +1,13 @@
 """Official bill rates per building and month (owner decision D02, SPEC-013).
 
 Writes data/tariffs/osinergmin/bill_tariffs.csv from the raw sources of one campaign:
-the Osinergmin sheets, each building's bill tariff and the World Bank exchange rate. It
+the Osinergmin sheets, each building's bill tariff and the BCRP monthly exchange rate (D-V6-107). It
 reuses the dataset builder's rules, so the table cannot diverge from what sized the
 dataset. Nothing under data/campaigns/ is written and no network is used.
 """
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -28,12 +27,8 @@ COLUMNS = ('building', 'year', 'month', 'tariff', 'basis', 'energy_usd_kwh', 'de
 
 
 def exchange_rates(raw_dir: Path) -> dict:
-    payload = json.loads((raw_dir/'fx/worldbank_pa_nus_fcrf_per.json').read_text(encoding='utf-8'))
-    rates = {int(row['date']): float(row['value']) for row in payload[1] if row['value'] is not None}
-    missing = [year for year in builder.YEARS if year not in rates]
-    if missing:
-        raise ValueError(f'official PEN/USD rate missing for {missing}')
-    return rates
+    """{(year, month): PEN per USD} of the campaign's raw BCRP series (SPEC-016 D-V6-107)."""
+    return builder.parse_bcrp_monthly((raw_dir/'fx'/builder.FX_FILE).read_bytes())
 
 
 def table_rows(raw_dir: Path) -> list:
@@ -46,10 +41,11 @@ def table_rows(raw_dir: Path) -> list:
             for month in range(1, 13):
                 tariff, basis = builder.building_tariff(building, year, month, details, modes)
                 charges = op.weighted_charges(sheets, year, month, tariff)
+                rate = fx[(year, month)]   # D-V6-107: the rate of the month
                 rows.append((building, year, month, tariff, basis,
-                             f'{builder.energy_rate_ctm(charges)/100.0/fx[year]:.12f}',
-                             f'{builder.demand_rate_pen_kw(charges)/fx[year]:.12f}',
-                             f'{charges.get("fixed_pen_month", 0.0)/fx[year]:.12f}'))
+                             f'{builder.energy_rate_ctm(charges)/100.0/rate:.12f}',
+                             f'{builder.demand_rate_pen_kw(charges)/rate:.12f}',
+                             f'{charges.get("fixed_pen_month", 0.0)/rate:.12f}'))
     return rows
 
 

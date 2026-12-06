@@ -36,8 +36,8 @@ BASE_SCENARIO = ScenarioConfig(
         "violation_rate_pct",
         "mean_violation_severity",
     ),
-    notes="CityLearn Iquitos district uses the buildings of the configured site (14 in iquitos_v6_trial14, "
-    "D-V6-62; 17 until trial13); "
+    notes="CityLearn Iquitos district uses the buildings of the configured site (14 since iquitos_v6_trial14, "
+    "D-V6-62); "
     "methodology example uses N=10 as the nominal reference.",
 )
 

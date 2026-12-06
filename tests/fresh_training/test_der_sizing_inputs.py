@@ -2,8 +2,9 @@
 
 Owner decisions (2026-11-01, superseding the earlier roof x 0.63 rule): PV kWp and
 BESS kWh come from the MicroGrids LP on pvlib ModelChain SAPM AC per kWp, with the
-covered built area as an upper bound only; EV only as the B01 pilot; controlled
-machines inside the bills; heat pumps calibrated with CityLearn's own COP.
+covered built area as an upper bound only; controlled machines inside the bills; heat pumps
+calibrated with CityLearn's own COP. The v5 EV pilot was retired by SPEC-016 D-V6-109 (v6 writes
+the EV fleet of D-V6-45).
 """
 import sys
 import time
@@ -23,8 +24,9 @@ BUILDER = (REPO/'tools/dataset/build_fresh_campaign_dataset.py').read_text(encod
 def test_pv_bound_is_covered_area_and_capacity_comes_from_microgrids():
     inventory = load_building_inventory()
     module = {'Area': 2.0, 'Vmpo': 40.0, 'Impo': 10.0}
-    bound = sd.roof_bound_kwp(inventory[6].area_techada_m2, module)
-    assert bound == pytest.approx(int(inventory[6].area_techada_m2//2.0)*0.4)
+    building = inventory[min(inventory)]  # any site building (SPEC-016 D-V6-62)
+    bound = sd.roof_bound_kwp(building.area_techada_m2, module)
+    assert bound == pytest.approx(int(building.area_techada_m2//2.0)*0.4)
     assert sd.round_pv(10.1, module, bound) == (25, pytest.approx(10.0))
     assert sd.round_pv(1e9, module, 4.0) == (10, pytest.approx(4.0))  # never above the bound
     assert "capacity_method='sandia-area'" not in BUILDER and 'AREA_UTIL_FACTOR' not in BUILDER
@@ -33,12 +35,15 @@ def test_pv_bound_is_covered_area_and_capacity_comes_from_microgrids():
 
 
 def test_campaign_v2_der_chain_order():
-    steps = ['scm.sync_controlled_machines(', 'dl.calibrate_building', 'size_der(out', 'ev.write_pilot(',
-             'fsc.main()', 'clean_orphans(out']
+    # D-V6-108: the DHW tank on the final loads, then the v6 fleet and the DER sizing; no cooling autosize step
+    # follows the distillation (FR-016.3, D-V6-117)
+    steps = ['dl.calibrate_building', 'add_dhw_storage(out', 'write_v6_fleet_and_bills(out', 'size_der(out', 'clean_orphans(out']
     positions = [BUILDER.index(step) for step in steps]
     assert positions == sorted(positions)
     # The earlier mass-EV sizing and rule-based BESS are not part of the chain.
-    assert 'ev.main()' not in BUILDER and 'sb.apply_results(' not in BUILDER
+    assert 'ev.main()' not in BUILDER and 'sb.apply_results(' not in BUILDER and 'ev.write_pilot(' not in BUILDER
+    # D-V6-117: the retired v2 chain (with the retired buildings by definition) is not imported by the builder.
+    assert 'sync_controlled_machines' not in BUILDER and 'generate_iquitos_dataset' not in BUILDER
     assert 'machine_elec=machine_baseline(' in BUILDER
 
 

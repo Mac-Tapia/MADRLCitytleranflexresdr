@@ -8,7 +8,7 @@ código del dominio ni del entrenamiento:
     dataset:
       source: local            # local | http | s3 (extensible)
       args:
-        dataset_dir: CityLearn/data/datasets/citylearn_iquitos_2023_2025
+        dataset_dir: data/campaigns/<dataset>/splits/<split>   # p. ej. el dataset de configs/experiments/iquitos.yaml
 
 Adaptadores opcionales (http/s3) se importan de forma perezosa para no exigir
 dependencias (requests/boto3) en entornos mínimos u offline.

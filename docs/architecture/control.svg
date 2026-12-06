@@ -26,7 +26,7 @@
   <rect width="1600" height="980" fill="#ffffff"/>
   <text x="800" y="28" text-anchor="middle" class="t title">CityLearn v3 propuesto</text>
   <text x="800" y="46" text-anchor="middle" class="t tiny">
-    Control por edificio · comunidad inteligente Iquitos (N=14) · Dec-POMDP + CTDE Actor–Crítico · física CityLearn v2
+    Control por edificio · comunidad inteligente Iquitos (N=14) · Dec-POMDP + CTDE Actor–Crítico · simulador CityLearn v3
   </text>
 
   <!-- ENVIRONMENT frame -->
@@ -51,7 +51,7 @@
 
   <!-- Building 0 -->
   <rect x="40" y="100" width="760" height="490" fill="#ffffff" stroke="#ea580c" stroke-width="2.5" stroke-dasharray="10 5" rx="6"/>
-  <text x="56" y="122" class="t lab" font-weight="700" fill="#c2410c">Building 0  ·  edificio i = B02 Iquitos (oficina municipal)  ·  Observations oᵢ</text>
+  <text x="56" y="122" class="t lab" font-weight="700" fill="#c2410c">Building_0  ·  Municipalidad Distrital de San Juan Bautista  ·  Observations oᵢ</text>
 
   <!-- Actions region (active MADRL) -->
   <rect x="56" y="138" width="430" height="150" fill="#fff7ed" stroke="#9a3412" stroke-width="2" stroke-dasharray="7 3" rx="5"/>
@@ -87,10 +87,10 @@
     <text x="55" y="-6" text-anchor="middle" class="t tiny" fill="#9a3412" font-weight="700">P</text>
   </g>
 
-  <!-- Thermal devices (environment / v2 physics) -->
+  <!-- Thermal devices (environment / CityLearn v3 physics) -->
   <g transform="translate(510,138)">
     <rect x="0" y="0" width="270" height="150" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="5 3" rx="5"/>
-    <text x="10" y="16" class="t lab2" font-weight="700" fill="#1d4ed8">Térmico CityLearn v2 (física)</text>
+    <text x="10" y="16" class="t lab2" font-weight="700" fill="#1d4ed8">Térmico CityLearn v3 (física)</text>
     <!-- cooling -->
     <rect x="12" y="28" width="75" height="50" fill="#fff" stroke="#0f172a" rx="3"/>
     <text x="50" y="48" text-anchor="middle" class="t tiny">Cooling</text>
@@ -184,7 +184,7 @@
     <line x1="70" y1="70" x2="130" y2="70" stroke="#0f172a"/>
     <rect x="20" y="130" width="160" height="42" fill="#fff" stroke="#64748b" rx="3"/>
     <text x="100" y="148" text-anchor="middle" class="t tiny" font-weight="700">Power outage model</text>
-    <text x="100" y="162" text-anchor="middle" class="t tiny">(CityLearn v2)</text>
+    <text x="100" y="162" text-anchor="middle" class="t tiny">(CityLearn v3)</text>
     <text x="100" y="200" text-anchor="middle" class="t lab2" font-weight="700">Price ($/kWh)</text>
     <text x="100" y="218" text-anchor="middle" class="t lab2" font-weight="700">Emissions (kgCO₂e/kWh)</text>
     <text x="100" y="250" text-anchor="middle" class="t tiny">→ señales OE.3 / OE.2</text>
@@ -241,7 +241,7 @@
     <line x1="14" y1="326" x2="266" y2="326" stroke="#ddd6fe"/>
     <text x="14" y="348" class="t tiny" font-weight="700" fill="#6d28d9">Algoritmos MADRL</text>
     <text x="14" y="366" class="t lab2">HAPPO · MATD3</text>
-    <text x="14" y="384" class="t lab2">MAAC (MASAC retirado)</text>
+    <text x="14" y="384" class="t lab2">MAAC</text>
     <text x="14" y="406" class="t tiny">E1/E2/E3 · thesis_indicators_v8</text>
   </g>
 
@@ -314,7 +314,7 @@
     <text x="20" y="100" class="t tiny">E1 (flex 0,60) · E2 (CO₂ 0,60) · E3 (cost 0,60)</text>
     <text x="20" y="122" class="t tiny">Tras entrenamiento: se descarta el crítico; persisten π₁…π₁₄</text>
     <text x="20" y="136" class="t tiny">^ = normalizado por la corrida sin control (D-M3-25)</text>
-    <text x="20" y="150" class="t tiny">Dataset: iquitos_v6_trial14 (14 edificios, D-V6-62) · KPIs evaluate_v2</text>
+    <text x="20" y="150" class="t tiny">Dataset: iquitos_v6_trial27 (14 edificios, Building_0..13) · 26 KPI</text>
   </g>
 
   <!-- Action connector CONTROL -> ENVIRONMENT -->

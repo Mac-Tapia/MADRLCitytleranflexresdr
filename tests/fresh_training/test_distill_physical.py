@@ -20,8 +20,7 @@ import distill_building_loads as dl  # noqa: E402
 from uc3m.application.dataset import hvac_capacity as hc  # noqa: E402
 
 SPLIT = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023'
-# B04 without capping, B05 with DHW, B12 capped in every month; B12 stands for the B11 hospital, which left the site
-# (SPEC-016 D-V6-62). D-V6-76: the buildings are named by their inventory number, never by a type.
+# Building_2 without capping, Building_3 with DHW, Building_8 capped in every month (site buildings, SPEC-016 D-V6-62). D-V6-76: the buildings are named by their inventory number, never by a type.
 BUILDINGS = (4, 5, 12)
 
 
@@ -98,7 +97,7 @@ def test_base_load_is_positive_every_hour_and_dhw_never_exceeds_it(distilled, bu
 
 
 def test_a_capped_block_is_always_declared_and_an_uncapped_building_keeps_its_physics(distilled):
-    # D-V6-76: with its own schedule and the one occupancy density B12 is no longer capped (in trial15, as
+    # D-V6-76: with its own schedule and the one occupancy density Building_8 is no longer capped (in trial15, as
     # healthcare_24h with the NTS 110 air changes, it was); the contract is that a cap is never silent.
     _, _, results = distilled
     for result in results.values():
@@ -122,6 +121,6 @@ def test_capacity_and_cop_are_recorded_for_the_schema(distilled):
 
 def test_bill_reader_drops_empty_rows_and_records_the_reported_total_discrepancy():
     measured = dl._DEFAULT_RAW_MEASUREMENTS
-    assert len(measured[measured['building_id'] == 4]) <= 37                # B_04.csv has ~1e6 empty rows
-    b11 = measured[(measured['building_id'] == 11) & (measured['reported_total_delta_kwh'].abs() > 1.0)]
-    assert len(b11) > 0 and np.isfinite(b11['reported_total_delta_pct']).all()
+    assert len(measured[measured['building_id'] == 2]) <= 37                # Building_2.csv has ~1e6 empty rows
+    shifted = measured[(measured['building_id'] == 6) & (measured['reported_total_delta_kwh'].abs() > 1.0)]
+    assert len(shifted) > 0 and np.isfinite(shifted['reported_total_delta_pct']).all()   # D-V6-15: Building_6's printed total differs

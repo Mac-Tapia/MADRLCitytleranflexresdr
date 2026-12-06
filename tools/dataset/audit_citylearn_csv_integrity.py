@@ -24,7 +24,6 @@ import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATASET_DIR = ROOT / "CityLearn" / "data" / "datasets" / "citylearn_iquitos_2023_2025"
 DEFAULT_OUT = ROOT / "outputs" / "dataset_audit" / "csv_integrity_manifest.json"
 EXPECTED_ROWS = 26304
 
@@ -421,7 +420,7 @@ def audit(dataset_dir: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Audit active CityLearn CSV integrity.")
-    parser.add_argument("--dataset-dir", type=Path, default=DEFAULT_DATASET_DIR)
+    parser.add_argument("--dataset-dir", type=Path, required=True)   # SPEC-016 D-V6-117: no default dataset
     parser.add_argument("--manifest-out", type=Path, default=DEFAULT_OUT)
     args = parser.parse_args()
 

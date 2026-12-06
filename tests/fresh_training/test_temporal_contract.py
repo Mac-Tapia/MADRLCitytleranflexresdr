@@ -128,12 +128,12 @@ def test_assets_identical_across_splits(tmp_path):
 def test_real_assets_do_not_depend_on_the_env_seed():
     # CityLearn draws unset device parameters from the env seed; the campaign
     # freezes them so seeds only change the learner, never the physical system.
-    from citylearn.citylearn import CityLearnEnv
+    from citylearn.dec_pomdp import make_citylearn_v3_simulator   # SPEC-016 D-V6-115
     schema = ACTIVE/'splits/train_2023/schema.json'
     assert schema.is_file(), 'campaign splits not materialized yet (T3 not complete)'
     draws = []
     for seed in (901, 1001):
-        env = CityLearnEnv(str(schema), random_seed=seed)
+        env = make_citylearn_v3_simulator(str(schema), random_seed=seed)
         env.reset()
         draws.append([(b.cooling_device.nominal_power, b.cooling_device.efficiency,
                        b.cooling_device.target_cooling_temperature) for b in env.buildings])
@@ -161,15 +161,15 @@ def test_d_v6_90_arrivals_table_is_split_by_window_with_relative_steps(tmp_path)
                 ['EV_1', 'moto', 8755, 8765, 1.0],        # arrives in train, departure cut at the train end
                 ['EV_2', 'pickup', 8770, 8780, 9.0],      # validation, steps relative to 8760
                 ['EV_2', 'pickup', 17544, 17550, 9.0]]    # test, first hour of 2025
-    with open(root/'ev_arrivals_B02.csv', 'w', newline='') as stream:
+    with open(root/'ev_arrivals_Building_0.csv', 'w', newline='') as stream:
         writer = csv.writer(stream)
         writer.writerow(header)
         writer.writerows(sessions)
     schema = json.loads((root/'schema.json').read_text(encoding='utf-8'))
-    schema['buildings']['Building_1']['electric_vehicle_arrivals'] = 'ev_arrivals_B02.csv'
+    schema['buildings']['Building_1']['electric_vehicle_arrivals'] = 'ev_arrivals_Building_0.csv'
     (root/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     sp.materialize_splits(root, tmp_path/'splits', campaign_id='fresh_test_v1')
-    rows = {split: _rows(tmp_path/'splits'/split/'ev_arrivals_B02.csv')
+    rows = {split: _rows(tmp_path/'splits'/split/'ev_arrivals_Building_0.csv')
             for split in ('train_2023', 'validation_2024', 'test_2025')}
     assert all(r[0] == header for r in rows.values())
     assert [r[2:4] for r in rows['train_2023'][1:]] == [['10', '18'], ['8755', '8760']]

@@ -1,6 +1,7 @@
 """HISTÓRICO (2026-12-03): genera secciones de los Cap. 5 y 6 del borrador Word
-con el dataset retirado de 17 edificios (d_s=1856, lavadoras). El estado vigente está en
-docs/chapters/ y configs/experiments/iquitos.yaml (factura_v21, iquitos_v6_trial14). Las cifras v4 de un
+con el dataset del paquete CityLearn ya borrado (SPEC-016 D-V6-117). El estado vigente está en
+docs/chapters/ y configs/experiments/iquitos.yaml (factura_v24 sobre iquitos_v6_trial27: los 14
+edificios del sitio, Building_0..13, SPEC-016 D-V6-62; el número sale siempre del esquema). Las cifras v4 de un
 algoritmo retirado (SPEC-015 D-M3-26) se omitieron; Kruskal-Wallis, Friedman y rankings
 citados se calcularon entonces con ese grupo incluido.
 
@@ -241,7 +242,7 @@ def _antecedents_discussion_text() -> list[str]:
             "hibridos (sin transferir magnitudes cuantitativas a Iquitos). Rosero Bernal (2024) "
             "fundamenta la coordinacion de microredes operada desde la nube. Estos antecedentes "
             "contextualizan el SEAI Iquitos como caso de red aislada con recursos renovables y "
-            "demanda institucional heterogenea, justificando el diseno de 17 agentes y la lectura "
+            "demanda institucional heterogenea, justificando el diseno de un agente por edificio y la lectura "
             "distrito-edificio del Capitulo 5."
         ),
     ]
@@ -328,7 +329,7 @@ def add_dedicatoria_agradecimientos(doc, p, heading) -> None:
         doc,
         "Se agradece a la Escuela de Posgrado de la UNI, al equipo de investigación del proyecto "
         "MADRL CityLearn v3, a Electro Oriente S.A. y a las instituciones que aportaron datos "
-        "operativos para el dataset citylearn_iquitos_2023_2025. Asimismo, se reconoce el uso "
+        "operativos para el dataset del SEAI. Asimismo, se reconoce el uso "
         "de recursos computacionales en Google Colab para la corrida canónica de 50 episodios "
         f"({RUN_ID}).",
     )
@@ -361,7 +362,7 @@ def add_resumen_doctoral(doc, p, heading) -> None:
         "Profundo (MADRL) —HAPPO, MATD3 y MAAC— sobre la gestión coordinada de flexibilidad "
         "energética, emisiones de CO₂ y costos en una comunidad inteligente del Sistema Eléctrico "
         "Aislado de Iquitos (SEAI). La formulación Dec-POMDP con CTDE se implementa sobre CityLearn "
-        "v3 propuesto (17 edificios reales, 26 304 h, 185 cargadores EV). La corrida canónica "
+        "v3 propuesto (un agente por edificio del sitio; el número sale del esquema). La corrida canónica "
         f"Colab/Drive ({RUN_ID}) completó 50 episodios por escenario en MATD3 y MAAC. "
         "En respuesta a PE.1–PE.3 y OE.1–OE.3 (evidencia descriptiva), MATD3 lidera flexibilidad "
         "(PE.1/OE.1) y emisiones (PE.2/OE.2); MAAC lidera costos (PE.3/OE.3); MATD3 obtiene el "
@@ -388,7 +389,7 @@ def add_resumen_doctoral(doc, p, heading) -> None:
         doc,
         "This doctoral thesis determines the effect of four cooperative Multi-Agent Deep "
         "Reinforcement Learning (MADRL) algorithms under a Dec-POMDP/CTDE framework on a "
-        "real 17-building dataset from Iquitos, Peru (quasi-experimental factorial design 4×3). PE.1–PE.3 answers "
+        "real building dataset from Iquitos, Peru (quasi-experimental factorial design 4×3). PE.1–PE.3 answers "
         "(descriptive + inferential): MATD3 leads flexibility and CO₂; MAAC leads energy cost; "
         "Kruskal-Wallis omnibus tests on KPI-gains do not reject H0 "
         "(OE.1 p=0.4685; OE.2 p=0.7648; OE.3 p=0.7357). "
@@ -1389,7 +1390,7 @@ def _add_per_algorithm_analysis_section(
         "lectura longitudinal por algoritmo sobre la corrida canonica de 50 episodios. Para cada "
         "MADRL se reportan: (i) trayectoria de reward_mean y episodio de meseta; (ii) estabilidad "
         "(varianza intra-entrenamiento); (iii) KPIs distritales por escenario E1/E2/E3; "
-        "(iv) heterogeneidad entre los 17 edificios; y (v) comportamiento EV/BESS cuando los datos "
+        "(iv) heterogeneidad entre los edificios del sitio; y (v) comportamiento EV/BESS cuando los datos "
         "lo permiten. La interpretacion se alinea con la literatura CityLearn: algoritmos off-policy "
         "actor-critico (MATD3) y atencion cooperativa (MAAC) exhiben patrones de convergencia "
         "distintos; HAPPO on-policy muestra mayor varianza inter-episodio en entornos multiagente "
@@ -1521,7 +1522,7 @@ def _add_per_algorithm_analysis_section(
                 ["Esc.", "n edif.", "Media KPI edificio", "Desv. est.", "CV", "Min.", "Max."],
                 het_rows,
                 caption=(
-                    f"Tabla 5.5-{algo}. Heterogeneidad inter-edificio (17 agentes, building_objectives_by_algorithm.csv)."
+                    f"Tabla 5.5-{algo}. Heterogeneidad inter-edificio (un agente por edificio, building_objectives_by_algorithm.csv)."
                 ),
                 col_widths=[1.2, 1.5, 2.5, 2.0, 1.5, 2.0, 2.0],
             )

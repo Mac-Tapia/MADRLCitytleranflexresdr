@@ -18,8 +18,8 @@ DEFAULT_NOTEBOOK = {
     "url": "",
     "name": "MADRL CityLearn Iquitos",
     "description": (
-        "Tesis MADRL CityLearn v3: HAPPO multi-agente, dataset Iquitos 2023-2025, "
-        "17 edificios, flexibilidad energética, recompensas E1/E2/E3, benchmarks."
+        "Tesis MADRL CityLearn v3: HAPPO, MATD3 y MAAC, dataset Iquitos 2023-2025, "
+        "14 edificios del sitio, flexibilidad energética, recompensas E1/E2/E3, benchmarks."
     ),
     "topics": "madrl,citylearn,happo,iquitos,flexibilidad,energia,bess,ev",
 }

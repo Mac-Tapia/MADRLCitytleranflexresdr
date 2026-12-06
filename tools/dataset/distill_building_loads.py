@@ -5,13 +5,11 @@
 #   D-V6-76: open hours, occupants and set point of every building come from its own operation block
 #   P-V6-3: COP with the schema's refrigerant target
 """
-Component-based load distillation for citylearn_iquitos_2023_2025.
+Component-based load distillation of the site's buildings.
 
-This script transforms monthly metered inputs from CityLearn/data/buildingcsv
-into the hourly CityLearn building files. The monthly files B_01.csv..B_17.csv
-are raw inputs; they are not loaded directly by CityLearn. B_01.csv (Electro
-Oriente S.A.) was generated on 2026-06-06 from Building_1.csv using COP=2.80
-and MT2 tariff prices calibrated from the district pricing_monthly_audit.
+This module transforms the monthly bills of CityLearn/data/buildingcsv (one B_XX.csv per site building, SPEC-016
+D-V6-117) into the hourly CityLearn building files.
+The bills are raw inputs; CityLearn does not load them directly. There is no default dataset folder.
 """
 
 from __future__ import annotations
@@ -28,7 +26,6 @@ import pandas as pd
 
 from buildingcsv_inputs import (
     BUILDINGCSV_DIR,
-    DATASET_DIR,
     DEFAULT_BUILDINGS_WITH_MONTHLY_DATA,
     PRICING_COLUMNS,
     YEARS,
@@ -43,10 +40,7 @@ from buildingcsv_inputs import (
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_PATH = DATASET_DIR / "schema.json"
-WEATHER_CSV = DATASET_DIR / "weather.csv"
 DEFAULT_REPORT_PATH = ROOT / "tools" / "dataset" / "dataset_docs" / "distillation_report.csv"
-PRICING_CSV = DATASET_DIR / "pricing.csv"
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -127,9 +121,9 @@ def forecast_missing_measurements(
       E_hat(y,m) = mean(E(measured same month in other years)) * overlap_scale
 
     overlap_scale is the ratio between measured target-year energy and the
-    same-month reference profile for all months that are present in both sets.
-    For B06 this backcasts Jan-Aug 2023 from 2024-2025 monthly seasonality and
-    the Sep-Dec 2023 overlap level.
+    same-month reference profile for all months that are present in both sets
+    (for example, missing early months of a year from the seasonality of the
+    other years and the overlap level of the months the year does have).
     """
     if measurements.empty:
         return _with_source_columns(measurements)
@@ -233,7 +227,7 @@ MEDIDAS_REALES = measurements_to_total_dict(_DEFAULT_MEASUREMENTS)
 BUILDINGS_WITH_DATA = sorted(MEDIDAS_REALES.keys())
 
 
-def load_schema(dataset_dir: Path = DATASET_DIR) -> dict:
+def load_schema(dataset_dir: Path) -> dict:
     schema_path = dataset_dir / "schema.json"
     if not schema_path.exists():
         raise FileNotFoundError(f"schema.json not found: {schema_path}")
@@ -241,7 +235,7 @@ def load_schema(dataset_dir: Path = DATASET_DIR) -> dict:
         return json.load(f)
 
 
-def load_weather(dataset_dir: Path = DATASET_DIR) -> np.ndarray:
+def load_weather(dataset_dir: Path) -> np.ndarray:
     weather_csv = dataset_dir / "weather.csv"
     if not weather_csv.exists():
         raise FileNotFoundError(f"weather.csv not found: {weather_csv}")
@@ -536,12 +530,13 @@ def calibrate_building(
     t_out: np.ndarray,
     dry_run: bool = False,
     report_only: bool = False,
-    dataset_dir: Path = DATASET_DIR,
+    dataset_dir: Path | None = None,
     inventory: dict[int, BuildingInventory] | None = None,
     measurements: pd.DataFrame | None = None,
     machine_elec: np.ndarray | None = None,
 ) -> pd.DataFrame:
-    """Close each measured month (per TOU block) with NSL as the residual.
+    """Close each measured month (per TOU block) with NSL as the residual. ``dataset_dir`` is required (SPEC-016
+    D-V6-117: no default dataset).
 
     When schema.json declares cooling_device.attributes.target_cooling_temperature
     the cooling COP is CityLearn's own HeatPump formula with that target and the
@@ -549,7 +544,8 @@ def calibrate_building(
     ``machine_elec`` (kWh per hour, as-billed start of the controlled machines) is
     subtracted from the bill inside the same blocks.
     """
-    # B_01 now has B_01.csv billing data (generated 2026-06-06) — no longer skipped
+    if dataset_dir is None:
+        raise ValueError('calibrate_building needs dataset_dir: there is no default dataset (SPEC-016 D-V6-117)')
     inventory = DEFAULT_INVENTORY if inventory is None else inventory
     if bldg_id not in inventory:
         return pd.DataFrame()
@@ -965,7 +961,7 @@ def print_report(bldg_id: int, report: pd.DataFrame, dry_run: bool, report_only:
     name = str(report["building_name"].iloc[0])
     mode = "(DRY-RUN)" if dry_run else ("(SOLO REPORTE)" if report_only else "")
     print(f"\n{'=' * 110}")
-    print(f"  B{bldg_id:02d} - {name} {mode}")
+    print(f"  Building_{bldg_id} - {name} {mode}")
     print(f"{'=' * 110}")
     print(
         f"  {'Año':>4} {'Mes':>3} {'Medido':>12} {'Punta':>11} {'F.Punta':>11} "
@@ -1018,7 +1014,7 @@ def print_summary(
             f"{total:>14.2f} {max_delta:>14.9f} {len(missing):>10}  {name}"
         )
 
-    action = "sin escritura" if dry_run or report_only else "archivos Building_1..Building_17 actualizados"
+    action = "sin escritura" if dry_run or report_only else "archivos Building_<id> del sitio actualizados"
     print("  " + "-" * 100)
     print(f"  Accion: {action}")
     print("=" * 110)
@@ -1054,9 +1050,8 @@ def write_outputs(
 
     metadata = {
         "source_inventory": _rel(BUILDINGCSV_DIR),
-        "source_monthly_measurements": "CityLearn/data/buildingcsv/B_02.csv..B_17.csv",
+        "source_monthly_measurements": [f"CityLearn/data/buildingcsv/Building_{b}.csv" for b in DEFAULT_BUILDINGS_WITH_MONTHLY_DATA],
         "dataset": _rel(dataset_dir),
-        "building_1_policy": "Building_1.csv is not monthly-distilled because B_01.csv does not exist; its training CSV keeps the same 12-column/26304-row CityLearn structure as B2-B17.",
         "peak_hours_local": sorted(PEAK_HOURS),
         "energy_balance_rule": "For each measured month, EnergiaActivaHoraPunta and EnergiaActivaFueraPunta are the physical active-energy source when available and are allocated only to their corresponding hourly blocks. totalEnergiaActiva is audited and used as fallback only when the TOU active split is missing. Distillation is residual: non_shiftable_load equals selected measured active energy minus controllable loads represented in the training CSV (cooling_demand/COP and dhw_demand/COP). EV, BESS and PV are scenario DER/control assets and are not subtracted from historical building meter energy.",
         "pricing_rule": "TotalFacturado is a monthly monetary bill, not kWh. pricing.csv is rebuilt from monthly bills with C = p_peak*E_punta + p_offpeak*E_fuera_punta and p_peak = r_tariff*p_offpeak; the absolute level is calibrated to reproduce aggregate district monthly bills while keeping one CityLearn-compatible hourly electricity_pricing series.",
@@ -1119,7 +1114,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         help=f"Building ids to process. Default: {BUILDINGS_WITH_DATA}",
     )
     parser.add_argument("--buildingcsv-dir", type=Path, default=BUILDINGCSV_DIR)
-    parser.add_argument("--dataset-dir", type=Path, default=DATASET_DIR)
+    # SPEC-016 D-V6-117: no default dataset; the retired inherited package dataset was removed.
+    parser.add_argument("--dataset-dir", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true", help="Compute reports without writing Building_X.csv.")
     parser.add_argument("--report-only", action="store_true", help="Only report; do not write any file.")
     parser.add_argument("--report-out", type=Path, default=DEFAULT_REPORT_PATH)

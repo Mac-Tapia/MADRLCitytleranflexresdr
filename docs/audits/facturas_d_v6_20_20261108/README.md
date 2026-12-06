@@ -1,21 +1,20 @@
 # Hoja de revisión de facturas, D-V6-20 (2026-11-08)
 
 **Para:** el propietario del proyecto.
-**Decisión:** [D-V6-20 en SPEC-016](../../../specs/016-iquitos-v6/spec.md). Verificar si `B_xx.csv` cubre todos los suministros de B11, B09, B03, B14, B02, B12, B16, B17, B08 y B13.
+**Decisión:** [D-V6-20 en SPEC-016](../../../specs/016-iquitos-v6/spec.md). Verificar si `Building_<i>.csv` cubre todos los suministros de Building_6, Building_1, Building_10, Building_0, Building_8, Building_12, Building_13, Building_5 y Building_9 (la lista original de D-V6-20 incluía además un edificio retirado después del sitio, SPEC-016 D-V6-62; su ficha se borró el 2026-12-06 por orden del propietario).
 **Campaña revisada:** `iquitos_v6_trial11`. No se cambió ningún dato ni se reconstruyó nada.
 **Estado:** no se completará. El propietario decidió el 2026-11-08 entrenar con las facturas ya construidas, y D-V6-20 queda como limitación declarada. Esta hoja conserva los indicios y no declara parcial ni completa ninguna factura.
 
 ## Lo que conviene saber antes de empezar
 
-1. **B11 tiene dos identificadores en el repositorio y `B_11.csv` contiene solo uno.** El libro `resultados_preliminares.xlsx` registra el hospital como `0104005T` y `0104007T`. `B_11.csv` coincide con `0104005T` en 34 de 34 meses. `0104007T` suma 1 988 180 kWh de febrero a octubre de 2025 y no está en `B_11.csv`. Falta saber si es un suministro del mismo edificio y si existía en 2023 y 2024.
-2. **B14 no coincide con la hoja del puerto.** La hoja `5.ENAPU` registra 359 891 kWh en 2023 y `B_14.csv` 44 012 kWh. El repositorio no dice si ENAPU y la Autoridad Portuaria Nacional son el mismo edificio.
-3. **La columna de total impreso está desplazada en 6 archivos**, y el dataset la usa para escalar los meses. Es otro problema, independiente de los suministros, pero también exige reconstruir. Conviene decidir los dos a la vez ([sección aparte](#otro-hallazgo-total-impreso-desplazado-en-6-archivos)).
+1. **Building_10 no coincide con la hoja del puerto.** La hoja `5.ENAPU` registra 359 891 kWh en 2023 y `Building_10.csv` 44 012 kWh. El repositorio no dice si ENAPU y la Autoridad Portuaria Nacional son el mismo edificio.
+2. **La columna de total impreso está desplazada en 6 archivos**, y el dataset la usa para escalar los meses. Es otro problema, independiente de los suministros, pero también exige reconstruir. Conviene decidir los dos a la vez ([sección aparte](#otro-hallazgo-total-impreso-desplazado-en-6-archivos)).
 
 Hoy repetir la campaña no pierde entrenamiento. Nada se ha ejecutado en Colab ([traspaso](../../plans/traspaso_sesiones.md)) y en este equipo no existe `outputs/campaigns/`.
 
 ## Vía más rápida (sugerencia)
 
-Pedir a Electro Oriente, o a quien preparó el libro, **la lista de suministros por titular** para estos 10 nombres, con sus consumos de 2023 a 2025. Una sola lista respondería las preguntas de suministros de los 10 edificios.
+Pedir a Electro Oriente, o a quien preparó el libro, **la lista de suministros por titular** para estos 9 nombres, con sus consumos de 2023 a 2025. Una sola lista respondería las preguntas de suministros de los 9 edificios.
 
 Si no se consigue, use el recibo de enero de 2023 de cada edificio. El repositorio no guarda recibos, así que no se pudo comprobar cómo se llaman sus campos. Busque el número de suministro, la tarifa, la energía activa y la máxima demanda.
 
@@ -23,28 +22,27 @@ Si no se consigue, use el recibo de enero de 2023 de cada edificio. El repositor
 
 | Respuesta | Consecuencia |
 |---|---|
-| **Factura parcial:** el edificio tiene más suministros que los de `B_xx.csv` | Se completa con los suministros que faltan. El dataset cambia y la campaña se repite. |
-| **Factura completa:** `B_xx.csv` cubre todos los suministros | Se revisa el inventario de ese edificio. Si el inventario cambia, el dataset también cambia y la campaña se repite. Si nada cambia, sigue el tope. |
+| **Factura parcial:** el edificio tiene más suministros que los de `Building_<i>.csv` | Se completa con los suministros que faltan. El dataset cambia y la campaña se repite. |
+| **Factura completa:** `Building_<i>.csv` cubre todos los suministros | Se revisa el inventario de ese edificio. Si el inventario cambia, el dataset también cambia y la campaña se repite. Si nada cambia, sigue el tope. |
 | **No se puede verificar** | Sigue el tope declarado del 70 % de D-V6-19, como hoy ([plan](../../plans/implementacion_completa.md)). |
 
 **D-V6-20 no resuelve este caso:** un suministro con recibos solo de una parte de 2023 a 2025. Los años son entrenamiento, validación y prueba, así que habría que decidir cómo completar los otros años.
 
 ## Resumen por brecha
 
-Orden de mayor a menor brecha. Coincide en la auditoría y en `trial11`. La lista de D-V6-20 pone B03 antes que B14, pero B14 tiene la brecha mayor.
+Orden de mayor a menor brecha. Coincide en la auditoría y en `trial11`. La lista de D-V6-20 pone Building_1 antes que Building_10, pero Building_10 tiene la brecha mayor.
 
 | # | Edificio | Física / factura, auditoría | Física / factura, `trial11` 2023 | kWh/m², 2023 | Indicio principal | Respuesta (parcial / completa / no verificable) |
 |---|---|---|---|---|---|---|
-| 1 | B11 Hospital Regional | 1 194,7 % | 1 206,3 % | 22,0 | Segundo identificador fuera de `B_11.csv` | ________ |
-| 2 | B09 COER | 806,0 % | 786,9 % | 11,4 | Ninguno sobre suministros; nombre cercano a B10 | ________ |
-| 3 | B14 Autoridad Portuaria | 389,6 % | 390,9 % | 2,5 | Hoja ENAPU 8,2 veces mayor | ________ |
-| 4 | B03 Aeropuerto | 380,8 % | 383,5 % | 138,6 | Salto sostenido desde diciembre de 2024 | ________ |
-| 5 | B02 Municipalidad San Juan | 325,7 % | 325,4 % | 5,7 | La otra oficina (B10) tiene 83,2 kWh/m² | ________ |
-| 6 | B12 EsSalud | 219,5 % | 217,8 % | 123,2 | Factura estable; la brecha viene sobre todo de la ventilación | ________ |
-| 7 | B16 SIMA | 170,6 % | 168,6 % | 59,4 | Ninguno sobre suministros | ________ |
-| 8 | B17 Selva Amazónica | 145,4 % | 155,6 % | 245,2 | Ninguno sobre suministros | ________ |
-| 9 | B08 Escuela PNP | 124,7 % | 140,6 % | 4,5 | 21 000 m² con muy poco consumo | ________ |
-| 10 | B13 UNAP Económicas | 87,3 % | 98,1 % | 25,3 | Dos hojas de la misma facultad que no coinciden | ________ |
+| 1 | Building_6 COER | 806,0 % | 786,9 % | 11,4 | Ninguno sobre suministros; nombre cercano a Building_7 | ________ |
+| 2 | Building_10 Autoridad Portuaria | 389,6 % | 390,9 % | 2,5 | Hoja ENAPU 8,2 veces mayor | ________ |
+| 3 | Building_1 Aeropuerto | 380,8 % | 383,5 % | 138,6 | Salto sostenido desde diciembre de 2024 | ________ |
+| 4 | Building_0 Municipalidad San Juan | 325,7 % | 325,4 % | 5,7 | La otra oficina (Building_7) tiene 83,2 kWh/m² | ________ |
+| 5 | Building_8 EsSalud | 219,5 % | 217,8 % | 123,2 | Factura estable; la brecha viene sobre todo de la ventilación | ________ |
+| 6 | Building_12 SIMA | 170,6 % | 168,6 % | 59,4 | Ninguno sobre suministros | ________ |
+| 7 | Building_13 Selva Amazónica | 145,4 % | 155,6 % | 245,2 | Ninguno sobre suministros | ________ |
+| 8 | Building_5 Escuela PNP | 124,7 % | 140,6 % | 4,5 | 21 000 m² con muy poco consumo | ________ |
+| 9 | Building_9 UNAP Económicas | 87,3 % | 98,1 % | 25,3 | Dos hojas de la misma facultad que no coinciden | ________ |
 
 **Cómo leer las columnas:**
 
@@ -53,110 +51,71 @@ Orden de mayor a menor brecha. Coincide en la auditoría y en `trial11`. La list
 - **Física:** una estimación del inventario con supuestos, no una medición (`assumption` de D-V6-18).
 - **kWh/m²:** kWh de los registros de punta y fuera de punta de 2023 entre el área de `building.csv`.
 
-**Referencia dentro del repositorio, kWh/m² de los otros edificios con factura:** B04 552,0; B05 808,4; B06 599,7 (2024, porque 2023 no está completo); B07 22,4; B10 83,2; B15 16,8.
+**Referencia dentro del repositorio, kWh/m² de los otros edificios con factura:** Building_2 552,0; Building_3 808,4; Building_4 22,4; Building_7 83,2; Building_11 16,8.
 
 Una brecha grande no prueba que falte un suministro: también puede estar sobreestimado el inventario (D-V6-20).
 
-## Lo común a los 10 edificios
+## Lo común a los 9 edificios
 
-- **Meses cubiertos:** enero de 2023 a enero de 2026, 37 filas, una por mes, sin huecos de 2023 a 2025 (`B_xx.csv`).
-- **Identificador y número de suministros:** `B_xx.csv` y `building.csv` no tienen esa columna. Salvo el código de B11 en el libro: **no registrado en el repositorio**.
+- **Meses cubiertos:** enero de 2023 a enero de 2026, 37 filas, una por mes, sin huecos de 2023 a 2025 (`Building_<i>.csv`).
+- **Identificador y número de suministros:** `Building_<i>.csv` y `building.csv` no tienen esa columna. **No registrado en el repositorio**.
 - **Origen de las facturas:** `provenance.json` solo dice «owner-provided distributor bills».
-- **Pico:** `B_xx.csv` no trae la máxima demanda.
+- **Pico:** `Building_<i>.csv` no trae la máxima demanda.
   - «Hoja» es la columna `MD [KW]` del libro, máximo de 2023.
   - «Implícito» es `kWh ÷ (FactorCarga × horas del mes)` con los registros, máximo de 2023. Es aproximado.
 - **kWh de cada ficha:** «registros» es punta + fuera de punta del archivo. «Dataset» es lo que usa `trial11` tras su escalado (`parse_billing_csv`).
 
 ---
 
-## 1. B11, Hospital Regional de Loreto
-
-| Dato | Valor | Fuente |
-|---|---|---|
-| Identificadores | `0104005T` y `0104007T`; `B_11.csv` no trae ninguno | Hojas `6.H.REGIONAL.T1` y `6.H.REGIONAL` |
-| Número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT2, 42 649,33 m² | `B_11.csv`, `building.csv` |
-| Inventario | 120 splits; «Clinical Chiller + HEPA / Blood Bank Cold Room» | `building.csv` |
-| kWh registros 2023 / 2024 / 2025 | 937 521 / 869 186 / 1 001 470 | `B_11.csv` |
-| kWh dataset 2023 / 2024 / 2025 | 921 583 / 967 974 / 939 828 | `parse_billing_csv` |
-| Intensidad 2023 | 22,0 kWh/m²; 107,0 kW de media; 2,51 W/m² | Calculado |
-| Pico 2023 | 168,1 kW (hoja, `0104005T`) | `6.H.REGIONAL.T1` |
-| Aire acondicionado del inventario | 5 700 kW térmicos, de ellos 633 por splits; 2 544 kW eléctricos; 15,1 veces el pico | Auditoría, `building.csv` |
-| Física / factura; refrigeración final | 1 194,7 %; 70,0 %; 12 meses recortados | Auditoría |
-
-**Hecho del repositorio:**
-
-- `B_11.csv` coincide con `0104005T` en 34 de 34 meses (enero de 2023 a octubre de 2025), con los registros y no con el total impreso.
-- `0104007T` tiene 9 meses (febrero a octubre de 2025), 1 988 180 kWh y hasta 640,9 kW. No coincide en ningún mes con `B_11.csv`.
-- Los dos identificadores tienen datos en los mismos meses, así que uno no sustituye al otro en ese periodo.
-- El libro anota 2 650 MWh/año para `0104007T`.
-
-**Indicio, no prueba:** `0104005T` bajó de 1 477 193 kWh y 361,6 kW (2021) a 937 521 kWh y 168,1 kW (2023). Es compatible con que parte de la carga pasara a otro suministro.
-
-**Cálculo de febrero a octubre de 2025:** la suma de ambos da 2 755 601 kWh, 3,59 veces `0104005T`. La física del periodo, 7 936 273 kWh, sería 288 % de la suma, frente a 1 034 % de `0104005T` solo. **Aunque se complete, la física seguiría sobre la factura**, así que el inventario también merecería revisión.
-
-**Preguntas:**
-
-1. ¿`0104007T` da servicio al mismo hospital de 42 649 m²? Sí / No: ______
-2. ¿Hay otros suministros a nombre del hospital? Número total: ______ Identificadores: ______________
-3. ¿Desde qué mes existe `0104007T`? ______ ¿Tiene recibos de 2023 y 2024? ______
-4. Recibo de enero de 2023: punta ______ fuera de punta ______ total ______ máxima demanda ______ (archivo: 9 638,17 / 42 021,78 / 83 749,01; hoja: 168,05 kW).
-
-**Si es parcial:** se añade `0104007T` y cualquier otro suministro, en lo posible para los tres años. **Si es completa:** se revisan el área climatizada y el sistema grande, que aportan 5 067 de los 5 700 kW térmicos.
-
-**Respuesta:** parcial / completa / no verificable: ________ **Evidencia:** ______________
-
----
-
-## 2. B09, Gobierno Regional de Loreto, COER
+## 1. Building_6, Gobierno Regional de Loreto, COER
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT2, 4 479,67 m² | `B_09.csv`, `building.csv` |
+| Tarifa, área | MT2, 4 479,67 m² | `Building_6.csv`, `building.csv` |
 | Inventario | 27 splits; «DataCenter Precision AC (N+1)» | `building.csv` |
-| kWh registros 2023 / 2024 / 2025 | 50 859 / 47 757 / 53 315 | `B_09.csv` |
+| kWh registros 2023 / 2024 / 2025 | 50 859 / 47 757 / 53 315 | `Building_6.csv` |
 | kWh dataset 2023 / 2024 / 2025 | 50 172 / 50 796 / 47 944 | `parse_billing_csv` |
 | Intensidad 2023 | 11,4 kWh/m²; 5,8 kW de media; 1,30 W/m² | Calculado |
 | Pico 2023 | 24,4 kW (hoja) | `21.COER` |
 | Aire acondicionado del inventario | 257 kW térmicos, de ellos 142 por splits; 102 kW eléctricos; 4,2 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 806,0 %; 70,0 %; 12 meses recortados | Auditoría |
 
-**Hecho del repositorio:** `B_09.csv` coincide con la hoja `21.COER` en 34 de 34 meses. Es una sola hoja, y eso no prueba que sea el único suministro.
+**Hecho del repositorio:** `Building_6.csv` coincide con la hoja `21.COER` en 34 de 34 meses. Es una sola hoja, y eso no prueba que sea el único suministro.
 
-**Indicio, no prueba:** B10 se llama «Gobierno Regional de Loreto» y factura 1 189 308 kWh en 2023. Solo por los nombres, cabe preguntar si comparten instalaciones. Un centro de datos N+1 con 5,8 kW de media también merece revisión del inventario.
+**Indicio, no prueba:** Building_7 se llama «Gobierno Regional de Loreto» y factura 1 189 308 kWh en 2023. Solo por los nombres, cabe preguntar si comparten instalaciones. Un centro de datos N+1 con 5,8 kW de media también merece revisión del inventario.
 
 **Preguntas:**
 
 1. ¿Cuántos suministros alimentan el COER? ______ Identificadores: ______________
-2. ¿Parte del COER se alimenta desde el suministro de B10? Sí / No: ______
+2. ¿Parte del COER se alimenta desde el suministro de Building_7? Sí / No: ______
 3. ¿Los 4 479,67 m² son solo del COER? Sí / No: ______
 4. ¿El centro de datos existe y consume desde este suministro? Sí / No: ______
 5. Recibo de enero de 2023: punta ______ fuera de punta ______ (archivo: 562,09 / 2 352,45).
 
-**Si es parcial:** se añade el suministro que falte, sin contar dos veces lo que ya esté en B10. **Si es completa:** se revisan el área y el centro de datos.
+**Si es parcial:** se añade el suministro que falte, sin contar dos veces lo que ya esté en Building_7. **Si es completa:** se revisan el área y el centro de datos.
 
 **Respuesta:** parcial / completa / no verificable: ________ **Evidencia:** ______________
 
 ---
 
-## 3. B14, Autoridad Portuaria Nacional
+## 2. Building_10, Autoridad Portuaria Nacional
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | BT3, 17 761 m² | `B_14.csv`, `building.csv` |
+| Tarifa, área | BT3, 17 761 m² | `Building_10.csv`, `building.csv` |
 | Inventario | 22 splits; sin sistema grande | `building.csv` |
-| kWh registros y dataset 2023 / 2024 / 2025 | 44 012 / 50 067 / 39 934 | `B_14.csv` |
+| kWh registros y dataset 2023 / 2024 / 2025 | 44 012 / 50 067 / 39 934 | `Building_10.csv` |
 | Intensidad 2023 | 2,5 kWh/m², la más baja de los 16; 5,0 kW de media; 0,28 W/m² | Calculado |
-| Pico 2023 | 19,7 kW (implícito) | `B_14.csv` |
+| Pico 2023 | 19,7 kW (implícito) | `Building_10.csv` |
 | Aire acondicionado del inventario | 116 kW térmicos, todos por splits; 52 kW eléctricos; 2,6 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 389,6 %; 70,0 %; 12 meses recortados | Auditoría |
 
 **Hecho del repositorio:**
 
-- `B_14.csv` no coincide con ninguna hoja del libro. Hay una coincidencia aislada con `21.COER` en 1 de 34 meses.
-- `5.ENAPU` («Empresa Nacional de Puertos S.A.») registra 359 891 kWh y 88,2 kW en 2023, 8,2 veces `B_14.csv`.
+- `Building_10.csv` no coincide con ninguna hoja del libro. Hay una coincidencia aislada con `21.COER` en 1 de 34 meses.
+- `5.ENAPU` («Empresa Nacional de Puertos S.A.») registra 359 891 kWh y 88,2 kW en 2023, 8,2 veces `Building_10.csv`.
 - Septiembre de 2023 está marcado `partial_month_suspect` (`quality_flags.csv`).
 
 **Indicio, no prueba:** si ENAPU fuera este mismo edificio, la física de 2023 (172 021 kWh) sería el 47,8 % de esa hoja, por debajo del tope. Los nombres son de dos entidades distintas, y el repositorio no dice si ocupan el mismo sitio.
@@ -173,16 +132,16 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 4. B03, Aeropuerto Internacional
+## 3. Building_1, Aeropuerto Internacional
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT4, 6 000 m² | `B_03.csv`, `building.csv` |
+| Tarifa, área | MT4, 6 000 m² | `Building_1.csv`, `building.csv` |
 | Inventario | 30 splits; «Chiller Central Water-Cooled» | `building.csv` |
-| kWh registros y dataset 2023 / 2024 / 2025 | 831 540 / 641 558 / 1 395 292 | `B_03.csv` |
+| kWh registros y dataset 2023 / 2024 / 2025 | 831 540 / 641 558 / 1 395 292 | `Building_1.csv` |
 | Intensidad 2023 | 138,6 kWh/m²; 94,9 kW de media; 15,82 W/m² | Calculado |
-| Pico 2023 | 220,1 kW (implícito) | `B_03.csv` |
+| Pico 2023 | 220,1 kW (implícito) | `Building_1.csv` |
 | Aire acondicionado del inventario | 2 043 kW térmicos, de ellos 158 por splits; 760 kW eléctricos; 3,5 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 380,8 %; 70,0 %; 12 meses recortados | Auditoría |
 
@@ -208,17 +167,17 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 5. B02, Municipalidad Distrital de San Juan Bautista
+## 4. Building_0, Municipalidad Distrital de San Juan Bautista
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | BT3, 8 000 m² | `B_02.csv`, `building.csv` |
+| Tarifa, área | BT3, 8 000 m² | `Building_0.csv`, `building.csv` |
 | Inventario | 40 splits; sin sistema grande | `building.csv` |
-| kWh registros 2023 / 2024 / 2025 | 45 255 / 72 657 / 86 601 | `B_02.csv` |
+| kWh registros 2023 / 2024 / 2025 | 45 255 / 72 657 / 86 601 | `Building_0.csv` |
 | kWh dataset 2023 / 2024 / 2025 | 49 480 / 75 640 / 92 326 | `parse_billing_csv` |
 | Intensidad 2023 | 5,7 kWh/m²; 5,2 kW de media; 0,65 W/m² | Calculado |
-| Pico 2023 | 33,9 kW (implícito; mediana mensual 11,1 kW) | `B_02.csv` |
+| Pico 2023 | 33,9 kW (implícito; mediana mensual 11,1 kW) | `Building_0.csv` |
 | Aire acondicionado del inventario | 211 kW térmicos, todos por splits; 84 kW eléctricos; 2,5 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 325,7 %; 61,9 %; 12 meses recortados | Auditoría |
 
@@ -228,7 +187,7 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 - Hay 8 saltos mensuales de ×1,5 o más, en cualquier sentido, entre 2023 y 2025, y el consumo casi se duplica de 2023 a 2025.
 - Tiene el total impreso desplazado ([sección aparte](#otro-hallazgo-total-impreso-desplazado-en-6-archivos)).
 
-**Indicio, no prueba:** B10, la otra oficina con factura completa de 2023, tiene 83,2 kWh/m², unas 15 veces más. Tarifa de baja tensión en 8 000 m².
+**Indicio, no prueba:** Building_7, la otra oficina con factura completa de 2023, tiene 83,2 kWh/m², unas 15 veces más. Tarifa de baja tensión en 8 000 m².
 
 **Preguntas:**
 
@@ -242,14 +201,14 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 6. B12, Seguro Social de Salud, EsSalud
+## 5. Building_8, Seguro Social de Salud, EsSalud
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT2, 18 197,48 m² | `B_12.csv`, `building.csv` |
+| Tarifa, área | MT2, 18 197,48 m² | `Building_8.csv`, `building.csv` |
 | Inventario | 65 splits; «Medical Archive AC System» | `building.csv` |
-| kWh registros y dataset 2023 / 2024 / 2025 | 2 242 798 / 2 375 943 / 2 332 089 | `B_12.csv` |
+| kWh registros y dataset 2023 / 2024 / 2025 | 2 242 798 / 2 375 943 / 2 332 089 | `Building_8.csv` |
 | Intensidad 2023 | 123,2 kWh/m²; 256,0 kW de media; 14,07 W/m² | Calculado |
 | Pico 2023 | 540,0 kW (hoja) | `3.ESSALUD` |
 | Aire acondicionado del inventario | 2 505 kW térmicos, de ellos 343 por splits; 1 118 kW eléctricos; 2,1 veces el pico | Auditoría, `building.csv` |
@@ -272,21 +231,21 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 7. B16, SIMA Iquitos
+## 6. Building_12, SIMA Iquitos
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT3, 10 294 m² | `B_16.csv`, `building.csv` |
+| Tarifa, área | MT3, 10 294 m² | `Building_12.csv`, `building.csv` |
 | Inventario | 25 splits; «Industrial Mobile Vessel AC Units» | `building.csv` |
-| kWh registros 2023 / 2024 / 2025 | 611 524 / 611 765 / 675 518 | `B_16.csv` |
+| kWh registros 2023 / 2024 / 2025 | 611 524 / 611 765 / 675 518 | `Building_12.csv` |
 | kWh dataset 2023 / 2024 / 2025 | 627 432 / 632 190 / 649 663 | `parse_billing_csv` |
 | Intensidad 2023 | 59,4 kWh/m²; 69,8 kW de media; 6,78 W/m² | Calculado |
 | Pico 2023 | 302,7 kW (hoja) | `2.SIMA IQUITOS` |
 | Aire acondicionado del inventario | 804 kW térmicos, de ellos 132 por splits; 320 kW eléctricos; 1,1 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 170,6 %; 70,0 %; 12 meses recortados | Auditoría |
 
-**Hecho del repositorio:** `B_16.csv` coincide con `2.SIMA IQUITOS` en 34 de 34 meses. Tiene el total impreso desplazado.
+**Hecho del repositorio:** `Building_12.csv` coincide con `2.SIMA IQUITOS` en 34 de 34 meses. Tiene el total impreso desplazado.
 
 **Indicio, no prueba:** ninguno sobre suministros. El inventario describe equipos móviles de embarcaciones y el cálculo los trata como sistema grande del edificio.
 
@@ -303,17 +262,17 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 8. B17, Asociación Civil Selva Amazónica
+## 7. Building_13, Asociación Civil Selva Amazónica
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | BT2, 1 611,23 m² | `B_17.csv`, `building.csv` |
+| Tarifa, área | BT2, 1 611,23 m² | `Building_13.csv`, `building.csv` |
 | Inventario | 16 splits; «Scientific Ultra-Freezers (-80C)» | `building.csv` |
-| kWh registros 2023 / 2024 / 2025 | 395 032 / 413 845 / 374 479 | `B_17.csv` |
+| kWh registros 2023 / 2024 / 2025 | 395 032 / 413 845 / 374 479 | `Building_13.csv` |
 | kWh dataset 2023 / 2024 / 2025 | 366 702 / 425 718 / 395 722 | `parse_billing_csv` |
 | Intensidad 2023 | 245,2 kWh/m²; 45,1 kW de media; 27,99 W/m² | Calculado |
-| Pico 2023 | 110,3 kW (implícito) | `B_17.csv` |
+| Pico 2023 | 110,3 kW (implícito) | `Building_13.csv` |
 | Aire acondicionado del inventario | 292 kW térmicos, de ellos 84 por splits; 130 kW eléctricos; 1,2 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 145,4 %; 70,0 %; 12 meses recortados | Auditoría |
 
@@ -333,14 +292,14 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 9. B08, PNP, Escuela Técnica Superior
+## 8. Building_5, PNP, Escuela Técnica Superior
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT3, 21 000 m² | `B_08.csv`, `building.csv` |
+| Tarifa, área | MT3, 21 000 m² | `Building_5.csv`, `building.csv` |
 | Inventario | 30 splits; sin sistema grande | `building.csv` |
-| kWh registros y dataset 2023 / 2024 / 2025 | 94 161 / 96 742 / 136 463 | `B_08.csv` |
+| kWh registros y dataset 2023 / 2024 / 2025 | 94 161 / 96 742 / 136 463 | `Building_5.csv` |
 | Intensidad 2023 | 4,5 kWh/m²; 10,7 kW de media; 0,51 W/m² | Calculado |
 | Pico 2023 | 30,0 kW (hoja) | `19.ESCUELA TECNICA DE PNP` |
 | Aire acondicionado del inventario | 158 kW térmicos, todos por splits; 71 kW eléctricos; 2,4 veces el pico | Auditoría, `building.csv` |
@@ -363,24 +322,24 @@ Una brecha grande no prueba que falte un suministro: también puede estar sobree
 
 ---
 
-## 10. B13, UNAP, Facultad de Ciencias Administrativas, Contables y Económicas
+## 9. Building_9, UNAP, Facultad de Ciencias Administrativas, Contables y Económicas
 
 El nombre del archivo está abreviado: «CIENCIAS AD..CONTABLES Y ECO». La forma completa de este título es una lectura, no un dato.
 
 | Dato | Valor | Fuente |
 |---|---|---|
 | Identificadores y número de suministros | **no registrado en el repositorio** | — |
-| Tarifa, área | MT4, 2 723 m² | `B_13.csv`, `building.csv` |
+| Tarifa, área | MT4, 2 723 m² | `Building_9.csv`, `building.csv` |
 | Inventario | 13 splits; sin sistema grande | `building.csv` |
-| kWh registros y dataset 2023 / 2024 / 2025 | 68 875 / 71 550 / 71 402 | `B_13.csv` |
+| kWh registros y dataset 2023 / 2024 / 2025 | 68 875 / 71 550 / 71 402 | `Building_9.csv` |
 | Intensidad 2023 | 25,3 kWh/m²; 7,9 kW de media; 2,89 W/m² | Calculado |
-| Pico 2023 | 48,3 kW (implícito) | `B_13.csv` |
+| Pico 2023 | 48,3 kW (implícito) | `Building_9.csv` |
 | Aire acondicionado del inventario | 69 kW térmicos, todos por splits; 31 kW eléctricos; 0,6 veces el pico | Auditoría, `building.csv` |
 | Física / factura; refrigeración final | 87,3 %; 68,7 %; 12 meses recortados | Auditoría |
 
 **Hecho del repositorio:**
 
-- `B_13.csv` no coincide con ninguna hoja del libro. Hay coincidencias aisladas en 1 de 34 meses con dos hojas de colegios.
+- `Building_9.csv` no coincide con ninguna hoja del libro. Hay coincidencias aisladas en 1 de 34 meses con dos hojas de colegios.
 - El índice del libro lista dos sitios de la Facultad de Economía y Negocios, oficina y aulas (`10.UNAP.FEN1` y `10.UNAP.FEN2`). Tampoco coinciden.
 - `FEN2` registra 27 717 kWh en 2023. La columna de kWh de `FEN1` trae cifras pequeñas, iguales a la columna `MD` de `FEN2`, y parece desplazada: no sirve como energía.
 
@@ -390,7 +349,7 @@ El nombre del archivo está abreviado: «CIENCIAS AD..CONTABLES Y ECO». La form
 
 1. ¿Esta facultad es la «Facultad de Economía y Negocios» del libro? Sí / No: ______
 2. ¿Cuántos suministros tiene? ______ Identificadores: ______________
-3. ¿`B_13.csv` es oficina, aulas o ambas? ______
+3. ¿`Building_9.csv` es oficina, aulas o ambas? ______
 4. Recibo de enero de 2023: punta ______ fuera de punta ______ (archivo: 389,50 / 4 105,13).
 
 **Si es parcial:** se añaden los suministros que falten. **Si es completa:** se revisa el inventario de splits.
@@ -407,29 +366,27 @@ En seis archivos, la columna `totalEnergiaActiva` de una fila es igual a punta +
 
 | Archivo | Distancia en filas | Filas iguales / comparables | ¿Está en D-V6-20? |
 |---|---|---|---|
-| B_02 | −5 | 32 / 32 | Sí |
-| B_04 | −5 | 32 / 32 | No |
-| B_17 | −5 | 32 / 32 | Sí |
-| B_09 | +7 | 29 / 30 | Sí |
-| B_11 | +7 | 29 / 30 | Sí |
-| B_16 | +7 | 29 / 30 | Sí |
+| Building_0 | −5 | 32 / 32 | Sí |
+| Building_2 | −5 | 32 / 32 | No |
+| Building_13 | −5 | 32 / 32 | Sí |
+| Building_6 | +7 | 29 / 30 | Sí |
+| Building_12 | +7 | 29 / 30 | Sí |
 
-La distancia −5 significa que el total de una fila repite los registros de 5 filas antes; +7, los de 7 filas después. Los otros 10 archivos tienen distancia 0 en todas sus filas.
+La distancia −5 significa que el total de una fila repite los registros de 5 filas antes; +7, los de 7 filas después. Los otros 10 archivos tienen distancia 0 en todas sus filas. La fila del sexto archivo, de un edificio retirado después del sitio (D-V6-62), se borró de la tabla el 2026-12-06.
 
-**Qué columna es correcta:** en B09, B11 y B16 la columna `EA [kWh]` del libro iguala a los registros en 34 de 34 meses y al total impreso en 1, 0 y 0 meses. Ahí los registros están en su mes correcto. En B02, B04 y B17 no hay hoja que lo confirme: se sabe que hay un desplazamiento, no qué columna está bien. Por eso sus fichas preguntan por el total del recibo (B04 no tiene ficha).
+**Qué columna es correcta:** en Building_6, en un edificio retirado después (D-V6-62) y en Building_12 la columna `EA [kWh]` del libro iguala a los registros en 34 de 34 meses y al total impreso en 1, 0 y 0 meses. Ahí los registros están en su mes correcto. En Building_0, Building_2 y Building_13 no hay hoja que lo confirme: se sabe que hay un desplazamiento, no qué columna está bien. Por eso sus fichas preguntan por el total del recibo (Building_2 no tiene ficha).
 
-**Efecto en el dataset:** `parse_billing_csv` escala cada mes al total impreso si difiere más de un 2 % y está entre 0,5 y 2 veces los registros (regla del propietario del 2026-11-01). Por ejemplo, B11 pasa en enero de 2023 de 51 660 kWh a 83 749 kWh, y así sale el pico de 263,7 kW de `peak_contrast.json`, frente a 168,1 kW en la hoja. B02 tiene 16 meses marcados `printed_total_implausible` entre 2023 y 2025: 12 se explican por este desplazamiento y los otros 4 (febrero a mayo de 2023) no se pueden comprobar, porque su fila de origen quedaría antes de 2023.
+**Efecto en el dataset:** `parse_billing_csv` escala cada mes al total impreso si difiere más de un 2 % y está entre 0,5 y 2 veces los registros (regla del propietario del 2026-11-01). Por ejemplo, en un edificio retirado después (D-V6-62) enero de 2023 pasaba de 51 660 kWh a 83 749 kWh, y así sale el pico de 263,7 kW de `peak_contrast.json`, frente a 168,1 kW en la hoja. Building_0 tiene 16 meses marcados `printed_total_implausible` entre 2023 y 2025: 12 se explican por este desplazamiento y los otros 4 (febrero a mayo de 2023) no se pueden comprobar, porque su fila de origen quedaría antes de 2023.
 
 | kWh, dataset / registros | 2023 | 2024 | 2025 |
 |---|---|---|---|
-| B02 | 49 480 / 45 255 | 75 640 / 72 657 | 92 326 / 86 601 |
-| B04 | 1 352 526 / 1 380 071 | 1 400 217 / 1 347 290 | 1 327 162 / 1 320 126 |
-| B09 | 50 172 / 50 859 | 50 796 / 47 757 | 47 944 / 53 315 |
-| B11 | 921 583 / 937 521 | 967 974 / 869 186 | 939 828 / 1 001 470 |
-| B16 | 627 432 / 611 524 | 632 190 / 611 765 | 649 663 / 675 518 |
-| B17 | 366 702 / 395 032 | 425 718 / 413 845 | 395 722 / 374 479 |
+| Building_0 | 49 480 / 45 255 | 75 640 / 72 657 | 92 326 / 86 601 |
+| Building_2 | 1 352 526 / 1 380 071 | 1 400 217 / 1 347 290 | 1 327 162 / 1 320 126 |
+| Building_6 | 50 172 / 50 859 | 50 796 / 47 757 | 47 944 / 53 315 |
+| Building_12 | 627 432 / 611 524 | 632 190 / 611 765 | 649 663 / 675 518 |
+| Building_13 | 366 702 / 395 032 | 425 718 / 413 845 | 395 722 / 374 479 |
 
-No se encontró este desplazamiento en las specs, los planes ni las pruebas. `TotalFacturado` podría tener el mismo problema, pero la correlación es débil (0,58 a 0,67 en B02, B16 y B17) y no lo prueba.
+No se encontró este desplazamiento en las specs, los planes ni las pruebas. `TotalFacturado` podría tener el mismo problema, pero la correlación es débil (0,58 a 0,67 en Building_0, Building_12 y Building_13) y no lo prueba.
 
 **Decisión del propietario:** ¿se corrige el origen de la columna, se escala solo con totales verificados o se usan los registros? ______________
 
@@ -457,8 +414,7 @@ No se encontró este desplazamiento en las specs, los planes ni las pruebas. `To
 
 **Además, una factura afecta a otros edificios:**
 
-- **B06:** enero a agosto de 2023 son meses modelados con la forma estacional de los edificios completos de ese año: B02 a B17 salvo B06 y B14 (`quality_flags.csv`, línea 62; `_year_shape`). Si cambia 2023 en cualquiera de ellos, cambia B06.
-- **B01:** su factura sintética toma el factor de carga de B09, B11, B12 y B17 (`configs/dataset/b01_synthetic_bill.yaml`), y el reparto de punta de oficinas pares del mismo año (`dataset_acceptance.json`).
+- Hasta D-V6-62, dos edificios hoy retirados derivaban meses modelados o una factura sintética de las facturas de otros edificios del sitio. Desde D-V6-62 el sitio solo tiene edificios con facturas medidas.
 
 Tras reconstruir hay que volver a pasar las 12 puertas de `dataset_acceptance.json`.
 
@@ -470,7 +426,7 @@ Rutas de campaña relativas a `data/campaigns/iquitos_v6_trial11/`:
 
 | Dato | Archivo |
 |---|---|
-| Facturas | `raw/buildingcsv/B_xx.csv` |
+| Facturas | `raw/buildingcsv/Building_<i>.csv` |
 | Inventario y área | `raw/buildingcsv/building.csv` |
 | Libro con hojas por institución | `raw/thesis/resultados_preliminares.xlsx`, igual byte a byte a `docs/thesis/resultados_preliminares.xlsx` |
 | Física y refrigeración de `trial11` | `audit/distillation_report.csv` |
@@ -510,17 +466,17 @@ for ws in book.worksheets:
                             if r[0] and isinstance(r[1], (int, float)) and isinstance(r[2], (int, float))
                             and r[1] > 2000 and 1 <= r[2] <= 12}
 def printed(b):
-    rows = list(csv.reader(cn._read_text(RAW/f'B_{b:02d}.csv').splitlines(), delimiter=';'))
+    rows = list(csv.reader(cn._read_text(RAW/f'Building_{b}.csv').splitlines(), delimiter=';'))
     head = [cn._key(h) for h in rows[0]]; m = head.index('mes')
     t = [i for i, h in enumerate(head) if 'totalenergia' in h][0]
     return [((int(r[m+1]), cn.MONTHS[r[m].strip().casefold()[:3]]), cn._number(r[t]))
             for r in rows[1:] if len(r) > m and r[m].strip()]
-for b in range(2, 18):
-    raw = cn.parse_billing_csv(RAW/f'B_{b:02d}.csv', b)
-    scaled = cn.parse_billing_csv(RAW/f'B_{b:02d}.csv', b, scale_tou_to_printed_total=True)
+for b in (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17):
+    raw = cn.parse_billing_csv(RAW/f'Building_{b}.csv', b)
+    scaled = cn.parse_billing_csv(RAW/f'Building_{b}.csv', b, scale_tou_to_printed_total=True)
     reg = {(r.year, r.month): r.energy_kwh for r in raw}; pr = printed(b); keys = [k for k, _ in pr]
-    area = float(inv.loc[f'B_{b:02d}', 'Area_Techada_m2'])
-    print(f'B{b:02d} area={area}', inv.loc[f'B_{b:02d}', 'Nombre_Edificio'])
+    area = float(inv.loc[f'Building_{b}', 'Area_Techada_m2'])
+    print(f'Building_{b} area={area}', inv.loc[f'Building_{b}', 'Nombre_Edificio'])
     for y in (2023, 2024, 2025):
         e = sum(r.energy_kwh for r in raw if r.year == y); d = sum(r.energy_kwh for r in scaled if r.year == y)
         s = rep[(rep.building_id == b) & (rep.year == y)]
@@ -539,8 +495,3 @@ for b in range(2, 18):
     print('  distancia_total_impreso', sorted(lags.items(), key=lambda x: -x[1])[:2])
     match = {n: sum(1 for k, (e, _) in d.items() if k in reg and e and abs(e/reg[k] - 1) < .001) for n, d in sheets.items()}
     print('  hojas_coincidentes', {n: c for n, c in match.items() if c})
-t5, t7 = sheets['6.H.REGIONAL.T1'], sheets['6.H.REGIONAL']
-e5, e7 = sum(t5[k][0] for k in t7), sum(t7[k][0] for k in t7)
-s = rep[(rep.building_id == 11) & (rep.year == 2025) & rep.mes.isin([k[1] for k in t7])]
-phys = s.E_peak_cooling_fisico_kWh.sum() + s.E_offpeak_cooling_fisico_kWh.sum()
-print('B11 feb-oct 2025', e5, e7, e5 + e7, (e5 + e7)/e5, phys, phys/e5, phys/(e5 + e7))

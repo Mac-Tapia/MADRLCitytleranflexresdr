@@ -18,9 +18,7 @@ INFRASTRUCTURE = {
 }
 OUTER_LAYERS = (
     "uc3m.adapters",
-    "uc3m.algorithms",
     "uc3m.application",
-    "uc3m.env",
     "uc3m.ports",
     "uc3m.presentation",
 )

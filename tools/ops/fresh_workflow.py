@@ -10,7 +10,7 @@ from uc3m.application.training.fresh_campaign import build_dag, load_campaign_co
 
 def agent_count_errors(schemas, declared=None):
     """One agent per included building; every split must have the count of the train split (or the declared
-    ``n_agents`` of the workflow manifest), never a fixed 17 (14 in iquitos_v6_trial14 since D-V6-62)."""
+    ``n_agents`` of the workflow manifest), never a fixed count: the agents are the site's buildings (D-V6-62, D-V6-117)."""
     counts = {split: sum(b.get('include', True) for b in schema['buildings'].values()) for split, schema in schemas.items()}
     expected = declared if declared is not None else counts.get('train_2023')
     return [f'agent_count_mismatch:{split}' for split, count in counts.items() if not count or count != expected]

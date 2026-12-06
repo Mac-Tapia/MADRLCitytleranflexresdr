@@ -25,6 +25,8 @@ from uc3m.application.evaluation.kpi_contract import PhysicalTrace, load_citylea
 REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = (lambda c: REPO/c['dataset_root'])(__import__('yaml').safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8')))   # the active campaign dataset (configs/experiments/iquitos.yaml)
 ADAPTERS = citylearn_frozen_adapters()   # this test is a composition root
+# The v3 KPI list of the report is the catalog one; its size comes from the catalog, not a fixed number.
+V3_KPI_COUNT = len(load_citylearn_v3_kpis(REPO/'configs/evaluation/kpis.yaml'))
 
 
 @pytest.fixture(scope='module')
@@ -55,7 +57,9 @@ def test_writes_the_report_the_seed_table_reads(attempt):
         [g['name'] for g in gains if not g['available']]
     assert {g['axis'] for g in gains} == {'flexibility', 'co2_emissions', 'energy_cost'}
     assert report['thesis_indicators']                         # Layer A is reported as well
-    assert len(report['citylearn_v3_kpis']) == 54
+    # SPEC-016 D-V6-100: the clipped observations of each run are declared in the report
+    assert set(report['observation_out_of_range']) == {'control', 'rbc', 'no_storage_reference'}
+    assert len(report['citylearn_v3_kpis']) == V3_KPI_COUNT
     assert report['citylearn_v3_building_kpis']
     assert all(row['available'] or row['cause'] for row in report['citylearn_v3_kpis'])
     assert all(c['passed'] for c in report['balance_checks'].values())
@@ -130,7 +134,7 @@ def test_short_report_is_separate_and_its_unavailable_kpis_have_causes(synthetic
     assert Path(result['folder']) == attempt/'evaluation/diagnostics/validation_2024/steps_24'
     report = json.loads((Path(result['folder'])/'kpi_report.json').read_text(encoding='utf-8'))
     counts = {row['name']: row['cause'] for row in report['citylearn_v3_kpis'] if not row['available']}
-    assert len(report['citylearn_v3_kpis']) == 54 and not (attempt/'evaluation/validation_2024').exists()
+    assert len(report['citylearn_v3_kpis']) == V3_KPI_COUNT and not (attempt/'evaluation/validation_2024').exists()
     assert counts['price_signal_deviation'] == 'constant_price_signal'
     assert counts['community_import_share'] == 'community_market_disabled'
 

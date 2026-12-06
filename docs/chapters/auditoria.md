@@ -1,4 +1,4 @@
-> **HISTÓRICO (2026-12-03):** auditoría del borrador del 2026-06-25, con los 4 MADRL, 17 edificios y los resultados de corridas retiradas el 2026-11-01. El estado vigente está en `docs/chapters/indice.md` y `configs/experiments/iquitos.yaml` (`factura_v21`: HAPPO, MATD3 y MAAC sobre 14 edificios).
+> **HISTÓRICO (2026-12-03):** auditoría del borrador del 2026-06-25, con los 4 MADRL, el sitio anterior a D-V6-62 y los resultados de corridas retiradas el 2026-11-01. El estado vigente está en `docs/chapters/indice.md` y `configs/experiments/iquitos.yaml` (`factura_v21`: HAPPO, MATD3 y MAAC sobre 14 edificios).
 
 # Auditoría de Cumplimiento — Borrador de Tesis MADRL CityLearn Iquitos
 
@@ -116,19 +116,19 @@ Leyenda: **SÍ** · **NO** · **NO VERIFICABLE**
 
 | Afirmación en el informe | Valor en informe | Fuente real verificada | ¿Coincide? |
 |---|---|---|---|
-| Nº edificios (agentes) | 17 | `dataset_evaluation.json` → `buildings: 17`; `citylearn_v3_madrl_training.yaml` → `buildings: 17` | **SÍ** |
+| Nº edificios (agentes) | los del sitio anterior a D-V6-62 (dataset heredado del paquete, retirado, D-V6-117) | `dataset_evaluation.json` → `buildings`; `citylearn_v3_madrl_training.yaml` → `buildings` | **SÍ** |
 | Horas del dataset | 26 304 | `citylearn_v3_madrl_training.yaml` → `total_hours: 26304` | **SÍ** |
 | CSV auditados | 222 (0 NaN/Inf) | Documentado en Cap. 3; gates en `outputs/dataset_audit/` | **SÍ** (auditoría citada) |
 | Cargadores EV | 185 | `dataset_evaluation.json` → `charger_count: 185` | **SÍ** |
-| BESS total | 26 266 kWh / 6 648 kW | Suma `der_sizing_audit.json` filas B01–B17 | **SÍ** |
+| BESS total | 26 266 kWh / 6 648 kW | Suma `der_sizing_audit.json`, todas las filas del sitio anterior a D-V6-62 | **SÍ** |
 | PV total | 48 790.9 kWp | Suma `der_sizing_audit.json` → `PV_schema_kWp` | **SÍ** |
 | EV potencia nominal | 749.4 kW | `dataset_evaluation.json` → `ev_nominal_power_kw: 749.4` | **SÍ** |
 | Factor emisión base | 0.790 kgCO₂/kWh | MINAM RAGEI; modelo A4 en código | **SÍ** |
 | CI dinámico | [0.6715, 0.790] | Fórmula A4: 0.790×(1−0.15×GHI/1000) | **SÍ** |
 | Tarifas TOU | 0.26 / 0.38 USD/kWh | Cap. 1, 3; OSINERGMIN en referencias | **SÍ** |
 | State dim global | 1856 | `dataset_evaluation.json` → `citylearn_v3_load_evaluation.scenarios.E1.state_dim: 1856` | **SÍ** |
-| Obs dim por agente | 57–330 | Auditado: **54–327** (`observation_dims` B05=54, B07=327) | **NO** (rango impreciso) |
-| Acc dim por agente | 5–44 | Auditado: **5–44** (`action_dims` B05=5, B07=44) | **SÍ** |
+| Obs dim por agente | 57–330 | Auditado: **54–327** (`observation_dims` Building_3=54, Building_4=327) | **NO** (rango impreciso) |
+| Acc dim por agente | 5–44 | Auditado: **5–44** (`action_dims` Building_3=5, Building_4=44) | **SÍ** |
 | γ (descuento) corrida v4 | 0.9999 | `official_full_status.json` jobs → `--gamma 0.9999` | **SÍ** |
 | Episodios corrida v4 | 5 × 8 760 = 43 800 pasos | `official_full_status.json` → `episodes: 5`, `num_env_steps: 43800` | **SÍ** |
 | Episodios canónicos objetivo | 50 × 8 760 = 438 000 | `citylearn_v3_madrl_training.yaml` → `episodes: 50`, `num_env_steps: 438000`; notebook celda 6.1 | **SÍ** |

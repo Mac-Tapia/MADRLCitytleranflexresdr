@@ -21,8 +21,8 @@ def _site(tmp_path, mapping, inventory):
 
 
 def test_rows_follow_the_dataset_for_any_number_of_buildings(tmp_path):
-    inventory = [('B_01', 'Uno', '100', 'Office'), ('B_02', 'Dos', '250', 'Industrial'), ('B_03', 'Tres', '', '')]
-    mapping = {'Building_1': 'B03', 'Building_0': 'B02'}               # B01 left out, any N
+    inventory = [('Building_0', 'Dos', '250', 'Industrial'), ('Building_1', 'Tres', '', ''), ('Building_2', 'Cuatro', '100', 'Office')]
+    mapping = {'Building_1': 'Building_1', 'Building_0': 'Building_0'}               # Building_2 of the inventory left out, any N
     rows = describe_sample(tmp_path, _site(tmp_path, mapping, inventory))
     assert [r['building'] for r in rows] == ['Building_0', 'Building_1']
     assert rows[0]['declared_use'] == 'Industrial' and rows[1]['declared_use'] is None
@@ -32,7 +32,7 @@ def test_rows_follow_the_dataset_for_any_number_of_buildings(tmp_path):
 
 def test_a_dataset_building_missing_from_the_inventory_is_refused(tmp_path):
     with pytest.raises(ValueError):
-        describe_sample(tmp_path, _site(tmp_path, {'Building_0': 'B09'}, [('B_01', 'Uno', '1', 'Office')]))
+        describe_sample(tmp_path, _site(tmp_path, {'Building_0': 'Building_6'}, [('Building_2', 'Cuatro', '1', 'Office')]))
 
 
 def test_no_dataset_module_reads_the_declared_use():
@@ -41,5 +41,9 @@ def test_no_dataset_module_reads_the_declared_use():
         for path in sorted((ROOT/folder).rglob('*.py')):
             tree = ast.parse(path.read_text(encoding='utf-8'))
             if any(isinstance(n, ast.Constant) and n.value == USE_COLUMN for n in ast.walk(tree)):
-                readers.append(str(path.relative_to(ROOT)))
-    assert readers == []
+                readers.append(path.relative_to(ROOT).as_posix())
+    # SPEC-016 D-V6-85 (owner 2026-12-05): the declared use is read once, by the EV pilot (PC by use), and by no
+    # building model; the inventory keeps it only as ``ev_pilot_use``.
+    assert readers == ['tools/dataset/buildingcsv_inputs.py']
+    source = (ROOT/readers[0]).read_text(encoding='utf-8')
+    assert source.count(f'"{USE_COLUMN}"') == 1 and f'ev_pilot_use=str(row.get("{USE_COLUMN}"' in source

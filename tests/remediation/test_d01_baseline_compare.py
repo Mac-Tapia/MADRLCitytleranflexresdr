@@ -109,10 +109,11 @@ def test_test_split_stays_sealed(tmp_path):
     assert not (tmp_path / "out.json").exists()
 
 
-def test_the_sensitivity_summary_leaves_out_the_modeled_building():
+def test_the_sensitivity_summary_leaves_out_a_modeled_building():
+    # SPEC-016 D-V6-109: the site has no modeled building (every bill is measured; Building_1 is Building_1 since D-V6-74)
+    assert tool.MODELED_BUILDINGS == ()
     trace = _trace((1.0, 1.0, 1.0), (2.0, 2.0, 2.0))
-    assert tool.MODELED_BUILDINGS == ('Building_1',)
-    reduced = tool.without_buildings(trace, tool.MODELED_BUILDINGS)
+    reduced = tool.without_buildings(trace, ('Building_1',))
     assert reduced.building_ids == ('Building_2',) and set(reduced.series_by_building) == {'Building_2'}
     assert reduced.exogenous_hash == trace.exogenous_hash
     assert tool.summarize_trace(reduced)['net_mwh'] == pytest.approx(6.0/1000.0)

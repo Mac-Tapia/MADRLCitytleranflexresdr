@@ -117,11 +117,9 @@ git commit -m "feat: build traceable multiobjective thesis evidence"
 
 **Files:**
 - Modify: `docs/chapters/cap3.md`
-- Modify: `tools/thesis/patch_cap3_hierarchy.py`
 - Modify: `tools/thesis/thesis_doctoral_sections.py`
 - Test: `tests/thesis/test_cap313_multiobjective_consistency.py`
-- Modify: `docs/tesis.docx`
-- Modify: `docs/informe.docx`
+- (Los Word de entonces se borraron el 2026-12-06 con el diseño v4; el texto vigente es `docs/chapters/`. El parche de jerarquía del Cap. 3 se retiró el mismo día, sustituido por `tools/thesis/build_thesis_docx.py`.)
 
 **Interfaces:**
 - Consumes: `multiobjective_evidence.json` y catálogo.
@@ -156,7 +154,7 @@ Expected: estilos, tablas, referencias y saltos intactos.
 - [ ] **Step 7: Commit**
 
 ```powershell
-git add docs/chapters/cap3.md tools/thesis/patch_cap3_hierarchy.py tools/thesis/thesis_doctoral_sections.py tests/thesis/test_cap313_multiobjective_consistency.py docs/tesis.docx docs/informe.docx
+git add docs/chapters/cap3.md tools/thesis/thesis_doctoral_sections.py tests/thesis/test_cap313_multiobjective_consistency.py
 git commit -m "docs: align thesis multiobjective methodology and evidence"
 ```
 

@@ -32,7 +32,7 @@ Hecho el 2026-11-07: `tools/dataset/write_ev_v6.py`, 4 pruebas en `tests/fresh_t
   - solo las camionetas tienen `max_discharging_power` > 0, igual a 6,6 kW (D-V6-32);
   - modo, conector y norma de cada cargador salen de `classes.<clase>.charging` (D-V6-33);
   - CityLearn v3 carga un edificio de prueba con el esquema resultante.
-- **Faltan valores con origen:** eficiencia y profundidad de descarga de la batería, eficiencia del cargador y potencia mínima de carga por clase. El piloto de B01 los tenía como `assumption` (0,92, 0,80, 0,95 y 6 A). Se proponen como P-V6-17, sin inventar valores nuevos.
+- **Faltan valores con origen:** eficiencia y profundidad de descarga de la batería, eficiencia del cargador y potencia mínima de carga por clase. El piloto de vehículos anterior (en un edificio retirado después del sitio, D-V6-62) los tenía como `assumption` (0,92, 0,80, 0,95 y 6 A). Se proponen como P-V6-17, sin inventar valores nuevos.
 
 ### T2: carga base y refrigeración física en el constructor (FR-016.1 a FR-016.3)
 
@@ -57,7 +57,7 @@ Hecho el 2026-11-07: `tools/dataset/write_ev_v6.py`, 4 pruebas en `tests/fresh_t
 
 - `python tools/dataset/build_fresh_campaign_dataset.py --campaign-id <id> --storage-alias iquitos_v6`
 - **Resultado esperado:** `dataset_acceptance.json` con `dataset_verified=true`, las 10 puertas de v5 más las nuevas y `v3_operational` en verde.
-- **Riesgo:** el constructor descarga fuentes con red (NASA POWER, Osinergmin y Banco Mundial). Si no hay red, la construcción se detiene; no se reutilizan resultados viejos.
+- **Riesgo:** el constructor descarga fuentes con red (NASA POWER, Osinergmin y el BCRP, tipo de cambio mensual PN01210PM, D-V6-107). Si no hay red, la construcción se detiene; no se reutilizan resultados viejos.
 
 ### T6: sitio sintético (SPEC-017, criterio 1)
 

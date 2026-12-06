@@ -35,15 +35,6 @@ def test_the_native_plan_has_only_the_three():
     assert rows['MAAC']['fixed']['reward_scale'] == 100.0    # MAAC's inverse entropy temperature (Iqbal and Sha 2019)
 
 
-def test_the_factory_does_not_offer_it():
-    from uc3m.algorithms import factory
-    assert not any(name.startswith(RETIRED) for name in factory._ALL_ALGOS)   # nor its MARLlib alias
-    assert RETIRED not in factory._OFFPOLICY_ALGOS
-    assert {'HAPPO', 'MATD3', 'MAAC'} <= factory._ALL_ALGOS
-    with pytest.raises(ValueError):
-        factory.AlgorithmFactory.create(RETIRED, env=None, cfg={})
-
-
 def test_the_v3_layer_builds_in_exactly_the_three_and_stays_open():
     from citylearn.v3 import backend_contract as bc
     builtin = bc.registered_backends()

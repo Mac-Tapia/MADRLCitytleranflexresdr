@@ -18,8 +18,8 @@ from uc3m.application.evaluation import thesis_energy as te
 BUILDINGS = ('Building_0', 'Building_1')
 STEPS = 6
 SCHEMA = {'seconds_per_time_step': 3600, 'buildings': {
-    'Building_0': {'original_id': 'B02', 'electrical_storage': {'attributes': {'capacity': 100.0, 'initial_soc': 0.5}}},
-    'Building_1': {'original_id': 'B03', 'electrical_storage': {'attributes': {'capacity': 10.0, 'initial_soc': 0.0}}}}}
+    'Building_0': {'original_id': 'Building_0', 'name': 'EDIFICIO CERO', 'electrical_storage': {'attributes': {'capacity': 100.0, 'initial_soc': 0.5}}},
+    'Building_1': {'original_id': 'Building_1', 'name': 'EDIFICIO UNO', 'electrical_storage': {'attributes': {'capacity': 10.0, 'initial_soc': 0.0}}}}}
 NET = {'Building_0': [5, -2, 3, -1, 4, 0], 'Building_1': [1, 1, -3, 2, 0, 2]}
 PV = {'Building_0': [0, 4, 2, 3, 0, 0], 'Building_1': [0, 0, 5, 1, 0, 0]}
 SOC = {'Building_0': [0.6, 0.4, 0.4, 0.7, 0.2, 0.2], 'Building_1': [0.0, 0.5, 1.0, 0.5, 0.5, 0.0]}
@@ -148,7 +148,7 @@ def test_thesis_energy_without_trace_is_incomplete_with_its_reason(tmp_path):
     assert '0 de 108' in result['reason'] and '1 sin traza' in result['reason']
 
 
-def test_thesis_energy_campaign_means_over_seeds_with_buildings_by_original_id(tmp_path):
+def test_thesis_energy_campaign_means_over_seeds_with_buildings_by_code_and_name(tmp_path):
     attempts = []
     for seed in (1001, 1002):
         root = tmp_path/f'a{seed}'
@@ -159,7 +159,7 @@ def test_thesis_energy_campaign_means_over_seeds_with_buildings_by_original_id(t
     assert result['status'] == 'complete'
     row = next(r for r in result['rows'] if r['building'] == 'Building_0' and r['role'] == 'control'
                and r['quantity'] == 'grid_import_kwh')
-    assert row['original_id'] == 'B02' and row['n_seeds'] == 2 and row['mean'] == pytest.approx(12.0)
+    assert row['name'] == 'EDIFICIO CERO' and 'original_id' not in row and row['n_seeds'] == 2 and row['mean'] == pytest.approx(12.0)
     assert row['ci95'] is not None
     assert result['buildings']['Building_0']['hours'] == {'opening': 8, 'closing': 18, 'open_days': 'lunes a viernes'}
     assert 'mask' not in json.dumps(result['buildings'])

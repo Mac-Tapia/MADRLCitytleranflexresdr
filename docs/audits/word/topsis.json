@@ -89,8 +89,8 @@
           "type": "paragraph_replace",
           "index": 28,
           "n_patterns": 1,
-          "old_preview": "This doctoral thesis determines the effect of four cooperative Multi-Agent Deep Reinforcement Learning (MADRL) algorithms (HAPPO, MASAC, MATD3, MAAC) under a Dec-POMDP/CTDE framework on a real 17-building CityLearn v3 da",
-          "new_preview": "This doctoral thesis determines the effect of four cooperative Multi-Agent Deep Reinforcement Learning (MADRL) algorithms (HAPPO, MASAC, MATD3, MAAC) under a Dec-POMDP/CTDE framework on a real 17-building CityLearn v3 da",
+          "old_preview": "This doctoral thesis determines the effect of four cooperative Multi-Agent Deep Reinforcement Learning (MADRL) algorithms (HAPPO, MASAC, MATD3, MAAC) under a Dec-POMDP/CTDE framework on a real multi-building CityLearn v3 da",
+          "new_preview": "This doctoral thesis determines the effect of four cooperative Multi-Agent Deep Reinforcement Learning (MADRL) algorithms (HAPPO, MASAC, MATD3, MAAC) under a Dec-POMDP/CTDE framework on a real multi-building CityLearn v3 da",
           "patterns": [
             "TOPSIS/AHP (MAAC C*≈0.7828) is descriptive and does not decide hypotheses."
           ]

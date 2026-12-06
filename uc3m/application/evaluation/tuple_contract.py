@@ -8,8 +8,9 @@ the contract fail:
 - ``axis_violations``: every scenario axis has a primary KPI that the evaluation measures, and the E1/E2/E3 weights
   cover exactly those axes;
 - ``action_violations``: every action of an agent is a piece of equipment of its building, and every controllable
-  piece of equipment (D-V6-1: air conditioning, chargers and BESS) has its action, except the ones an owner
-  decision defers in ``DEFERRED_ACTIONS`` (none since D-V6-53); no washing machine (D-V6-1);
+  piece of equipment (D-V6-1: air conditioning, chargers and BESS; D-V6-108: the DHW tank where the schema declares
+  one) has its action, except the ones an owner decision defers in ``DEFERRED_ACTIONS`` (none since D-V6-53); no
+  washing machine (D-V6-1);
 - ``observation_violations``: every observation the reward reads is in the agent's observation O_i.
 """
 from __future__ import annotations
@@ -25,8 +26,12 @@ REWARD_OBSERVATIONS = ('hour', 'net_electricity_consumption', 'electricity_prici
 BILL_OBSERVATIONS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month',
                      'bill_export_usd_kwh', 'bill_demand_charge_debt')
 # D-V6-99: the public grid connection point the shared flexibility terms read (CityLearnDecPOMDPEnv.GRID_FIELDS).
-GRID_OBSERVATIONS = ('grid_district_net_power', 'grid_day_max_abs_power', 'grid_day_mean_abs_power')
+# D-V6-103: and the headroom to the connection-point limits that the dso_excess term reads.
+GRID_OBSERVATIONS = ('grid_district_net_power', 'grid_day_max_abs_power', 'grid_day_mean_abs_power',
+                     'grid_import_headroom', 'grid_export_headroom')
 CHARGER_PREFIX = 'electric_vehicle_storage_'
+# SPEC-016 D-V6-108: the action of the controllable DHW tank (CityLearn StorageTank) of a building with a DHW heater.
+DHW_STORAGE_ACTION = 'dhw_storage'
 # Controllable equipment whose action is deferred by an owner decision, with that decision. Empty since D-V6-53:
 # the air conditioning (deferred by D-V6-51) is an action with the ISO 13790 5R1C dynamics of citylearn.v3.thermal.
 DEFERRED_ACTIONS = {}
@@ -83,7 +88,10 @@ def axis_violations(catalog: Mapping, policies: Mapping) -> List[str]:
 
 
 def action_violations(agent: str, action_names: Sequence[str], *, chargers: Iterable[str], has_storage: bool,
-                      has_cooling: bool, deferred: Mapping[str, str] = None) -> List[str]:
+                      has_cooling: bool, deferred: Mapping[str, str] = None,
+                      has_dhw_storage: bool = False) -> List[str]:
+    """Violations of the action set of one agent. ``has_dhw_storage`` (SPEC-016 D-V6-108): the schema declares a DHW
+    tank for the building, so its 'dhw_storage' action is required; without one the action is refused."""
     out = []
     deferred = DEFERRED_ACTIONS if deferred is None else deferred
     chargers = set(chargers)
@@ -95,15 +103,21 @@ def action_violations(agent: str, action_names: Sequence[str], *, chargers: Iter
         elif name == 'cooling_device':
             if not has_cooling:
                 out.append(f'{agent}: action {name} without air conditioning')
+        elif name == DHW_STORAGE_ACTION:
+            if not has_dhw_storage:
+                out.append(f'{agent}: action {name} without a DHW tank (D-V6-108)')
         elif name.startswith(CHARGER_PREFIX):
             charger = name[len(CHARGER_PREFIX):]
             if charger not in chargers:
                 out.append(f'{agent}: action {name} is not a charger of the building')
             seen_chargers.add(charger)
         else:
-            out.append(f'{agent}: action {name} is not air conditioning, a charger or the BESS (D-V6-1)')
+            out.append(f'{agent}: action {name} is not air conditioning, a charger, the BESS or the DHW tank '
+                       '(D-V6-1, D-V6-108)')
     if has_storage and 'electrical_storage' not in action_names:
         out.append(f'{agent}: the BESS has no action')
+    if has_dhw_storage and DHW_STORAGE_ACTION not in action_names and DHW_STORAGE_ACTION not in deferred:
+        out.append(f'{agent}: the DHW tank has no action (D-V6-108)')
     if has_cooling and 'cooling_device' not in action_names and 'cooling_device' not in deferred:
         out.append(f'{agent}: the air conditioning has no action (D-V6-1, FR-016.4)')
     for charger in sorted(chargers - seen_chargers):
@@ -115,5 +129,7 @@ def observation_violations(agent: str, observation_names: Sequence[str], *, bill
                            thermal: bool = False, grid: bool = False) -> List[str]:
     required = (REWARD_OBSERVATIONS + (BILL_OBSERVATIONS if billed else ()) + (THERMAL_OBSERVATIONS if thermal else ())
                 + (GRID_OBSERVATIONS if grid else ()))
+    # Audit 2026-12-05 (I4): with normalized observations a periodic one is observed as its cosine and sine.
+    present = set(observation_names)
     return [f'{agent}: the reward reads {name!r}, which is not in O_i' for name in required
-            if name not in observation_names]
+            if name not in present and not {f'{name}_cos', f'{name}_sin'} <= present]

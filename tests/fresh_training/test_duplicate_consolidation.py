@@ -202,23 +202,23 @@ def test_generated_asset_keeps_one_source(tmp_path):
 
 def test_protected_word_unique_content_blocks_deletion(tmp_path):
     root, registry = make_tree(tmp_path, {
-        'docs/tesis.docx': b'PK\x03\x04 tesis approved text',
-        'docs/tesis_copia.docx': b'PK\x03\x04 tesis approved text',
-        'docs/informe.docx': b'PK\x03\x04 informe with unique chapters',
+        'docs/documento.docx': b'PK\x03\x04 tesis approved text',
+        'docs/documento_copia.docx': b'PK\x03\x04 tesis approved text',
+        'docs/anexo.docx': b'PK\x03\x04 informe with unique chapters',
     }, {'protected': [{'pattern': 'docs/*.docx', 'reason': 'approved Word; edited only by the Word flow'}]})
     inventory = adf.find_duplicate_candidates(root, registry)
-    [group] = groups_with(inventory, 'docs/tesis.docx')
+    [group] = groups_with(inventory, 'docs/documento.docx')
     assert group.classification == 'protected_unique'
     assert {row['path'] for row in inventory.protected_documents} == {
-        'docs/tesis.docx', 'docs/tesis_copia.docx', 'docs/informe.docx'}
-    claims = [{'path': p, 'canonical_path': 'docs/tesis.docx', 'coverage_verified': True}
-              for p in ('docs/tesis_copia.docx', 'docs/informe.docx')]
+        'docs/documento.docx', 'docs/documento_copia.docx', 'docs/anexo.docx'}
+    claims = [{'path': p, 'canonical_path': 'docs/documento.docx', 'coverage_verified': True}
+              for p in ('docs/documento_copia.docx', 'docs/anexo.docx')]
     plan = adf.build_canonicalization_plan(inventory, claims)
     assert plan.removed_paths == []
-    assert 'docs/tesis_copia.docx' in {row['path'] for row in plan.blocked}
+    assert 'docs/documento_copia.docx' in {row['path'] for row in plan.blocked}
 
     forged = plan.as_dict()
-    forged['removed_paths'] = [{'path': 'docs/tesis_copia.docx', 'canonical_path': 'docs/tesis.docx',
+    forged['removed_paths'] = [{'path': 'docs/documento_copia.docx', 'canonical_path': 'docs/documento.docx',
                                 'sha256': hashlib.sha256(b'PK\x03\x04 tesis approved text').hexdigest(),
                                 'canonical_sha256': hashlib.sha256(b'PK\x03\x04 tesis approved text').hexdigest(),
                                 'coverage_verified': True}]
@@ -253,8 +253,8 @@ def test_consolidate_execute_only_on_matching_plan_in_temp_copy(tmp_path):
         'tools/colab/build_notebook.py': GENERATOR,
         'tools/colab/build_notebook_old.py': GENERATOR,
         'tools/colab/build_notebook_bak.py': GENERATOR,
-        'docs/tesis.docx': b'PK tesis',
-        'docs/tesis_copia.docx': b'PK tesis',
+        'docs/documento.docx': b'PK tesis',
+        'docs/documento_copia.docx': b'PK tesis',
     }, {'canonical_sources': {'notebook.generator': 'tools/colab/build_notebook.py'},
         'protected': [{'pattern': 'docs/*.docx', 'reason': 'approved Word'}]})
     plan_path = tmp_path/'evidence/canonicalization_plan.json'
@@ -279,7 +279,7 @@ def test_consolidate_execute_only_on_matching_plan_in_temp_copy(tmp_path):
     assert (root/'tools/colab/build_notebook_bak.py').exists()
     assert (root/'tools/colab/build_notebook.py').exists()
     assert outside.exists()
-    assert (root/'docs/tesis_copia.docx').exists()
+    assert (root/'docs/documento_copia.docx').exists()
     result = json.loads((plan_path.parent/'consolidation_result.json').read_text(encoding='utf-8-sig'))
     status = {row['path']: row['status'] for row in result['outcomes']}
     assert status == {'tools/colab/build_notebook_old.py': 'deleted',

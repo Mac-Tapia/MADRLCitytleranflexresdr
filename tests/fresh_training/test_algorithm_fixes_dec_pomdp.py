@@ -65,10 +65,11 @@ def _launcher(name):
     return module
 
 
-@pytest.mark.parametrize('name', ['happo', 'matd3', 'maac', 'maddpg', 'mappo'])
+@pytest.mark.parametrize('name', ['happo', 'matd3', 'maac'])   # MADDPG/MAPPO launchers deleted (D-V6-117)
 def test_launchers_default_to_the_authors_gamma(name, monkeypatch):
-    """Each launcher's own parser, run with no --gamma: 0.99 (authors), a value of the campaign grid, never 0.9999."""
-    monkeypatch.setattr(sys, 'argv', [f'train_citylearn_v3_{name}.py'])
+    """Each launcher's own parser, run with no --gamma: 0.99 (authors), a value of the campaign grid, never 0.9999.
+    The site schema is required (SPEC-016 D-V6-117), so the parse names one."""
+    monkeypatch.setattr(sys, 'argv', [f'train_citylearn_v3_{name}.py', '--schema-path', 'site/schema.json'])
     args = _launcher(name).parse_args()
     assert args.gamma == 0.99 and args.gamma in NATIVE['hyperparameter_grid']['gamma']
 
@@ -336,20 +337,47 @@ def test_the_adapter_has_no_default_scenario():
 
 
 def test_every_script_passes_a_scenario_to_the_environment_factory():
-    """Every call of make_citylearn_v3_env / make_citylearn_v3_project_env in CityLearn/scripts names scenario=, and no
-    function that feeds it defaults the scenario to E1."""
+    """Every call of make_citylearn_v3_env in CityLearn/scripts names scenario= and schema_path= (SPEC-016 D-V6-117: the
+    retired project factory with its default inherited package dataset is gone), and no function that feeds it defaults the
+    scenario to E1 or the schema to a dataset."""
     import ast
     import inspect
     calls = 0
+    retired_factory = 'make_citylearn_v3_project_env'   # forbidden name (D-V6-117)
     for path in sorted(SCRIPTS.glob('*.py')):
         tree = ast.parse(path.read_text(encoding='utf-8'))
         for node in ast.walk(tree):
-            if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) in (
-                    'make_citylearn_v3_env', 'make_citylearn_v3_project_env'):
+            name = getattr(node, 'id', getattr(node, 'attr', getattr(node, 'name', None)))
+            assert name != retired_factory, f'{path.name}:{getattr(node, "lineno", 0)}'
+            if isinstance(node, ast.Call) and getattr(node.func, 'id', getattr(node.func, 'attr', None)) == \
+                    'make_citylearn_v3_env':
                 calls += 1
-                assert any(k.arg == 'scenario' for k in node.keywords), f'{path.name}:{node.lineno}'
-    assert calls >= 10
+                keywords = {k.arg for k in node.keywords}
+                assert 'scenario' in keywords, f'{path.name}:{node.lineno}'
+                assert 'schema_path' in keywords or node.args, f'{path.name}:{node.lineno}'
+    assert calls >= 6
     sys.path.insert(0, str(SCRIPTS))
     import check_citylearn_v3_training_ready as ready
-    for function in (ready._citylearn_v3_smoke, ready._citylearn_v3_training_adapter_normalization_smoke):
-        assert inspect.signature(function).parameters['scenario'].default is inspect.Parameter.empty
+    for function in (ready._citylearn_v3_smoke, ready._citylearn_v3_training_adapter_normalization_smoke,
+                     ready._schema_dataset_integrity, ready._schema_ev_charger_counts):
+        parameters = inspect.signature(function).parameters
+        assert parameters['schema_path'].default is inspect.Parameter.empty, function.__name__
+        if 'scenario' in parameters:
+            assert parameters['scenario'].default is inspect.Parameter.empty
+
+
+def test_scripts_have_no_default_schema():
+    """SPEC-016 D-V6-117: every CityLearn/scripts CLI that builds an environment requires --schema-path."""
+    import argparse
+    import importlib
+    sys.path.insert(0, str(SCRIPTS))
+    for module_name in ('check_citylearn_v3_training_ready', 'run_citylearn_v3_env_smoke',
+                        'validate_citylearn_v3_cooperative_ctde', 'validate_citylearn_v3_reward_profiles',
+                        'regenerate_happo_kpis', 'colab_a100_official_launcher'):
+        source = (SCRIPTS/f'{module_name}.py').read_text(encoding='utf-8')
+        assert re.search(r'"--schema-path",\s*(type=Path,\s*)?required=True', source), module_name
+        assert 'DEFAULT_SCHEMA' not in source, module_name
+    launcher = importlib.import_module('colab_a100_official_launcher')
+    with pytest.raises(SystemExit):
+        launcher.parse_args([])
+    assert isinstance(launcher.parse_args(['--schema-path', 'site/schema.json']), argparse.Namespace)

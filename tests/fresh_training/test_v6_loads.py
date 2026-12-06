@@ -119,12 +119,12 @@ def test_physical_distillation_fixes_the_cooling_power_and_declares_capped_block
     weather = pd.read_csv(dataset/'weather.csv')
     results = v6.distill_v6(dataset, schema, weather, norms=norms, measurements=dl._DEFAULT_MEASUREMENTS,
                             buildings=(4, 12))
-    # B12 stands for B11, which left the site (D-V6-62)
+    # Building_2 and Building_8, site buildings (D-V6-62)
     for b in (4, 12):
         cooling = schema['buildings'][f'Building_{b}']['cooling_device']
         assert cooling['autosize'] is False
         assert cooling['attributes']['nominal_power'] == pytest.approx(results[b].nominal_power_kw, rel=1e-6)
-    # D-V6-76: with its own schedule and the one occupancy density B12 is no longer capped (trial15 capped it as
+    # D-V6-76: with its own schedule and the one occupancy density Building_8 is no longer capped (trial15 capped it as
     # healthcare_24h); the contract is that every capped block becomes a flag, and only those.
     flags = v6.capped_block_flags(results)
     assert {f['building_id'] for f in flags} == {b for b, r in results.items() if r.capped_blocks}
@@ -142,24 +142,18 @@ def test_the_report_carries_the_monthly_closure_against_the_bill(dataset):
     assert report['delta_%'].abs().max() < 1e-3
 
 
-def test_the_v6_bess_is_sized_for_surplus_vehicles_and_the_peak_block():
-    # D-V6-7 and D-V6-30: one battery stores the PV surplus and the EV energy the PV does not cover, and shaves
-    # shift_fraction of the largest peak-block import shifting it to off-peak (size_bess, catalog model).
+def test_the_v6_bess_schema_attributes_are_the_catalog_module_of_the_lp_optimum():
+    # SPEC-016 D-V6-116: the LP optimum in whole catalog modules; D-V6-114: with their datasheet curves
     from uc3m.application.dataset import bess_sizing as bs
     model = bs.select_catalog_model(bs.load_battery_catalog(REPO/'CityLearn/data/misc/battery_choices.yaml'))
-    hours = np.arange(24*7)
-    load = np.full(len(hours), 20.0)
-    pv = np.where((hours % 24 >= 9) & (hours % 24 < 15), 35.0, 0.0)
-    ev = np.where(hours % 24 == 10, 7.04, 0.0)
-    block = np.isin(hours % 24, [18, 19, 20, 21, 22])
-    size = v6.size_v6_bess(load, pv, ev, block, model=model, shift_fraction=0.2, ev_charging_power_kw=7.04)
-    expected = bs.size_bess(surplus_kwh_h=np.clip(pv - load, 0, None), ev_kwh_h=ev, ev_charging_power_kw=7.04,
-                            model=model, block_import_kwh_h=np.clip(load + ev - pv, 0, None), peak_block_h=block,
-                            shift_fraction=0.2)
-    assert size == expected and size.capacity_kwh > 0 and size.shaved_kw == pytest.approx(0.2*20.0)
+    size = bs.size_bess_lp(100.0, model)
     attributes = v6.bess_attributes(size)
-    assert attributes['capacity'] == size.capacity_kwh and attributes['nominal_power'] == size.nominal_power_kw
+    assert attributes['capacity'] == size.capacity_kwh == 30*3.3
+    assert attributes['nominal_power'] == size.nominal_power_kw == pytest.approx(30*1.61)
     assert attributes['efficiency'] == model.efficiency and attributes['depth_of_discharge'] == model.depth_of_discharge
+    assert attributes['capacity_power_curve'] == [[0.0, 1.0], [1.0, 1.0]]
+    assert attributes['power_efficiency_curve'] == [[0.0, model.efficiency], [1.0, model.efficiency]]
+    assert not hasattr(v6, 'size_v6_bess')                    # the D-V6-104 energy-balance rule is retired
 
 
 def test_redistillation_rewrites_only_the_base_of_months_outside_the_threshold(tmp_path):

@@ -58,7 +58,7 @@ Registro detallado de decisiones (`Ruling:`) de `-ff`: `.superpowers/sdd/remedia
 - **Orden del propietario (2026-11-02):** hacer la opción A y continuar lo que estaba haciendo el Revisor B. Revisor A pasa a ser el único escritor de las tareas del Revisor B mientras esa sesión no retome. Última escritura observada del Revisor B en este repositorio: 08:43 (America/Lima). Si esa sesión retoma, debe leer esta entrada y coordinar antes de escribir.
 - **Alcance reservado para el dataset:** `configs/dataset/bess_design_rule.yaml`, `tools/dataset/{build_fresh_campaign_dataset,size_der_microgrids,compare_campaign_baselines}.py`, `tests/fresh_training/{test_dataset_bess_rule,test_dataset_realism,test_temporal_contract}.py`, `tests/remediation/test_d01_baseline_compare.py`, `data/campaigns/iquitos_v4/`.
 - **Alcance tomado del Revisor B:** puerta de pruebas R008 (`uc3m/application/training/{gate_report,gate_pytest}.py`, `scripts/quality/run_fresh_training_gates.ps1`), L2-003, S8, mantenimiento L2 y validación integrada.
-- **Estado:** en curso. Sin commits. `iquitos_v4` construido: `dataset_hash` `eb75eaa0d755…`, 7 puertas en verde, recorte entregado al 100 % en los 17 edificios en la verificación con serie conocida. `iquitos_v1`, `iquitos_v2` e `iquitos_v3` no se tocan. `authorized_stages` sigue vacío.
+- **Estado:** en curso. Sin commits. `iquitos_v4` construido: `dataset_hash` `eb75eaa0d755…`, 7 puertas en verde, recorte entregado al 100 % en todos los edificios del sitio de entonces en la verificación con serie conocida. `iquitos_v1`, `iquitos_v2` e `iquitos_v3` no se tocan. `authorized_stages` sigue vacío.
 - **Bloqueo:** S7 no se cumple (R-A-142, R-A-143). Responsable: propietario, decisión D02. No reconectar la configuración a v4 (S9) antes de esa decisión.
 - **Siguiente acción:** terminar los baselines de S10 con el catálogo declarado, reproducir los cuatro fallos de `test_same_ev_services_and_initial_energy` y ejecutar la puerta real sobre un corte estable.
 
@@ -91,7 +91,7 @@ Registro detallado de decisiones (`Ruling:`) de `-ff`: `.superpowers/sdd/remedia
 - **Efecto para otras sesiones:** las pruebas leen `data/campaigns/iquitos_v5`, que no se versiona salvo sus JSON. Una copia sin ese dataset debe reconstruirlo con el runbook (unos 50 min con red) y `split_campaign.py`.
 - **Superado el 2026-12-04 (SPEC-016 D-V6-73):** el propietario quitó la cota FV ≤ carga anual. La FV llena el techo útil (Area_Techada_m2 × 0,63) en los 14 edificios, y el excedente va al BESS o a la red pública, pagado a la tarifa de exportación de D-V6-69 (componente de generación, 0,3335 S/kWh; el crédito de exportación 1:1 del registro anterior también queda superado). Registro anterior: **Decisión que acota otras del propietario:** `pv.max_pv_to_load_ratio = 1.0` (D-M2-1). El área de 0,63 y el crédito de exportación 1:1 siguen; subir el valor relaja el límite.
 - **Defecto de Linux corregido:** `fresh_policy._under` rechazaba toda entrada de campaña en rutas absolutas POSIX. Afectaba a Colab.
-- **Pendiente:** entrenar sin B01 (fuga de 2023), D04 y los supuestos económicos sin fuente.
+- **Pendiente:** entrenar sin el edificio de factura sintética (fuga de 2023; salió del sitio con D-V6-62), D04 y los supuestos económicos sin fuente.
 - **Cierre del módulo 2 (2026-11-06):** puerta aprobada sobre `f27b8592`, 1 612 pruebas en 46 min. S6, S8 y S9 cumplen; S10 y S11 parciales (tabla de `remediacion_integrada.md`).
 
 ## Entrada propia de la sesión `-e0`: módulo 3, pausa del 2026-11-06
@@ -149,8 +149,8 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 - **Dataset activo:** `iquitos_v6_trial10`, 12/12 puertas, hash `b8466b46…`.
   - `trial8` falló `csv_integrity`, `peak_contrast` y `bess_rule_shaves_peak`; `trial9` solo `bess_rule_shaves_peak`. Los defectos se corrigieron en la auditoría de columnas, en la re-destilación y en la métrica de recorte.
 - **Hallazgos del 5R1C:**
-  - Solo 5 de 17 edificios cumplen ASHRAE G14 frente a la física del inventario.
-  - Con la refrigeración facturada, B09, B14 y B16 casi nunca están a 26 °C o menos.
+  - Solo 5 edificios del sitio de entonces cumplen ASHRAE G14 frente a la física del inventario.
+  - Con la refrigeración facturada, Building_6, Building_10 y Building_12 casi nunca están a 26 °C o menos.
   - Se declara «calibrado a facturas, no validado».
 - **Memoria de MASAC con la rejilla común:** 50 GiB de RAM y 74 GiB de VRAM, al borde de la A100 (74,5 GiB).
 - **Pendiente:**
@@ -166,7 +166,7 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 
 ## 2026-11-08: preparación del piloto en Colab
 
-- **Dataset activo:** `iquitos_v6_trial13`, 13/13 puertas, hash `a09e83dd…`. Reúne D-V6-56 a D-V6-61: capacidad térmica medida, facturas corregidas, B11 con su segundo suministro, clima de la estación de Iquitos, y temperatura, horario, feriados y ventilación natural por función. Temperatura de 18 a 25 °C en operación (máx. 25,0; mín. global 19,3); fuera de horario el máximo es 34,5 °C. `trial10`, `trial11` y `trial12` quedan como anteriores.
+- **Dataset activo:** `iquitos_v6_trial13`, 13/13 puertas, hash `a09e83dd…`. Reúne D-V6-56 a D-V6-61: capacidad térmica medida, facturas corregidas, segundo suministro de un edificio retirado después (D-V6-62), clima de la estación de Iquitos, y temperatura, horario, feriados y ventilación natural por función. Temperatura de 18 a 25 °C en operación (máx. 25,0; mín. global 19,3); fuera de horario el máximo es 34,5 °C. `trial10`, `trial11` y `trial12` quedan como anteriores.
 - **Bloqueos del piloto corregidos:**
   - El piloto de MASAC lleva `--rnn-hidden-dim 128`, su único candidato (`single_candidate_arguments`).
   - La autorización de cada etapa es `--owner-authorized`, que deja constancia en `stages/owner_authorizations.jsonl`. `authorized_stages` sigue vacío y no se edita, porque el YAML forma parte de la identidad de la campaña. El registro prueba un lanzamiento, no una decisión: la decisión del propietario se escribe aquí, con fecha y etapa.
@@ -182,7 +182,7 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
   - Añadir la barrera: `test_2025` solo se abre tras seleccionar el modelo en validación.
   - Aún no tiene Colab Pro: no se lanza ninguna etapa hasta que lo tenga y la autorice por escrito.
 - **D5 y D6 sí se corrigen antes del piloto:** `tools/eval` y `uc3m` entran en la identidad de la campaña, y cambiarlos después de prepararla invalidaría los intentos.
-- **D7 cerrado:** el propietario decidió el 2026-11-08 que los 17 edificios, incluido B01, entrenan en todas las etapas; no hay campaña sin B01 y la sensibilidad sin B01 queda solo en la evaluación (D-M2-4).
+- **D7 cerrado:** el propietario decidió el 2026-11-08 que todos los edificios del sitio anterior a D-V6-62, incluido el de factura sintética, entrenan en todas las etapas; no hay campaña sin ese edificio y su sensibilidad queda solo en la evaluación (D-M2-4).
 - **Abierto, sin bloquear el piloto:** D15, D16 y los documentos dudosos de FR-012.4. Ver `modulo8_campana.md`, sección 9.
 - **Ninguna etapa está autorizada** y nada se ha ejecutado en Colab.
 
@@ -190,8 +190,8 @@ El propietario suspendió el equipo. Ninguna prueba ni proceso quedó en marcha.
 
 > Superado el 2026-12-04 (SPEC-018 D-18.1): `factura_v21` se retiró sin lanzarse y la sustituye `factura_v22` (sección siguiente). Este registro se conserva como histórico.
 
-- **Campaña vigente:** `fresh_iquitos_20261203_factura_v21` (alias `iquitos_factura_v21`, `configs/experiments/iquitos.yaml`). La v20 (`iquitos_v6_trial13`, 17 edificios) queda como corte anterior: su cribado se detuvo porque no aprendía.
-- **Dataset:** `data/campaigns/iquitos_v6_trial14`, 14 edificios y 14 agentes (B02, B03, B04, B05, B07, B08, B09, B10, B12, B13, B14, B15, B16, B17). B01 (factura sintética), B06 y B11 (meses modelados) salen del sitio (SPEC-016 D-V6-62). Esto sustituye el cierre de D7 del 2026-11-08: ya no hay entrenamiento con B01. El hash del dataset está pendiente; ver `specs/STATUS.md`.
+- **Campaña vigente:** `fresh_iquitos_20261203_factura_v21` (alias `iquitos_factura_v21`, `configs/experiments/iquitos.yaml`). La v20 (`iquitos_v6_trial13`, sitio anterior a D-V6-62) queda como corte anterior: su cribado se detuvo porque no aprendía.
+- **Dataset:** `data/campaigns/iquitos_v6_trial14`, 14 edificios y 14 agentes (Building_0, Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13). Los tres edificios sin factura medida completa (uno con factura sintética y dos con meses modelados) salen del sitio (SPEC-016 D-V6-62). Esto sustituye el cierre de D7 del 2026-11-08: ya no hay entrenamiento con el edificio de factura sintética. El hash del dataset está pendiente; ver `specs/STATUS.md`.
 - **Algoritmos:** compiten HAPPO, MATD3 y MAAC. MASAC se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`): es mSAC (Pu et al., 2021), diseñado solo para SMAC con acciones discretas, y su mezclador del autor es lineal y monótono (Q_tot = Σ|w_i(s)|·Q_i + b(s)), que no representa el acoplamiento del pico coincidente. En `factura_v20` no aprendió (coste +48 %, pico +160-180 % frente a no controlar). Trabajo futuro: evaluarlo con las correcciones de D-M3-24 y un mezclador no monótono. Retiro total (orden del propietario, 2026-12-03): el backend `external/MARL`, el entrenador, el adaptador y las pruebas de MASAC se eliminan del repositorio; la tesis tiene 3 MADRL.
 - **Correcciones de aprendizaje (D-M3-24):** MATD3 actualiza en cada paso, con ruido 0,25 y 3 episodios de calentamiento; HAPPO usa 4 minilotes; MAAC no cambia. El piloto tiene una compuerta de aprendizaje (`stages/pilot_learning_gate.json`; la CLI sale con 3 si no aprende). El cribado entrena cada candidato una vez en E1 con la semilla 901: 8 configuraciones por algoritmo, 24 intentos.
 - **Recompensa (D-M3-25):** perfil `thesis_indicators_v8`. Cada término y cada eje se normalizan por su magnitud media sin control, así que sin control cada eje aporta su peso de la matriz. Antes la flexibilidad era ~94 % de la parte ponderada.
@@ -213,7 +213,7 @@ Registro de las decisiones del propietario del 2026-12-04. El detalle y el estad
   - FV por techo en los 14 edificios (D-V6-73): `Area_Techada_m2` × 0,63, perfil horario de pvlib `ModelChain` (SAPM), sin la cota FV ≤ carga anual de D-V6-9. El excedente va al BESS o se exporta a la red pública. El LP de MicroGrids queda solo como auditoría. Limitación: 12 de 14 edificios superan el tope de 200 kW del proyecto de reglamento de generación distribuida (RM 439-2024-MINEM/DM, no vigente; fuentes secundarias en SPEC-016).
   - Exportación pagada con el componente de generación, 0,3335 S/kWh (Osinergmin 070-2026-OS/CD), nunca al precio de compra (D-V6-69). V2G real en los 14 edificios, como supuesto de diseño sin base legal vigente (D-V6-63).
   - BESS con la regla D-V6-30 sobre la nueva FV: unos 82 MWh en total, aceptado por el propietario. Niveles −1/−0,25/0/0,25/1 (D-V6-66).
-  - Renumeración (D-V6-74): Building_0 … Building_13 en el orden del inventario (B02→0, B03→1, B04→2, B05→3, B07→4, B08→5, B09→6, B10→7, B12→8, B13→9, B14→10, B15→11, B16→12, B17→13), con `original_id` y el mapa `audit/building_id_map.json`. Toda tabla de edificios de la tesis muestra las dos columnas.
+  - Renumeración (D-V6-74): Building_0 … Building_13 en el orden del inventario. Desde el 2026-12-06 (regla del dueño) es el único código de edificio del proyecto; toda tabla de edificios muestra Building_i y el nombre real de `raw/buildingcsv/building.csv` del dataset configurado.
   - Referencia sin control con la carga de VE sin gestión, a potencia nominal desde la llegada, sin V2G (D-V6-70). Cola de VE con al menos una hora fuera entre sesiones (D-V6-72).
   - Envolvente 1,0-9,0 W/m²K y apertura solar 0,32 con cotas citadas; edificios en la cota declarados uno a uno (D-V6-65, P-V6-26, D-18.12). Intensidad de carbono constante (D-V6-67).
 - **Recompensa (D-V6-64):** rampa lineal, |ΔP| / media |ΔP| sin control (ya no cuadrática); `carbon_delta` y `cost_delta` con peso 0; el crítico centralizado recibe tres acumuladores diarios.

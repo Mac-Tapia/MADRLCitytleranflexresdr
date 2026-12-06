@@ -124,7 +124,6 @@ Prefijos relativos de la tabla son actuales; los destinos de docs/plans y docs/d
 | Su export PDF, si se conserva por rol distinto | `docs/architecture/entrenamiento.pdf` |
 | `docs/architecture/coordinacion.md` | `docs/architecture/coordinacion.md` |
 | Su export PDF, si se conserva | `docs/architecture/coordinacion.pdf` |
-| `docs/architecture/plano.png` | `docs/architecture/plano.png` (solo la canónica de T12) |
 | `docs/architecture/_refs/citylearn_v2_environment.jpg` | Mantener, nombre funcional y sin timestamp |
 
 Los planes antiguos se renombrarán solo si T12 demuestra que conservan un rol/capacidad propia. Si son versiones redundantes del plan activo, integrar contenido válido y retirarlos según T12 en vez de mantener ocho planes activos con distintos nombres.
@@ -133,12 +132,11 @@ Los planes antiguos se renombrarán solo si T12 demuestra que conservan un rol/c
 
 | Origen | Destino propuesto | Condición |
 |---|---|---|
-| `docs/tesis.docx` | `docs/tesis.docx` | Documento cerrado, identidad documental preservada, todos los consumidores actualizados |
-| `docs/informe.docx` | `docs/informe.docx` | Mismo criterio; no insertar resultados nuevos ni editar texto aprobado |
-| `docs/auditoria_tesis.docx` | `docs/auditoria_tesis.docx` | Solo si T12 demuestra rol distinto; si es versión del mismo informe, consolidar primero, no crear otra canónica |
 | `docs/audits/informe.json` | `docs/audits/informe.json` | Preservar qué archivo/hash/fecha auditó originalmente, sin relabelarlo como auditoría del documento nuevo |
 
-Actualizar `tools/thesis/thesis_word_canons.py`, docs/índices, manifiestos y generadores en el mismo lote. El movimiento por sí solo conserva SHA-256 del DOCX. Si el documento contiene enlaces externos dependientes del filename, inventariarlos; cualquier reparación interna requiere el flujo documental autorizado y verificación de texto aprobado/render, sin fingir que fue un movimiento byte a byte.
+Los tres Word de entonces y el plano de arquitectura duplicado describían el diseño v4 retirado y se borraron el 2026-12-06 por decisión del propietario; sus filas se quitaron de estas tablas.
+
+Actualizar docs/índices, manifiestos y generadores en el mismo lote (el módulo de rutas de los Word se retiró el 2026-12-06, sustituido por `tools/thesis/build_thesis_docx.py`). El movimiento por sí solo conserva SHA-256 del DOCX. Si el documento contiene enlaces externos dependientes del filename, inventariarlos; cualquier reparación interna requiere el flujo documental autorizado y verificación de texto aprobado/render, sin fingir que fue un movimiento byte a byte.
 
 ### Reportes de parches con fecha
 
@@ -240,7 +238,7 @@ El `campaign_id` completo, fingerprint, fuente/fecha, semilla, algoritmo y schem
 
 ## N3. Documentos, planes e índices
 
-**Files:** documentos del mapa retenidos por T12; `docs/00_INDEX.md`, README, `docs/workflow_manifest.json`, referencias de AGENTS/harness y `tools/thesis/thesis_word_canons.py` cuando corresponda. Los nombres concretos son los pares old/new del mapa aprobado por contratos, no una lista adicional de copias.
+**Files:** documentos del mapa retenidos por T12; `docs/00_INDEX.md`, README, `docs/workflow_manifest.json`, referencias de AGENTS/harness y `tools/thesis/build_thesis_docx.py` cuando corresponda. Los nombres concretos son los pares old/new del mapa aprobado por contratos, no una lista adicional de copias.
 
 **Interfaces:** `plan_reference_updates(rename_map: RenameMap) -> ReferenceUpdatePlan` en `tools/ops/audit_names.py`; registros con archivo consumidor, tipo de referencia, valor anterior/nuevo y necesidad de revisión documental.
 

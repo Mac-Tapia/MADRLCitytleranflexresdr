@@ -1,7 +1,7 @@
 """Reproduce the change-point feasibility test of SPEC-016 FR-016.1 (2026-11-07).
 
 Fits the ASHRAE Guideline 14 three-parameter cooling model, E/day = b0 + b1*max(0, T - Tb),
-to the measured monthly bills (peak + off-peak, D-V6-15) of the 17 buildings against the monthly
+to the measured monthly bills (peak + off-peak, D-V6-15) of the building bill files present (B_*.csv) against the monthly
 mean NASA POWER temperature (UTC-5) of 2023-2025, and prints the fitted cooling share.
 
 Run: .venv39-citylearn-v3/Scripts/python.exe docs/audits/cambio_punto_iquitos_20261107/reproductions.py

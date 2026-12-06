@@ -47,7 +47,10 @@ def test_a_term_without_kpi_or_a_weighted_pending_term_breaks_the_contract():
     fake = dict(terms, cost_ghost=('cost', 'no_such_kpi', 'falsified', 'defined'))
     assert any('cost_ghost' in v and 'not a thesis indicator' in v
                for v in tc.term_violations(fake, {**weights, 'cost_ghost': 0.1}, CATALOG))
-    assert any('dso_excess' in v for v in tc.term_violations(terms, {**weights, 'dso_excess': 0.2}, CATALOG))
+    # SPEC-016 D-V6-103: dso_excess is defined now; cost_price_signal is still pending and may not be weighted
+    assert terms['dso_excess'][3] == 'defined' and weights['dso_excess'] > 0.0
+    assert any('cost_price_signal' in v
+               for v in tc.term_violations(terms, {**weights, 'cost_price_signal': 0.2}, CATALOG))
     orphan = {k: v for k, v in terms.items() if k != 'cost_peak_billing'}
     assert any('cost_peak_billing' in v for v in tc.term_violations(orphan, weights, CATALOG))
 
@@ -80,6 +83,23 @@ def test_actions_and_observations_are_checked_against_the_building():
         'B', ['electrical_storage', 'cooling_device'], chargers=[], has_storage=True, has_cooling=False))
 
 
+def test_the_normalized_observation_satisfies_the_contract():
+    """SPEC-016 D-V6-101, audit 2026-12-05 (I4): the training path normalizes (hour as hour_cos and hour_sin); the contract holds there."""
+    from citylearn.v3.environment import make_citylearn_v3_env
+    env = make_citylearn_v3_env(schema_path=SCHEMA, scenario='E1', seed=0, episode_time_steps=4,
+                                normalize_observations=True)
+    try:
+        violations = []
+        for agent in env.possible_agents:
+            names = env.observation_names(agent)
+            assert 'hour_cos' in names and 'hour' not in names
+            violations += tc.observation_violations(agent, names, billed=True, thermal=True, grid=True)
+        assert violations == []
+        assert tc.observation_violations('B', ['hour_cos'], billed=False)        # sine missing: still a violation
+    finally:
+        env.close()
+
+
 @pytest.fixture(scope='module')
 def active():
     from citylearn.v3.environment import make_citylearn_v3_env
@@ -103,7 +123,8 @@ def test_every_action_of_the_active_dataset_is_an_equipment_of_its_building(acti
         has_storage = float((storage.get('attributes') or {}).get('capacity') or 0.0) > 0.0
         violations += tc.action_violations(building.name, names,
                                            chargers=[c.charger_id for c in building.electric_vehicle_chargers or []],
-                                           has_storage=has_storage, has_cooling=has_cooling)
+                                           has_storage=has_storage, has_cooling=has_cooling,
+                                           has_dhw_storage=bool(declared.get('dhw_storage')))   # D-V6-108
     assert violations == []
 
 

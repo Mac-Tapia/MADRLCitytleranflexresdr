@@ -17,7 +17,6 @@ from typing import Any
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DATASET_DIR = ROOT / "CityLearn" / "data" / "datasets" / "citylearn_iquitos_2023_2025"
 ARCHIVE_ROOT = ROOT / "outputs" / "dataset_audit" / "orphaned_dataset_files"
 LOG_PATH = ROOT / "outputs" / "dataset_audit" / "orphaned_dataset_files_manifest.json"
 
@@ -106,7 +105,7 @@ def clean_dataset_orphans(dataset_dir: Path, archive_root: Path, dry_run: bool =
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Move unreferenced generated dataset CSV files out of active dataset.")
-    parser.add_argument("--dataset-dir", type=Path, default=DATASET_DIR)
+    parser.add_argument("--dataset-dir", type=Path, required=True)   # no default dataset (SPEC-016 D-V6-117)
     parser.add_argument("--archive-root", type=Path, default=ARCHIVE_ROOT)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()

@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict
 
-from citylearn.citylearn import CityLearnEnv
+from citylearn.dec_pomdp import make_citylearn_v3_simulator
 from citylearn.agents.rbc import BasicElectricVehicleRBC_ReferenceController
 
 
@@ -21,9 +21,9 @@ def run_rbc_baseline(
     """
     if type(episode_time_steps) is not int or episode_time_steps < 1:
         raise ValueError('episode_time_steps must be a positive integer')
-    env = CityLearnEnv(
-        schema=str(schema_path),
-        central_agent=False,
+    # SPEC-016 D-V6-115: the baseline runs on the same CityLearn v3 simulator the three MADRL train on
+    env = make_citylearn_v3_simulator(
+        schema_path,
         episode_time_steps=episode_time_steps,
         random_episode_split=False,
         rolling_episode_split=False,

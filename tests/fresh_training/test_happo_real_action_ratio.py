@@ -2,7 +2,7 @@
 
 The continuous actions are padded to the largest equipment count (D03). With the product over all
 44 padded outputs, the inert ones add noise to every ratio and the sequential HAPPO factor of the
-later agents collapsed: in a 2 x 168-step pilot 7 of the 17 actors ended with unchanged parameters
+later agents collapsed: in a 2 x 168-step pilot 7 actors of the site before D-V6-62 ended with unchanged parameters
 (owner decision 2026-11-29: mask the padded outputs instead of falling back to 'mean').
 """
 import sys

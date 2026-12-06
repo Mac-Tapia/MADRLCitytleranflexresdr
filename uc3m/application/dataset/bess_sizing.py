@@ -1,17 +1,16 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   P-V6-4: BESS model PowerPlus LiFe2433P in parallel units
-"""BESS of iquitos_v6: store the solar surplus and charge the vehicles (SPEC-016 D-V6-7, FR-016.6).
+#   D-V6-116: the v6 BESS is the MicroGrids LP optimum with the catalog battery (size_bess_lp, lp_battery_parameters)
+"""BESS of iquitos_v6 (FR-016.6): the economic optimum of the MicroGrids LP with the catalog battery (SPEC-016 D-V6-116).
 
-On the design-year day with the largest PV surplus:
-    energy = (daily surplus + daily EV energy not covered directly by PV) / (efficiency x depth of discharge)
-    power  = max(largest hourly surplus of that day, EV charging power)
-D-V6-30 (owner 2026-11-07): the battery also cuts peaks and shifts energy from the 18:00-23:00 block to
-off-peak hours. shaved = shift fraction x largest hourly block import of the year; the shifted energy is
-shaved x block hours. Energy = max(surplus + EV term, shifted energy) and power = max(surplus, EV, shaved),
-so one battery serves both functions and the agents decide each hour by the three axes.
-The battery is a commercial model of CityLearn's catalog (data/misc/battery_choices.yaml, each with its
-datasheet URL): the first model that declares efficiency, depth of discharge and loss coefficient.
-Units are connected in parallel until both energy and power are covered.
+The LP of external/MicroGrids (tools/dataset/size_der_microgrids.solve_microgrids) minimizes the net present cost of
+each building (energy and peak-block demand charge of its own tariff, export, investment, O&M and replacement) and
+returns the optimal battery energy. The battery it optimizes is the commercial model of CityLearn's catalog
+(data/misc/battery_choices.yaml, each with its datasheet URL; the first model that declares efficiency, depth of
+discharge and loss coefficient): lp_battery_parameters gives the LP its round trip, depth of discharge and
+energy/power ratio, so the optimum is the one of the battery the schema installs. size_bess_lp turns the optimum into
+catalog units in parallel; a building whose optimum is below one unit's minimum gets no battery.
+Replaces D-V6-104 (energy balance of the peak block) and D-V6-7/D-V6-30 (surplus day), which were design rules.
 """
 from __future__ import annotations
 
@@ -59,37 +58,68 @@ def select_catalog_model(catalog: dict) -> BatteryModel:
     raise ValueError('no catalog battery declares efficiency, depth of discharge and loss coefficient')
 
 
-def size_bess(*, surplus_kwh_h: np.ndarray, ev_kwh_h: np.ndarray, ev_charging_power_kw: float,
-              model: BatteryModel, block_import_kwh_h: np.ndarray | None = None,
-              peak_block_h: np.ndarray | None = None, shift_fraction: float = 0.0) -> BessSize:
-    surplus = np.asarray(surplus_kwh_h, dtype=float)
-    ev = np.asarray(ev_kwh_h, dtype=float)
-    if surplus.shape != ev.shape or len(surplus) % 24:
-        raise ValueError('surplus and EV series must be aligned and cover whole days')
-    if np.any(surplus < 0) or np.any(ev < 0) or ev_charging_power_kw < 0:
-        raise ValueError('surplus, EV energy and charging power must be non-negative')
-    days_surplus = surplus.reshape(-1, 24)
-    days_ev = ev.reshape(-1, 24)
-    day = int(np.argmax(days_surplus.sum(axis=1)))
-    uncovered_ev = np.clip(days_ev[day] - days_surplus[day], 0.0, None).sum()
-    usable = model.efficiency*model.depth_of_discharge
-    surplus_kwh = (days_surplus[day].sum() + uncovered_ev)/usable
-    shaved_kw = shift_kwh = 0.0
-    if block_import_kwh_h is not None and shift_fraction > 0:
-        block = np.asarray(peak_block_h, dtype=bool)
-        imports = np.clip(np.asarray(block_import_kwh_h, dtype=float), 0.0, None)
-        if imports.shape != surplus.shape or block.shape != surplus.shape:
-            raise ValueError('block import and block mask must be aligned with the surplus')
-        shaved_kw = float(shift_fraction)*float(imports[block].max()) if block.any() else 0.0
-        block_hours = int(block[:24].sum())
-        shift_kwh = shaved_kw*block_hours/usable
-    required_kwh = max(surplus_kwh, shift_kwh)
-    function = 'peak_shift' if shift_kwh > surplus_kwh else 'surplus_ev'
-    required_kw = max(float(days_surplus[day].max()), float(ev_charging_power_kw), shaved_kw)
-    if required_kwh <= 0 and required_kw <= 0:
-        units = 0
-    else:
-        units = math.ceil(max(required_kwh/model.capacity_kwh, required_kw/model.nominal_power_kw))
-    return BessSize(model=model, design_day=day, required_kwh=float(required_kwh), required_kw=required_kw,
-                    units=units, capacity_kwh=units*model.capacity_kwh, nominal_power_kw=units*model.nominal_power_kw,
-                    shaved_kw=shaved_kw, sizing_function=function)
+MIN_BESS_KWH = 1.0   # below this the LP optimum is reported as no battery (size_der_microgrids.MIN_BESS_KWH)
+
+
+def lp_battery_parameters(model: BatteryModel) -> dict:
+    """MicroGrids battery parameters of a catalog model (SPEC-016 D-V6-116).
+
+    CityLearn applies the square root of the round-trip efficiency on each way, so the LP's charge and discharge
+    efficiencies are sqrt(round trip); its minimum state of charge is 1 - depth of discharge; its maximum charge and
+    discharge times are capacity / nominal power (the energy/power ratio of the module).
+    """
+    one_way = math.sqrt(model.efficiency)
+    hours = model.capacity_kwh/model.nominal_power_kw
+    return {'charge_efficiency': one_way, 'discharge_efficiency': one_way,
+            'minimum_soc_fraction': 1.0 - model.depth_of_discharge,
+            'max_charge_time_h': hours, 'max_discharge_time_h': hours}
+
+
+def size_bess_lp(lp_bess_kwh: float, model: BatteryModel, *, min_kwh: float = MIN_BESS_KWH) -> BessSize:
+    """Catalog units of the LP optimum: the nearest whole number of modules, at least one when the LP installs any."""
+    lp_bess_kwh = max(float(lp_bess_kwh), 0.0)
+    units = 0 if lp_bess_kwh < min_kwh else max(1, int(round(lp_bess_kwh/model.capacity_kwh)))
+    return BessSize(model=model, design_day=-1, required_kwh=lp_bess_kwh,
+                    required_kw=lp_bess_kwh*model.nominal_power_kw/model.capacity_kwh, units=units,
+                    capacity_kwh=units*model.capacity_kwh, nominal_power_kw=units*model.nominal_power_kw,
+                    sizing_function='microgrids_lp')
+
+
+def _month_of_day(month_of_hour, n_days: int) -> np.ndarray:
+    if month_of_hour is None:
+        return np.zeros(n_days, dtype=int)            # one group: the shave is held against the year's maximum
+    months = np.asarray(month_of_hour).reshape(-1, 24)
+    if len(months) != n_days or np.any(months != months[:, :1]):
+        raise ValueError('month_of_hour must be aligned with the series and constant within each day')
+    return months[:, 0].astype(int)
+
+
+def sustained_shave_kw(block_days: np.ndarray, *, month_of_day: np.ndarray, deliverable_kwh: float,
+                       power_kw: float, tolerance_kw: float = 1e-4) -> float:
+    """SPEC-016 D-V6-116 (gate): the flat peak shave the sized battery sustains on every day.
+
+    For a shave S, the threshold of month m is max(M_m - S, 0), with M_m the month's maximum peak-block import; the
+    energy a day needs is the area of its block import above that threshold (Oudalov, Cherkaoui & Beguin 2007, IEEE
+    PowerTech, peak-shaving sizing). S is the largest value, at most the battery power, whose need fits the
+    deliverable energy on every day of every month. The dataset gate checks that the CityLearn v3 battery delivers it.
+    """
+    days = np.asarray(block_days, dtype=float)
+    months = np.asarray(month_of_day)
+    if deliverable_kwh <= 0 or power_kw <= 0 or not days.size:
+        return 0.0
+    peaks = {m: float(days[months == m].max()) for m in np.unique(months)}
+
+    def fits(shave):
+        for m, peak in peaks.items():
+            threshold = max(peak - shave, 0.0)
+            if np.clip(days[months == m] - threshold, 0.0, None).sum(axis=1).max() > deliverable_kwh + 1e-9:
+                return False
+        return True
+
+    low, high = 0.0, min(float(power_kw), max(peaks.values()))
+    if fits(high):
+        return high
+    while high - low > tolerance_kw:
+        middle = 0.5*(low + high)
+        low, high = (middle, high) if fits(middle) else (low, middle)
+    return low

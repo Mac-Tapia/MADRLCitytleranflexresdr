@@ -24,7 +24,6 @@ Antes de editar o de operar con Git: `powershell -ExecutionPolicy Bypass -File s
 | Campaña y algoritmos | `specs/015-*`, `specs/018-*`, `configs/experiments/iquitos.yaml` |
 | Despliegue en el Perú | `specs/019-despliegue-peru/spec.md` |
 | Aportes al motor CityLearn | `docs/thesis/aportes.md` |
-| Word histórico | `docs/tesis.docx` (factorial 4×3 con MASAC, redacción v4: solo referencia de formato) |
 
 Toda cifra del plan o del informe sale de esas fuentes o de los artefactos de la campaña; si aún no existe, se escribe `por definir con la campaña vigente`. Nada inventado.
 

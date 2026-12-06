@@ -4,7 +4,12 @@ peak_contrast:
   threshold:
     value: 0.5
     origin: implementation_rule
-    note: "D-V6-47: +/-50 % between the generated monthly peak and the bill-implied peak, E / (load factor x hours); chosen under the owner's delegation of 2026-11-07, not an owner decision. D-V6-48 (owner 2026-11-07): only generated peaks above (1 + threshold) x the bill-implied peak are re-distilled and fail the gate; peaks below are expected (15-minute bill maximum vs hourly data) and reported."
+    note: "D-V6-47: +/-50 % between the generated monthly peak and the bill-implied peak, E / (load factor x hours); chosen under the owner's delegation of 2026-11-07, not an owner decision. D-V6-48 (owner 2026-11-07): peaks below (1 - threshold) x the bill-implied peak are expected (15-minute bill maximum vs hourly data) and reported. Since D-V6-105 this value is only the reporting band below; the upper side is upper_threshold."
+  upper_threshold:
+    value: 0.0
+    origin: cited
+    source: "Osinergmin Res. 206-2013-OS/CD, art. 4.11 a): monthly maximum demand = highest active power integrated over successive 15-minute periods of the month (an hourly mean cannot exceed it)"
+    note: "SPEC-016 D-V6-105 (owner 2026-12-05: 'nada debe estar con errores, todo limpio y de calidad'): the bill's maximum demand is the largest 15-minute mean of the month and an hourly mean cannot exceed it, so no generated hourly peak may be above the bill-implied peak E / (load factor x hours). Months above are re-distilled to it (block energies kept, so the bills stay exact) and any month left above fails the gate. Until trial24 the upper side was the +/-50 % implementation rule of D-V6-47, which let hourly peaks reach 1.49 x the bill (Building_5, Building_6, Building_10)."
 indoor_temperature:
   low_c:
     value: 18.0
@@ -17,7 +22,7 @@ indoor_temperature:
   off_hours_excess_c:
     value: 8.0
     origin: implementation_rule
-    note: "D-V6-61: with the equipment off, no hotter than the outdoor air plus this margin; a detector of a sealed-box model (trial11 reached about 30 C over outdoors), not a literature value. Measured on iquitos_v6_trial13 (17 buildings): the largest excess was B01 at 6.9 C, whose base load stays inside its zone; B01 left the site with D-V6-62 (iquitos_v6_trial14)."
+    note: "D-V6-61: with the equipment off, no hotter than the outdoor air plus this margin; a detector of a sealed-box model (trial11 reached about 30 C over outdoors), not a literature value. Measured on iquitos_v6_trial13, before the retirement of D-V6-62: the largest excess was 6.9 C, in a retired building whose base load stays inside its zone; the value is a detector bound, re-checked by the gate on every build."
 # SPEC-016 D-V6-76 (owner 2026-12-05): the schedule inferred for each building must reproduce its own bills. Monthly
 # calibration criteria of ASHRAE Guideline 14 as tabulated by FEMP M&V Guidelines 4.0 (2015), section 4.5.3, Table 4-2
 # (docs/audits/normas_climatizacion_20261107/README.md; the G14 text itself was not opened). They are applied to two

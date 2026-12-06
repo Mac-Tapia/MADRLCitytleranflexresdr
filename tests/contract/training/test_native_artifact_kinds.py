@@ -10,7 +10,7 @@ from uc3m.application.training.layout import normalize_scenario_dir
 
 def test_recover_indexes_training_state_for_resume(tmp_path):
     schema = tmp_path / "schema.json"
-    schema.write_text(json.dumps({"buildings": {"B1": {"include": True}}}), encoding="utf-8")
+    schema.write_text(json.dumps({"buildings": {"Building_0": {"include": True}}}), encoding="utf-8")
     spec = SimpleNamespace(
         algorithm="MAAC",
         scenario=SimpleNamespace(scenario_id="E1"),

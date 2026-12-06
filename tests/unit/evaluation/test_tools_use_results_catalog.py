@@ -30,7 +30,8 @@ LEGACY_PATTERNS = (
     "thesis_objective_evidence",
     "modular_smoke",
 )
-BUILDINGS = [f"Building_{index}" for index in range(1, 18)]
+# Fixture buildings for path resolution only: any N works (the site count comes from each schema).
+BUILDINGS = ["Building_0", "Building_1"]
 PRIMARY_BUILDING_KPIS = (
     "building_emissions_total_baseline_kgco2",
     "building_emissions_total_control_kgco2",
@@ -186,140 +187,6 @@ def _campaign(root: Path, *, skip=(), seeds=(0,), partial=()) -> Dict[Tuple[str,
     return run_ids
 
 
-# --- objective_analysis -------------------------------------------------
-
-
-def test_complete_analysis_reads_every_treatment_from_the_catalog(tmp_path: Path) -> None:
-    from tools.eval import objective_analysis as tool
-
-    root = tmp_path / "campaign"
-    run_ids = _campaign(root)
-    out = tmp_path / "analysis"
-
-    assert tool.main(["--results-root", str(root), "--output-dir", str(out)]) == 0
-
-    audit = json.loads((out / "complete_quantitative_audit.json").read_text(encoding="utf-8"))
-    assert audit["source_root"] == str(root)
-    assert audit["coverage"]["treatments"] == TREATMENTS == 9
-    assert audit["coverage"]["episode_rows_reconstructed"] == TREATMENTS * 50
-    assert audit["coverage"]["building_kpi_values"] == TREATMENTS * 1275
-    with (out / "run_coverage_quantitative.csv").open(encoding="utf-8-sig") as handle:
-        coverage = list(csv.DictReader(handle))
-    assert {(row["algorithm"], row["scenario"]): row["run_id"] for row in coverage} == {
-        (algorithm, scenario): run_id for (algorithm, scenario, _), run_id in run_ids.items()
-    }
-    assert all(row["source_dir"].startswith(str(root)) for row in coverage)
-
-
-def test_complete_analysis_uses_the_environment_results_root(tmp_path: Path, monkeypatch) -> None:
-    from tools.eval import objective_analysis as tool
-
-    root = tmp_path / "campaign"
-    _campaign(root)
-    monkeypatch.setenv("MADRL_RESULTS_ROOT", str(root))
-    out = tmp_path / "analysis"
-
-    assert tool.main(["--output-dir", str(out)]) == 0
-    assert json.loads((out / "complete_quantitative_audit.json").read_text(encoding="utf-8"))[
-        "source_root"
-    ] == str(root)
-
-
-def test_complete_analysis_names_missing_and_unverified_treatments(tmp_path: Path, capsys) -> None:
-    from tools.eval import objective_analysis as tool
-
-    root = tmp_path / "campaign"
-    _campaign(root, skip={("MAAC", "E3")}, partial={("HAPPO", "E1")})
-    out = tmp_path / "analysis"
-
-    assert tool.main(["--results-root", str(root), "--output-dir", str(out)]) == 2
-
-    err = capsys.readouterr().err
-    assert "MAAC E3" in err and "HAPPO E1" in err
-    assert not (out / "complete_quantitative_audit.json").exists()
-
-
-# --- aggregate_colab_drive_kpis ----------------------------------------------------------------
-
-
-def test_aggregate_reads_core_kpis_and_results_from_the_catalog(tmp_path: Path) -> None:
-    from tools.eval import aggregate_colab_drive_kpis as tool
-
-    root = tmp_path / "campaign"
-    run_ids = _campaign(root)
-    out = tmp_path / "resumen"
-
-    assert tool.main(["--results-root", str(root), "--output-dir", str(out)]) == 0
-
-    report = json.loads((out / "best_madrl_report.json").read_text(encoding="utf-8"))
-    assert report["results_root"] == str(root)
-    assert set(report["kpis_primarios"]["flex_composite_e1"]) == set(ALGORITHMS)
-    assert {item["algorithm"] for item in report["ranking"]} == set(ALGORITHMS)
-    assert all(item["episodes_e1"] == 50 for item in report["ranking"])
-    assert report["run_ids"]["MATD3/E2"] == run_ids[("MATD3", "E2", 0)]
-    with (out / "comparison_metrics_colab.csv").open(encoding="utf-8") as handle:
-        rows = list(csv.DictReader(handle))
-    assert len(rows) == TREATMENTS
-    assert {row["run_id"] for row in rows} == set(run_ids.values())
-
-    expected_flex = json.loads(
-        (root / run_ids[("HAPPO", "E1", 0)] / "E1" / "data" / "results.json").read_text(encoding="utf-8")
-    )["citylearn_v3_report"]["all_values"]
-    assert report["kpis_primarios"]["flex_composite_e1"]["HAPPO"] == pytest.approx(
-        (
-            expected_flex["peak_average"]
-            + expected_flex["ramping_average"]
-            + expected_flex["one_minus_load_factor_average"]
-        )
-        / 3.0
-    )
-
-
-def test_aggregate_reports_missing_treatments_without_writing_a_ranking(tmp_path: Path, capsys) -> None:
-    from tools.eval import aggregate_colab_drive_kpis as tool
-
-    root = tmp_path / "campaign"
-    _campaign(root, skip={("HAPPO", "E2")})
-    out = tmp_path / "resumen"
-
-    assert tool.main(["--results-root", str(root), "--output-dir", str(out)]) == 2
-
-    assert "HAPPO E2" in capsys.readouterr().err
-    assert not (out / "best_madrl_report.json").exists()
-
-
-# --- building_analysis ----------------------------------------------
-
-
-def test_multiobjective_tables_come_from_catalog_run_directories(tmp_path: Path) -> None:
-    from tools.eval import building_analysis as tool
-
-    root = tmp_path / "campaign"
-    run_ids = _campaign(root)
-    layout = tool.locate_treatments(root)
-
-    district, building, missing = tool.collect_tables([], layout)
-
-    assert missing == []
-    assert {(row["algorithm"], row["scenario"]): row["run_id"] for row in district} == {
-        (algorithm, scenario): run_ids[(algorithm, scenario, 0)]
-        for algorithm in tool.ALGOS
-        for scenario in SCENARIOS
-    }
-    assert len(building) == len(tool.ALGOS) * len(SCENARIOS) * len(BUILDINGS)
-
-
-def test_multiobjective_reports_missing_treatments(tmp_path: Path, capsys) -> None:
-    from tools.eval import building_analysis as tool
-
-    root = tmp_path / "campaign"
-    _campaign(root, skip={("MATD3", "E2")})
-
-    assert tool.main(["--results-root", str(root), "--output-dir", str(tmp_path / "mo")]) == 2
-    assert "MATD3 E2" in capsys.readouterr().err
-    assert not (tmp_path / "mo").exists()
-
-
 # --- run_madrl_nonparametric_battery: retired (SPEC-015 D-M3-28, m8) ----------------------------
 
 
@@ -416,10 +283,8 @@ def test_inventory_lists_every_file_still_referencing_the_retired_campaign() -> 
 
 def test_adapted_tools_no_longer_reference_the_retired_campaign() -> None:
     adapted = [entry["path"] for entry in _inventory()["files"] if entry["classification"] == "adapted"]
-    assert {
-        "tools/eval/objective_analysis.py",
-        "tools/eval/aggregate_colab_drive_kpis.py",
-    } <= set(adapted)
+    # objective_analysis.py and aggregate_colab_drive_kpis.py (v4 channel of the retired package dataset) were deleted on 2026-12-06.
+    assert {"uc3m/multicriteria/artifacts.py"} <= set(adapted)
     offenders = {
         path: [pattern for pattern in LEGACY_PATTERNS if pattern in (REPO / path).read_text(encoding="utf-8")]
         for path in adapted

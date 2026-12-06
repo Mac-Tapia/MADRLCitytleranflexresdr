@@ -55,7 +55,7 @@ bounds:
       Neither EM.110 (only a minimum window area, ch. 8 p. 20) nor any source gives a per-building value. Replaces
       0.5, the inherited fit bound without source (tools/validation/validate_5r1c_cubems.py line 133).
       CU-BEMS P90 = 0.011. Sensitivity on iquitos_v6_trial15 a24d8d81 (envelope 9.0, other parameters fixed):
-      off-hours excess over outdoor B02/B07/B13 = 7.89/6.79/6.85 C at 0.32 (gate 8 C, D-V6-61).
+      off-hours excess over outdoor Building_0/Building_4/Building_9 = 7.89/6.79/6.85 C at 0.32 (gate 8 C, D-V6-61).
     kind: physical_low_derived_high
     physical_side: low
   conditioned_fraction:

@@ -1,65 +1,29 @@
 # tools/thesis/ — redacción y generación documental de la tesis
 
-> **HISTÓRICO (2026-12-03):** el canal Word que describe este README (`docs/tesis.docx`, `docs/informe.docx`, informe de 50 episodios) es la redacción v4, con 17 edificios. La tesis vigente está en `docs/chapters/` (factura_v21: HAPPO, MATD3 y MAAC; `iquitos_v6_trial14`, 14 edificios; `configs/experiments/iquitos.yaml`). Los comandos se conservan para reproducir esa redacción.
+> **HISTÓRICO (2026-12-03; actualizado el 2026-12-06):** el canal Word que describe este README (tesis e informe de 50 episodios en Word) es la redacción v4, hecha sobre el dataset del paquete ya borrado (SPEC-016 D-V6-117). La tesis vigente está en `docs/chapters/`: campaña `factura_v24` (HAPPO, MATD3 y MAAC) sobre `data/campaigns/iquitos_v6_trial27`, con los 14 edificios del sitio (`Building_0..13`; `configs/experiments/iquitos.yaml`). Por orden del propietario del 2026-12-06 se borraron los generadores de ese canal que nadie importaba; la lista y el commit de recuperación están en `data/audits/repository_hygiene_manifest.json` (entrada del 2026-12-06, FR-012.4) y en `data/audits/evaluation_tools_inventory.json` (`retired_on_2026_12_06`). `thesis_doctoral_sections.py` y sus módulos de soporte siguen porque `scripts/thesis_doctoral_sections.py` los importa.
 
 Carpeta única para scripts `.py` de **redacción de tesis final** (DOCX, capítulos,
 
 referencias APA, parches Word, figuras/tablas embebidas, PDF de defensa).
 
-## Word canónicos (exactamente 2)
+## Word del diseño v4 (retirados)
 
-Definidos en `thesis_word_canons.py` y `docs/CANON_WORD_Y_VALIDEZ_50EP_DRIVE_2026-07-29.md`:
+Los dos Word del diseño v4 (tesis e informe de 50 episodios) y el Word de auditoría se borraron el 2026-12-06 por
+decisión del propietario; quedan en el historial de Git. El mismo día se retiraron con `git rm` los parches a Word,
+su pipeline y el módulo de rutas de los Word: los sustituye `build_thesis_docx.py` (lista en
+`data/audits/repository_hygiene_manifest.json`, entrada del 2026-12-06).
 
-1. `docs/tesis.docx` — fuente de verdad
+## Generación vigente
 
-2. `docs/informe.docx` — informe 50 ep (TOC)
-
-`ABRIR_ESTE_WORD_*` fue eliminado (2026-07-29); no recrear un tercer Word en `docs/`.
-
-Reglas duras: editar **solo** estos 2 archivos; backups temporales van a `outputs/_word_backups/` (nunca a `docs/`).
-
-## Pipeline unificado (recomendado)
-
-```powershell
-
-# Dry-run sync Cap.5 (no escribe)
-
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\run_thesis_word_pipeline.py --sync-only --dry-run-sync
-
-# Pipeline HISTÓRICO v4: PG/OE/H + sync Cap.5 (NO regenera Tesis)
-
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\run_thesis_word_pipeline.py
-
-
-```
-
-## CLIs principales
-
-El regenerador de la Tesis, los parches Cap. 3–4 y el verificador del canal v4 se retiraron el 2026-12-03
-(SPEC-015 D-M3-26).
-
-```powershell
-
-
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\update_pg_pe_oe_h_exact_docx.py
-
-
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\patch_assets.py
-
-
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools\thesis\sync_cap5_to_canon_words.py
-
-
-```
+`build_thesis_docx.py` construye `docs/tesis.docx` (y el artículo `docs/articulo.docx`) con pandoc desde
+`docs/chapters/`; ningún script edita ya el Word a mano. El regenerador de la Tesis, los parches Cap. 3–4 y el
+verificador del canal v4 se retiraron el 2026-12-03 (SPEC-015 D-M3-26).
 
 ## Módulos de soporte (no son CLI principales)
 
 | Módulo | Rol |
 
 |--------|-----|
-
-| `thesis_word_canons.py` | Rutas de los 2 Word |
-
 
 | `thesis_references_apa.py` | Carga referencias APA |
 
@@ -71,18 +35,15 @@ El regenerador de la Tesis, los parches Cap. 3–4 y el verificador del canal v4
 
 | `madrl_algorithm_analysis.py` | Perfiles de aprendizaje usados en Cap. 5 |
 
-| `generate_borrador_tesis_docx.py` | Builder Cap. 1–4 |
 
 
 ## Side artifacts (anexo / defensa; no son los 2 canons)
-
-- `build_multiobjective_thesis_docx.py` / `build_multiobjective_thesis_pdf.py` → anexo en `outputs/.../multiobjetivo/`
 
 El generador del PDF de defensa del canal v4 se retiró el 2026-12-03 (SPEC-015 D-M3-26).
 
 Scripts one-shot obsoletos (parches a Word eliminados como `FINAL_COMPLETA`, `ABRIR_*`,
 
-`build_defensa_pdf.py` con reportlab) fueron **eliminados**. Usar solo el pipeline de esta carpeta.
+`build_defensa_pdf.py` con reportlab) fueron **eliminados**. Usar solo `build_thesis_docx.py`.
 
 Retiros y su commit de recuperación: `data/audits/repository_hygiene_manifest.json`.
 

@@ -100,7 +100,7 @@ def test_native_capacity_is_unchanged():
                        if k not in INTERFACE_KEYS | UPDATE_RULE_KEYS | LEARNING_FIX_KEYS}
                 for name, row in algorithms.items()}
     assert set(capacity) == {'HAPPO', 'MATD3', 'MAAC'}   # SPEC-015 D-M3-26: the thesis's three MADRL
-    # Five 8760-step episodes per policy: 5 x 8760 x 14 buildings (744600 with 17 until factura_v20; D-V6-62).
+    # Five 8760-step episodes per policy: 5 x 8760 x 14 buildings (SPEC-016 D-V6-62).
     assert capacity['MATD3']['buffer_size'] == 5*EPISODE*14 == 613200
     assert capacity['MAAC'] == {'batch_size': 1024, 'buffer_length': 1000000, 'steps_per_update': 100,
                                 'num_updates': 4}

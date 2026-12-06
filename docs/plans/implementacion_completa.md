@@ -49,7 +49,7 @@ El código ya está escrito y sin commit (ver traspaso, sesión `-e0`).
 
 **Interfaces producidas:** `discrete_action_rows_by_agent(env) -> list[list[int]]`, `discrete_action_mask_by_agent(env) -> list[list[int]]` y `discrete_action_map() -> dict`. SPEC-016 las reutiliza (FR-016.10).
 
-- [ ] **Paso 1: comprobar que `test_action_masks.py` cubre lo que exige FR-015.7.** Debe afirmar que, en todos los edificios del dataset activo (17 cuando se escribió este paso, 2026-11-06; 14 en `iquitos_v6_trial14` desde D-V6-62), el mapa coincide con `action_names`, y que con la máscara aplicada ningún agente de MAAC (ni de MASAC, retirado por D-M3-26) puede elegir una acción sin equipo. Si falta un caso, añadirlo y verlo en rojo con el código comentado.
+- [ ] **Paso 1: comprobar que `test_action_masks.py` cubre lo que exige FR-015.7.** Debe afirmar que, en todos los edificios del dataset activo (los del sitio anterior a D-V6-62 cuando se escribió este paso, 2026-11-06; 14 en `iquitos_v6_trial14` desde D-V6-62), el mapa coincide con `action_names`, y que con la máscara aplicada ningún agente de MAAC (ni de MASAC, retirado por D-M3-26) puede elegir una acción sin equipo. Si falta un caso, añadirlo y verlo en rojo con el código comentado.
 - [ ] **Paso 2: ejecutar la tanda completa, sola.**
   `python -m pytest tests/fresh_training/test_action_masks.py tests/fresh_training/test_author_capacity.py tests/fresh_training/test_campaign_contract.py tests/fresh_training/test_runtime_requirements.py tests/fresh_training/test_learning_observer.py tests/fresh_training/test_real_learning.py tests/fresh_training/test_frozen_evaluation.py -v`
   Resultado esperado: todo en verde, incluido `test_real_learning.py` para los backends de la campaña (4 cuando se escribió; 3 MADRL en `factura_v21`, D-M3-26).
@@ -80,13 +80,13 @@ Necesita su propio plan TDD detallado antes de ejecutarse: `docs/plans/modulo3b_
 ### Tarea 3b.1: aire acondicionado por norma (FR-016.3)
 
 - **Archivos:**
-  - nuevo `configs/dataset/hvac_norms.yaml`: RNE EM.050 y EM.030; NTS 110 y 119 del MINSA para B11 y B12, con artículo citado; origen `cited`, `design_rule` o `assumption` por valor;
+  - nuevo `configs/dataset/hvac_norms.yaml`: RNE EM.050 y EM.030; NTS 110 y 119 del MINSA para Building_8 (y para un edificio retirado después del sitio, D-V6-62), con artículo citado; origen `cited`, `design_rule` o `assumption` por valor;
   - nuevo `uc3m/application/dataset/hvac_capacity.py`;
   - modificación del dimensionado en `tools/dataset/fix_schema_cooling.py`.
 - **Interfaz producida:** `hvac_capacity_kw(inventory: BuildingInventory, norms: dict) -> CapacityEstimate`, con `kw`, `w_per_m2`, `source` y `components`.
 - **Pruebas:**
   - la potencia de cada edificio cae en el rango de W/m² de su tipo;
-  - deja de depender de la demanda modelada (B11 deja de ser 4,7 W/m² y B04 de ser 175,6 W/m²);
+  - deja de depender de la demanda modelada (Building_2 deja de ser 175,6 W/m²);
   - cada valor de `hvac_norms.yaml` tiene origen y, si es `cited`, la norma y el artículo.
 - **Diseño fijado por D-V6-16 y D-V6-17 (2026-11-07):**
   - `capacity_kw_th = splits × 5,275 + [sistema grande] × (carga_aire_exterior + ganancia_ocupantes)`;
@@ -124,10 +124,10 @@ Necesita su propio plan TDD detallado antes de ejecutarse: `docs/plans/modulo3b_
   - **produce** `calibrate_cooling(capacity_kw, hourly_temp_c, schedule, monthly_bill_kwh) -> CalibrationResult`, con la serie horaria de refrigeración eléctrica, `cv_rmse_pct`, `nmbe_pct` y `passed`.
 - **Pruebas** (`tests/fresh_training/test_cooling_calibration.py`):
   - la refrigeración más la carga base reproduce cada factura mensual (punta + fuera de punta) con tolerancia 1e-6;
-  - la carga base es mayor que 0 en las 8 760 horas de todos los edificios del sitio (17 al escribirse; 14 desde D-V6-62);
+  - la carga base es mayor que 0 en las 8 760 horas de todos los edificios del sitio (los del sitio anterior a D-V6-62 al escribirse; 14 desde D-V6-62);
   - un caso sintético con capacidad y factura conocidas recupera la fracción de refrigeración;
   - un edificio que no cumple los criterios de ASHRAE G14 queda marcado y la puerta falla;
-  - el lector de facturas descarta las filas vacías (`B_04.csv`) y registra en `quality_flags` cada mes en que `totalEnergiaActiva` difiere de punta + fuera de punta.
+  - el lector de facturas descarta las filas vacías (`Building_2.csv`) y registra en `quality_flags` cada mes en que `totalEnergiaActiva` difiere de punta + fuera de punta.
 - **Forma horaria de la carga base:** los edificios de referencia del DOE y ASHRAE 90.1 por tipo, que reemplazan los 11 horarios `assumption` de `configs/dataset/building_types.yaml`.
 - **Criterio de calibración:** mensual, NMBE ±5 % y CV(RMSE) ≤ 15 %, según ASHRAE Guideline 14 vía FEMP M&V 4.0, Tabla 4-2 (verificado en FEMP; el texto de G14 no se abrió).
 
@@ -266,7 +266,7 @@ Necesita plan detallado propio (`docs/plans/modulo8_campana.md`, histórico hast
 
 - **Tarea 8.1: piloto en Colab.** Prueba real del cuaderno: instalación, bloqueo de Drive, desconexión y reanudación (SPEC-008, pendiente 4 de STATUS). Copia de los artefactos fuera de la máquina, con copia y restauración que verifican cada SHA-256 contra `drive_sync_manifest.json`. Los intentos de la campaña no generan `evidence.json`, y `backup_run` los rechaza.
 - **Tarea 8.2: HPO, congelado y confirmación.** Selección sobre validación con los cargadores nativos (FR-N09) y `configuration_freezes.json` por etapa.
-- **Tarea 8.3: sensibilidad** (escenarios; cada edificio del dataset activo entrena en todas las etapas: 14 en `iquitos_v6_trial14`, porque B01, B06 y B11 salieron del sitio el 2026-12-03, SPEC-016 D-V6-62. Hasta entonces regía la decisión del 2026-11-08: los 17 edificios, incluido B01, y la sensibilidad sin B01 solo en la evaluación, D-M2-4) y evaluación congelada en `test`.
+- **Tarea 8.3: sensibilidad** (escenarios; cada edificio del dataset activo entrena en todas las etapas: 14 en `iquitos_v6_trial14`, porque los tres edificios con datos modelados salieron del sitio el 2026-12-03, SPEC-016 D-V6-62. Hasta entonces regía la decisión del 2026-11-08: todos los edificios del sitio anterior a D-V6-62, con la sensibilidad del edificio de factura sintética solo en la evaluación, D-M2-4) y evaluación congelada en `test`.
 - **Tarea 8.4: informe estadístico multisemilla** (módulo 4) y selección.
 - **Tarea 8.5: tesis.** SPEC-006 (vista multiobjetivo, §3.1.3, APA y los dos DOCX canónicos); observaciones experimentales del jurado (SPEC-009); D04 y los supuestos económicos con IRENA y la tasa social del MEF (SPEC-013 y SPEC-014); retirar `iquitos_v1` (D01).
 - **Tarea 8.6: aceptación integral (fase 8 de STATUS).**
@@ -281,7 +281,7 @@ Necesita plan detallado propio (`docs/plans/modulo8_campana.md`, histórico hast
 |---|---|---|
 | Confort térmico y 18 000 BTU/h por split | 3b.2 | Norma para clima cálido y húmedo; el valor típico solo donde no haya norma |
 | m² por plaza (RNE), 5 % de vehículos eléctricos, potencia por tipo de vehículo | 3b.3 | Usar RNE, MINEM y una fuente citada; declarar el escenario a 2030 |
-| Facturas de B11, B09, B03, B14, B02, B12, B16, B17, B08 y B13 (D-V6-20) | Ya no bloquea | Cerrada por D-V6-58 (propietario, 2026-11-08): B11 se completa con su segundo suministro y los otros 9 se tratan como completos, bajo el tope de D-V6-19 |
+| Facturas de Building_6, Building_1, Building_10, Building_0, Building_8, Building_12, Building_13, Building_5 y Building_9 (D-V6-20) | Ya no bloquea | Cerrada por D-V6-58 (propietario, 2026-11-08): se tratan como completas, bajo el tope de D-V6-19; el edificio con un segundo suministro salió después del sitio (D-V6-62) |
 | Umbral de desviación de picos | 3b.4 | Proponerlo con los datos de facturas en mano |
 | 16 herramientas | 5.2 | Una por una, con recomendación |
 | Borrar ramas `codex/*` y `cursor/*` | 6.2 | Registrar su commit y borrarlas |

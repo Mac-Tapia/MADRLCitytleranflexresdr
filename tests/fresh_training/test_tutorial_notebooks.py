@@ -23,7 +23,7 @@ NOTEBOOKS = ('examples_madrl_v3/madrl_citylearn_v3_cli.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_quickstart.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb')
 # load_environment.ipynb does not train or call the CLI; it is checked for format, retired names and current text
-# (audit 2026-12-03: it loaded the forbidden 17-building dataset and the MASAC profile).
+# (audit 2026-12-03: it loaded the inherited package dataset, deleted by SPEC-016 D-V6-117, and the MASAC profile).
 LOAD_ENVIRONMENT = 'examples_madrl_v3/load_environment.ipynb'
 ALL_NOTEBOOKS = NOTEBOOKS + (LOAD_ENVIRONMENT,)
 CLI_MODULE = 'uc3m.application.training.cli'
@@ -1033,10 +1033,11 @@ def test_tutorial_figure_cells_draw_every_kpi_of_the_report(tmp_path):
     assert sorted(buildings['building'].unique()) == sorted(site)   # SPEC-016 D-V6-62: the site's buildings
     by_building = namespace['figure_buildings'](buildings, REPO/'configs/evaluation/kpis.yaml')
     assert set(by_building) == {'flexibility', 'co2_emissions', 'energy_cost'}
-    # SPEC-016 D-V6-74: figure 3 names each building with its schema name and its inventory ID.
+    # SPEC-016 D-V6-118: figure 3 names each building with its code and its name (name of the schema).
+    from tools.dataset.building_ids import building_labels
     ticks = {t.get_text() for f in by_building.values() for p in f.axes if p.get_title() in algorithms
              for t in p.get_yticklabels()}
-    assert ticks and all(re.fullmatch(r'Building_\d+ \(B\d\d\)', t) for t in ticks), ticks
+    assert ticks and ticks <= set(building_labels(_configured_schema()).values()), ticks
     # SPEC-015 D-M3-28 (I1, m12): Figure 4 reads the hypervolume of the per-axis means and its CI from
     # model_selection.json (pipeline select); it no longer recomputes one hypervolume per seed.
     selection = {'winner': algorithms[0],
@@ -1130,20 +1131,32 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     rows = namespace['BUILDING_CONTROL']
     assert len(rows) == 14 and '14 edificios verificados' in capsys.readouterr().out   # SPEC-016 D-V6-62
     for row in rows:
-        assert {'electrical_storage', 'cooling_device'} <= set(row['actions'])
+        assert 'cooling_device' in row['actions']
+        bess = 'electrical_storage' in row['actions']                              # D-V6-120: only with a battery
+        assert bess is (row['bess_kwh'] > 0) and bess is ('electrical_storage_soc' in row['observations'])
         # SPEC-016 D-V6-99: the public grid connection point; D-V6-75: the bill state plus the pending demand charge
-        # of the spread reward; D-V6-98: the export price of the public grid.
-        assert row['observations'][-8:] == ['grid_district_net_power', 'grid_day_max_abs_power',
-                                            'grid_day_mean_abs_power', 'bill_month_block_peak_kw',
-                                            'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh',
-                                            'bill_demand_charge_debt']
+        # of the spread reward; D-V6-98: the export price of the public grid; D-V6-103: the headroom to the import
+        # and export limits of the connection point; D-V6-112: the remaining episode fraction, always last.
+        assert row['observations'][-11:] == ['grid_district_net_power', 'grid_day_max_abs_power',
+                                             'grid_day_mean_abs_power', 'grid_import_headroom',
+                                             'grid_export_headroom', 'bill_month_block_peak_kw',
+                                             'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh',
+                                             'bill_demand_charge_debt', 'episode_remaining_fraction']
         classes = [n.split('_')[1] for n in row['observations'] if n.startswith('ev_') and n.endswith('_soc_mean')]
+        sockets = [n for n in row['observations'] if n.startswith('ev_socket_') and n.endswith('_connected')]
+        chargers = [a for a in row['actions'] if a.startswith('electric_vehicle_storage_')]
+        assert len(sockets) == len(chargers)                                       # D-V6-111: 4 per socket
+        tank = 'dhw_storage' in row['actions']                                     # D-V6-108: Building_3 and Building_8
+        assert tank == ('dhw_storage_soc' in row['observations'])
         # SPEC-016 D-V6-91: 5 per class plus the online queue (queue_count, queue_pending_kwh)
-        assert len(row['observations']) == 21 + 7*len(classes) + 3 + 5
+        assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 5 + 5 + 1
+    assert sum('dhw_storage' in row['actions'] for row in rows) == 2
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
-    assert '21 valores propios' in section and '7 valores por clase' in section
+    assert '20 valores propios' in section and '7 valores por clase' in section and 'D-V6-120' in section
     assert '4 del estado de factura y 1 de la deuda del cargo por potencia' in section
     assert '3 del punto de conexión con la red pública' in section and 'D-V6-99' in section
+    assert '4 por toma de VE' in section and 'D-V6-111' in section and 'D-V6-110' in section
+    assert '`episode_remaining_fraction`' in section and 'D-V6-112' in section and 'D-V6-108' in section
 
 
 def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
@@ -1354,11 +1367,11 @@ def test_tutorial_failed_stage_prints_the_errors_of_each_treatment(tmp_path, cap
 
 
 # Remnants of factura_v20 and earlier (4 algorithms, two phases, 288 HPO candidates and 108 promoted, 18 + 12
-# contrasts, trial13 with 17 buildings, attempts that never resumed) that the audit of 2026-12-03 removed from the
+# contrasts, trial13 on the site before D-V6-62, attempts that never resumed) that the audit of 2026-12-03 removed from the
 # current text (SPEC-015 D-M3-14, D-M3-24..27; SPEC-016 D-V6-62). The historical notes of cell 0 do not use them.
 RETIRED_CURRENT_TEXT = (
     r'\b288\b', r'(?:esos|por ejemplo) 108\b', r'\bdos fases\b', r'\bcuatro intentos\b', r'\b18 pares\b',
-    r'frente a RBC \(12\)', r'\bcuatro MADRL\b', r'\btrial13\b', r'sin reanudaci', r'17 edificios',
+    r'frente a RBC \(12\)', r'\bcuatro MADRL\b', r'\btrial13\b', r'sin reanudaci',
     r"show_pilot_treatments\('MASAC'\)", r"madrl_algorithm='MASAC'", r'madrl_citylearn_v3_modular_colab',
     r'HPO, confirmación y sensibilidad se lanzan', r'se lanza con su autorización explícita',
     r'hpo, confirm y sensitivity exigen', r'Tras un intento fallido no entra ninguno nuevo',
@@ -1380,6 +1393,19 @@ def test_current_text_has_no_retired_campaign_figures(relative):
     offenders = [(index, pattern) for index, cell in enumerate(_load(relative)['cells'])
                  for pattern in RETIRED_CURRENT_TEXT if re.search(pattern, _source(cell))]
     assert offenders == []
+
+
+# SPEC-016 D-V6-62 (owner 2026-12-06): the site's building count, read from its operation registry
+SITE_COUNT = len(yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))['buildings'])
+
+
+@pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
+def test_every_building_or_agent_count_in_a_notebook_is_the_site_count(relative):
+    # Any count of buildings or agents in any cell (current text and historical notes) is the site's own.
+    offenders = [(index, match.group(0)) for index, cell in enumerate(_load(relative)['cells'])
+                 for match in re.finditer(r'\b(\d+) (?:edificios|buildings|agentes|agents)\b', _source(cell))
+                 if int(match.group(1)) != SITE_COUNT]
+    assert SITE_COUNT > 0 and offenders == []
 
 
 @pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
@@ -1724,6 +1750,9 @@ def test_tutorial_building_control_shows_bess_efficiency_initial_soc_and_socket_
         else:
             os.environ['PYTHONPATH'] = previous
     for row in namespace['BUILDING_CONTROL']:
+        if 'electrical_storage' not in schema['buildings'][row['building']]:     # D-V6-120: no battery, no BESS row
+            assert not any(item.startswith('BESS ') for item in row['controlled']), row['building']
+            continue
         bess = schema['buildings'][row['building']]['electrical_storage']['attributes']
         text = next(item for item in row['controlled'] if item.startswith('BESS '))
         assert f"eficiencia {bess['efficiency']:.2f}, SOC inicial {bess['initial_soc']:.2f}" in text, text
@@ -1735,11 +1764,10 @@ def test_tutorial_building_control_shows_bess_efficiency_initial_soc_and_socket_
         assert socket['potencia_nominal_kw'] == pytest.approx(declared[socket['toma']]['nominal_power'])
         assert socket['descarga_max_kw'] == pytest.approx(declared[socket['toma']]['max_discharging_power'])
     assert f'Potencia nominal de cada toma ({len(declared)} tomas)' in capsys.readouterr().out
-    # SPEC-016 D-V6-74: every row and socket carries the inventory ID (original_id, or the number of the name).
-    from tools.dataset.building_ids import original_label, originals_by_name
-    originals = {name: original_label(number) for name, number in originals_by_name(schema).items()}
-    assert {row['building']: row['original_id'] for row in namespace['BUILDING_CONTROL']} == originals
-    assert all(originals[b] == i for b, i in zip(sockets['edificio'], sockets['id_original']))
+    # SPEC-016 D-V6-118: every row and socket carries the building's name (name of the schema).
+    names = {name: info['name'] for name, info in schema['buildings'].items()}
+    assert {row['building']: row['name'] for row in namespace['BUILDING_CONTROL']} == names
+    assert all(names[b] == n for b, n in zip(sockets['edificio'], sockets['nombre']))
 
 
 # --- WP-TRACE audit corrections (2026-12-04) -----------------------------------------------------------------------
@@ -1800,7 +1828,7 @@ def test_tutorial_trace_text_states_the_measured_size_and_the_departure_rule():
 
 
 def test_tutorial_campaign_status_cell_does_not_repeat_its_docstring():
-    # Audit B12.
+    # Audit Building_8.
     cell = _code_cell('# 2.1b  Estado de la campaña')
     function = next(n for n in ast.parse(cell).body if isinstance(n, ast.FunctionDef))
     docstring = ast.get_docstring(function)
@@ -1838,7 +1866,7 @@ def _stage_attempts(stage):
 
 @pytest.mark.parametrize('relative', ALL_NOTEBOOKS)
 def test_notebook_code_never_hard_codes_a_building_name(relative):
-    # SPEC-016 D-V6-74: trial15 names the buildings Building_0..13 and trial14 Building_2..17; the code reads the
+    # SPEC-016 D-V6-74: trial15 names the buildings Building_0..13 (trial14 used the inventory ID); the code reads the
     # names from the schema (or resolves an inventory ID with tools.dataset.building_ids), never a literal. The agent
     # diagram 0.3 is the one cell that shows the map on purpose.
     offenders = [(index, match.group(0)) for index, source in enumerate(_code(_load(relative)))
@@ -1848,14 +1876,15 @@ def test_notebook_code_never_hard_codes_a_building_name(relative):
 
 def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
     # SPEC-016 D-V6-74 (coordinator, 2026-12-04): agent k is Building_k, with its inventory ID next to it; since step 2
-    # of SPEC-018 D-18.13 (2026-12-05) the configured dataset is renamed (trial15, then trial24 since D-18.20).
-    from tools.dataset.building_ids import id_map, originals_by_name
-    mapping = list(id_map(originals_by_name(_configured_schema()).values()).items())
+    # of SPEC-018 D-18.13 (2026-12-05) the configured dataset is renamed (trial15, trial24 since D-18.20, trial27 since D-18.21).
+    # SPEC-016 D-V6-118: one code, shown with the building's name.
+    from tools.dataset.building_ids import building_labels
+    mapping = list(building_labels(_configured_schema()).items())
     diagram = _code_cell('# ── 0.3')
     for k in (0, 1, len(mapping) - 1):
         name, label = mapping[k]
-        assert f'Agente {k} · {name} ({label})' in diagram, (k, name, label)
-    assert 'Agente 1 · B02' not in diagram and f'Agente {len(mapping)} ' not in diagram
+        assert name == f'Building_{k}' and f'Agente {k} · {label}' in diagram, (k, label)
+    assert 'Agente 1 · Building_0' not in diagram and f'Agente {len(mapping)} ' not in diagram
     assert 'π₀(a₀|o₀)' in diagram and 'π₁₃(a₁₃|o₁₃)' in diagram and 'π₁₄' not in diagram
     assert 'concat(o₀,...,o₁₃)' in diagram
     trial = _configured_campaign()['dataset_root'].rsplit('_', 1)[1]          # the configured dataset, renamed
@@ -1870,7 +1899,7 @@ def test_tutorial_dataset_preview_resolves_an_inventory_id_and_labels_every_buil
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
-    from tools.dataset.building_ids import dataset_name, original_label, originals_by_name
+    from tools.dataset.building_ids import building_labels, dataset_name, originals_by_name
     schema = _configured_schema()
     source = _code_cell('# ── 3.2')
     assert source.count('PREVIEW_BUILDING = None') == 1
@@ -1885,10 +1914,10 @@ def test_tutorial_dataset_preview_resolves_an_inventory_id_and_labels_every_buil
         if previous is None:
             os.environ.pop('PYTHONPATH', None)
     preview = namespace['DATASET_PREVIEW']
-    labels = {name: f'{name} ({original_label(n)})' for name, n in originals_by_name(schema).items()}
+    labels = building_labels(schema)                                            # SPEC-016 D-V6-118
     assert preview['building'] == dataset_name(schema, number)
     assert preview['labels'] == {name: labels[name] for name in preview['buildings']}
-    assert 'id_original' in namespace['DATASET_DESCRIBE'].index.names
+    assert 'nombre' in namespace['DATASET_DESCRIBE'].index.names
     assert f"edificio {labels[preview['building']]}" in capsys.readouterr().out
 
 
@@ -1899,17 +1928,22 @@ def test_tutorial_figure_helpers_label_buildings_with_the_schema_of_the_campaign
     matplotlib.use('Agg')
     split = tmp_path/'dataset'/'splits'/'train_2023'
     split.mkdir(parents=True)
-    (split/'schema.json').write_text(json.dumps({'buildings': {'Building_0': {'original_id': 'B02'},
-                                                               'Building_1': {'original_id': 'B07'}}}),
+    # SPEC-016 D-V6-118: the schema's name of the building; an older schema shows its original_id if it differs.
+    (split/'schema.json').write_text(json.dumps({'buildings': {'Building_0': {'original_id': 'Building_0', 'name': 'A'},
+                                                               'Building_1': {'original_id': 'Building_4'},
+                                                               'Building_2': {'original_id': 'Building_2'}}}),
                                      encoding='utf-8')
     renumbered = {'PROJECT_ROOT': REPO, 'DATASET_ROOT': tmp_path/'dataset'}
     exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), renumbered)
-    assert renumbered['building_label']('Building_1') == 'Building_1 (B07)'
+    assert renumbered['building_label']('Building_0') == 'Building_0 (A)'
+    assert renumbered['building_label']('Building_1') == 'Building_1 (Building_4)'
+    assert renumbered['building_label']('Building_2') == 'Building_2'
     assert renumbered['building_label']('otro') == 'otro'
     configured = {'PROJECT_ROOT': REPO}
     exec(compile(_code_cell('# ── 8.0  Funciones de figuras'), 'cell 8.0', 'exec'), configured)
-    first = next(iter(_configured_schema()['buildings']))
-    assert re.fullmatch(rf'{first} \(B\d\d\)', configured['building_label'](first))
+    schema = _configured_schema()
+    first = next(iter(schema['buildings']))
+    assert configured['building_label'](first) == f"{first} ({schema['buildings'][first]['name']})"
     for prefix in ('# ── 8.5', '# ── 8.6  Figuras 6-10'):
         assert 'building_label' in _code_cell(prefix), prefix
 
@@ -1929,13 +1963,13 @@ def test_load_environment_lists_the_buildings_with_their_original_id(capsys):
 
 def test_tutorial_text_states_the_decisions_of_2026_12_04():
     heading = _source(_load(NOTEBOOKS[2])['cells'][0])
-    # SPEC-018 D-18.20 (owner 2026-12-05): factura_v23 is prepared on trial24 and factura_v22 is retired; the campaign
+    # SPEC-018 D-18.21 (owner 2026-12-06): factura_v24 is prepared on trial27 and factura_v23 is retired; the campaign
     # history is in the README.
     campaign = _configured_campaign()
     version = campaign['storage_alias'].rsplit('_', 1)[1]
     assert version in heading and campaign['dataset_root'].rsplit('/', 1)[1] in heading
     assert 'factura_v22' not in heading.split('## Protocolo')[0]
-    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.20'):
+    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-V6-114', 'D-V6-115', 'D-V6-116'):
         assert decision in heading, decision
     for decision in ('D-M3-29', 'D-M3-31', 'D-M3-32', 'D-M3-35', 'D-M3-36', 'D-V6-69', 'D-V6-70', 'D-V6-73',
                      'D-V6-74'):

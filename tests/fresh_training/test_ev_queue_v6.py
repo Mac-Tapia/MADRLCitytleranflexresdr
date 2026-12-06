@@ -99,8 +99,8 @@ def _district():
     rules = es.load_ev_rules(repo/'configs/dataset/ev_v6.yaml')
     operations = op.site_operations()      # D-V6-76: each building's own operation block
     inventory = load_building_inventory()
-    # SPEC-016 D-V6-62: building.csv still lists B01, B06 and B11; the site plans only the buildings of its
-    # operation registry, as build_fresh_campaign_dataset.write_v6_fleet_and_bills does.
+    # SPEC-016 D-V6-62 and D-V6-109: the site plans only the buildings of its operation registry, as
+    # build_fresh_campaign_dataset.write_v6_fleet_and_bills does, whatever rows the inventory carries.
     plans = {b: plan for b, plan in es.district_ev_plan(inventory, rules).items() if b in operations}
     assert sorted(plans) == sorted(operations)       # SPEC-019 D-19.5: N buildings of the registry, none fixed
     return rules, operations, inventory, plans
@@ -269,7 +269,7 @@ def test_a_socket_rests_one_hour_between_sessions_so_citylearn_sees_each_departu
 def test_a_vehicle_rests_one_hour_on_any_socket_before_it_connects_again():
     # SPEC-016 D-V6-72: in a 24 h building a pickup that stays until closing (24:00) and comes back at 00:00 was
     # put on another free socket in the same hour, so CityLearn never saw it leave and dropped its trip
-    # (iquitos_v6_trial14: 1089 connections in B09, B12 and B17, 11.6 MWh of trips).
+    # (iquitos_v6_trial14: 1089 connections in Building_6, Building_8 and Building_13, 11.6 MWh of trips).
     pickup = q.VehicleClass('pickup', battery_kwh=98.4, charge_kw=7.04, session_kwh=10.68, stays_connected=True)
     # vehicle 0 holds socket 0 until 24:00; socket 1 is free from 11:00, so the old queue reconnected it at 24:00
     sessions = [q.Session(0, 0, 24), q.Session(1, 1, 10), q.Session(0, 24, 48)]

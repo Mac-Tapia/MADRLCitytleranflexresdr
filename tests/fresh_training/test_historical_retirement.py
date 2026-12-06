@@ -80,10 +80,10 @@ def test_only_allowlisted_historical_roots_can_be_deleted(tmp_path):
 def test_protected_primary_and_new_paths_survive(tmp_path):
     root = _sandbox(tmp_path)
     protected = [
-        _write(root/'CityLearn/data/buildingcsv/B01.csv'),
+        _write(root/'CityLearn/data/buildingcsv/Building_0.csv'),
         _write(root/'data/campaigns/fresh_x/provenance.json'),
         _write(root/'outputs/campaigns/fresh_x/campaign_manifest.json'),
-        _write(root/'docs/tesis.docx'),
+        _write(root/'docs/documento.docx'),
         root/'outputs/README.md',
     ]
     plan_path = _save(_plan(root), tmp_path/'plan.json')

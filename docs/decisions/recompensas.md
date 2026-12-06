@@ -4,9 +4,11 @@
 **Implementacion de referencia:** `CityLearn/citylearn/reward_function.py`, clase `CityLearnV3MADRLRewardFunction` (lineas 526-779)
 **Codigo fuente de pesos:** `CITYLEARN_V3_AXIS_REWARD_WEIGHTS` (linea 526) y `CITYLEARN_V3_MADRL_REWARD_PROFILES` (linea 533)
 
-> **Situación vigente (2026-12-05).** El código lleva el perfil `thesis_indicators_v9` (SPEC-016 D-V6-97, propietario 2026-12-05): es el `thesis_indicators_v8` con el eje CO₂ dividido en dos mitades. La mitad indirecta es la red (`carbon_net` 0,25 y `carbon_ci_import` 0,25) y la mitad directa es el CO₂ de escape que evitan los VE al sustituir al vehículo de combustión, medido con la energía de viaje que cubrió su batería (`carbon_ev_direct` 0,5; la energía cargada y los ciclos V2G no cuentan), normalizado por su magnitud sin control. La matriz E1/E2/E3 entre ejes no cambia. Sin factores de clase de VE en el esquema, el término directo no aplica y la red vuelve a 0,5/0,5 (igual que v8). Los KPI de CO₂ directo (`ev_co2_avoided_direct`, `co2_net_direct_indirect`) quedan fuera de los 26 comparables, que no cambian (12/5/9). El factor de red de 0,6669 kg CO₂/kWh es un cálculo propio (IPCC 2006, diésel 74 100 kg CO₂/TJ, eficiencia supuesta 0,40; D-V6-67). `factura_v22` se preparó con v8 y quedó retirada sin lanzarse (propietario, 2026-12-05); la próxima campaña, de nombre aún no fijado, se preparará sobre `iquitos_v6_trial24` (en construcción; `iquitos_v6_trial23` quedó parcial y se detuvo por la corrección de la composición de la flota) y usará v9. Nada está entrenado.
+> **Situación vigente (2026-12-06).** La campaña vigente es `factura_v24` (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`; SPEC-018 D-18.21) sobre el dataset `data/campaigns/iquitos_v6_trial27` (hash `263dde3d…`), con sus cinco etapas autorizadas y **aún sin entrenar**. `factura_v22` (trial15) y `factura_v23` (trial24) quedaron retiradas sin lanzarse. El BESS de cada edificio es el modelo del catálogo con sus curvas de ficha técnica en la capa v3 (SPEC-016 D-V6-114) y su recorte de punta se verifica sobre la importación simulada por CityLearn (D-V6-104, enmienda del 2026-12-06). El sitio tiene 14 edificios y 14 agentes (se retiraron los tres edificios con datos modelados, D-V6-62). Compiten tres MADRL: HAPPO, MATD3 y MAAC, con la recompensa `thesis_indicators_v9` (D-V6-97). **No existe ningún resultado de entrenamiento vigente**; `scientific_acceptance` sigue en falso.
+>
+> **Registro del 2026-12-05 (superado).** El código lleva el perfil `thesis_indicators_v9` (SPEC-016 D-V6-97, propietario 2026-12-05): es el `thesis_indicators_v8` con el eje CO₂ dividido en dos mitades. La mitad indirecta es la red (`carbon_net` 0,25 y `carbon_ci_import` 0,25) y la mitad directa es el CO₂ de escape que evitan los VE al sustituir al vehículo de combustión, medido con la energía de viaje que cubrió su batería (`carbon_ev_direct` 0,5; la energía cargada y los ciclos V2G no cuentan), normalizado por su magnitud sin control. La matriz E1/E2/E3 entre ejes no cambia. Sin factores de clase de VE en el esquema, el término directo no aplica y la red vuelve a 0,5/0,5 (igual que v8). Los KPI de CO₂ directo (`ev_co2_avoided_direct`, `co2_net_direct_indirect`) quedan fuera de los 26 comparables, que no cambian (12/5/9). El factor de red de 0,6669 kg CO₂/kWh es un cálculo propio (IPCC 2006, diésel 74 100 kg CO₂/TJ, eficiencia supuesta 0,40; D-V6-67). `factura_v22` se preparó con v8 y quedó retirada sin lanzarse (propietario, 2026-12-05); la próxima campaña, de nombre aún no fijado, se preparará sobre `iquitos_v6_trial24` (en construcción; `iquitos_v6_trial23` quedó parcial y se detuvo por la corrección de la composición de la flota) y usará v9. Nada está entrenado.
 
-> **Situación anterior (2026-12-03), sustituida por la del 2026-12-05.** La recompensa de entonces era el perfil `thesis_indicators_v8` de `CityLearn/citylearn/v3/reward.py` (SPEC-015 D-M3-25), común a los tres MADRL de `factura_v21` (HAPPO, MATD3 y MAAC; MASAC se retiró, D-M3-26). Cada término y cada eje se dividen por su magnitud media en la corrida sin control (`set_baseline_series`), así que sin control cada eje aporta exactamente su peso de la matriz. Antes, con referencias fijas (`peak_reference_kw` 25, `ramp_reference_kw` 15), la flexibilidad era ~94 % de la parte ponderada. Medición vigente (SPEC-015 D-M3-25): sobre `iquitos_v6_trial14`, split `train_2023` completo (8 760 pasos, con la facturación de demanda), la corrida sin control da en E1, E2 y E3 una magnitud media de cada eje ponderado igual a su peso, exactamente 0,60/0,25/0,15 en el orden de prioridad de cada escenario, y el término `daily_peak` satura en el 11 % de los pasos-edificio. Esto incluye las dos correcciones de la auditoría integral: (A1) la referencia de costo incluye la facturación de punta (`cost_peak_billing`) y (A6) `carbon_ci_import` tiene referencia propia. Antes de esas correcciones, dos semanas con acciones nulas daban en `iquitos_v6_trial13` E1 0,59/0,27/0,14 (flex/coste/CO2), E2 0,57/0,26/0,17 (CO2/flex/coste) y E3 0,64/0,22/0,14 (coste/CO2/flex); es una medición histórica, no vigente. El pago es común (`team_mean`, juego de interés idéntico): todos los agentes reciben la misma recompensa. El sitio vigente tiene 14 edificios (`iquitos_v6_trial14`, SPEC-016 D-V6-62). Las secciones 1 y 3 a 6 describen el perfil `unified_comparable_v3` de junio de 2026 (mezcla 0,30/0,70, divisores fijos, 17 edificios) y se conservan como registro del diseño anterior.
+> **Situación anterior (2026-12-03), sustituida por la del 2026-12-05.** La recompensa de entonces era el perfil `thesis_indicators_v8` de `CityLearn/citylearn/v3/reward.py` (SPEC-015 D-M3-25), común a los tres MADRL de `factura_v21` (HAPPO, MATD3 y MAAC; MASAC se retiró, D-M3-26). Cada término y cada eje se dividen por su magnitud media en la corrida sin control (`set_baseline_series`), así que sin control cada eje aporta exactamente su peso de la matriz. Antes, con referencias fijas (`peak_reference_kw` 25, `ramp_reference_kw` 15), la flexibilidad era ~94 % de la parte ponderada. Medición vigente (SPEC-015 D-M3-25): sobre `iquitos_v6_trial14`, split `train_2023` completo (8 760 pasos, con la facturación de demanda), la corrida sin control da en E1, E2 y E3 una magnitud media de cada eje ponderado igual a su peso, exactamente 0,60/0,25/0,15 en el orden de prioridad de cada escenario, y el término `daily_peak` satura en el 11 % de los pasos-edificio. Esto incluye las dos correcciones de la auditoría integral: (A1) la referencia de costo incluye la facturación de punta (`cost_peak_billing`) y (A6) `carbon_ci_import` tiene referencia propia. Antes de esas correcciones, dos semanas con acciones nulas daban en `iquitos_v6_trial13` E1 0,59/0,27/0,14 (flex/coste/CO2), E2 0,57/0,26/0,17 (CO2/flex/coste) y E3 0,64/0,22/0,14 (coste/CO2/flex); es una medición histórica, no vigente. El pago es común (`team_mean`, juego de interés idéntico): todos los agentes reciben la misma recompensa. El sitio vigente tiene 14 edificios (`iquitos_v6_trial14`, SPEC-016 D-V6-62). Las secciones 1 y 3 a 5 describen el perfil `unified_comparable_v3` de junio de 2026 (mezcla 0,30/0,70, divisores fijos, sobre el dataset del paquete ya borrado) y se conservan como registro del diseño anterior; la sección 6 describe el dataset vigente.
 
 ---
 
@@ -68,7 +70,7 @@ reward_i(t) = reward_scale × [
   + ev_weight × ev_i(t)
 ]
 
-mixed_reward_i = (1 - team_ratio) × reward_i + team_ratio × mean(reward_j, j=1..17)
+mixed_reward_i = (1 - team_ratio) × reward_i + team_ratio × mean(reward_j, j=1..N)
 ```
 
 ---
@@ -96,7 +98,7 @@ flex_i(t) = -flex_penalty(t)   ∈ (-1, 0]
 |---|---|---|
 | `peak_weight` | **0.45** | `peak_average` es el KPI primario de flexibilidad en CityLearn (Nweye et al. 2024). Peso mayor que ramping para alinear el incentivo de aprendizaje con la metrica de evaluacion oficial. |
 | `ramp_weight` | **0.35** | `ramping_average` es el segundo KPI de flexibilidad. Vazquez-Canteli & Nagy (2019b) reportan que SAC reduce el ramping en ~18% adicional cuando se incluye en la recompensa como segundo termino. |
-| Divisor 25 (peak) | **25** | El pico medio por edificio en la red de Iquitos es ~1000 kW / 17 edificios ≈ 59 kWh/edificio. Con divisor=25, tanh(peak_share/25) satura (~0.9) recien al doble del pico medio (≈118 kWh/edificio), manteniendo gradiente activo en condiciones normales de operacion. |
+| Divisor 25 (peak) | **25** | Registro de junio de 2026 (dataset del paquete CityLearn ya borrado, SPEC-016 D-V6-117): el pico medio por edificio de aquel dataset era ≈ 59 kWh/edificio. Con divisor=25, tanh(peak_share/25) satura (~0.9) recien al doble del pico medio (≈118 kWh/edificio), manteniendo gradiente activo en condiciones normales de operacion. |
 | Divisor 15 (ramp) | **15** | Umbral de rampa suave: rampas de ±15 kWh/edificio/h (operacion normal con BESS activo) generan tanh≈0.46, penalizacion moderada. Rampas de ±30 kWh/edificio/h (sin BESS) generan tanh≈0.90, penalizacion fuerte. Calibrado empiricamente para la red de Iquitos con BESS de 6,648 kW agregados. |
 | `0.15 × export × (1+headroom)` | **0.15** | Incentiva la exportacion de excedentes fotovoltaicos cuando la BESS tiene espacio disponible (headroom > 0), evitando curtailment. Hribar et al. (2025) demuestran que este incentivo mejora la autonomia energetica de distritos en ~20%. El multiplicador (1+headroom) amplifica el incentivo cuando la BESS esta descargada. |
 | `0.10 × import × SOC` | **0.10** | Desincentiva importar de la red cuando la BESS esta cargada (SOC alto = oportunidad perdida de usar energia almacenada). Peso menor (0.10) porque este termino es secundario: el termino de costo ya penaliza la importacion en horas punta. |
@@ -185,7 +187,7 @@ ev_i(t) = ev_weight × clip(tanh(ev_raw / 10.0) + ev_service_constraint, -1, 1)
 | `ev_departure_deficit_weight` | **0.55** | Peso dominante de servicio: la salida bajo SOC requerido es la violacion principal. |
 | `ev_urgency_deficit_weight` | **0.30** | Penaliza esperar al ultimo paso; obliga a comenzar carga cuando el deficit ya no puede ignorarse. |
 | `ev_idle_deficit_weight` | **0.15** | Penaliza no cargar con deficit y salida cercana, evitando que el agente use el cargador como recurso desconectado. |
-| Cargadores Iquitos | **185** | 185 cargadores distribuidos en los 17 edificios (96 unidades fisicas Mode 3, 1,850 EVs en pool de simulacion, potencia nominal agregada 749.4 kW). |
+| Cargadores Iquitos | se mide sobre trial27 | Las tomas de carga VE de cada edificio salen del esquema del dataset vigente (`data/campaigns/iquitos_v6_trial27`, en construcción); el inventario del dataset del paquete anterior se borró (SPEC-016 D-V6-117). |
 
 **Correccion de signo:** el caso severo `soc_diff <= -0.25` en `Electric_Vehicles_Reward_Function` antes elevaba al cuadrado `self.weights["soc_under"]`, convirtiendo `-5` en `+25`. La implementacion actual usa `-abs(self.weights["soc_under"] ** 2)` para mantener la penalidad negativa. La validacion sintetica exige `ev_term <= -0.99` para SOC 0.40, SOC requerido 0.85 y salida inmediata.
 
@@ -198,7 +200,7 @@ ev_i(t) = ev_weight × clip(tanh(ev_raw / 10.0) + ev_service_constraint, -1, 1)
 **Formula implementada** (`reward_function.py:767-768`):
 
 ```
-team_reward   = mean(reward_i, i=1..17)
+team_reward   = mean(reward_i, i=1..N)
 mixed_reward_i = (1 - 0.70) × reward_i + 0.70 × team_reward
                = 0.30 × reward_i + 0.70 × team_reward
 ```
@@ -207,8 +209,8 @@ mixed_reward_i = (1 - 0.70) × reward_i + 0.70 × team_reward
 
 | Parametro | Valor | Justificacion |
 |---|---|---|
-| `team_reward_ratio` | **0.70** | El 70% de señal colectiva garantiza coordinacion entre los 17 agentes heterogeneos. Lowe et al. (2017) establecen que CTDE requiere una señal global para que los criticos centralizados aprendan la correlacion entre acciones colectivas y resultados del distrito. Kuba et al. (2021) demuestran que HAPPO converge monótonamente con señal de equipo ≥50% en escenarios heterogeneos. El valor 0.70 es la media de los valores por algoritmo del plan original (0.75+0.55+0.65+0.80)/4 = 0.6875 ≈ 0.70, preservando el nivel cooperativo medio sin introducir sesgo algoritmico. |
-| N edificios | **17** | `team_reward = mean(rewards)`. Con 17 agentes, el `team_reward` suaviza el ruido individual sin perder la señal de coordinacion distrital. Nweye et al. (2023b) aplican HAPPO a comunidades de 17 edificios, validando la escalabilidad de la señal colectiva. |
+| `team_reward_ratio` | **0.70** | El 70% de señal colectiva garantiza coordinacion entre los agentes heterogeneos (uno por edificio). Lowe et al. (2017) establecen que CTDE requiere una señal global para que los criticos centralizados aprendan la correlacion entre acciones colectivas y resultados del distrito. Kuba et al. (2021) demuestran que HAPPO converge monótonamente con señal de equipo ≥50% en escenarios heterogeneos. El valor 0.70 es la media de los valores por algoritmo del plan original (0.75+0.55+0.65+0.80)/4 = 0.6875 ≈ 0.70, preservando el nivel cooperativo medio sin introducir sesgo algoritmico. |
+| N edificios | **14** (`Building_0..13`; se lee del esquema, SPEC-019 D-19.5) | `team_reward = mean(rewards)`. Con un agente por edificio, el `team_reward` suaviza el ruido individual sin perder la señal de coordinacion distrital. En la literatura, Nweye et al. (2023b) aplican HAPPO a una comunidad de edificios de CityLearn, validando la escalabilidad de la señal colectiva. |
 
 ---
 
@@ -260,7 +262,7 @@ Los valores numericos de la funcion de recompensa se sustentan en las siguientes
 - **Vazquez-Canteli & Nagy (2019a).** *Reinforcement learning for demand response: A review of algorithms and modeling techniques.* Applied Energy. — Revision de algoritmos RL para respuesta a demanda; peak_average y ramping_average como KPIs principales.
 - **Vazquez-Canteli & Nagy (2019b).** *MARLISA: Multiagent Reinforcement Learning with Iterative Sequential Action Selection.* BuildSys. — SAC multiagente logra ~20% reduccion de pico; ~18% reduccion de ramping con incentivo explicito.
 - **Nweye et al. (2024).** *CityLearn: A framework for optimizing energy systems in cities using multi-agent reinforcement learning.* Applied Energy. — KPIs oficiales CityLearn v2: peak_average, ramping_average, one_minus_load_factor_average.
-- **Nweye et al. (2023b).** *MERLIN: Multi-agent offline and transfer learning for occupant-centric operation of grid-interactive communities.* Applied Energy. — HAPPO aplicado a comunidad de 17 edificios heterogeneos.
+- **Nweye et al. (2023b).** *MERLIN: Multi-agent offline and transfer learning for occupant-centric operation of grid-interactive communities.* Applied Energy. — HAPPO aplicado a una comunidad de edificios heterogeneos.
 - **Hribar et al. (2025).** *Multi-agent reinforcement learning for energy autonomy in positive energy districts.* Energy and Buildings. — Incentivo de exportacion con headroom BESS mejora autonomia en ~20%.
 
 ### Emisiones CO2 (OE.2)
@@ -281,116 +283,9 @@ Los valores numericos de la funcion de recompensa se sustentan en las siguientes
 
 ---
 
-## 6. Listado Completo del Dataset de Entrenamiento
+## 6. Dataset de Entrenamiento
 
-**Dataset activo:** `CityLearn/data/datasets/citylearn_iquitos_2023_2025/`
-**Estado:** 229 archivos activos (222 CSV + 7 JSON) — 227 MB — auditado 2026-06-12
-
-### 6.1 Archivos de Carga por Edificio (17 archivos Building_X.csv)
-
-Cada archivo: 26,304 filas × 12 columnas, resolucion horaria 2023-2025.
-
-| # | Archivo | Nombre del Edificio | Tipo CityLearn | Area (m²) |
-|---|---|---|---|---:|
-| 1 | Building_1.csv | ELECTRO ORIENTE S.A. | Office | 14,000 |
-| 2 | Building_2.csv | MUNICIPALIDAD DISTRITAL DE SAN JUAN BAUTISTA | Office | 8,000 |
-| 3 | Building_3.csv | AEROPUERTO INTERNACIONAL | Assembly | 6,000 |
-| 4 | Building_4.csv | HIPERMERCADOS TOTTUS ORIENTE SAC | Retail | 2,500 |
-| 5 | Building_5.csv | HOTEL PLAZA S.A. | MultiFamily_Hotel | 1,142 |
-| 6 | Building_6.csv | MALL AVENTURA S.A. | Commercial_Mall | 20,637 |
-| 7 | Building_7.csv | UNAP - FACULTAD DE BIOLOGIA - AULAS | Education | 8,103 |
-| 8 | Building_8.csv | PNP - ESCUELA TECNICA SUPERIOR | Assembly_Military | 21,000 |
-| 9 | Building_9.csv | GOBIERNO REGIONAL DE LORETO - COER | Office_Critical | 4,480 |
-| 10 | Building_10.csv | GOBIERNO REGIONAL DE LORETO | Office | 14,296 |
-| 11 | Building_11.csv | HOSPITAL REGIONAL DE LORETO | Healthcare_Hospital | 42,649 |
-| 12 | Building_12.csv | SEGURO SOCIAL DE SALUD - ESSALUD | Healthcare | 18,197 |
-| 13 | Building_13.csv | UNAP - FACULTAD DE CIENCIAS CONTABLES Y ECO | Education | 2,723 |
-| 14 | Building_14.csv | AUTORIDAD PORTUARIA NACIONAL | Industrial_Port | 17,761 |
-| 15 | Building_15.csv | DREL - COLEGIO NACIONAL DE IQUITOS | Education | 9,890 |
-| 16 | Building_16.csv | SIMA - IQUITOS S.R.LTDA | Industrial | 10,294 |
-| 17 | Building_17.csv | ASOCIACION CIVIL SELVA AMAZONICA | Laboratory | 1,611 |
-
-**Columnas de Building_X.csv:**
-`month, hour, day_type, daylight_savings_status, indoor_dry_bulb_temperature, average_unmet_cooling_setpoint_difference, indoor_relative_humidity, non_shiftable_load, dhw_demand, cooling_demand, heating_demand, solar_generation`
-
-### 6.2 Maquinas Lavadoras Controladas (17 archivos Washing_Machine_X.csv)
-
-Una maquina por edificio, carga flexible para gestion de demanda.
-
-`Washing_Machine_1.csv` … `Washing_Machine_17.csv`
-
-**Columnas:** `day_type, hour, wm_start_time_step, wm_end_time_step, load_profile`
-
-### 6.3 Cargadores EV por Edificio (185 archivos charger_X_Y.csv)
-
-| Edificio | Nombre | Cargadores | Archivos |
-|---|---|:---:|---|
-| B01 | ELECTRO ORIENTE S.A. | 4 | charger_1_1 … charger_1_4 |
-| B02 | MUNICIPALIDAD SAN JUAN BAUTISTA | 6 | charger_2_1 … charger_2_6 |
-| B03 | AEROPUERTO INTERNACIONAL | 8 | charger_3_1 … charger_3_8 |
-| B04 | HIPERMERCADOS TOTTUS | 6 | charger_4_1 … charger_4_6 |
-| B05 | HOTEL PLAZA | 3 | charger_5_1 … charger_5_3 |
-| B06 | MALL AVENTURA | **32** | charger_6_1 … charger_6_32 |
-| B07 | UNAP BIOLOGIA | **42** | charger_7_1 … charger_7_42 |
-| B08 | PNP ESCUELA TECNICA | 17 | charger_8_1 … charger_8_17 |
-| B09 | GORE LORETO - COER | 10 | charger_9_1 … charger_9_10 |
-| B10 | GORE LORETO | 6 | charger_10_1 … charger_10_6 |
-| B11 | HOSPITAL REGIONAL | 3 | charger_11_1 … charger_11_3 |
-| B12 | ESSALUD | 3 | charger_12_1 … charger_12_3 |
-| B13 | UNAP CONTABLES | 11 | charger_13_1 … charger_13_11 |
-| B14 | AUTORIDAD PORTUARIA | 4 | charger_14_1 … charger_14_4 |
-| B15 | COLEGIO NACIONAL | 8 | charger_15_1 … charger_15_8 |
-| B16 | SIMA IQUITOS | 11 | charger_16_1 … charger_16_11 |
-| B17 | ASOCIACION SELVA AMAZONICA | 11 | charger_17_1 … charger_17_11 |
-| **TOTAL** | | **185** | |
-
-**Columnas de charger_X_Y.csv:**
-`electric_vehicle_charger_state, electric_vehicle_id, electric_vehicle_departure_time, electric_vehicle_required_soc_departure, electric_vehicle_estimated_arrival_time, electric_vehicle_estimated_soc_arrival`
-
-### 6.4 Señales Globales del Distrito (3 archivos)
-
-| Archivo | Tamaño | Columnas | Descripcion |
-|---|---|---|---|
-| `weather.csv` | 4.1 MB | 16 | T_ext, RH_ext, GHI_difuso, DNI + 12 predicciones (1-3h) |
-| `pricing.csv` | 1.3 MB | 4 | electricity_pricing + 3 predicciones horarias |
-| `carbon_intensity.csv` | — | 1 | CI(t) = 0.790×(1-0.15×GHI/1000) kgCO2/kWh |
-
-**Rango CI:** 0.672-0.790 kgCO2/kWh (varia con penetracion solar horaria).
-**Rango precio:** 0.26-0.38 USD/kWh segun hora TOU.
-
-### 6.5 Archivos de Configuracion (7 archivos JSON)
-
-| Archivo | Tamaño | Contenido |
-|---|---|---|
-| `schema.json` | 1.1 MB | Configuracion completa CityLearn: 17 edificios, observaciones, acciones, DER, simulacion |
-| `building_metadata.json` | 31 KB | Inventario por edificio: nombre, area, oficinas, equipos, sistemas |
-| `carbon_intensity_metadata.json` | 1.1 KB | Documentacion fuente CI (Electro Oriente S.A., MINAM) |
-| `ev_charger_sizing_log.json` | 38 KB | Auditoria de dimensionamiento y despliegue de cargadores EV |
-| `controlled_machines_log.json` | 4.8 KB | Historial de control y dimensionamiento de lavasecadoras |
-| `solar_fix_log.json` | 11 KB | Log de calibracion PV con pvlib/PVGIS para B02-B17 |
-| `dataset_generation_log.json` | 762 B | Metadata de creacion del dataset |
-
-### 6.6 Estadisticas Resumidas del Dataset
-
-| Componente | Valor |
-|---|---:|
-| Total archivos activos | 229 (222 CSV + 7 JSON) |
-| Tamaño total | 227 MB |
-| Edificios (agentes MADRL) | 17 |
-| Periodo temporal | 2023-2025 (3 años) |
-| Pasos temporales | 26,304 h |
-| Pasos por episodio | 8,760 h (1 año) |
-| Cargadores EV | 185 |
-| Unidades fisicas Mode 3 | 96 |
-| EVs en pool de simulacion | 1,850 |
-| Maquinas controladas | 17 |
-| PV total nominal | 48,790.9 kWp |
-| BESS total | 26,266 kWh / 6,648 kW |
-| state_dim (CityLearn) | 879 |
-| Algoritmos MADRL | HAPPO, MASAC, MATD3, MAAC |
-| Escenarios | E1 (flex), E2 (CO2), E3 (costos) |
-| Corridas oficiales | 12 (4 alg × 3 esc) |
-| Hardware objetivo | NVIDIA RTX 4060 Laptop 8 GB |
+**Dataset vigente:** `data/campaigns/iquitos_v6_trial27` (en construcción el 2026-12-06), declarado como `dataset_root` en `configs/experiments/iquitos.yaml`, con los 14 edificios del sitio (`Building_0..13`; SPEC-016 D-V6-62) y las particiones `train_2023`, `validation_2024` y `test_2025`. Sus archivos, tomas de carga VE, VE, FV y BESS se leen de su `schema.json` y de su `dataset_build_manifest.json` cuando termine su construcción; este documento no fija ninguna cifra. El listado del dataset del paquete CityLearn de junio de 2026 se retiró el 2026-12-06 (el dataset se borró, SPEC-016 D-V6-117) y queda en el historial de Git.
 
 ---
 

@@ -10,6 +10,7 @@ The dependency itself is never edited.
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
@@ -18,9 +19,18 @@ from typing import Dict, Mapping
 from uc3m.application.dataset.splits import FUTURE_MARKER, NormalizerSpec, SPLITS
 
 
+def v3_env(schema_path, **kwargs):
+    """The CityLearn v3 simulator of a schema, the one the three MADRL train on (SPEC-016 D-V6-115).
+
+    Every frozen limit, design draw and split smoke goes through the single v3 constructor, so the batteries carry
+    their datasheet curves (D-V6-114) and every v3 adjustment applies; a bare CityLearnEnv is CityLearn v2.
+    """
+    from citylearn.dec_pomdp import make_citylearn_v3_simulator
+    return make_citylearn_v3_simulator(schema_path, **kwargs)
+
+
 def _limits_by_building(split_dir: Path, periodic: bool):
-    from citylearn.citylearn import CityLearnEnv
-    env = CityLearnEnv(str(Path(split_dir)/'schema.json'))
+    env = v3_env(Path(split_dir)/'schema.json')
     try:
         rows = {}
         for building in env.buildings:
@@ -49,9 +59,8 @@ def design_device_sizes(dataset_dir: Path, design_seed: int = DESIGN_SEED):
     and target temperature the bills were calibrated with) are kept exactly; a
     runtime value that differs from the declared one is an error, not a redraw.
     """
-    from citylearn.citylearn import CityLearnEnv
     schema = json.loads((Path(dataset_dir)/'schema.json').read_text(encoding='utf-8'))
-    env = CityLearnEnv(str(Path(dataset_dir)/'schema.json'), random_seed=design_seed)
+    env = v3_env(Path(dataset_dir)/'schema.json', random_seed=design_seed)
     env.reset()
     sizes = {}
     for building in env.buildings:
@@ -104,10 +113,51 @@ def frozen_observation_limits(spec: NormalizerSpec, building_class=None):
         return ({name: frozen_rows[name][0] for name in low}, {name: frozen_rows[name][1] for name in high})
 
     building_class.estimate_observation_space_limits = frozen
+    # SPEC-016 D-V6-101: the v3 reward references and bill bounds fitted on train hold in every split.
+    references = contextlib.nullcontext()
+    if spec.v3_references:
+        from citylearn.v3.reward import frozen_baseline_references
+        references = frozen_baseline_references(spec.v3_references)
     try:
-        yield
+        with references:
+            yield
     finally:
         building_class.estimate_observation_space_limits = original
+
+
+def fit_v3_references(split_dir: Path, spec: NormalizerSpec, scenario_catalog=None, scenario: str = 'E1',
+                      grid_connection=None):
+    """SPEC-016 D-V6-101: v3 reward references and bill bounds of the training split's uncontrolled run, over its
+    full window, under its frozen bounds and recorded tariff; JSON-ready (lists and floats). SPEC-016 D-V6-103: with
+    ``grid_connection`` (uc3m.application.dataset.grid_connection.connection_limits) the reward's dso_excess reference
+    is fitted against those limits and the references carry them (``grid_connection``), with their derivation."""
+    from citylearn.v3.environment import make_citylearn_v3_env
+    from citylearn.v3.reward import grid_connection_limits
+    from uc3m.adapters.citylearn.tariff import recorded_tariff
+    spec = replace(spec, v3_references={})          # fit afresh, never from references already in the spec
+    with recorded_tariff(scenario_catalog, scenario), frozen_observation_limits(spec), \
+            grid_connection_limits(grid_connection):
+        env = make_citylearn_v3_env(schema_path=Path(split_dir)/'schema.json', scenario=scenario, seed=0,
+                                    normalize_observations=True)
+        try:
+            core = env.env
+            while not hasattr(core, 'reward_function') and hasattr(core, 'env'):
+                core = core.env
+            refs = json.loads(json.dumps(dict(core.reward_function._baseline_refs or {}), default=float))
+            bill = getattr(env, '_bill', None)
+            if bill is not None:
+                refs['bill_export_bound'] = [float(v) for v in bill.export_bound]
+                refs['bill_demand_bound'] = [float(v) for v in bill.demand_bound]
+                # SPEC-016 D-V6-110 (audit 2026-12-05, I2): the bounds of the month block peak and of the pending
+                # demand charge, also fitted on train (Kapoor & Narayanan 2023, leakage L1.2)
+                refs['bill_peak_bound'] = [float(v) for v in bill.peak_bound]
+                refs['bill_debt_bound'] = [float(v) for v in getattr(env, '_debt_high', None) or []]
+            refs.pop('frozen_from', None)
+            if grid_connection:
+                refs['grid_connection_source'] = json.loads(json.dumps(grid_connection, default=float))
+            return refs
+        finally:
+            env.close()
 
 
 def load_normalizer(path: Path) -> NormalizerSpec:
@@ -116,14 +166,13 @@ def load_normalizer(path: Path) -> NormalizerSpec:
 
 def smoke_splits(campaign_root: Path, steps: int = 24) -> Dict[str, Mapping[str, object]]:
     """Reset and step each frozen split with a do-nothing action; not training."""
-    from citylearn.citylearn import CityLearnEnv
     root = Path(campaign_root)
     spec = load_normalizer(root/'normalizer.json')
     report = {}
     for split_id, _, _, _ in SPLITS:
         schema = root/'splits'/split_id/'schema.json'
         with frozen_observation_limits(spec):
-            env = CityLearnEnv(str(schema))
+            env = v3_env(schema)
             observations = env.reset()
             observations = observations[0] if isinstance(observations, tuple) else observations
             names = [n for agent in env.observation_names for n in agent]

@@ -150,12 +150,12 @@ def test_a_published_schedule_is_used_as_written_and_judged_by_the_generated_pea
     import build_fresh_campaign_dataset as b
     proxy = {'peak_block_energy': {'cv_rmse': 0.5, 'nmbe': 0.0}, 'maximum_demand': {'cv_rmse': 0.4, 'nmbe': 0.3}}
     audit = {'buildings': {
-        'Building_0': {'original_id': 'B05', 'declared_by': 'public_source', 'fit_error': proxy,
+        'Building_0': {'original_id': 'Building_0', 'declared_by': 'public_source', 'fit_error': proxy,
                        'passes_schedule_gate': False},
-        'Building_1': {'original_id': 'B12', 'declared_by': 'public_source', 'fit_error': proxy,
+        'Building_1': {'original_id': 'Building_1', 'declared_by': 'public_source', 'fit_error': proxy,
                        'passes_schedule_gate': False},
-        'Building_2': {'original_id': 'B09', 'declared_by': None, 'fit_error': proxy, 'passes_schedule_gate': False}}}
-    contrast = {'summary': {'status': 'checked', 'outside': [{'building_id': 12, 'year': 2023, 'month': 3}]}}
+        'Building_2': {'original_id': 'Building_2', 'declared_by': None, 'fit_error': proxy, 'passes_schedule_gate': False}}}
+    contrast = {'summary': {'status': 'checked', 'outside': [{'building_id': 1, 'year': 2023, 'month': 3}]}}
     gate = b.schedule_gate_by_building(audit, contrast)['buildings']
     assert gate['Building_0']['passed'] is True                     # proxy error reported, not used
     assert gate['Building_1']['passed'] is False and gate['Building_1']['months_above_threshold'] == ['2023-03']
@@ -217,19 +217,19 @@ def test_a_declared_limitation_passes_a_failed_fit_only_if_its_peak_passes():
     error = {'peak_block_energy': {'cv_rmse': 0.55, 'nmbe': 0.12}, 'maximum_demand': {'cv_rmse': 0.4, 'nmbe': 0.4}}
     limitation = {'decision': 'SPEC-016 D-V6-81', 'declared_by': 'owner'}
     audit = {'buildings': {
-        'Building_0': {'original_id': 'B02', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False,
+        'Building_0': {'original_id': 'Building_0', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False,
                        'bill_fit_limitation': limitation},
-        'Building_1': {'original_id': 'B07', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False,
+        'Building_1': {'original_id': 'Building_1', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False,
                        'bill_fit_limitation': limitation},
-        'Building_2': {'original_id': 'B13', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False}}}
-    contrast = {'summary': {'status': 'checked', 'outside': [{'building_id': 7, 'year': 2024, 'month': 5}]}}
+        'Building_2': {'original_id': 'Building_2', 'declared_by': None, 'fit_error': error, 'passes_schedule_gate': False}}}
+    contrast = {'summary': {'status': 'checked', 'outside': [{'building_id': 1, 'year': 2024, 'month': 5}]}}
     gate = b.schedule_gate_by_building(audit, contrast)
     rows = gate['buildings']
     assert rows['Building_0']['passed'] is True and rows['Building_0']['fit_passed'] is False
     assert rows['Building_0']['fit_error'] == error                          # reported, never hidden
     assert rows['Building_1']['passed'] is False                             # its generated peak fails
     assert rows['Building_2']['passed'] is False                             # no limitation, no pass
-    assert gate['declared_limitations'] == ['B02', 'B07']
+    assert gate['declared_limitations'] == ['Building_0', 'Building_1']
 
 
 @pytest.mark.parametrize('row', [
@@ -239,25 +239,25 @@ def test_a_declared_limitation_passes_a_failed_fit_only_if_its_peak_passes():
 def test_a_stale_limitation_stops_the_build(row):
     b = _builder()
     error = {'peak_block_energy': {'cv_rmse': 0.1, 'nmbe': 0.0}, 'maximum_demand': {'cv_rmse': 0.1, 'nmbe': 0.0}}
-    audit = {'buildings': {'Building_0': {'original_id': 'B03', 'fit_error': error,
+    audit = {'buildings': {'Building_0': {'original_id': 'Building_0', 'fit_error': error,
                                           'bill_fit_limitation': {'decision': 'SPEC-016 D-V6-81'}, **row}}}
     with pytest.raises(SystemExit, match='D-V6-81'):
         b.schedule_gate_by_building(audit, {'summary': {'status': 'checked', 'outside': []}})
 
 
 def test_the_registry_declares_limitations_only_where_no_schedule_is_published():
-    """SPEC-016 D-V6-81 in the registry: B10 and B16 published, B02, B07 and B13 limited by the owner."""
+    """SPEC-016 D-V6-81 in the registry: Building_7 and Building_12 published, Building_0, Building_4 and Building_9 limited by the owner."""
     import yaml
     from pathlib import Path
     registry = yaml.safe_load((Path(__file__).resolve().parents[2]/'configs'/'dataset'/'building_operation.yaml')
                               .read_text(encoding='utf-8'))['buildings']
     limited = sorted(k for k, row in registry.items() if row.get('bill_fit_limitation'))
-    assert limited == [2, 7, 13]
+    assert limited == [0, 4, 9]
     for k in limited:
         assert registry[k]['bill_fit_limitation']['declared_by'] == 'owner'
         assert not registry[k]['operation'].get('declared_by')
         assert not registry[k]['operation']['fit_error']['passes_criteria']
-    for k, close in ((10, 15), (16, 18)):
+    for k, close in ((7, 15), (12, 18)):
         operation = registry[k]['operation']
         assert operation['declared_by'] == 'public_source' and operation['origin'] == 'cited'
         assert (operation['open_h'], operation['close_h']) == (7, close)

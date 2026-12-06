@@ -2,7 +2,7 @@
 
 > **Nota 2026-07-29:** propuesta histórica (jun-2026). `tools/reports/` ya no existe; equivalentes actuales en `tools/dataset/` y `tools/training/` (ver `AUDITORIA_TOOLS_2026-07-29.md`).
 
-> **Situación vigente (2026-12-03):** las cifras de este diagnóstico (17 edificios, 12 jobs = 4 algoritmos × 3 escenarios) son de junio de 2026. La campaña vigente `factura_v21` usa `data/campaigns/iquitos_v6_trial14`, con 14 edificios y 14 agentes (SPEC-016 D-V6-62), y en ella compiten HAPPO, MATD3 y MAAC; MASAC se retiró (SPEC-015 D-M3-26). Flujo vigente: `docs/architecture/runbook.md`.
+> **Situación vigente (2026-12-03):** las cifras de este diagnóstico (sitio anterior a D-V6-62, 12 jobs = 4 algoritmos × 3 escenarios) son de junio de 2026. La campaña vigente `factura_v21` usa `data/campaigns/iquitos_v6_trial14`, con 14 edificios y 14 agentes (SPEC-016 D-V6-62), y en ella compiten HAPPO, MATD3 y MAAC; MASAC se retiró (SPEC-015 D-M3-26). Flujo vigente: `docs/architecture/runbook.md`.
 
 Fecha: 2026-06-13
 Alcance: `D:\MADRLCitytleranflexresdr` (repo principal `uc3m` + submódulo `CityLearn` + dependencias en `external/`)
@@ -35,7 +35,7 @@ La propuesta fue ejecutada en esta misma fecha, con la corrida oficial `outputs/
 
 ## 1. Qué es el proyecto (lectura del estado actual)
 
-Es un proyecto de tesis de MADRL (Multi-Agent Deep RL) para gestión energética de una comunidad de 17 edificios reales de Iquitos, construido sobre tres capas:
+Es un proyecto de tesis de MADRL (Multi-Agent Deep RL) para gestión energética de una comunidad de edificios reales de Iquitos (14 en el sitio vigente), construido sobre tres capas:
 
 1. **`CityLearn/`** — fork propio (submódulo git, rama `citylearn-v3-madrl`) de CityLearn v2, con una capa adicional `citylearn/v3/` (Dec-POMDP, config, backends, objetivos) y `scripts/` con los entrenadores oficiales (HAPPO/MASAC/MATD3/MAAC), launchers PowerShell, monitores y generadores de evidencia para la tesis.
 2. **`uc3m/`** — paquete Python propio ("Universal CityLearn v3 Modified"), instalable (`pyproject.toml`, `pip install -e .`), con módulos `env`, `reward`, `kpis`, `algorithms`, `geography`, `configs`, y un entrypoint `uc3m/train.py`. Tiene tests en `tests/uc3m/`.
@@ -286,7 +286,7 @@ Una vez seleccionado el mejor MADRL (vía HPHI/Score_OG y las 4 pruebas estadís
 
 ### 6.1 Objetivo y alcance de la demo
 
-- **Entrada**: checkpoint del algoritmo ganador (`outputs/runs/.../data/checkpoint_manifest.json` + pesos) + `uc3m/configs/algorithms/<ganador>.yaml` + `UC3MEnv` (observaciones BACTTensor 29D).
+- **Entrada**: checkpoint del algoritmo ganador (`outputs/runs/.../data/checkpoint_manifest.json` + pesos) + `uc3m/configs/algorithms/<ganador>.yaml` + el Dec-POMDP de CityLearn v3 (`make_citylearn_dec_pomdp`, observaciones de la Tabla 2.A; SPEC-016 D-V6-115).
 - **Salida**: un contenedor Docker que expone un servicio de inferencia (la política entrenada ejecutando en modo "execution-only", coherente con CTDE descentralizado) que recibe observaciones por edificio y devuelve acciones de control (BESS, EV charging, setpoints), más un dashboard que visualiza KPIs en tiempo real (igual que los del manifest: `core_kpis`, `OE1/OE2/OE3_*_kpis`).
 - **Dos entornos de demo**:
   1. **Local (Docker Compose)** — réplica completa en el laptop/PC para validar el pipeline de inferencia + dashboard + "simulador de planta" (que reemplaza temporalmente a CityLearn con un generador de observaciones sintéticas/replay del dataset Iquitos, simulando sensores reales).
@@ -353,7 +353,7 @@ deploy/
 - `onnx` + `onnxruntime` (opcional, recomendado): exportar la política a ONNX reduce el tamaño de imagen y la dependencia de PyTorch completo en el edge.
 
 **Servicio de inferencia**
-- `fastapi`, `uvicorn[standard]`, `pydantic` — API REST `/predict` (recibe BACTTensor + estado, devuelve acciones por edificio).
+- `fastapi`, `uvicorn[standard]`, `pydantic` — API REST `/predict` (recibe las observaciones v3 por edificio, devuelve acciones por edificio).
 - `numpy`, `pyyaml` — carga de `uc3m/configs/algorithms/<ganador>.yaml`.
 
 **Adaptador de planta (simulador/sitio)**
@@ -390,11 +390,11 @@ deploy/
 ### 6.5 Plan de ejecución de la Fase 8
 
 1. **8.1 Selección y exportación**: tomar el run ganador de `outputs/runs/`, exportar política a `deploy/inference/model/` (pesos + config), opcionalmente a ONNX.
-2. **8.2 Servicio de inferencia**: implementar `deploy/inference/app.py` (FastAPI) que reconstruye `UC3MEnv`/`BACTTensor` y llama a la política — probar primero localmente con `uvicorn`, sin Docker.
+2. **8.2 Servicio de inferencia**: implementar `deploy/inference/app.py` (FastAPI) que reconstruye el Dec-POMDP de CityLearn v3 (`make_citylearn_dec_pomdp`) y llama a la política — probar primero localmente con `uvicorn`, sin Docker.
 3. **8.3 Adaptador de planta (demo)**: `replay_adapter.py` que reproduce el dataset Iquitos como stream, publicando a MQTT y/o llamando directo al `inference-service`.
 4. **8.4 Dashboard**: Streamlit/Grafana mostrando KPIs core + OE1/OE2/OE3 en tiempo real desde las respuestas del `inference-service`.
 5. **8.5 Dockerización local**: `Dockerfile` por servicio + `docker-compose.yml` — validar la demo end-to-end en el laptop.
 6. **8.6 Despliegue AWS**: IaC (`deploy/aws/iac/`) para ECR + ECS/EC2 + ALB + S3 + CloudWatch; publicar URL de demo.
 7. **8.7 Documentar puente a físico**: `deploy/edge/deploy.md` con el checklist Modbus/OPC-UA por edificio, sin implementarlo aún (queda como trabajo futuro/siguiente fase de la investigación).
 
-Esta fase es completamente independiente de las fases 1-7: puede iniciarse en cualquier momento una vez exista al menos un checkpoint "ganador" reproducible, y no requiere tocar `CityLearn/`, `external/` ni `uc3m/` salvo para reutilizar `UC3MEnv`/`BACTTensor` como librerías de inferencia.
+Esta fase es completamente independiente de las fases 1-7: puede iniciarse en cualquier momento una vez exista al menos un checkpoint "ganador" reproducible, y no requiere tocar `CityLearn/`, `external/` ni `uc3m/` salvo para reutilizar la capa CityLearn v3 (`make_citylearn_dec_pomdp`) como librería de inferencia.

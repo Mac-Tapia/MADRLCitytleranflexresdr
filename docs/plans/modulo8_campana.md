@@ -1,6 +1,6 @@
 # Módulo 8: campaña de entrenamiento en Colab
 
-> **HISTÓRICO (2026-12-03):** este plan registra la preparación de las campañas `factura_v15` a `factura_v20`: 4 algoritmos con MASAC, dataset `iquitos_v6_trial13` de 17 edificios, dos fases, un presupuesto de 4/288/108/144/72 tratamientos y la autorización del 29 de noviembre de 2026 para `factura_v16`. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62), presupuesto pilot=3, hpo_screen=24, hpo=81, confirm=108 y sensitivity=54, y autorización del propietario del 3 de diciembre de 2026 para pilot, hpo_screen y hpo encadenados (confirm y sensitivity exigen otra autorización). La guía vigente es `docs/architecture/runbook.md` junto con el tutorial `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`; el estado conciliado está en `specs/STATUS.md`.
+> **HISTÓRICO (2026-12-03):** este plan registra la preparación de las campañas `factura_v15` a `factura_v20`: 4 algoritmos con MASAC, dataset `iquitos_v6_trial13` del sitio anterior a D-V6-62, dos fases, un presupuesto de 4/288/108/144/72 tratamientos y la autorización del 29 de noviembre de 2026 para `factura_v16`. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62), presupuesto pilot=3, hpo_screen=24, hpo=81, confirm=108 y sensitivity=54, y autorización del propietario del 3 de diciembre de 2026 para pilot, hpo_screen y hpo encadenados (confirm y sensitivity exigen otra autorización). La guía vigente es `docs/architecture/runbook.md` junto con el tutorial `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`; el estado conciliado está en `specs/STATUS.md`.
 
 **Para:** el propietario del proyecto, que ejecuta la campaña.
 **Fecha:** 2026-11-08. **Revisión leída:** `df4f5ccc`, rama `fix/madrl-traceability-docs`, más el árbol de trabajo con las correcciones de esta tanda, todavía sin commit.
@@ -66,7 +66,7 @@ Las cifras se obtuvieron ejecutando en memoria `load_campaign_config` y `build_d
 - Un episodio dura 8 760 pasos (`configs/experiments/iquitos.yaml`).
 - Desde `factura_v18` (SPEC-015 D-M3-17) el cribado entrena ⌈R/η⌉ = 7 episodios y HPO, confirmación y sensibilidad R = 20, el presupuesto con el que la HPO elige cada configuración (Hyperband, Li et al. 2018); hasta la v17 eran 3, 10 y 50.
 - La HPO va por *successive halving* (SPEC-015 D-M3-12): `hpo_screen` entrena las 8 configuraciones de cada algoritmo 7 episodios; al empezar `hpo` la CLI evalúa el cribado en `validation_2024`, publica en `hpo_promotion.json` los ⌈8/3⌉ = 3 mejores factibles de cada algoritmo y solo esos entrenan `hpo`. Con las ventanas de D-M3-11 MASAC busca de nuevo en la rejilla completa (D-M3-8 queda sustituida).
-- Un paso de entorno es una hora del distrito completo de 17 edificios.
+- Un paso de entorno es una hora del distrito completo (el sitio anterior a D-V6-62).
 - Cada intento verificado de la HPO conserva su último punto de control en `retained/` (Drive, verificado por sha256; SPEC-015 D-M3-19), unos 150–200 GB en total (estimación). Si las curvas no se estabilizan en R = 20, una versión con R mayor continúa esos intentos en vez de repetir la HPO.
 
 ### Reparto por fases
@@ -112,7 +112,7 @@ El orden es: `hpo_screen` y `hpo` en 7.2 (la promoción ocurre al empezar `hpo`,
 
 La sección 4 de `docs/architecture/runbook.md` fija el mismo orden. El código no impide abrir `test_2025` antes de seleccionar, porque `test_unlock.json` se escribe al congelar: este orden depende de quien ejecuta las celdas. El código tampoco fija cuándo va la sensibilidad, que aquí conserva su lugar anterior, antes de test.
 
-«Entrenar sin B01» (tarea 8.3, D7) queda cerrado: el propietario decidió el 2026-11-08 que los 17 edificios, incluido B01, entrenan en todas las etapas; no hay campaña sin B01 y la sensibilidad sin B01 queda solo en la evaluación (D-M2-4).
+«Entrenar sin el edificio de factura sintética» (tarea 8.3, D7) queda cerrado: el propietario decidió el 2026-11-08 que todos los edificios del sitio anterior a D-V6-62, incluido el de factura sintética, entrenan en todas las etapas; no hay campaña sin ese edificio y su sensibilidad queda solo en la evaluación (D-M2-4).
 
 ## 4. Autorizar una etapa
 
@@ -382,7 +382,7 @@ Para cada etapa y cada fase, donde `w` es `workers` de `phase_plan`:
   - 16 de 20 zonas tienen parámetros en el límite.
   - La capacidad térmica de Iquitos adopta la mediana de ese edificio (2,27 veces la clase media, D-V6-56).
   - Por eso conviene leer los ahorros por hora de refrigeración con cautela, como resultado del modelo y no como medición de Iquitos.
-- **Facturas (D-V6-20, cerrada por D-V6-58, [SPEC-016](../../specs/016-iquitos-v6/spec.md)).** La factura de B11 era parcial y se completa con su segundo suministro, `0104007T`. Sus meses sin medir quedan como `modeled`, con el supuesto declarado de que ese suministro existía en 2023 y 2024. Los otros 9 edificios (B09, B03, B14, B02, B12, B16, B17, B08 y B13) no tienen otro identificador en el repositorio: se tratan como completos y su brecha sigue bajo el tope de D-V6-19.
+- **Facturas (D-V6-20, cerrada por D-V6-58, [SPEC-016](../../specs/016-iquitos-v6/spec.md)).** La factura parcial de un edificio retirado después del sitio (D-V6-62) se completaba con su segundo suministro. Los otros 9 edificios (Building_6, Building_1, Building_10, Building_0, Building_8, Building_12, Building_13, Building_5 y Building_9) no tienen otro identificador en el repositorio: se tratan como completos y su brecha sigue bajo el tope de D-V6-19.
 - **MASAC entrena con ventanas:** 32 ventanas de 168 pasos tras 24 de *burn-in* en lugar de episodios completos (D-M3-11); su estado recurrente ve como mucho 192 pasos de historia dentro de una actualización.
 - **HPO por *successive halving*:** los candidatos se ordenan tras 3 episodios y solo el tercio mejor entrena 10 (D-M3-12); un candidato que aprende tarde puede quedar fuera.
 - **Actualizaciones no comparables:** MASAC y MAAC difieren de los demás en actualizaciones por paso de entorno; es una limitación declarada (`configs/algorithms/native.yaml:72` y `:112`).
@@ -390,7 +390,7 @@ Para cada etapa y cada fase, donde `w` es `workers` de `phase_plan`:
 - **Cabeza de acción cambiada:** MASAC y MAAC usan una rejilla común con varias salidas discretas, y HAPPO y MATD3 redondean su salida continua.
 - **Poca potencia estadística:** 12 semillas por celda. No detectar diferencias no prueba que sean iguales, y un solo distrito no da validez geográfica externa (`uc3m/application/evaluation/fresh_analysis.py`).
 - **Puede no haber ganador:** el ganador inferencial tiene que ganar en los tres ejes (`selection_inference`), y que no lo haya es un resultado válido. `select_best_model` da un candidato descriptivo, y el informe registra `winner_forced` en `false`.
-- **Pendientes del módulo 8 que afectan a la lectura:** los supuestos económicos sin fuente (tarea 8.5) y el peso de B01 (D-M2-4, y D7 en la sección 9).
+- **Pendientes del módulo 8 que afectan a la lectura:** los supuestos económicos sin fuente (tarea 8.5) y el peso del edificio de factura sintética (D-M2-4, y D7 en la sección 9; salió del sitio con D-V6-62).
 
 ## 9. Diferencias encontradas entre documentos, cuaderno y código
 
@@ -421,7 +421,7 @@ Los comentarios que nombraban `iquitos_v6_trial10` en `native.yaml` e `iquitos.y
 
 | Id | Diferencia | Responsable | Siguiente acción | Por qué no bloquea el piloto |
 |---|---|---|---|---|
-| D7 | «Entrenar sin B01» (tarea 8.3). | Cerrada: el propietario decidió el 2026-11-08 que los 17 edificios, incluido B01, entrenan en todas las etapas; no hay campaña sin B01 y la sensibilidad sin B01 queda solo en la evaluación (D-M2-4). | Definir tratamientos, presupuesto y dataset antes de la tarea 8.3. | El piloto no incluye ese escenario. Si se añade, cambia la campaña, y hay que decidirlo antes de preparar la definitiva. |
+| D7 | «Entrenar sin el edificio de factura sintética» (tarea 8.3). | Cerrada: el propietario decidió el 2026-11-08 que todos los edificios del sitio anterior a D-V6-62, incluido el de factura sintética, entrenan en todas las etapas; no hay campaña sin ese edificio y su sensibilidad queda solo en la evaluación (D-M2-4). | Definir tratamientos, presupuesto y dataset antes de la tarea 8.3. | El piloto no incluye ese escenario. Si se añade, cambia la campaña, y hay que decidirlo antes de preparar la definitiva. |
 | D15 | El foco 5 del plan del módulo 8 pide fallar «con la ruta del archivo», y `drive_sync` informa la ruta del intento. | Propietario | Con la salida de P4 delante, decidir si basta la ruta del intento o si hay que cambiarla. | La copia alterada se rechaza igual; solo cambia el detalle del mensaje. |
 | D16 | `docs/architecture/runbook.md` dice 8 784 pasos de validación, y C9 trae 8 783 medidos. Puede ser pasos frente a transiciones: **sin verificar**. | Quien ejecute el piloto | Leer el número en la primera evaluación en Colab (G8). | Es una diferencia de texto o de conteo que el propio piloto permite aclarar. |
 

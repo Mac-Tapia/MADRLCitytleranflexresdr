@@ -71,9 +71,9 @@ def _block(original_id, open_h, close_h, days, holidays_open=False):
 
 def test_thesis_results_cli_resolves_each_building_own_hours_from_the_dataset(tmp_path):
     # SPEC-016 D-V6-76 and SPEC-019 FR-019.6: any number of buildings, each with its own schedule, no class.
-    blocks = {'Building_0': _block('B02', 8, 16, ['mon', 'tue', 'wed', 'thu', 'fri']),
-              'Building_1': _block('B05', 0, 24, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], True),
-              'Building_2': _block('B07', 20, 4, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'])}
+    blocks = {'Building_0': _block('Building_0', 8, 16, ['mon', 'tue', 'wed', 'thu', 'fri']),
+              'Building_1': _block('Building_1', 0, 24, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], True),
+              'Building_2': _block('Building_2', 20, 4, ['mon', 'tue', 'wed', 'thu', 'fri', 'sat'])}
     split, schema = _campaign_with_operation(tmp_path, blocks)
     hours = cli.operating_hours_resolver('abc123')(split, schema)
     source = hours.pop('_source')
@@ -92,9 +92,9 @@ def test_thesis_results_cli_resolves_each_building_own_hours_from_the_dataset(tm
 
 
 def test_thesis_results_cli_marks_a_building_without_its_schedule_instead_of_guessing(tmp_path):
-    blocks = {'Building_0': _block('B02', 8, 16, ['mon'])}
+    blocks = {'Building_0': _block('Building_0', 8, 16, ['mon'])}
     split, schema = _campaign_with_operation(tmp_path, blocks)
-    schema['buildings']['Building_0']['original_id'] = 'B03'                    # another building's schedule
+    schema['buildings']['Building_0']['original_id'] = 'Building_1'                    # another building's schedule
     assert cli.operating_hours_resolver()(split, schema)['Building_0']['mask'] is None
     short, short_schema = _campaign_with_operation(tmp_path/'short', blocks, rows=100)
     (short/'Building_0.csv').write_text('month,hour\n' + '1,5\n'*100, encoding='utf-8')   # calendar mismatch

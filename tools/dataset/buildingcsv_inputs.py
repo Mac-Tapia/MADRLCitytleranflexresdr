@@ -2,7 +2,7 @@
 Load audited buildingcsv inputs for the Iquitos CityLearn dataset.
 
 The files in CityLearn/data/buildingcsv are raw engineering inputs:
-building.csv is the inventory source of truth and B_02.csv..B_17.csv are
+building.csv is the inventory source of truth and Building_0.csv..Building_13.csv are
 monthly metered bills. They are not directly loadable by CityLearn.
 """
 
@@ -20,10 +20,12 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILDINGCSV_DIR = ROOT / "CityLearn" / "data" / "buildingcsv"
-DATASET_DIR = ROOT / "CityLearn" / "data" / "datasets" / "citylearn_iquitos_2023_2025"
 
 YEARS = (2023, 2024, 2025)
-DEFAULT_BUILDINGS_WITH_MONTHLY_DATA = tuple(range(1, 18))  # B_01 incluido desde 2026-06-06
+# SPEC-016 D-V6-117: the buildings with monthly bills are the B_XX.csv files of the inventory folder, never a fixed
+# range; a building without its bill file has no inventory row, so it cannot enter.
+DEFAULT_BUILDINGS_WITH_MONTHLY_DATA = tuple(sorted(int(p.stem.split("_")[1])
+                                                   for p in BUILDINGCSV_DIR.glob("Building_*.csv")))   # D-V6-118
 
 MONTHS = {
     "ene": 1,
@@ -387,9 +389,8 @@ def resolve_active_energy(
 
 def load_building_inventory(
     buildingcsv_dir: Path = BUILDINGCSV_DIR,
-    include_building_1: bool = True,
 ) -> dict[int, BuildingInventory]:
-    """Read building.csv and return inventory metadata keyed by building id."""
+    """Read building.csv and return inventory metadata keyed by the building index k of Building_k (D-V6-118)."""
     path = buildingcsv_dir / "building.csv"
     if not path.exists():
         raise FileNotFoundError(f"building.csv not found: {path}")
@@ -405,8 +406,6 @@ def load_building_inventory(
             continue
 
         bid = int(match.group(1))
-        if bid == 1 and not include_building_1:
-            continue
 
         inventory[bid] = BuildingInventory(
             building_id=bid,
@@ -430,7 +429,7 @@ def inventory_as_records(inventory: dict[int, BuildingInventory]) -> list[dict[s
 
 
 def _monthly_csv_path(buildingcsv_dir: Path, building_id: int) -> Path:
-    return buildingcsv_dir / f"B_{building_id:02d}.csv"
+    return buildingcsv_dir / f"Building_{building_id}.csv"
 
 
 def _normalised_row(header: list[str], raw_row: list[str]) -> dict[str, str]:

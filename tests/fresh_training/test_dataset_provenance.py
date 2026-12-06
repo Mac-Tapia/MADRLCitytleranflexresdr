@@ -32,16 +32,18 @@ def _full_year(year, level, share=0.2, lf=0.6):
 
 
 # SPEC-016 D-V6-76: the inventory carries no use type; no peer group by type exists
-INVENTORY = {1: {'area_m2': 1000.0}, 2: {'area_m2': 500.0}, 3: {'area_m2': 2000.0}, 6: {'area_m2': 4000.0}}
+# Fixture numbers are site buildings (SPEC-016 D-V6-62): 4 has no bill of its own and
+# 7 a partial first year.
+INVENTORY = {4: {'area_m2': 1000.0}, 2: {'area_m2': 500.0}, 3: {'area_m2': 2000.0}, 7: {'area_m2': 4000.0}}
 
 
-def _records(tmp_path, b06_2024_level=900.0):
+def _records(tmp_path, partial_2024_level=900.0):
     raw = tmp_path/'raw'
     files = {
-        2: _bill(raw/'B_02.csv', _full_year(2023, 100) + _full_year(2024, 110)),
-        3: _bill(raw/'B_03.csv', _full_year(2023, 300) + _full_year(2024, 320)),
-        6: _bill(raw/'B_06.csv', [(2023, m, 160.0, 640.0, 0.15 if m == 9 else 0.6) for m in range(9, 13)]
-                 + _full_year(2024, b06_2024_level)),
+        2: _bill(raw/'Building_0.csv', _full_year(2023, 100) + _full_year(2024, 110)),
+        3: _bill(raw/'Building_1.csv', _full_year(2023, 300) + _full_year(2024, 320)),
+        7: _bill(raw/'Building_4.csv', [(2023, m, 160.0, 640.0, 0.15 if m == 9 else 0.6) for m in range(9, 13)]
+                 + _full_year(2024, partial_2024_level)),
     }
     records = []
     for bid, path in files.items():
@@ -50,9 +52,9 @@ def _records(tmp_path, b06_2024_level=900.0):
 
 
 def test_generated_bill_is_not_measured_source(tmp_path):
-    bill = _bill(tmp_path/'raw/B_01.csv', _full_year(2023, 50))
-    entries = [{'path': 'raw/B_01.csv', 'source_type': 'project_generated_billing',
-                'generated_by': 'tools/dataset/generate_b01_billing.py', 'source_uri': 'local',
+    bill = _bill(tmp_path/'raw/generated_bill.csv', _full_year(2023, 50))
+    entries = [{'path': 'raw/generated_bill.csv', 'source_type': 'project_generated_billing',
+                'generated_by': 'tools/dataset/example_bill_generator.py', 'source_uri': 'local',
                 'obtained_at': '2026-11-01', 'available_at': 'unknown',
                 'license_or_access_note': 'project file'}]
     manifest = pv.audit_raw_sources(entries, root=tmp_path)
@@ -74,17 +76,17 @@ def test_generated_bill_is_not_measured_source(tmp_path):
 
 def test_a_building_year_without_measured_bills_is_rejected_not_modeled_from_a_type_peer(tmp_path):
     # SPEC-016 D-V6-76 (6): the peer branch by use type is gone; a building-year with no measured month is refused
-    with pytest.raises(ValueError, match=r'B01:2023-01 has no measured month in 2023.*D-V6-76'):
-        cn.complete_monthly_targets(_records(tmp_path), INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6))
+    with pytest.raises(ValueError, match=r'Building_4:2023-01 has no measured month in 2023.*D-V6-76'):
+        cn.complete_monthly_targets(_records(tmp_path), INVENTORY, years=(2023, 2024), buildings=(2, 3, 4, 7))
     assert 'peer_intensity_same_year' not in Path(cn.__file__).read_text(encoding='utf-8').split('def complete_monthly_targets')[1]
 
 
-def test_b06_fit_excludes_heldout_years(tmp_path):
+def test_partial_year_fit_excludes_heldout_years(tmp_path):
     base = {(t.year, t.month): t for t in cn.complete_monthly_targets(
-        _records(tmp_path/'a'), INVENTORY, years=(2023, 2024), buildings=(2, 3, 6)) if t.building_id == 6}
+        _records(tmp_path/'a'), INVENTORY, years=(2023, 2024), buildings=(2, 3, 7)) if t.building_id == 7}
     perturbed = {(t.year, t.month): t for t in cn.complete_monthly_targets(
-        _records(tmp_path/'b', b06_2024_level=5000.0), INVENTORY, years=(2023, 2024),
-        buildings=(2, 3, 6)) if t.building_id == 6}
+        _records(tmp_path/'b', partial_2024_level=5000.0), INVENTORY, years=(2023, 2024),
+        buildings=(2, 3, 7)) if t.building_id == 7}
     modeled = [(2023, m) for m in range(1, 9)]
     assert all(base[k].provenance == 'modeled' and base[k].fit_scope == 'same_building_same_year'
                for k in modeled)
@@ -93,7 +95,7 @@ def test_b06_fit_excludes_heldout_years(tmp_path):
     assert all('2024' not in item for k in modeled for item in base[k].inputs)
     # The partial September (load factor 0.15) stays measured but is not used to fit.
     assert base[(2023, 9)].provenance == 'measured' and 'partial_month_suspect' in base[(2023, 9)].flags
-    assert all('B06:2023-09' not in base[k].inputs for k in modeled)
+    assert all('Building_4:2023-09' not in base[k].inputs for k in modeled)
 
 
 def _shifted_bill(path, offset, rows=24):
@@ -110,9 +112,9 @@ def _shifted_bill(path, offset, rows=24):
 
 @pytest.mark.parametrize('offset', [7, -5])
 def test_a_shifted_printed_total_never_moves_energy_between_months(tmp_path, offset):
-    # D-V6-57: B11, January 2023 went from 51 660 to the 83 749 kWh of another row.
+    # D-V6-57: a shifted printed total once moved a January to the kWh of another row.
     registers = _shifted_bill(tmp_path/'bill.csv', offset)
-    records = cn.parse_billing_csv(tmp_path/'bill.csv', 11, scale_tou_to_printed_total=True)
+    records = cn.parse_billing_csv(tmp_path/'bill.csv', 12, scale_tou_to_printed_total=True)
     assert [r.energy_kwh for r in records] == pytest.approx(registers, abs=0.02)
     assert all('tou_scaled_to_printed_total' not in r.flags for r in records)
     assert all('printed_total_column_shifted' in r.flags for r in records)
@@ -129,16 +131,16 @@ def test_the_offset_needs_most_rows_to_agree():
 
 
 def _target(month, energy, factor=0.5, year=2025):
-    return cn.MonthlyRecord(11, year, month, energy, energy*0.2, energy*0.8, 'measured', 'bill', 'measured',
-                            (f'B11:{year}-{month:02d}',), (), factor, 100.0)
+    return cn.MonthlyRecord(12, year, month, energy, energy*0.2, energy*0.8, 'measured', 'bill', 'measured',
+                            (f'Building_8:{year}-{month:02d}',), (), factor, 100.0)
 
 
 def test_a_second_supply_adds_measured_months_and_models_the_rest_by_its_ratio():
-    # D-V6-58, with the shape of B11: two months measure both supplies, one month only the bill.
-    other = cn.MonthlyRecord(3, 2025, 2, 50.0, 10.0, 40.0, 'measured', 'bill', 'measured', ('B03',), (), 0.4, 9.0)
+    # D-V6-58: two months measure both supplies, one month only the bill.
+    other = cn.MonthlyRecord(3, 2025, 2, 50.0, 10.0, 40.0, 'measured', 'bill', 'measured', ('Building_1',), (), 0.4, 9.0)
     targets = [_target(2, 100.0), _target(3, 200.0), _target(4, 300.0, year=2023), other]
     rows = {(2025, 2): (250.0, 2.0), (2025, 3): (500.0, 2.0)}
-    out = cn.add_second_supply(targets, 11, rows, source_label='sheet')
+    out = cn.add_second_supply(targets, 12, rows, source_label='sheet')
     assert out[3] == other
     assert out[0].energy_kwh == pytest.approx(350.0) and out[0].provenance == 'measured'
     assert 'second_supply_measured' in out[0].flags
@@ -151,26 +153,32 @@ def test_a_second_supply_adds_measured_months_and_models_the_rest_by_its_ratio()
 
 def test_a_second_supply_needs_a_month_measured_on_both():
     with pytest.raises(ValueError, match='no month measures both'):
-        cn.add_second_supply([_target(2, 100.0)], 11, {(2025, 9): (10.0, 1.0)}, source_label='sheet')
+        cn.add_second_supply([_target(2, 100.0)], 12, {(2025, 9): (10.0, 1.0)}, source_label='sheet')
 
 
 BILLS = Path(__file__).resolve().parents[2]/'CityLearn/data/buildingcsv'
 
 
 @pytest.mark.skipif(not BILLS.is_dir(), reason='source bills not present')
-def test_exactly_the_six_shifted_bills_are_detected():
+def test_exactly_the_shifted_bills_of_the_site_are_detected():
+    # The site's buildings come from its operation registry (SPEC-019 D-19.5); the shifted bills of D-V6-57 that
+    # belong to the site (D-V6-62).
+    import yaml
+    from uc3m.application.dataset.site import load_default_site, site_buildings
+    site = load_default_site()
+    root = Path(__file__).resolve().parents[2]
     shifted = set()
-    for building in [b for b in range(2, 18)]:
-        records = cn.parse_billing_csv(BILLS/f'B_{building:02d}.csv', building, scale_tou_to_printed_total=True)
+    for building in site_buildings(yaml.safe_load((root/site.files['building_operation']).read_text(encoding='utf-8'))):
+        records = cn.parse_billing_csv(BILLS/f'Building_{building}.csv', building, scale_tou_to_printed_total=True)
         if any('printed_total_column_shifted' in r.flags for r in records):
             shifted.add(building)
             assert not any('tou_scaled_to_printed_total' in r.flags for r in records), building
-    assert shifted == {2, 4, 9, 11, 16, 17}
+    assert shifted == {0, 2, 6, 12, 13}
 
 
 def test_billing_columns_by_header_and_relative_partial_months(tmp_path):
-    # B_09 style: an empty spare column after the (mis-encoded) year header.
-    path = tmp_path/'B_09.csv'
+    # Building_6 style: an empty spare column after the (mis-encoded) year header.
+    path = tmp_path/'Building_6.csv'
     lines = ['Edificio9;Mes;A�o;;EnergiaActivaHoraPunta;EnergiaActivaFueraPunta;EnergiaReactiva;'
              'FactorCarga;totalEnergiaActiva;TotalFacturado;Tarifa\n']
     for m in range(1, 13):
@@ -187,39 +195,39 @@ def test_billing_columns_by_header_and_relative_partial_months(tmp_path):
 def test_energy_only_records_get_the_same_month_split_of_every_other_building(tmp_path):
     # SPEC-016 D-V6-76: the peak share comes from all the other buildings billed that month, never a type group
     records = _records(tmp_path)
-    b01 = cn.energy_only_records(1, [(2024, m, 1000.0 + m) for m in range(1, 11)], records, INVENTORY,
-                                 source_label='report:8.ELOR')
-    assert len(b01) == 10 and all(r.provenance == 'measured' for r in b01)
-    assert all('tou_split_modeled' in r.flags for r in b01)
-    peers = [r for r in records if r.building_id != 1 and (r.year, r.month) == (2024, 3)]
-    march = next(r for r in b01 if r.month == 3)
+    energy_only = cn.energy_only_records(4, [(2024, m, 1000.0 + m) for m in range(1, 11)], records, INVENTORY,
+                                         source_label='report:sheet')
+    assert len(energy_only) == 10 and all(r.provenance == 'measured' for r in energy_only)
+    assert all('tou_split_modeled' in r.flags for r in energy_only)
+    peers = [r for r in records if r.building_id != 4 and (r.year, r.month) == (2024, 3)]
+    march = next(r for r in energy_only if r.month == 3)
     assert march.peak_kwh/march.energy_kwh == pytest.approx(sum(r.peak_kwh for r in peers)/sum(r.energy_kwh for r in peers))
-    assert march.inputs == ('report:8.ELOR:2024-03', 'split:B02:2024-03', 'split:B03:2024-03', 'split:B06:2024-03')
-    targets = cn.complete_monthly_targets(records + b01, INVENTORY, years=(2024,), buildings=(1, 2, 3, 6))
-    by = {(t.year, t.month): t for t in targets if t.building_id == 1}
+    assert march.inputs == ('report:sheet:2024-03', 'split:Building_2:2024-03', 'split:Building_3:2024-03', 'split:Building_7:2024-03')
+    targets = cn.complete_monthly_targets(records + energy_only, INVENTORY, years=(2024,), buildings=(2, 3, 4, 7))
+    by = {(t.year, t.month): t for t in targets if t.building_id == 4}
     assert by[(2024, 11)].method == 'same_year_shape_scaling'
     assert all('2023' not in item for item in by[(2024, 11)].inputs)
     with pytest.raises(ValueError, match='D-V6-76'):     # no 2024 value enters 2023, and no type peer fills it
-        cn.complete_monthly_targets(records + b01, INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6))
+        cn.complete_monthly_targets(records + energy_only, INVENTORY, years=(2023, 2024), buildings=(2, 3, 4, 7))
 
 
 def test_declared_backcast_is_labelled_cross_year_leakage(tmp_path):
     records = _records(tmp_path)
-    b01 = cn.energy_only_records(1, [(2024, m, 1000.0*m) for m in range(1, 13)], records, INVENTORY,
-                                 source_label='report:8.ELOR')
-    backcast = {1: cn.DeclaredBackcast(year=2023, from_year=2024, scale=0.98,
-                                       reason='owner decision: original B01 method')}
-    targets = cn.complete_monthly_targets(records + b01, INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6),
+    energy_only = cn.energy_only_records(4, [(2024, m, 1000.0*m) for m in range(1, 13)], records, INVENTORY,
+                                         source_label='report:sheet')
+    backcast = {4: cn.DeclaredBackcast(year=2023, from_year=2024, scale=0.98,
+                                       reason='declared example backcast')}
+    targets = cn.complete_monthly_targets(records + energy_only, INVENTORY, years=(2023, 2024), buildings=(2, 3, 4, 7),
                                           declared_backcasts=backcast)
-    by = {(t.year, t.month): t for t in targets if t.building_id == 1}
+    by = {(t.year, t.month): t for t in targets if t.building_id == 4}
     total_2024 = sum(1000.0*m for m in range(1, 13))
     assert by[(2023, 5)].energy_kwh == pytest.approx(0.98*total_2024*(5000.0/total_2024))
     assert by[(2023, 5)].method == 'declared_backcast' and 'cross_year_leakage_declared' in by[(2023, 5)].flags
-    assert by[(2023, 5)].inputs[0] == 'B01:2024-05'
+    assert by[(2023, 5)].inputs[0] == 'Building_4:2024-05'
     # The backcast applies only where it is declared; other buildings never cross years.
-    assert all('cross_year_leakage_declared' not in t.flags for t in targets if t.building_id != 1)
+    assert all('cross_year_leakage_declared' not in t.flags for t in targets if t.building_id != 4)
     with pytest.raises(ValueError):  # a backcast needs a complete measured source year
-        cn.complete_monthly_targets(records + b01[:6], INVENTORY, years=(2023, 2024), buildings=(1, 2, 3, 6),
+        cn.complete_monthly_targets(records + energy_only[:6], INVENTORY, years=(2023, 2024), buildings=(2, 3, 4, 7),
                                     declared_backcasts=backcast)
 
 

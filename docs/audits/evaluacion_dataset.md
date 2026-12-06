@@ -1,14 +1,14 @@
 # Evaluacion final dataset Iquitos - CityLearn v3
 
-> **HISTÓRICO (2026-12-03):** describe la evaluación del 2026-06-13 del dataset retirado `citylearn_iquitos_2023_2025` (17 edificios, 185 tomas, 1 850 VE en pool, estado CTDE 1856). El estado vigente está en `configs/experiments/iquitos.yaml` (`factura_v21`, `data/campaigns/iquitos_v6_trial14`: 14 edificios, 140 tomas de VE y 131 VE) y en `docs/chapters/cap2.md`, Tabla 2.A (\(d_s=516\)). El contenido siguiente no se modifica.
+> **HISTÓRICO (2026-12-03):** describe la evaluación del 2026-06-13 del dataset retirado `citylearn_iquitos_2023_2025` (sitio anterior a D-V6-62, borrado por D-V6-117; 185 tomas, 1 850 VE en pool, estado CTDE 1856). El estado vigente está en `configs/experiments/iquitos.yaml` (`factura_v21`, `data/campaigns/iquitos_v6_trial14`: 14 edificios, 140 tomas de VE y 131 VE) y en `docs/chapters/cap2.md`, Tabla 2.A (\(d_s=516\)). El contenido siguiente solo se reescribió el 2026-12-06 para no fijar el número de edificios de aquel sitio (orden del propietario); las demás cifras se conservan.
 
 Fecha UTC: `2026-06-13T02:21:38.076871+00:00`
 
 ## Resultado
 
 - Estado global: `OK`.
-- Edificios cargados: `17`.
-- Edificios con tomas EV: `17`.
+- Edificios cargados: todos los del sitio anterior a D-V6-62.
+- Edificios con tomas EV: todos.
 - Tomas/loadpoints Mode 3 CityLearn: `185`.
 - Equipos fisicos Mode 3 doble toma: `96`.
 - EV definidos en pool: `1850`.
@@ -19,9 +19,9 @@ Fecha UTC: `2026-06-13T02:21:38.076871+00:00`
 
 | Escenario | Estado | Agentes | State dim | EV acciones | EV observaciones |
 |---|---:|---:|---:|---:|---:|
-| E1 | OK | 17 | 1856 | True | True |
-| E2 | OK | 17 | 1856 | True | True |
-| E3 | OK | 17 | 1856 | True | True |
+| E1 | OK | uno por edificio | 1856 | True | True |
+| E2 | OK | uno por edificio | 1856 | True | True |
+| E3 | OK | uno por edificio | 1856 | True | True |
 
 ## Criterio EV
 

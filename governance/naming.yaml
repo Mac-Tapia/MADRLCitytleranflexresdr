@@ -79,9 +79,6 @@ moves:
   data/dataset_audit/training_dataset_ready_manifest.audit_postcheck.json: data/dataset_audit/ready_postcheck.json
   data/dataset_audit/training_dataset_ready_manifest.audit_precheck.json: data/dataset_audit/ready_precheck.json
   data/dataset_audit/training_dataset_ready_manifest.audit_supervision.json: data/dataset_audit/ready_supervision.json
-  docs/Tesis_Doctoral_MADRL_CityLearn_Iquitos.docx: docs/tesis.docx
-  docs/Inforne_tesisV4_FINAL_REVISADO_50_EPISODIOS.docx: docs/informe.docx
-  docs/Informe_tesis_MADRL_auditoria_IV_V_VI_VII_final.docx: docs/auditoria_tesis.docx
   docs/Inforne_tesisV4_FINAL_REVISADO_50_EPISODIOS_auditoria.json: docs/audits/informe.json
   docs/CAP2_CONTROL_EDIFICIO_ACTOR_CRITIC_FIGURE_PATCH_REPORT_2026-07-29.json: docs/audits/word/cap2_control.json
   docs/CAP2_DECPOMDP_DISTRICT_BUILDING_PATCH_REPORT_2026-07-29.json: docs/audits/word/cap2_decpomdp.json
@@ -118,20 +115,14 @@ moves:
   docs/architecture/ARQUITECTURA_OPERATIVA_ENTRENAMIENTO_VISIBLE_CITYLEARN_V3_MADRL.pdf: docs/architecture/entrenamiento.pdf
   docs/architecture/COOPERACION_COORDINACION_CONTROL_DISTRITAL_MADRL.md: docs/architecture/coordinacion.md
   docs/architecture/COOPERACION_COORDINACION_CONTROL_DISTRITAL_MADRL.pdf: docs/architecture/coordinacion.pdf
-  docs/architecture/ARQUITECTURA_CITYLEARN_V3_MADRL.png: docs/architecture/arquitectura.png
   docs/architecture/ARQUITECTURA_PROYECTO_DEFENSA.md: docs/architecture/defensa.md
   docs/architecture/CITYLEARN_V3_CONTROL_EDIFICIO_ACTOR_CRITIC.png: docs/architecture/control.png
   docs/architecture/CITYLEARN_V3_CONTROL_EDIFICIO_ACTOR_CRITIC.svg: docs/architecture/control.svg
-  docs/architecture/CITYLEARN_V3_CONTROL_EDIFICIO_ACTOR_CRITIC_ilustrada.png: docs/architecture/control_ilustrado.png
-  docs/architecture/CITYLEARN_V3_CONTROL_EDIFICIO_ACTOR_CRITIC_simbologia_v2.png: docs/architecture/control_simbolos.png
   docs/architecture/DATASET_CONSTRUCTION_PIPELINE.pdf: docs/architecture/dataset.pdf
   docs/architecture/ENTRENAMIENTO_MODULAR_COLAB.md: docs/architecture/colab.md
   docs/architecture/ENTRENAMIENTO_MODULAR_LOCAL.md: docs/architecture/local.md
   docs/architecture/FLUJO_OPERATIVO_ACTUAL_CITYLEARN_V3_MADRL.md: docs/architecture/operacion.md
   docs/architecture/FLUJO_OPERATIVO_ACTUAL_CITYLEARN_V3_MADRL.pdf: docs/architecture/operacion.pdf
-  docs/architecture/FLUJO_TRABAJO_CITYLEARN_V3_MADRL.png: docs/architecture/trabajo.png
-  docs/architecture/PLANO_INTEGRADO_CITYLEARN_V3_MADRL.pdf: docs/architecture/plano.pdf
-  docs/architecture/PLANO_REAL_IMPLEMENTADO_CITYLEARN_V3_MADRL.png: docs/architecture/plano.png
   docs/audits/AUDITORIA_TECNICA_SKILL_MADRL_CITYLEARN_V3.md: docs/audits/tecnica.md
   docs/audits/DATASET_IQUITOS_DESTILACION_CITYLEARN_V3.md: docs/audits/destilacion.md
   docs/audits/DIAGNOSTICO_Y_RETIRO_HISTORICOS_2026-11-01.md: docs/audits/historicos.md
@@ -168,21 +159,8 @@ moves:
   docs/thesis/APORTES_SIMULACION_CITYLEARN_MADRL_TESIS.md: docs/thesis/aportes.md
   docs/thesis/Resultados_Preliminares-GD-Iquitos_V3 (2).xlsx: docs/thesis/resultados_preliminares.xlsx
   examples_madrl_v3/madrl_citylearn_v3_load_environment.ipynb: examples_madrl_v3/load_environment.ipynb
-  scripts/regenerate_multicriteria_drive_50ep_closure.py: scripts/close_multicriteria.py
-  tools/eval/run_problem_objective_hypothesis_statistical_analysis.py: tools/eval/hypothesis.py
-  tools/eval/analyze_colab_drive_multiobjective_buildings.py: tools/eval/building_analysis.py
   tools/eval/compute_drive50_district_building_kpi_rankings.py: tools/eval/kpi_rankings.py
-  tools/eval/generate_madrl_performance_comparison_figures.py: tools/eval/performance_figures.py
-  tools/eval/run_complete_drive_kpi_objective_analysis.py: tools/eval/objective_analysis.py
-  tools/figures/generate_citylearn_v3_building_control_figure.py: tools/figures/building_control.py
-  tools/thesis/patch_cap2_control_edificio_actor_critic_figure_docx.py: tools/thesis/patch_cap2_control.py
   tools/thesis/patch_cap5_district_building_kpi_rankings_docx.py: tools/thesis/patch_cap5_rankings.py
-  tools/thesis/patch_cap1_cap3_friedman_protocol_docx.py: tools/thesis/patch_friedman.py
-  tools/thesis/patch_cap2_decpomdp_district_building_docx.py: tools/thesis/patch_cap2_decpomdp.py
-  tools/thesis/patch_cap3_multiobjective_hierarchy_docx.py: tools/thesis/patch_cap3_hierarchy.py
-  tools/thesis/patch_citylearn_assets_integration_docx.py: tools/thesis/patch_assets.py
-  tools/thesis/patch_h0g_remove_exploratoria_verdict_docx.py: tools/thesis/patch_h0g_verdict.py
-  tools/thesis/patch_impact_criteria_control_recursos_docx.py: tools/thesis/patch_criteria.py
   tools/training/prune_citylearn_v3_training_artifacts.ps1: tools/training/prune_artifacts.ps1
   configs/experiments/fresh_iquitos_v1.yaml: configs/experiments/iquitos.yaml
   configs/algorithms/fresh_native.yaml: configs/algorithms/native.yaml

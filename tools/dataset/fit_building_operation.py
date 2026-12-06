@@ -47,11 +47,10 @@ def staged_targets():
     with tempfile.TemporaryDirectory() as folder:
         raw = Path(folder)
         (raw/'buildingcsv').mkdir()
-        (raw/'thesis').mkdir()
         for building in b.BUILDINGS:
-            shutil.copyfile(b.BUILDINGCSV/f'B_{building:02d}.csv', raw/'buildingcsv'/f'B_{building:02d}.csv')
-        shutil.copyfile(b.BUILDINGCSV/'building.csv', raw/'buildingcsv'/'building.csv')
-        shutil.copyfile(b.REPORT_SOURCE, raw/'thesis'/b.REPORT_SOURCE.name)
+            shutil.copyfile(b.BUILDINGCSV/f'Building_{building}.csv', raw/'buildingcsv'/f'Building_{building}.csv')
+        # SPEC-016 D-V6-109: only the site's rows of the inventory and no study workbook, as the builder stages them
+        b.filter_inventory(b.BUILDINGCSV/'building.csv', raw/'buildingcsv'/'building.csv', b.BUILDINGS)
         _, targets = b.monthly_targets(raw)
     return targets
 
@@ -97,12 +96,12 @@ def main(argv=None) -> int:
         if source.get('schedule'):
             published[building] = public_block(source, b.bill_months(targets, building), holidays, floor)
             e = published[building]['fit_error']
-            print(f"B{building:02d} PUBLIC {published[building]['open_h']:02d}-{published[building]['close_h']:02d} "
+            print(f"Building_{building} PUBLIC {published[building]['open_h']:02d}-{published[building]['close_h']:02d} "
                   f"{','.join(published[building]['open_days'])} passed={e['passes_criteria']} "
                   f"peak cv={e['peak_block_energy']['cv_rmse']:.3f} demand cv={e['maximum_demand']['cv_rmse']:.3f}")
     for building, fit in fits.items():
         m = fit.metrics
-        print(f"B{building:02d} {fit.chosen.open_h:02d}-{fit.chosen.close_h:02d} {','.join(fit.chosen.open_days)} "
+        print(f"Building_{building} {fit.chosen.open_h:02d}-{fit.chosen.close_h:02d} {','.join(fit.chosen.open_days)} "
               f"holidays_open={fit.chosen.holidays_open} passed={fit.passed} "
               f"peak cv={m['peak_block_energy']['cv_rmse']:.3f} nmbe={m['peak_block_energy']['nmbe']:+.3f} "
               f"demand cv={m['maximum_demand']['cv_rmse']:.3f} nmbe={m['maximum_demand']['nmbe']:+.3f} "
@@ -125,7 +124,7 @@ def main(argv=None) -> int:
     failing = [k for k, f in fits.items() if k not in published and not f.passed
                and not registry['buildings'][k].get('bill_fit_limitation')]
     for k in failing:
-        print(f'B{k:02d}: the bill fit fails and no limitation is declared (D-V6-81)')
+        print(f'Building_{k}: the bill fit fails and no limitation is declared (D-V6-81)')
     return 0 if not failing else 3
 
 

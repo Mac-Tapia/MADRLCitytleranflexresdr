@@ -22,7 +22,7 @@ Correccion aplicada:
 
 - El perfil `local4060_fast` conserva `MaxConcurrentScenarioJobs=2`, pero MASAC/MAAC siguen con `MaxConcurrentHeavyJobs=1`.
 - MASAC en 8 GB baja su memoria por actualizacion:
-  - `max_replay_buffer_gib: 3.0`; el replay buffer estimado con 17 edificios, `discrete_action_mode=axis`, 8,760 pasos y `buffer_size=2` es 2.74 GiB, por lo que 2.0 GiB bloqueaba el arranque antes de entrenar.
+  - `max_replay_buffer_gib: 3.0`; el replay buffer estimado con los edificios del sitio anterior a D-V6-62, `discrete_action_mode=axis`, 8,760 pasos y `buffer_size=2` es 2.74 GiB, por lo que 2.0 GiB bloqueaba el arranque antes de entrenar.
   - `buffer_size: 2`.
   - `critic_batch_size: 1`.
   - `actor_sample_times: 2`.
@@ -140,12 +140,12 @@ Resumen validado:
 
 | Componente | Cantidad |
 |---|---:|
-| Edificios incluidos | 17 |
+| Edificios incluidos | sitio anterior a D-V6-62 |
 | Horas por serie | 26,304 |
 | CSV activos | 222 |
-| `Building_X.csv` | 17 |
+| `Building_X.csv` | uno por edificio |
 | `charger_X_Y.csv` | 185 |
-| `Washing_Machine_X.csv` | 17 |
+| `Washing_Machine_X.csv` | uno por edificio |
 | `weather.csv` | 1 |
 | `carbon_intensity.csv` | 1 |
 | `pricing.csv` | 1 |
@@ -165,31 +165,28 @@ Archivos base cargados:
 | Emisiones | `carbon_intensity.csv` |
 | Precios | `pricing.csv` |
 | Metadatos | `building_metadata.json`, `carbon_intensity_metadata.json`, `dataset_generation_log.json`, `ev_charger_sizing_log.json`, `controlled_machines_log.json`, `solar_fix_log.json` |
-| Carga edificios | `Building_1.csv` a `Building_17.csv` |
-| Carga EV | `charger_1_1.csv` a `charger_17_11.csv`, 185 archivos totales segun schema |
-| Cargas controladas | `Washing_Machine_1.csv` a `Washing_Machine_17.csv` |
+| Carga edificios | `Building_X.csv`, uno por edificio |
+| Carga EV | `charger_X_Y.csv`, 185 archivos totales segun schema |
+| Cargas controladas | `Washing_Machine_X.csv`, uno por edificio |
 
 Edificios:
 
-| ID | Archivo | Tipo |
-|---|---|---|
-| B01 | `Building_1.csv` | Office |
-| B02 | `Building_2.csv` | Office |
-| B03 | `Building_3.csv` | Assembly |
-| B04 | `Building_4.csv` | Retail |
-| B05 | `Building_5.csv` | MultiFamily_Hotel |
-| B06 | `Building_6.csv` | Commercial_Mall |
-| B07 | `Building_7.csv` | Education |
-| B08 | `Building_8.csv` | Assembly_Military |
-| B09 | `Building_9.csv` | Office_Critical |
-| B10 | `Building_10.csv` | Office |
-| B11 | `Building_11.csv` | Healthcare_Hospital |
-| B12 | `Building_12.csv` | Healthcare |
-| B13 | `Building_13.csv` | Education |
-| B14 | `Building_14.csv` | Industrial_Port |
-| B15 | `Building_15.csv` | Education |
-| B16 | `Building_16.csv` | Industrial |
-| B17 | `Building_17.csv` | Laboratory |
+| ID | Tipo |
+|---|---|
+| Building_0 | Office |
+| Building_1 | Assembly |
+| Building_2 | Retail |
+| Building_3 | MultiFamily_Hotel |
+| Building_4 | Education |
+| Building_5 | Assembly_Military |
+| Building_6 | Office_Critical |
+| Building_7 | Office |
+| Building_8 | Healthcare |
+| Building_9 | Education |
+| Building_10 | Industrial_Port |
+| Building_11 | Education |
+| Building_12 | Industrial |
+| Building_13 | Laboratory |
 
 ## 5. Validadores
 

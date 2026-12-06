@@ -20,9 +20,10 @@ El entrenamiento nuevo T0–T13 es otro trabajo; esta migración no lo acredita.
 - Los planes de fundación, jurado, objetivos, orquestación y agentes contienen
   contratos propios; se retienen por tema como referencia previa, subordinados
   al plan de entrenamiento actual. No se decide su eliminación por fecha/tamaño.
-- Los tres Word contienen contenido diferente. `tesis.docx` e `informe.docx`
-  siguen como los dos canónicos; `auditoria_tesis.docx` conserva el informe de
-  auditoría previo, sin promoverlo a tercer canon ni alterar texto aprobado.
+- Los tres Word de entonces (tesis, informe e informe previo de auditoría)
+  describían el diseño v4 retirado y se borraron el 2026-12-06 por decisión
+  del propietario; quedan en el historial de Git. El texto vigente son los
+  capítulos de `docs/chapters/`.
   Se inspeccionaron relaciones XML: no hay vínculos externos a archivos locales.
 - Los informes JSON de auditoría conservan bytes, nombres originales y hashes
   que atestiguan. `aliases.json` resuelve la ubicación actual sin reescribir

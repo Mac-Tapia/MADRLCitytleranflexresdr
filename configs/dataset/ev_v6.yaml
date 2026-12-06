@@ -138,23 +138,23 @@ classes:
     penetration: {value: 0.05, origin: cited, source: "D-V6-94 (owner 2026-12-05): NDC mitigation measure ECM30 'Promocion de vehiculos electricos a nivel nacional' (MINAM, Catalogo de Medidas de Mitigacion, 2019, measure sheet ECM30, pp. 70-71; lead sector MINEM): 'Al 2030, se espera que circulen 6707 omnibus electricos y 171 359 vehiculos livianos electricos'; read as 'la electrificacion del 5% de su parque automotor al 2030' (MINEM-DGEE/GIZ, Integracion de electromovilidad en Peru, 2023, p. 8). The figures are confirmed by MINAM, OFICIO N. 00383-2023-MINAM/DM, Informe N. 00232-2023-MINAM/SG/OGAJ (https://api.congreso.gob.pe/spley-portal-service/archivo/OTU0MjU=/pdf): 'Se espera que al 2030 circulen 6,707 omnibus electricos y 171,359 vehiculos livianos electricos', and by Robinson et al. (2022, IIT Comillas for World Bank and OSINERGMIN), p. 29, whose 5 % optimistic scenario is 'alineado con las NDC'; the catalogue is MINAM, Catalogo de medidas de mitigacion, 1st ed., November 2019 (https://sinia.minam.gob.pe/sites/default/files/sinia/archivos/public/docs/catalogo_mm.pdf), measure sheet ECM30, pp. 70-71 of the PDF, verified 2026-12-05"}
     tailpipe_co2_kg_per_km: {value: 0.249, origin: cited, source: "D-V6-97 (owner 2026-12-05): direct CO2 of the diesel pickup the EV replaces. Toyota GB, Toyota Hilux Technical Specifications (21 March 2025, https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf), 2.4 diesel 6AT, CO2 combined WLTP 241-257 g/km; the midpoint 249 g/km (computed), consistent with 28.9-30.1 mpg x 2.6426 kg CO2/L (fuel_co2.diesel). Peruvian-market units may differ (B5 diesel, emission standard), declared"}
 
-# D-V6-34 (owner 2026-11-07): battery and charger parameters of every class, carried from the earlier EV pilot file
-# (configs/dataset/ev_pilot.yaml; historical, its building is retired) until datasheets per class exist. D-V6-35: the agent modulates the charging
+# D-V6-34 (owner 2026-11-07): battery and charger parameters of every class, declared here until datasheets per class
+# exist (the earlier EV pilot file was deleted on 2026-12-06, D-V6-118). D-V6-35: the agent modulates the charging
 # power between the minimum and the maximum of each class (in mode 2 a declared modelling assumption).
 battery_and_charger:
-  battery_efficiency: {value: 0.92, origin: assumption, source: "D-V6-34; ev_pilot.yaml battery_efficiency, carried from the earlier light-EV battery, no datasheet"}
-  battery_depth_of_discharge: {value: 0.80, origin: assumption, source: "D-V6-34; ev_pilot.yaml battery_depth_of_discharge"}
+  battery_efficiency: {value: 0.92, origin: assumption, source: "D-V6-34 declared assumption: light-EV battery round-trip efficiency, no datasheet of the fleet"}
+  battery_depth_of_discharge: {value: 0.80, origin: assumption, source: "D-V6-34 declared assumption: usable depth of discharge of a light-EV battery, no datasheet of the fleet"}
   capacity_loss_coefficient: {value: 1.0e-5, origin: cited, source: "lower end of the CityLearn Battery default range (1e-5, 1e-4), CityLearn/citylearn/energy_model.py"}
   # D-V6-71 (audit 2026-12-04): without it CityLearn drew a random EV self-discharge in (0.001, 0.009) per hour.
   loss_coefficient_per_hour: {value: 1.5981735159817352e-05, expression: "0.14/8760", origin: assumption, source: "FIXED CONSTANT, analogue assumption (D-V6-71): Li-ion standby self-discharge of 14 % of capacity per annum per hourly step, taken from the PowerPlus LiFe2433P datasheet of the BESS catalogue (CityLearn/data/misc/battery_choices.yaml, https://www.powerplus-energy.com.au/life-premium-specifications/); no EV datasheet of the fleet gives it"}
-  charger_efficiency: {value: 0.95, origin: assumption, source: "D-V6-34; ev_pilot.yaml charger efficiency, carried from the earlier dataset, no nameplate"}
+  charger_efficiency: {value: 0.95, origin: assumption, source: "D-V6-34 declared assumption: Mode 3 AC charger efficiency, no nameplate of the fleet chargers"}
   min_current_a: {value: 6, origin: cited, source: "D-V6-34; external/evcc/core/loadpoint.go NewLoadpoint default minCurrent 6 A"}
   supply_voltage_v: {value: 220, origin: cited, source: "CNE-Suministro 2011, 220 V low-voltage supply; D.S. 036-2023-EM annexes 5 and 6"}
   min_power_rule: "min charging power = supply_voltage_v x min_current_a (1.32 kW) when the class maximum reaches it, else 0 (motorcycle: 0 to 0.6 kW)"
 
 # D-V6-38 (owner 2026-11-07): every physical charger has two sockets; each socket is one CityLearn charger
 # (one action). P-V6-20: each socket charges at its class power; the building total is capped by the
-# demand factor (coincidence_cap_kw). The B01 pilot had the same layout (ev_pilot.yaml sockets_per_unit 2).
+# demand factor (coincidence_cap_kw).
 charging_unit:
   sockets_per_unit: {value: 2, origin: design_rule, source: "D-V6-38 (owner 2026-11-07): dual-socket chargers"}
 

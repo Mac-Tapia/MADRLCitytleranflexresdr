@@ -1,22 +1,14 @@
 """
-UC3M — Universal CityLearn v3 Modified
-=======================================
-Framework MADRL universal para comunidades energéticas inteligentes.
+UC3M: the application layer of the MADRL thesis on CityLearn v3.
 
-Referencia:
-  Capítulo IV — "Diseño e Implementación del Framework Universal
-  CityLearn v3 Modificado (UC3M)"
+The Dec-POMDP (simulator, observations, actions, reward, CTDE state, KPI) lives in the CityLearn v3 layer of the
+fork (CityLearn/citylearn/v3 and citylearn/dec_pomdp.py; every environment comes from make_citylearn_v3_simulator,
+SPEC-016 D-V6-115). This package holds what is specific to the project around it: the campaign CLI, dataset
+construction and splits, the training and evaluation pipeline of HAPPO, MATD3 and MAAC, statistics and reports.
 
-Meta-Dec-POMDP 11-aria:
-  M_UC3M = ⟨I, S, A, O, T, R, Z, γ, H, b₀, Λ⟩
-
-Capacidades:
-  - N arbitrario de edificios (sin límite)
-  - Cualquier algoritmo MADRL vía AlgorithmFactory
-  - Cualquier ubicación geográfica (30 zonas Köppen-Geiger)
-  - 7 ejes de recompensa holísticos con pesos λ configurables
-  - HPHI (Holistic Pareto Hypervolume Index) 7D normalizado
-  - Transferibilidad zero/few-shot entre zonas climáticas (Teor. 4.10)
+The earlier facades of this package (UC3MEnv with the BACT context, the 7-axis reward and HPHI, AlgorithmFactory and
+KPIEvaluator) duplicated the v3 layer, served the retired inherited package dataset and were on no training path; they were
+removed on 2026-12-06 by the owner's decision and stay in the Git history.
 """
 
 from __future__ import annotations
@@ -25,16 +17,4 @@ __version__ = "1.0.0"
 __author__  = "UC3M Framework — MADRL Iquitos"
 __license__ = "Apache 2.0"
 
-from uc3m.env.uc3m_env   import UC3MEnv
-from uc3m.reward.axes     import RewardAxes
-from uc3m.reward.hphi     import HPHI
-from uc3m.algorithms.factory import AlgorithmFactory
-from uc3m.kpis.evaluator  import KPIEvaluator
-
-__all__ = [
-    "UC3MEnv",
-    "RewardAxes",
-    "HPHI",
-    "AlgorithmFactory",
-    "KPIEvaluator",
-]
+__all__: list = []

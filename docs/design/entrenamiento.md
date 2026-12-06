@@ -4,7 +4,7 @@
 
 Fecha: 2026-11-01, America/Lima. Estado: diseño para implementación; no implementado ni entrenado.
 
-> **Situación vigente (2026-12-03).** Este documento conserva el diseño inicial del 2026-11-01. La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), con dataset `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes; B01, B06 y B11 salen del sitio por tener datos modelados (SPEC-016 D-V6-62). Cambios frente a las tablas de abajo:
+> **Situación vigente (2026-12-03).** Este documento conserva el diseño inicial del 2026-11-01. La campaña vigente es `factura_v21` (`fresh_iquitos_20261203_factura_v21`, alias `iquitos_factura_v21`), con dataset `data/campaigns/iquitos_v6_trial14`: 14 edificios y 14 agentes; los tres edificios con datos modelados salen del sitio (SPEC-016 D-V6-62). Cambios frente a las tablas de abajo:
 >
 > - Compiten tres MADRL: HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26) y queda como trabajo futuro (`docs/audits/retiro_masac_literatura_20261203.md`). Las filas de abajo que lo nombran son del diseño inicial.
 > - Recompensa `thesis_indicators_v9` (D-M3-25): cada término y cada eje se normalizan por su magnitud media en la corrida sin control. La matriz E1/E2/E3 y el pago común `team_mean` no cambian.
@@ -50,7 +50,7 @@ Cada artefacto tiene `campaign_id`, fase, intento, hashes de entradas, productor
 | Campaña | `fresh_iquitos_20261101_v1`; si el directorio ya existe, fallar y pedir un identificador nuevo |
 | Algoritmos | HAPPO, MASAC, MATD3, MAAC |
 | Escenarios | E1, E2, E3; únicamente los tres ejes experimentales |
-| Edificios | 17, con calidad de procedencia por edificio/variable |
+| Edificios | los del sitio anterior a D-V6-62, con calidad de procedencia por edificio/variable |
 | Entrenamiento | 2023: 8760 pasos por episodio, 50 episodios por tratamiento confirmatorio |
 | Validación | 2024: 8784 pasos; selección, sin actualización de política |
 | Prueba | 2025: 8760 pasos; acceso solo después de congelar modelos y decisiones |
@@ -76,7 +76,7 @@ Reglas:
 - Índice horario timezone-aware `America/Lima`, sin duplicados ni huecos; 26304 horas y 2024 bisiesto. Crear splits físicos autocontenidos de 8760/8784/8760 filas, cada uno con `schema.json` relativo y sin referencias fuera de su directorio.
 - El motor de construcción acepta `output_dir` y todas sus entradas explícitamente. No ejecutar un generador que sobrescriba el dataset dentro de CityLearn. Factorizar lógica del padre; evitar copias completas de scripts y constantes duplicadas.
 - La desagregación conserva balances mensuales y punta/fuera de punta. Su cierre no acredita que la forma horaria sea una medición: registrar método, parámetros, incertidumbre y calidad.
-- B01 permanece como perfil modelado si no se acredita una fuente primaria. No usar una factura reconstruida desde un perfil para validar ese mismo perfil. Para B06, ajustar reconstrucción solo con información del split de entrenamiento, sin 2024/2025; registrar los meses modelados. Añadir evaluación de sensibilidad excluyendo edificios con carga modelada, manteniendo explícito el cambio de población.
+- No usar una factura reconstruida desde un perfil para validar ese mismo perfil. Ajustar cualquier reconstrucción solo con información del split de entrenamiento, sin 2024/2025, y registrar los meses modelados. Añadir evaluación de sensibilidad excluyendo edificios con carga modelada, manteniendo explícito el cambio de población.
 - Permitir construir la verdad exógena del conjunto retenido desde sus fuentes observadas, pero no emplearla para ajustar parámetros de generación, normalización, selección o predicción del entrenamiento. Cada transformación declara `fit_scope` y `available_at`.
 - Principal: desactivar todas las columnas `*_predicted_*` en observaciones. No basta con dejar de usar el generador: comprobar el contrato efectivo observado por cada actor. Pronóstico perfecto solo puede ser un experimento separado etiquetado `oracle`, fuera de aceptación principal.
 - Normalización: ajustar en 2023 o usar límites físicos documentados; congelar y aplicar sin refit a 2024/2025. No heredar min/max calculados sobre los tres años por el simulador sin controlar su alcance. Registrar extrapolaciones fuera de rango sin esconderlas.
@@ -287,11 +287,11 @@ Dentro de `outputs/campaigns/<id>/`, la forma exacta es `<fase>/<treatment_id>/a
 
 Inspección de 585 archivos del padre, excluyendo `.git`, entorno, caches, dependencias, outputs históricos, enlaces de cliente y skills de terceros. Es un inventario acotado, no una certificación de ausencia de duplicados en todas las dependencias o archivos generados.
 
-- D-01: `docs/architecture/plano.png` y `docs/architecture/plano.png` son idénticos: SHA-256 `7098b256cd4170cf273fb0d9dc3e205a7782b5533d3a2551dfb27678e2a47ac2`. Retener como ruta canónica propuesta `plano.png` y redirigir referencias del otro, después de verificar generadores y consumidores. Ambos son la misma imagen; el nombre no demuestra vigencia arquitectónica del dibujo.
+- D-01: dos copias idénticas del plano de arquitectura (SHA-256 `7098b256cd4170cf273fb0d9dc3e205a7782b5533d3a2551dfb27678e2a47ac2`). Cerrado el 2026-12-06: el plano describía el diseño v4 retirado y se borró por decisión del propietario; el diagrama de control vigente es `docs/architecture/control.png` (`control.svg`).
 - D-02: `docs/architecture/_refs/citylearn_v2_environment.jpg`, `citylearn_v2_environment_docs.jpg` y `citylearn_v2_environment_jsdelivr.jpg` son idénticos: SHA-256 `9576611b4e684f3ac1c4bb2b530714b1e1ab784851212cd86b9f220bf77201c1`. Conservar la ruta simple `citylearn_v2_environment.jpg`, actualizar consumidores y eliminar dos copias tras validación. Conservar atribución/licencia de la fuente.
 - D-03: `tools/check_training_dataset_ready.py` delega a `tools/dataset/check_training_dataset_ready.py`; `scripts/generate_borrador_tesis_docx.py` y `scripts/thesis_doctoral_sections.py` delegan a `tools/thesis/`. Son facades, no implementaciones completas duplicadas. Migrar consumidores modificables a la canónica y eliminar un facade solo cuando no tenga consumidores; si una dependencia protegida lo llama, conservar el puente mínimo registrado, sin lógica propia.
 - D-04: `deploy/dashboard/app.py` y `deploy/inference/app.py` son servicios distintos; `uc3m/domain/evidence.py` y `uc3m/adapters/algorithms/evidence.py` tienen responsabilidades distintas. No eliminar por basename igual.
-- D-05: existen tres Word en `docs/`, aunque el índice y `thesis_word_canons.py` declaran dos. Los tres difieren en hash y contenido: auditoría IV–VII (3705 párrafos, 57 tablas, 196 medios), informe 50 episodios (3740, 57, 196) y tesis doctoral (2654, 64, 213). Son conteos estructurales, no puntuaciones de calidad o completitud. Hay contenido textual único en cada par comparado. No elegir por bytes, cantidad de párrafos o fecha.
+- D-05: existían tres Word en `docs/`, aunque el índice y el módulo de rutas de los Word declaraban dos. Los tres difieren en hash y contenido: auditoría IV–VII (3705 párrafos, 57 tablas, 196 medios), informe 50 episodios (3740, 57, 196) y tesis doctoral (2654, 64, 213). Son conteos estructurales, no puntuaciones de calidad o completitud. Hay contenido textual único en cada par comparado. No elegir por bytes, cantidad de párrafos o fecha. Cerrado el 2026-12-06: los tres Word del diseño v4 se borraron por decisión del propietario, y el módulo de rutas y los parches a Word se retiraron, sustituidos por `tools/thesis/build_thesis_docx.py`, que genera `docs/tesis.docx` desde `docs/chapters/`.
 - D-06: hay dos raíces de configuración (`configs/` y `uc3m/configs/`) y múltiples generadores/patchers de notebook. Se debe demostrar si son funciones distintas o versiones del mismo flujo, consolidando capacidades útiles en una sola ruta activa.
 - D-07: el índice de docs y READMEs contienen rutas/cifras de inventario y del flujo anterior que deben verificarse y regenerarse; un índice desactualizado no acredita un árbol correcto.
 

@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 import yaml
 
-from citylearn.citylearn import CityLearnEnv
+from citylearn.dec_pomdp import make_citylearn_v3_simulator   # SPEC-016 D-V6-115
 from citylearn.internal.runtime import CityLearnRuntimeService
 
 REPO = Path(__file__).resolve().parents[2]
@@ -25,8 +25,8 @@ sys.path.insert(0, str(REPO/'tools/dataset'))
 import building_ids as bi  # noqa: E402
 
 # SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
-# A simulator speed test, not a campaign test: the fleet is built here on the active split, with the
-# 1850 EVs and 185 chargers that made the original loop 91% of a step.
+# A simulator speed test, not a campaign test: a stress fleet is built here on the active split, of the size
+# (1850 EVs, 185 chargers) that made the original loop 91% of a step; it is not the site's fleet.
 SPLIT = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']/'splits/train_2023'
 EVS, CHARGERS = 1850, 185
 STEPS = 4
@@ -89,16 +89,34 @@ def fleet_schema(tmp_path_factory):
     shutil.copytree(SPLIT, out, ignore=shutil.ignore_patterns('charger_*.csv'))
     schema = json.loads((out/'schema.json').read_text(encoding='utf-8'))
     assert schema.pop('electric_vehicle_arrival_soc') == 'endogenous'
-    # B02, the office that replaces B01 as the charger template (B01 left the site, SPEC-016 D-V6-62)
-    charger = next(iter(schema['buildings'][bi.dataset_name(schema, 2)]['chargers'].values()))
+    # Since SPEC-016 D-V6-90 the EV queue runs online and the site's charger files carry no session (every row NONE),
+    # so the CSV sessions this loop serves are written here on the first charger file of the site: in every 3 h the
+    # vehicle is incoming for 1 h and connected for 2 h (departure time = steps to its last connected step, required
+    # SOC 0.8).
+    charger = next(c for b in schema['buildings'].values() for c in (b.get('chargers') or {}).values())
     rows = [line.split(',') for line in (SPLIT/charger['charger_simulation']).read_text(encoding='utf-8').splitlines()]
-    column = rows[0].index('electric_vehicle_id')
-    vehicle = next(row[column] for row in rows[1:] if row[column] != 'NONE')
+    header, column = rows[0], rows[0].index('electric_vehicle_id')
+    vehicle = next(iter(schema['electric_vehicles_def']))
+
+    def _session(n, row):
+        if n % 3:     # connected
+            values = {'electric_vehicle_charger_state': '1', 'electric_vehicle_id': 'EV',
+                      'electric_vehicle_departure_time': f'{2 - n % 3:.1f}',
+                      'electric_vehicle_required_soc_departure': '0.8',
+                      'electric_vehicle_estimated_arrival_time': '-1.0', 'electric_vehicle_estimated_soc_arrival': '-0.1'}
+        else:         # incoming: CityLearn wants the arriving vehicle, not NONE, before a connection
+            values = {'electric_vehicle_charger_state': '2', 'electric_vehicle_id': 'EV',
+                      'electric_vehicle_departure_time': '-1.0', 'electric_vehicle_required_soc_departure': '-0.1',
+                      'electric_vehicle_estimated_arrival_time': '1.0', 'electric_vehicle_estimated_soc_arrival': '0.4'}
+        return [values.get(name, cell) for name, cell in zip(header, row)]
+    rows = [header] + [_session(n, row) for n, row in enumerate(rows[1:], start=1)]
     schema['electric_vehicles_def'] = {f'EV_{i:04d}': copy.deepcopy(schema['electric_vehicles_def'][vehicle])
                                        for i in range(EVS)}
+    schema.pop('electric_vehicle_queue', None)          # the online queue (D-V6-90) needs the endogenous mode
     buildings = list(schema['buildings'].values())
     for building in buildings:
         building['chargers'] = {}
+        building.pop('electric_vehicle_arrivals', None)
     for i in range(CHARGERS):
         ev = f'EV_{i*(EVS//CHARGERS):04d}'
         lines = [','.join(ev if k == column and n and cell != 'NONE' else cell for k, cell in enumerate(row))
@@ -113,7 +131,7 @@ def fleet_schema(tmp_path_factory):
 def _run(monkeypatch, schema, implementation):
     if implementation is not None:
         monkeypatch.setattr(CityLearnRuntimeService, 'simulate_unconnected_ev_soc', implementation)
-    env = CityLearnEnv(str(schema), random_seed=901)
+    env = make_citylearn_v3_simulator(str(schema), random_seed=901)
     env.reset()
     started = time.perf_counter()
     rewards = []

@@ -262,40 +262,27 @@ def test_the_fingerprint_does_not_depend_on_file_creation_or_pattern_order(tmp_p
     assert er._digest_files(one, tmp_path/'one') == er._digest_files(two, tmp_path/'two')
 
 
-# Audit M-2: the launchers' --schema-path defaults to None (the adapter then loads DEFAULT_17_BUILDING_EV_SCHEMA).
-def test_the_fingerprint_hashes_the_default_schema_when_no_schema_path_is_given(tmp_path, monkeypatch):
+# SPEC-016 D-V6-117: there is no default schema. The launchers require --schema-path and the fingerprint refuses a run
+# without one, so no resume can hash (or train on) the removed inherited package dataset.
+def test_the_fingerprint_refuses_a_run_without_schema_path(tmp_path, monkeypatch):
     monkeypatch.delenv(er.SCENARIO_CATALOG_ENV, raising=False)
     root = tmp_path/'repo'
     schema = _fake_tree(root, 'MATD3')
-    monkeypatch.setattr(er, 'default_schema_path', lambda: schema)
-    before = er.code_fingerprint('MATD3', None, root=root)
-    assert before == er.code_fingerprint('MATD3', schema, root=root)
-    _edit(schema.parent/'Building_1.csv')              # the default dataset changed: the resume must see it
-    assert er.code_fingerprint('MATD3', None, root=root)['dataset'] != before['dataset']
+    with pytest.raises(er.EpisodeResumeError, match='no default schema'):
+        er.code_fingerprint('MATD3', None, root=root)
+    assert er.code_fingerprint('MATD3', schema, root=root)['dataset']
+    assert not hasattr(er, 'default_schema_path')
 
 
-def test_the_default_schema_is_the_one_the_adapter_loads():
-    from citylearn.dec_pomdp import DEFAULT_17_BUILDING_EV_SCHEMA
-    assert er.default_schema_path() == Path(DEFAULT_17_BUILDING_EV_SCHEMA).resolve()
-    assert er.default_schema_path().is_file()
-
-
-@pytest.mark.parametrize('launcher,algorithm', [('happo', 'HAPPO'), ('matd3', 'MATD3'), ('maac', 'MAAC')])
-def test_each_launcher_computes_its_fingerprint_without_schema_path(launcher, algorithm, tmp_path, monkeypatch):
-    """M-2: parse_args() without --schema-path gives None; code_fingerprint(algorithm, None) used to raise TypeError."""
+@pytest.mark.parametrize('launcher', ['happo', 'matd3', 'maac'])
+def test_each_launcher_requires_schema_path(launcher, monkeypatch):
     import importlib.util
-    spec = importlib.util.spec_from_file_location(f'{launcher}_launcher_m2', SCRIPTS/f'train_citylearn_v3_{launcher}.py')
+    spec = importlib.util.spec_from_file_location(f'{launcher}_launcher_v6117', SCRIPTS/f'train_citylearn_v3_{launcher}.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     monkeypatch.setattr(sys, 'argv', [f'train_citylearn_v3_{launcher}.py'])
-    args = module.parse_args()
-    assert args.schema_path is None
-    monkeypatch.delenv(er.SCENARIO_CATALOG_ENV, raising=False)
-    root = tmp_path/'repo'
-    schema = _fake_tree(root, algorithm)
-    monkeypatch.setattr(er, 'default_schema_path', lambda: schema)
-    code = er.code_fingerprint(algorithm, args.schema_path, root=root)
-    assert code['dataset'] == er.code_fingerprint(algorithm, schema, root=root)['dataset']
+    with pytest.raises(SystemExit):
+        module.parse_args()
 
 
 def test_a_checkpoint_without_fingerprints_is_refused(tmp_path):

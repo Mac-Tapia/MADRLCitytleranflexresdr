@@ -21,8 +21,8 @@ sys.path.insert(0, str(REPO/'tools/dataset'))
 import building_ids as bi  # noqa: E402
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 DATASET = CAMPAIGN/'dataset'
-# SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
-SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
+# SPEC-016 D-V6-62: the site keeps only buildings with measured bills over the whole period
+SITE = tuple(range(14))   # Building_0..13 (D-V6-118)
 
 CELLS = ['TARIFA MT2', 'TARIFA CON DOBLE MEDICION', 'Cargo Fijo Mensual', 'S//mes', '15.13',
          'Cargo por Energ&iacute;a Activa en Punta', 'ctm. S//kW.h', '41.76',
@@ -86,7 +86,10 @@ def test_microgrids_demand_charge_makes_peak_block_cost_visible(tmp_path):
     import numpy as np
     import pandas as pd
     import size_der_microgrids as sd
-    economics = sd.load_economics()
+    from uc3m.application.dataset import bess_sizing as bs
+    # SPEC-016 D-V6-116: the LP optimizes the catalog battery the schema installs
+    model = bs.select_catalog_model(bs.load_battery_catalog(REPO/'CityLearn/data/misc/battery_choices.yaml'))
+    economics = sd.catalog_bess_economics(sd.load_economics(), model)
     index = pd.date_range('2023-01-01', periods=24*14, freq='h')
     hour = index.hour.to_numpy()
     demand = 10.0 + 20.0*((hour >= 18) & (hour <= 22))
@@ -118,22 +121,23 @@ def test_every_month_has_a_cited_osinergmin_sheet():
 def test_citylearn_price_is_the_sheet_energy_charge_of_each_building():
     import osinergmin_pliegos as op
     provenance = _json(CAMPAIGN/'provenance.json')
-    fx = {int(k): v for k, v in provenance['pen_per_usd'].items()}
+    fx = provenance['pen_per_usd']        # SPEC-016 D-V6-107: BCRP PN01210PM, one rate per 'YYYY-MM'
+    assert len(fx) == 36 and all(len(k) == 7 and k[4] == '-' for k in fx)
     sheets = {date.fromisoformat(Path(q['raw_file']).stem.split('_')[-1]):
               op.parse_sheet((REPO/q['raw_file']).read_bytes())
               for q in provenance['quantities'] if q['name'] == 'tariff_sheet'}
     schema = _json(DATASET/'schema.json')
     sizing = _json(CAMPAIGN/'audit/der_sizing_microgrids.json')
-    # One building per tariff of the site: BT3, MT4, MT3, MT2 and BT2 (B06/MT3 and B11/MT2 left it, D-V6-62)
-    for b in (2, 3, 4, 12, 17):
-        # SPEC-016 D-V6-74: Building_<k> and pricing_<k> by original_id from trial15; by the inventory ID before
+    # One building per tariff of the site: BT3, MT4, MT3, MT2 and BT2 (D-V6-62)
+    for b in (0, 1, 2, 8, 13):
+        # SPEC-016 D-V6-74, D-V6-118: Building_<k> and pricing_<k>, the dataset code everywhere
         name = bi.dataset_name(schema, b)
         assert schema['buildings'][name]['pricing'] == f'pricing_{name.rsplit("_", 1)[1]}.csv'
         with open(DATASET/schema['buildings'][name]['pricing'], newline='', encoding='utf-8') as stream:
             prices = [float(r['electricity_pricing']) for r in csv.DictReader(stream)]
         label = sizing['buildings'][str(b)]['price_source']['tariff_by_month_2023']['06']['tariff']
         charges = op.weighted_charges(sheets, 2023, 6, label)
-        expected = charges.get('energy_ctm_kwh', charges.get('energy_peak_ctm_kwh'))/100.0/fx[2023]
+        expected = charges.get('energy_ctm_kwh', charges.get('energy_peak_ctm_kwh'))/100.0/fx['2023-06']
         june = prices[(31+28+31+30+31)*24:(31+28+31+30+31+30)*24]
         assert set(round(p, 9) for p in june) == {round(expected, 9)}, b
 
@@ -141,9 +145,9 @@ def test_citylearn_price_is_the_sheet_energy_charge_of_each_building():
 def test_bills_are_recomputed_and_errors_reported_per_building_and_month():
     report = _json(CAMPAIGN/'audit/tariff_bill_validation.json')
     # D-V6-57: the billed amount of a file with a shifted printed total cannot be tied to its month, so those
-    # months do not validate tariffs; each one stays listed with that reason. B01 (no bill, D-V6-36), B06 and B11
-    # (whose files were shifted too) are out of the site (D-V6-62).
-    shifted = {2, 4, 9, 16, 17}
+    # months do not validate tariffs; each one stays listed with that reason. Only the site's buildings are
+    # validated (D-V6-62).
+    shifted = {0, 2, 6, 12, 13}
     assert report['rows'] and set(report['summary']) == {str(b) for b in set(SITE) - shifted}
     assert not {row['building'] for row in report['rows']} - set(SITE)
     excluded = {(e['building'], e['year'], e['month']): e['excluded_reason'] for e in report['excluded']}

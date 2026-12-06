@@ -45,7 +45,7 @@ from uc3m.application.evaluation.kpi_contract import PhysicalTrace
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # export_price: SPEC-016 D-V6-69 / SPEC-018 D-18.9, Building.electricity_export_pricing (citylearn.v3.export_tariff).
 UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'export_price': 'USD/kWh',
-         'battery_throughput': 'kWh'}
+         'battery_throughput': 'kWh', 'import_limit': 'kW', 'export_limit': 'kW'}
 NATIVE_ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 ADAPTER_PADDING = ('CityLearnV3BackendAdapter.padded_observations: CityLearn observations of the agent, '
                    'then its EV-type codes, then trailing zeros up to max_observation_dim')
@@ -132,6 +132,19 @@ def _citylearn_env(adapter):
     return getattr(core, 'unwrapped', core)
 
 
+def _out_of_range_record(adapter) -> Dict[str, Dict[str, int]]:
+    """SPEC-016 D-V6-100 (owner 2026-12-05, 'recortar y declarar'): steps each building's normalized observation was
+    clipped to its space in the run, by observation name (CityLearnDecPOMDPEnv.out_of_range_record)."""
+    env = getattr(adapter, 'env', None)
+    for _ in range(8):
+        if env is None:
+            break
+        if hasattr(env, 'out_of_range_record'):
+            return env.out_of_range_record()
+        env = getattr(env, 'env', None)
+    return {}
+
+
 def _sha256_file(path: Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
@@ -188,9 +201,16 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     prices = [s['price'] for s in series.values()]
     if all(price == prices[0] for price in prices):
         district['price'] = prices[0]  # with several tariffs no single district price exists
+    # SPEC-016 D-V6-103: the connection-point limits the reward learned (train-fitted, the same for every policy of a
+    # split), so the evaluation measures the energy over them (kpi_contract quantity dso_excess).
+    limits = getattr(getattr(core, 'reward_function', None), '_grid_limits', None) or {}
+    for key, name in (('import_kw', 'import_limit'), ('export_kw', 'export_limit')):
+        if limits.get(key) is not None:
+            district[name] = [float(limits[key])]*taken
     provenance = json.loads((campaign_root/'provenance.json').read_text(encoding='utf-8'))
-    currency_note = (f"bills {provenance['billing_currency']} converted with World Bank PA.NUS.FCRF "
-                     f"annual PEN per USD {provenance['pen_per_usd']}")
+    # SPEC-016 D-V6-107: the BCRP monthly rate PN01210PM of each billing month (provenance keys 'YYYY-MM')
+    currency_note = (f"bills {provenance['billing_currency']} converted with the BCRP monthly PEN per USD "
+                     f"(PN01210PM, promedio del periodo, bancario) of each month: {provenance['pen_per_usd']}")
     signals = {'district': district, 'building_prices': {b: s['price'] for b, s in series.items()},
                'building_export_prices': {b: s['export_price'] for b, s in series.items()}}
     exogenous = hashlib.sha256(json.dumps(signals, sort_keys=True).encode('utf-8')).hexdigest()
@@ -285,12 +305,16 @@ class RbcPolicy(FrozenController):
 
     def act(self, observations, deterministic: bool = True):
         actions = [list(a) for a in self._agent.predict(observations)]
-        # SPEC-016 D-V6-53: the reference keeps the air conditioning as billed (the data's uncontrolled cooling)
+        # SPEC-016 D-V6-53: the reference keeps the air conditioning as billed (the data's uncontrolled cooling).
+        # SPEC-016 D-V6-108: the DHW tank stays idle, so the heater serves the billed hot water as it came (CityLearn's
+        # reference controller would charge it every hour, rbc.py dhw_storage = 1).
         from citylearn.v3.thermal import as_billed_cooling_action
         for index, (building, names) in enumerate(zip(self._core.buildings, self._core.action_names)):
             for position, name in enumerate(names):
                 if name == 'cooling_device':
                     actions[index][position] = as_billed_cooling_action(building)
+                elif name == 'dhw_storage':
+                    actions[index][position] = 0.0
         return actions
 
     def step(self, actions):
@@ -640,11 +664,12 @@ def run_frozen_episode(split_dir: Path, policy, campaign_root: Path, *, steps: O
         from citylearn.v3.objectives import evaluate_objectives
         citylearn_v3_report = evaluate_objectives(core)
         updates = int(optimizer_steps[0])
+        out_of_range = _out_of_range_record(policy.adapter)
     contract = {**policy.contract(), 'split': split_dir.name, 'split_sha256': split_sha256, 'scenario': scenario, 'seed': seed,
                 'episode_time_steps': horizon, 'normalizer_sha256': _sha256_file(normalizer),
                 'parameter_hash_before': before, 'parameter_hash_after': after,
                 'grad_enabled_during_act': grad_seen, 'torch_grad_enabled_after': torch.is_grad_enabled(),
-                'trace_record_interval': 0}
+                'trace_record_interval': 0, 'observation_out_of_range': out_of_range}
     return FrozenRun(policy.name, split_dir.name, trace, taken, updates, connection, initial, final, throughput,
                      contract, citylearn_v3_report, terms.summary(), step_trace)
 

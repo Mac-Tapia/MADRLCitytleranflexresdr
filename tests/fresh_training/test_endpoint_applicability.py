@@ -47,7 +47,7 @@ def test_tariff_applicability_is_derived_before_analysis_and_bound_by_hash(tmp_p
     for name in ('train_2023', 'validation_2024', 'test_2025'):
         folder = dataset/'splits'/name
         folder.mkdir(parents=True)
-        (folder/'schema.json').write_text(json.dumps({'buildings': {'B1': {'pricing': 'pricing.csv'}}}), encoding='utf-8')
+        (folder/'schema.json').write_text(json.dumps({'buildings': {'Building_0': {'pricing': 'pricing.csv'}}}), encoding='utf-8')
         (folder/'pricing.csv').write_text('electricity_pricing\n0.1\n0.1\n0.1\n', encoding='utf-8')
         splits.append({'split_id': name, 'schema_path': name+'/schema.json', 'rows': 3})
     (dataset/'split_manifest.json').write_text(json.dumps({'splits': splits}), encoding='utf-8')
@@ -96,7 +96,7 @@ def test_recorded_tariff_applicability_uses_a_shared_variable_series(tmp_path):
     for name in ('train_2023', 'validation_2024', 'test_2025'):
         folder = dataset/'splits'/name
         folder.mkdir(parents=True)
-        buildings = {'B1': {'pricing': 'a.csv'}, 'B2': {'pricing': 'b.csv'}}
+        buildings = {'Building_0': {'pricing': 'a.csv'}, 'Building_1': {'pricing': 'b.csv'}}
         (folder/'schema.json').write_text(json.dumps({'buildings': buildings}), encoding='utf-8')
         for file, values in [('a.csv', '0.1\n0.1\n0.2'), ('b.csv', '0.1\n0.1\n0.2')]:
             (folder/file).write_text(f'electricity_pricing\n{values}\n', encoding='utf-8')

@@ -1,0 +1,60 @@
+{
+  "campaign_id": "fresh_iquitos_20261206_v6_trial27",
+  "dataset_hash": "263dde3dea375486906bf37cfd5e7d2efbd7f61b9b7fad0a68075298f86064a5",
+  "source_manifest_hash": "bc0d57415ae3513a4ada624ac0f2f803ee7a20e686842d7ccb7a5970c9a7ed35",
+  "balance_checks": 1512,
+  "balance_failures": [],
+  "balance_failure_count": 0,
+  "modeled_monthly_targets": 0,
+  "measured_monthly_targets": 504,
+  "gates": {
+    "hourly_balance": true,
+    "citylearn_balance": true,
+    "microgrids_optimal": true,
+    "tariff_history_complete": true,
+    "tariff_crosscheck": true,
+    "csv_integrity": true,
+    "bess_verified": true,
+    "v3_operational": true,
+    "pv_roof_sized": true,
+    "ev_fleet_written": true,
+    "ev_pilot_minimum": true,
+    "ev_sockets_within_charging_points": true,
+    "ev_every_class_has_a_socket": true,
+    "ev_online_queue_written": true,
+    "ev_direct_co2_factors": true,
+    "peak_contrast": true,
+    "indoor_temperature_in_range": true,
+    "thermal_bounds_decided": true,
+    "schedule_reproduces_bill": true,
+    "every_building_g2v_and_v2g": true,
+    "bess_shaves_peak": true
+  },
+  "dataset_verified": true,
+  "limitations": [
+    "Every monthly target is measured (no modeled month); hourly shapes are generated from each building's own schedule inferred from its bills (SPEC-016 D-V6-76: no building type; audit/building_operation.json gives each schedule, its fit error and its alternatives), not measured.",
+    "TOU registers differing from the printed total by >2 % are scaled to the printed total (owner rule); printed totals outside 0.5..2 x the registers are treated as transcription errors and the registers kept (flagged).",
+    "Weather is NASA POWER reanalysis for one grid point, not a local station.",
+    "PEN/USD is the BCRP monthly bank average (series PN01210PM, SPEC-016 D-V6-107): every hour of a month uses that month's rate; daily variation is not represented.",
+    "Prices are the official Osinergmin sheets (sector IQUITOS, without IGV); recomputed bills differ from TotalFacturado (audit/tariff_bill_validation.json) because public lighting, rural-electrification contributions and multi-month demand averaging are not reproducible from a bill.",
+    "The CityLearn v3 simulator core prices energy only. In v6 the peak-block demand charge of each building is written to bill_tariff_Building_<b>.csv (SPEC-016 D-V6-8, FR-016.7) and read by the v3 layer (citylearn/v3/bill.py, reward term cost_peak_billing); it also enters the MicroGrids sizing. Multi-month demand averaging is not modeled.",
+    "Carbon intensity is one factor per year of the isolated Iquitos grid (SPEC-016 D-V6-106): the CO2 of the residual and diesel fuel its plants burned (MINEM Anuario Estadistico de Electricidad, Anexo 9; IPCC 2006 emission factors and calorific values; assumed densities) over their production (Anexo 7, not stated as gross or net), measured for 2023 and 2024; 2025 repeats 2024 because MINEM has not published it. No hourly dispatch variation is represented.",
+    "PV (SPEC-016 D-V6-73, owner decision 2026-12-04) fills the roof of every building: the modules that fit on the covered built area x 0.63 (user decision), not a roof survey, with no PV/load bound; the surplus charges the BESS or is exported and paid the export price (SPEC-016 D-V6-69: Osinergmin PEMP of Electro Oriente MT, a design assumption without a legal basis in force); nothing is curtailed. The MicroGrids LP (assumed economics, official tariff, export credited at the energy charge) is kept only as an audit of the economic optimum under the roof bound (audit/der_sizing_microgrids.json pv_kwp_lp). The BESS follows the v6 energy-balance rule (D-V6-104) on that PV. Arrays above 200 kW exceed the distributed-generation cap of the draft regulation prepublished by RM 439-2024-MINEM/DM (25 Nov 2024: the lower of the contracted power and 10 kW single-phase LV or 200 kW three-phase LV/MV, as reported by Garrigues and PPU; the draft text itself was not retrieved), a draft not in force; those buildings are a design scenario beyond it.",
+    "EV (v6, SPEC-016 D-V6-27 to D-V6-35 and D-V6-45): a declared queue fleet with chargers in every building, sized by configs/dataset/ev_v6.yaml; motorcycles and mototaxis charge grid-to-vehicle only and pickups are bidirectional (V2L/V2B); arrivals and energy needs are modeled, not measured.",
+    "One cooling design COP for every building (an assumption pending the owner's norm, SPEC-016 D-V6-76); schedules inferred from each building's bills, not measured. v6 has no controlled machine: SPEC-016 D-V6-1 leaves its energy in the non-shiftable load.",
+    "BESS (SPEC-016 D-V6-116, owner 2026-12-06) is the MicroGrids LP optimum of each building for the catalog battery PowerPlus LiFe2433P (round trip 0.96, depth of discharge 1.0, 3.3 kWh / 1.61 kW per module, datasheet curves D-V6-114), rounded to whole modules; a building whose optimum is below one module has no battery. The investment is pack + power conversion from NREL ATB 2024 (2022 USD) without balance of system, EPC and soft costs: a lower bound of the installed cost.",
+    "Declared limitation (SPEC-016 D-V6-81, owner 2026-12-05): the schedules of Building_0, Building_4, Building_9 do not reproduce their monthly peak-block energy within FEMP M&V 4.0 Table 4-2 and no public source gives them; they are the best bill fit, their error is in audit/schedule_gate.json and their generated peak passes the peak contrast."
+  ],
+  "dataset_version": "v6",
+  "pending_owner_decisions": {
+    "occupancy_density": "SPEC-016 D-V6-76 (2): one density per area for every building; the repository cites none that is not a row of a space type (EM.030 Table 01); provisional row 'Ambiente de oficinas, zonas de trabajo'",
+    "dhw_Building_3": "SPEC-016 D-V6-76 (4): hot water declared without an inventory datum",
+    "dhw_Building_8": "SPEC-016 D-V6-76 (4): hot water declared without an inventory datum"
+  },
+  "building_id_map": {
+    "path": "audit/building_id_map.json",
+    "sha256": "5aacb245cc548fde1ccd1f24433c25c396f95b9c80b9fd18c992ec7776b55a09",
+    "decision": "SPEC-016 D-V6-74, D-V6-118 (owner, 2026-12-04, 2026-12-06)"
+  },
+  "checked_at": "2026-12-06T14:53:01.919794+00:00"
+}

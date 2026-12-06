@@ -46,8 +46,8 @@ def _value(report, name):
 
 
 def test_total_delta_is_control_minus_baseline(catalog):
-    control = _trace({'B1': [1.0]*24})
-    baseline = _trace({'B1': [2.0]*24})
+    control = _trace({'Building_0': [1.0]*24})
+    baseline = _trace({'Building_0': [2.0]*24})
     report = kc.compute_fresh_kpis(control, baseline, catalog)
     cost = _value(report, 'energy_cost_total')
     assert cost['value'] == pytest.approx(24*1.0*0.2)
@@ -57,15 +57,15 @@ def test_total_delta_is_control_minus_baseline(catalog):
 
 
 def test_total_never_averages_daily_value(catalog):
-    control = _trace({'B1': [1.0]*24 + [3.0]*24})
+    control = _trace({'Building_0': [1.0]*24 + [3.0]*24})
     report = kc.compute_fresh_kpis(control, control, catalog)
     assert _value(report, 'energy_cost_total')['value'] == pytest.approx((24*1 + 24*3)*0.2)
 
 
 def test_cost_uses_each_building_tariff_including_export_credit(catalog):
-    tariffs = {'B1': {'price': [0.1]*24}, 'B2': {'price': [0.4]*24}}
-    control = _trace({'B1': [1.0]*24, 'B2': [-1.0]*24}, price=0.1, extra=tariffs)
-    baseline = _trace({'B1': [2.0]*24, 'B2': [2.0]*24}, price=0.1, extra=tariffs)
+    tariffs = {'Building_0': {'price': [0.1]*24}, 'Building_1': {'price': [0.4]*24}}
+    control = _trace({'Building_0': [1.0]*24, 'Building_1': [-1.0]*24}, price=0.1, extra=tariffs)
+    baseline = _trace({'Building_0': [2.0]*24, 'Building_1': [2.0]*24}, price=0.1, extra=tariffs)
     cost = _value(kc.compute_fresh_kpis(control, baseline, catalog), 'energy_cost_total')
     assert cost['value'] == pytest.approx(24*(0.1-0.4))
     assert cost['baseline'] == pytest.approx(24*(2*0.1+2*0.4))
@@ -78,7 +78,7 @@ def test_district_peak_is_coincident_sum(catalog):
     b1 = [0.0]*24
     b2 = [0.0]*24
     b1[3], b2[15] = 10.0, 10.0  # individual peaks never coincide
-    report = kc.compute_fresh_kpis(_trace({'B1': b1, 'B2': b2}), _trace({'B1': b1, 'B2': b2}), catalog)
+    report = kc.compute_fresh_kpis(_trace({'Building_0': b1, 'Building_1': b2}), _trace({'Building_0': b1, 'Building_1': b2}), catalog)
     assert _value(report, 'district_daily_peak')['value'] == pytest.approx(10.0)  # not 20
 
 
@@ -87,39 +87,39 @@ def test_export_is_credited_at_purchase_price_and_displaces_co2(catalog):
     # building purchase price and displaces thermal generation.
     importing = [2.0]*24
     exporting = [-2.0]*24  # district net is exactly zero every hour
-    report = kc.compute_fresh_kpis(_trace({'B1': importing, 'B2': exporting}),
-                                   _trace({'B1': importing, 'B2': exporting}), catalog)
+    report = kc.compute_fresh_kpis(_trace({'Building_0': importing, 'Building_1': exporting}),
+                                   _trace({'Building_0': importing, 'Building_1': exporting}), catalog)
     assert _value(report, 'energy_cost_total')['value'] == pytest.approx(0.0)
     assert _value(report, 'co2_total')['value'] == pytest.approx(0.0)
     assert _value(report, 'export_energy')['value'] == pytest.approx(48.0)
-    exporter = kc.compute_fresh_kpis(_trace({'B2': exporting}), _trace({'B2': exporting}), catalog)
+    exporter = kc.compute_fresh_kpis(_trace({'Building_1': exporting}), _trace({'Building_1': exporting}), catalog)
     assert _value(exporter, 'energy_cost_total')['value'] == pytest.approx(-24*2.0*0.2)
     assert _value(exporter, 'co2_total')['value'] == pytest.approx(-24*2.0*0.5)
 
 
 def test_flexibility_uses_bidirectional_district_power(catalog):
     injecting = [-1.0]*12 + [-5.0]*12      # one daily injection peak of 5 kW
-    report = kc.compute_fresh_kpis(_trace({'B1': injecting}), _trace({'B1': injecting}), catalog)
+    report = kc.compute_fresh_kpis(_trace({'Building_0': injecting}), _trace({'Building_0': injecting}), catalog)
     assert _value(report, 'district_daily_peak')['value'] == pytest.approx(5.0)
     assert _value(report, 'district_ramping')['value'] == pytest.approx(4.0/23)
     assert _value(report, 'one_minus_load_factor')['value'] == pytest.approx(1 - 3.0/5.0)
 
 
 def test_baseline_zero_is_undefined(catalog):
-    control = _trace({'B1': [1.0]*24})
-    baseline = _trace({'B1': [0.0]*24})
+    control = _trace({'Building_0': [1.0]*24})
+    baseline = _trace({'Building_0': [0.0]*24})
     cost = _value(kc.compute_fresh_kpis(control, baseline, catalog), 'energy_cost_total')
     assert cost['gain'] is None and cost['availability'] == 'undefined'
     assert cost['cause'] == 'baseline_zero'
 
 
 def test_missing_not_zero(catalog):
-    control = _trace({'B1': [1.0]*24})
+    control = _trace({'Building_0': [1.0]*24})
     report = kc.compute_fresh_kpis(control, control, catalog)
     throughput = _value(report, 'battery_throughput')
     assert throughput['value'] is None and throughput['availability'] == 'unavailable'
     assert throughput['cause'] == 'missing_series:battery_throughput'
-    no_price = kc.PhysicalTrace(control.timestamps, 3600, ('B1',), control.series_by_building,
+    no_price = kc.PhysicalTrace(control.timestamps, 3600, ('Building_0',), control.series_by_building,
                                 {'carbon_intensity': (0.5,)*24}, UNITS, 'USD', 'tariff:synthetic', '0'*64)
     broken = kc.compute_fresh_kpis(no_price, no_price, catalog)
     assert _value(broken, 'energy_cost_total')['availability'] == 'unavailable'
@@ -131,13 +131,13 @@ def test_missing_not_zero(catalog):
 @pytest.mark.parametrize('bad', [True, float('nan'), float('inf'), None])
 def test_rejects_bool_nan_inf(bad):
     with pytest.raises(ValueError):
-        _trace({'B1': [1.0]*23 + [bad]})
+        _trace({'Building_0': [1.0]*23 + [bad]})
 
 
 def test_throughput_is_not_unconditional_benefit(catalog):
-    throughput = {'B1': {'battery_throughput': (1.0,)*24}}
-    report = kc.compute_fresh_kpis(_trace({'B1': [1.0]*24}, extra=throughput),
-                                   _trace({'B1': [1.0]*24}, extra={'B1': {'battery_throughput': (2.0,)*24}}),
+    throughput = {'Building_0': {'battery_throughput': (1.0,)*24}}
+    report = kc.compute_fresh_kpis(_trace({'Building_0': [1.0]*24}, extra=throughput),
+                                   _trace({'Building_0': [1.0]*24}, extra={'Building_0': {'battery_throughput': (2.0,)*24}}),
                                    catalog)
     entry = _value(report, 'battery_throughput')
     assert entry['sense'] == 'exposure' and entry['gain'] is None
@@ -147,20 +147,20 @@ def test_throughput_is_not_unconditional_benefit(catalog):
 
 def test_currency_provenance_required(catalog):
     with pytest.raises(ValueError):
-        _trace({'B1': [1.0]*24}, provenance='')
+        _trace({'Building_0': [1.0]*24}, provenance='')
     with pytest.raises(ValueError):  # relabelling another currency as USD is refused
-        kc.compute_fresh_kpis(_trace({'B1': [1.0]*24}, currency='PEN',
+        kc.compute_fresh_kpis(_trace({'Building_0': [1.0]*24}, currency='PEN',
                                      units={**UNITS, 'price': 'PEN/kWh'}),
-                              _trace({'B1': [1.0]*24}), catalog)
+                              _trace({'Building_0': [1.0]*24}), catalog)
     with pytest.raises(ValueError):
-        _trace({'B1': [1.0]*24}, units={**UNITS, 'price': 'EUR/kWh'})
+        _trace({'Building_0': [1.0]*24}, units={**UNITS, 'price': 'EUR/kWh'})
 
 
 def test_no_estimated_savings_as_measured_kpi(catalog):
     with pytest.raises(ValueError):
         kc.KpiDefinition('estimated_saving', 'energy_cost', 'USD', 'minimize', 'district', 'total',
                          provenance='estimated', primary=True)
-    report = kc.compute_fresh_kpis(_trace({'B1': [1.0]*24}), _trace({'B1': [2.0]*24}), catalog)
+    report = kc.compute_fresh_kpis(_trace({'Building_0': [1.0]*24}), _trace({'Building_0': [2.0]*24}), catalog)
     assert all(entry['provenance'] == 'trace' for entry in report.values.values())
     tampered = kc.KpiReport(report.context, {**report.values, 'energy_cost_total': {
         **report.values['energy_cost_total'], 'provenance': 'estimated'}}, report.trace_hash,
@@ -184,3 +184,18 @@ def test_flexibility_primaries_and_axis_gain(catalog):
     assert kc.validate_kpi_report(report, catalog).passed
     balance = report.balance_checks['energy']
     assert balance['passed'] and math.isclose(balance['import_minus_export_kwh'], balance['net_kwh'])
+
+
+def test_dso_excess_is_the_energy_over_the_connection_point_limits():
+    """SPEC-016 D-V6-103: kWh over the import limit plus kWh of export over the export limit; without limits the
+    KPI is unavailable with its cause, never 0."""
+    base = _trace({'Building_0': (150.0, -40.0), 'Building_1': (30.0, -300.0)})
+    n = len(base.timestamps)
+    limited = kc.PhysicalTrace(base.timestamps, 3600, base.building_ids, base.series_by_building,
+                               {**base.district_series, 'import_limit': (100.0,)*n, 'export_limit': (200.0,)*n},
+                               base.units, 'USD', 'tariff:synthetic', '0'*64)
+    # district 180 kW (80 over 100) then -340 kW (140 of export over 200): 220 kWh
+    assert kc._quantity(limited, 'dso_excess') == pytest.approx(220.0)
+    with pytest.raises(kc._Unavailable, match='no_connection_limits'):
+        kc._quantity(base, 'dso_excess')
+

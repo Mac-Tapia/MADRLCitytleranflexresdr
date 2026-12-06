@@ -21,7 +21,7 @@ Windows).
 | PowerShell 7 (`pwsh.exe`) | local Windows | Lanzar entrenamiento |
 | Driver NVIDIA | >=560.94 | Soporte CUDA 12.6 |
 | CUDA Toolkit | 12.6 (via wheel de torch, sin instalacion aparte) | Entrenamiento GPU |
-| Google Chrome | version reciente | Solo para `tools/figures/generate_architecture_pdfs.py` y `generate_architecture_pngs.py` |
+| Google Chrome | version reciente | Solo para `tools/figures/generate_architecture_pdfs.py` |
 
 ## 2. Mapa de archivos de dependencias
 
@@ -114,12 +114,11 @@ $Python = ".\.venv39-citylearn-v3\Scripts\python.exe"
 # Paso 7 — verificar consistencia de paquetes instalados
 & $Python -m pip check
 
-# Paso 8 — smoke test especifico del proyecto (falla si algo critico no esta listo)
-& $Python -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict
-
-# Paso 8b — variante con esquema y escenario explicitos (igual que en la seccion 7)
+# Paso 8 — smoke test especifico del proyecto (falla si algo critico no esta listo).
+# --schema-path es obligatorio: no hay dataset por defecto (SPEC-016 D-V6-117). El esquema es el del
+# dataset de configs/experiments/iquitos.yaml (iquitos_v6_trial27, en construccion el 2026-12-06).
 & $Python -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict `
-    --schema-path "CityLearn\data\datasets\citylearn_iquitos_2023_2025\schema.json" `
+    --schema-path "data\campaigns\iquitos_v6_trial27\splits\train_2023\schema.json" `
     --scenario E1
 ```
 
@@ -141,7 +140,7 @@ Antes de lanzar una corrida larga, confirmar:
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -m pip check
-.\.venv39-citylearn-v3\Scripts\python.exe -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict --schema-path CityLearn\data\datasets\citylearn_iquitos_2023_2025\schema.json --scenario E1
+.\.venv39-citylearn-v3\Scripts\python.exe -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict --schema-path data\campaigns\iquitos_v6_trial27\splits\train_2023\schema.json --scenario E1
 ```
 
 Documentacion relacionada: `docs/architecture/runbook.md`.

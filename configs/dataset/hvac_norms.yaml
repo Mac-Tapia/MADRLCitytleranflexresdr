@@ -77,8 +77,8 @@ occupancy:
   # rd/100 x area x occupied_fraction; outdoor air = rp x people + ra x area (EM.030 art. 6, Vbz = Rp Pz + Ra Az).
   # The repository cites no density that is not a row of a type of space: every density of EM.030 Table 01 (Rd
   # column, sourced from ASHRAE 62.1-2016) belongs to a space type. This row is used until the owner chooses the
-  # citation (pending, see the D-V6-76 report): it was the row of 3 of the 14 buildings in trial15 (B02, B09, B10)
-  # and the density the NTS 110 row of B12 already borrowed (D-V6-4).
+  # citation (pending, see the D-V6-76 report): it was the row of 3 of the 14 buildings in trial15 (Building_0, Building_6, Building_7)
+  # and the density the NTS 110 row of Building_8 already borrowed (D-V6-4).
   row: "Ambiente de oficinas, zonas de trabajo"
   rp: 2.5
   ra: 0.3

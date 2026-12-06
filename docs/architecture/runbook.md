@@ -1,14 +1,13 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261204_factura_v22`, alias de almacenamiento `iquitos_factura_v22`, sobre el dataset
-`data/campaigns/iquitos_v6_trial15` (14 edificios Building_0 … Building_13 con su `original_id` B02 … B17, SPEC-016 D-V6-62 y D-V6-74; SPEC-018) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
-Preparada el 2026-12-05 sobre el commit `e13ac711`; ZIP `iquitos_factura_v22_e13ac711_colab_modular_overlay.zip`
-(sha256 `7f27c086…`, 2578 archivos, publicado en Drive). El ZIP de `factura_v21` se movió a `MADRL_campaigns/_retired/`.
+Campaña `fresh_iquitos_20261206_factura_v24`, alias de almacenamiento `iquitos_factura_v24`, sobre el dataset
+`data/campaigns/iquitos_v6_trial27` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74 y D-V6-109; SPEC-018 D-18.21) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Preparada el 2026-12-06; el commit y el ZIP `iquitos_factura_v24_<commit>_colab_modular_overlay.zip` se registran al publicarlo en `MyDrive/MADRL_campaigns/`.
 Pasos en Colab hasta el piloto: [plan del módulo 8](../plans/modulo8_campana.md).
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/design/entrenamiento.md`.
 Estado vigente: `specs/STATUS.md`.
 
-Remediación actual: [contrato v1 y diferencias con el PT](../decisions/contrato_v1_pt.md), [acta de ejecución](../audits/ejecucion_remediacion_20261101/informe.md). Preparar una campaña nueva congela el contrato de algoritmos, todas las entradas, supervisión y aplicabilidad de KPI; una campaña de un corte anterior no se vuelve válida editando hashes manualmente.
+Remediación actual: [contrato v1 y diferencias con el PT](../decisions/contrato_v1_pt.md). Preparar una campaña nueva congela el contrato de algoritmos, todas las entradas, supervisión y aplicabilidad de KPI; una campaña de un corte anterior no se vuelve válida editando hashes manualmente.
 
 El desbloqueo de test pertenece a los artefactos de la campaña explícita y se genera al revalidar la selección HPO. Se conserva con Drive; un `test_unlock.json` arbitrario junto al dataset no abre el conjunto de prueba. Los KPI finales requieren evidencia física del horizonte completo (8784 pasos de validación en 2024 y 8760 de test en 2025); los diagnósticos cortos no cumplen esa puerta. Las configuraciones HPO que comparten una semilla son candidatos distintos, no réplicas adicionales.
 
@@ -34,36 +33,35 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
   verificada (D-M3-21). El trace por paso queda en `data/trace.csv`, nunca acumulado en memoria (D-M3-20).
 - Ninguna entrada puede venir de `outputs/` históricos, del dataset horario
   anterior de CityLearn, de `.cache/` ni de punteros `latest_*`.
-- Importes en USD. Facturas en PEN convertidas con la tasa oficial anual del
-  Banco Mundial (PA.NUS.FCRF).
+- Importes en USD. Facturas en PEN convertidas con el tipo de cambio mensual del
+  BCRP (serie PN01210PM, promedio bancario del mes; SPEC-016 D-V6-107).
 
 ## 1. Dataset nuevo (T2)
 
 El dataset activo ya está construido y no hay que rehacerlo:
-`data/campaigns/iquitos_v6_trial15/dataset_acceptance.json` tiene
-`dataset_verified=true`, 15 de 15 puertas y hash `c427cd73744ffed6…`.
+`data/campaigns/iquitos_v6_trial27/dataset_acceptance.json` tiene
+`dataset_verified=true`, 21 de 21 puertas y hash `263dde3d…`.
 
-Un dataset nuevo lleva otro alias y otra campaña. Estas son las opciones del
-constructor; `dataset_build_manifest.json` no guarda la línea exacta usada en
-`iquitos_v6_trial15`:
+Un dataset nuevo lleva otro alias y otra campaña. trial27 se construyó con esta orden:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id <campaign_id> --storage-alias <alias> --dataset-version v6 --bess-design-rule
+.\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id fresh_iquitos_20261206_v6_trial27 --storage-alias iquitos_v6_trial27 --dataset-version v6 --fx-from <bcrp_pn01210pm.json> --tariffs-from data/tariffs/osinergmin/pliegos
 ```
 
-Si la API del Banco Mundial no responde (ocurrió el 2026-12-03), `--fx-from
-data/campaigns/<alias anterior>/raw/fx/worldbank_pa_nus_fcrf_per.json` reutiliza la respuesta oficial que
-descargó una construcción anterior desde la misma URL: se copia byte a byte y `provenance.json` registra su
-origen, su sha256 y la fecha `lastupdated` del Banco Mundial. `iquitos_v6_trial15` se construyó así, con el
-archivo de `iquitos_v6_trial14` (el mismo de `iquitos_v6_trial13`: 2023-2025, `lastupdated` 2026-10-08).
+`--fx-from` copia byte a byte una respuesta oficial de la API del BCRP (serie PN01210PM, 2023-01 a 2025-12) y
+`provenance.json` registra su origen y su sha256; sin la opción, el constructor la descarga. `--tariffs-from`
+reutiliza los pliegos de Osinergmin ya descargados (42 pliegos) y los vuelve a verificar.
 
 Escribe `data/campaigns/<alias>/{raw,dataset,audit}`, `provenance.json`,
 `quality_flags.csv`, `dataset_build_manifest.json` y `dataset_acceptance.json`.
 Solo continuar si `dataset_verified=true`. Si la raíz existe, el constructor se
 niega: un intento fallido se mueve a `data/maintenance/dataset_builds/failed/`.
 
-## 2. Splits y normalizador congelados (T3)
+## 2. Splits, normalizador y verificación de equipos (T3, automático)
+
+El constructor del paso 1 ejecuta este paso por sí mismo cuando `dataset_verified=true` (SPEC-016 D-V6-120); no
+hay una orden aparte. Solo para volver a congelar un dataset ya construido:
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/split_campaign.py --storage-alias <alias>
@@ -71,7 +69,9 @@ niega: un intento fallido se mueve a `data/maintenance/dataset_builds/failed/`.
 
 Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 (con los parámetros de equipos fijados por diseño, `design_seed=0`),
-`normalizer.json` (límites ajustados solo con 2023) y `split_smoke.json`.
+`normalizer.json` (límites ajustados solo con 2023), `split_smoke.json` y `v3_device_check.json`: cada agente tiene
+acción solo sobre los equipos que existen y cada BESS, tanque, cargador, equipo de frío y FV responde a su acción en
+una semana de prueba por el simulador v3. Si la verificación falla, el paso termina con código 4 y `prepare` se niega.
 
 ## 3. Preparar la campaña (no entrena)
 
@@ -79,7 +79,7 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v22/campaign_manifest.json` y
+Crea `outputs/campaigns/iquitos_factura_v24/campaign_manifest.json` y
 `stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Compiten los 3 MADRL de la tesis: HAPPO,
 MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 9
 tratamientos (3 MADRL × semillas de desarrollo 901-903, SPEC-018 D-18.3) × 3 episodios de 8760 pasos /
@@ -157,8 +157,8 @@ Pasos completos, puertas y limitaciones: [plan del módulo 8](../plans/modulo8_c
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   Las cinco etapas de `factura_v22` tienen autorización vigente (`STANDING_AUTHORIZATION`; piloto, cribado
-   y HPO del propietario el 2026-12-04, confirmación y sensibilidad el 2026-12-05, SPEC-018 D-18.16): en Colab
+   Las cinco etapas de `factura_v24` tienen autorización vigente (`STANDING_AUTHORIZATION`; propietario,
+   2026-12-06, SPEC-018 D-18.21 y D-18.16): en Colab
    la celda 7.2 lanza el piloto sin editar nada y, si termina verificado, sincronizado y supera la compuerta
    de aprendizaje, sigue sin cortar con el cribado y la HPO; evalúa la HPO en validación 2024, congela la
    configuración y entrena `confirm` y `sensitivity`

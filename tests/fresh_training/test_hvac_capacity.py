@@ -101,9 +101,11 @@ def test_the_inventory_carries_no_use_type(norms):
     assert not any(hasattr(b, 'tipo_uso_citylearn') for b in inventory.values())
 
 
-def test_capacity_of_the_17_buildings_no_longer_follows_the_modeled_demand(norms):
+def test_capacity_of_the_site_buildings_no_longer_follows_the_modeled_demand(norms):
     capacity = hc.district_capacity(load_building_inventory(), norms, outdoor_enthalpy=80.0, indoor_enthalpy=48.0)
     assert len(capacity) == len(load_building_inventory()) and all(np.isfinite(c.kw_thermal) and c.kw_thermal > 0 for c in capacity.values())
-    # iquitos_v5 autosized from the modeled demand: B11 4.7 W/m2 with 120 splits, B04 175.6 W/m2.
-    assert capacity[11].w_per_m2 > 4.7 and capacity[11].components['split_kw'] == pytest.approx(120*5.27527926)
-    assert capacity[4].w_per_m2 < 175.6
+    # iquitos_v5 autosized Building_2 from the modeled demand at 175.6 W/m2. The capacity covers exactly the buildings with
+    # a measured bill file (SPEC-016 D-V6-62, D-V6-109).
+    bills = {int(path.stem.split('_')[1]) for path in (REPO/'CityLearn/data/buildingcsv').glob('Building_*.csv')}   # D-V6-118
+    assert set(capacity) == bills
+    assert capacity[2].w_per_m2 < 175.6

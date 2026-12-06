@@ -1,5 +1,7 @@
 """Pieces of the iquitos_v6 build that replace v5 steps (SPEC-016 T2, docs/plans/modulo3b_iquitos_v6.md).
 
+- ``site_schema`` and ``weather_frame`` (SPEC-016 D-V6-117): the schema skeleton and the weather CSV are written
+  for the site's buildings only, with no building table, name, type or retired building of the legacy generator.
 - ``remove_washing_machines``: the washing machines leave the schema, the files and the actions; in v6 their
   energy is base load (D-V6-1).
 - ``distill_v6``: the physical distillation (D-V6-14 to D-V6-20) replaces the residual one; each building's
@@ -18,9 +20,83 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, Mapping
 
+import numpy as np
 import pandas as pd
 
 import distill_building_loads as dl
+
+# SPEC-016 D-V6-117: the schema skeleton of the site. Observations and actions are those CityLearn v3 reads; the
+# washing machines of v5 are not written (D-V6-1); each building carries only its own files, the v6 build fills
+# its devices (cooling, hot water, PV, BESS, chargers) from its own sizing.
+_WEATHER = (('outdoor_dry_bulb_temperature', 'T2M'), ('outdoor_relative_humidity', 'RH2M'),
+            ('diffuse_solar_irradiance', 'DHI'), ('direct_solar_irradiance', 'DNI'))
+_FORECAST = ('', '_predicted_1', '_predicted_2', '_predicted_3')
+_LOCAL_OBSERVATIONS = (('indoor_dry_bulb_temperature', True), ('average_unmet_cooling_setpoint_difference', True),
+                       ('indoor_relative_humidity', True), ('non_shiftable_load', True), ('solar_generation', True),
+                       ('cooling_storage_soc', False), ('heating_storage_soc', False), ('dhw_storage_soc', False),
+                       ('electrical_storage_soc', True), ('net_electricity_consumption', True))
+_EV_OBSERVATIONS = ('electric_vehicle_charger_connected_state',
+                    'connected_electric_vehicle_at_charger_battery_capacity',
+                    'connected_electric_vehicle_at_charger_departure_time',
+                    'connected_electric_vehicle_at_charger_required_soc_departure',
+                    'connected_electric_vehicle_at_charger_soc', 'electric_vehicle_charger_incoming_state',
+                    'incoming_electric_vehicle_at_charger_estimated_arrival_time')
+COOLING_AUTOSIZE_SAFETY_FACTOR = 1.000001   # replaced by the distilled nominal power (distill_v6)
+
+
+def schema_observations() -> dict:
+    def entry(active, shared):
+        return {'active': active, 'shared_in_central_agent': shared}
+    observations = {name: entry(True, True) for name in ('month', 'day_type', 'hour')}
+    observations['daylight_savings_status'] = entry(False, True)
+    for base, _ in _WEATHER:
+        observations.update({base + suffix: entry(True, True) for suffix in _FORECAST})
+    observations['carbon_intensity'] = entry(True, True)
+    observations.update({name: entry(active, False) for name, active in _LOCAL_OBSERVATIONS})
+    observations.update({'electricity_pricing' + suffix: entry(True, True) for suffix in _FORECAST})
+    observations.update({name: entry(False, False) for name in ('power_outage', 'hvac_mode', 'comfort_band')})
+    observations.update({name: entry(True, True) for name in _EV_OBSERVATIONS})
+    return observations
+
+
+def site_schema(buildings: Iterable[int], *, n_hours: int, random_seed: int = 2024) -> dict:
+    """SPEC-016 D-V6-117: the schema skeleton of the site's buildings only (Building_<n> of the raw numbering,
+    renumbered later by building_ids)."""
+    site = {}
+    for building in sorted(buildings):
+        site[f'Building_{building}'] = {
+            'include': True, 'energy_simulation': f'Building_{building}.csv', 'weather': 'weather.csv',
+            'carbon_intensity': 'carbon_intensity.csv', 'pricing': f'pricing_{building}.csv',
+            'inactive_observations': [], 'inactive_actions': [],
+            'cooling_device': {'type': 'citylearn.energy_model.HeatPump', 'autosize': True,
+                               'autosize_attributes': {'safety_factor': COOLING_AUTOSIZE_SAFETY_FACTOR},
+                               'attributes': {}},
+            'pv': {'type': 'citylearn.energy_model.PV', 'autosize': False, 'attributes': {'nominal_power': 0.0}}}
+    return {'random_seed': random_seed, 'root_directory': None, 'central_agent': False,
+            'simulation_start_time_step': 0, 'simulation_end_time_step': int(n_hours) - 1,
+            'episode_time_steps': None, 'rolling_episode_split': False, 'random_episode_split': False,
+            'seconds_per_time_step': 3600, 'observations': schema_observations(),
+            'actions': {'cooling_storage': {'active': False}, 'heating_storage': {'active': False},
+                        'dhw_storage': {'active': False}, 'electrical_storage': {'active': True},
+                        'electric_vehicle_storage': {'active': True}},
+            'agent': {'type': 'citylearn.agents.rbc.BasicElectricVehicleRBC_ReferenceController', 'attributes': {}},
+            'reward_function': {'type': 'citylearn.reward_function.Electric_Vehicles_Reward_Function',
+                                'attributes': {}},
+            'electric_vehicles_def': {}, 'buildings': site}
+
+
+def weather_frame(weather: pd.DataFrame) -> pd.DataFrame:
+    """CityLearn weather CSV from the hourly NASA POWER frame: each variable and its 1-3 h perfect forecasts (the
+    last hour repeated at the end of the series)."""
+    frame = pd.DataFrame(index=range(len(weather)))
+    for base, column in _WEATHER:
+        values = np.asarray(weather[column].values)
+        frame[base] = values
+    for base, column in _WEATHER:
+        values = np.asarray(weather[column].values)
+        for k in range(1, 4):
+            frame[f'{base}_predicted_{k}'] = np.concatenate([values[k:], np.repeat(values[-1:], k)])
+    return frame
 
 
 def remove_washing_machines(dataset_dir: Path, schema: dict) -> list:
@@ -355,29 +431,15 @@ def capped_block_flags(results: Mapping) -> list:
             for b, result in results.items() for year, month, block in result.capped_blocks]
 
 
-def size_v6_bess(load_kwh_h, pv_kwh_h, ev_kwh_h, peak_block_h, *, model, shift_fraction: float,
-                 ev_charging_power_kw: float):
-    """D-V6-7 and D-V6-30: dual-function BESS of one building from its hourly load, PV and EV charging.
-
-    Surplus = PV above load; block import = load + EV - PV in the peak block; size_bess takes the larger of the
-    surplus-plus-EV energy and the shifted peak energy, and the largest of surplus, EV and shaved power.
-    """
-    import numpy as np
-
-    from uc3m.application.dataset import bess_sizing as bs
-    load, pv, ev = (np.asarray(x, dtype=float) for x in (load_kwh_h, pv_kwh_h, ev_kwh_h))
-    return bs.size_bess(surplus_kwh_h=np.clip(pv - load, 0.0, None), ev_kwh_h=np.clip(ev, 0.0, None),
-                        ev_charging_power_kw=float(ev_charging_power_kw), model=model,
-                        block_import_kwh_h=np.clip(load + ev - pv, 0.0, None),
-                        peak_block_h=np.asarray(peak_block_h, dtype=bool), shift_fraction=float(shift_fraction))
-
-
 def bess_attributes(size) -> dict:
     """CityLearn Battery attributes of a sized BESS, with the catalog model's own parameters."""
+    # SPEC-016 D-V6-114 (owner 2026-12-06): the datasheet curves of the catalog model (flat at its efficiency and
+    # nominal power), written in the schema, never CityLearn's generic random ones (citylearn/v3/battery.py).
+    from citylearn.v3.battery import flat_curves
     return {'capacity': float(size.capacity_kwh), 'nominal_power': float(size.nominal_power_kw),
             'efficiency': float(size.model.efficiency), 'depth_of_discharge': float(size.model.depth_of_discharge),
             'loss_coefficient': float(size.model.loss_coefficient), 'initial_soc': 0.0,
-            'capacity_loss_coefficient': 1e-5}
+            'capacity_loss_coefficient': 1e-5, **flat_curves(size.model.efficiency)}
 
 
 def redistill_peaks(dataset_dir: Path, *, buildings, targets, threshold: float, peak_hours, other_kw, years,

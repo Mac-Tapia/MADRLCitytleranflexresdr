@@ -1,23 +1,49 @@
-# Carbon intensity of the isolated Iquitos thermal grid: one constant factor,
-# computed with declared assumptions, no solar modulation (owner decision 2026-11-01).
-#   CI [kgCO2/kWh_e] = EF_fuel [kgCO2/TJ] * 3.6e-6 [TJ/kWh] / eta_thermal
-schema_version: 1
-fuel:
-  value: gas_diesel_oil
-  origin: assumption
-  assumption: true
-  reason: the fuel mix of the Iquitos thermal plant (diesel and/or residual fuel oil) is not documented in the repository; residual fuel oil would give 77 400 kgCO2/TJ
-fuel_co2_emission_factor_kg_per_tj:
-  value: 74100
+# Carbon intensity of the isolated Iquitos thermal grid, from the fuel the plants burned and the energy they
+# produced (SPEC-016 D-V6-106, owner 2026-12-05: "deben ser locales, simulaciones reales con datos reales").
+# Iquitos is an isolated system ("SA", "NO COES" in MINEM Anuario Estadistico de Electricidad 2023 and 2024,
+# Anexos 7 and 9), so its grid factor is the one of its own plants, not the SEIN's.
+#   CI_year [kgCO2/kWh] = sum_fuel(gal x L/gal x density x NCV x EF_fuel) / production_kWh
+# Until trial24 the factor was IPCC gas/diesel oil over an assumed 0.40 plant efficiency (0.667 kgCO2/kWh).
+schema_version: 2
+method: measured_fuel_over_production
+plants: >-
+  Genrent C.T. R.F. IQUITOS NUEVA (units G-1..G-7) and Electro Oriente C.T. IQUITOS DIESEL WARTSILA, every unit
+  of the Iquitos isolated system in Anexo 9.
+source:
+  publisher: Ministerio de Energia y Minas (MINEM), Direccion General de Electricidad
+  documents:
+    2023:
+      index: https://www.gob.pe/institucion/minem/informes-publicaciones/6411602-anuario-estadistico-de-electricidad-2023
+      fuel: https://cdn.www.gob.pe/uploads/document/file/7549988/6411602-anexo-9-consumo-mensual-de-combustible-por-unidad-de-generacion-2023.pdf
+      production: https://cdn.www.gob.pe/uploads/document/file/7549986/6411602-anexo-7-produccion-mensual-de-energia-2023.pdf
+    2024:
+      index: https://www.gob.pe/institucion/minem/informes-publicaciones/7324144-anuario-estadistico-de-electricidad-2024
+      fuel: https://cdn.www.gob.pe/uploads/document/file/9235793/7324144-anexo-9-consumo-mensual-de-combustible-por-unidad-de-generacion-2024.pdf
+      production: https://cdn.www.gob.pe/uploads/document/file/9235789/7324144-anexo-7-produccion-mensual-de-energia-2024.pdf
+  units_note: 'Anexo 9: "D2 : Diesel 2 (Gal.)", "R6 : Residual 6 (Gal.)"; Anexo 7: "Produccion" in MWh (gross or net not stated)'
+years:
+  2023:
+    origin: measured
+    fuel_gal: {residual_6: 22897086, diesel_2: 626851}   # Genrent R6 22 837 237 + D2 46 863; Wartsila D2 579 988 + R6 59 849
+    production_mwh: 383826.91                            # Genrent 373 828.93 + Wartsila 9 997.98
+  2024:
+    origin: measured
+    fuel_gal: {residual_6: 25790344, diesel_2: 357852}   # Genrent R6 24 615 548 + D2 42 817; Wartsila D2 315 035 + R6 1 174 796
+    production_mwh: 419734.96                            # Genrent 401 601.80 + Wartsila 18 133.16
+  2025:
+    origin: assumption
+    same_as: 2024
+    reason: MINEM has not published the 2025 Anuario (searched 2026-12-05); the last measured year is used and declared
+fuels:
+  residual_6:
+    emission_factor_kg_per_tj: {value: 77400, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 2, Table 2.2, Residual Fuel Oil'}
+    net_calorific_value_tj_per_gg: {value: 40.4, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 1, Table 1.2, Residual Fuel Oil'}
+    density_kg_per_l: {value: 0.96, origin: assumption, reason: 'typical residual fuel oil density at 15 C; no Peruvian product sheet retrieved; 0.94-0.99 moves CI within 0.68-0.72'}
+  diesel_2:
+    emission_factor_kg_per_tj: {value: 74100, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 2, Table 2.2, Gas/Diesel Oil'}
+    net_calorific_value_tj_per_gg: {value: 43.0, origin: cited, source: 'IPCC 2006 Guidelines, Vol. 2, Ch. 1, Table 1.2, Gas/Diesel Oil'}
+    density_kg_per_l: {value: 0.845, origin: assumption, reason: 'typical diesel density at 15 C; 0.83-0.86 moves CI within 0.68-0.72'}
+litres_per_gallon:
+  value: 3.785411784
   origin: cited
-  source: IPCC 2006 Guidelines for National Greenhouse Gas Inventories, Vol. 2 Energy, Ch. 2 Stationary Combustion, Table 2.2, Gas/Diesel Oil, default CO2 emission factor
-net_thermal_efficiency:
-  value: 0.40
-  origin: assumption
-  assumption: true
-  reason: net electrical efficiency of medium-speed reciprocating engine plants; plant data not available; network losses not included
-energy_conversion_tj_per_kwh:
-  value: 3.6e-6
-  origin: cited
-  source: SI definition of the kilowatt hour (BIPM SI Brochure, 9th ed., Table 8)
-  reason: 1 kWh = 3.6 MJ
+  source: US gallon, NIST Handbook 44 Appendix C

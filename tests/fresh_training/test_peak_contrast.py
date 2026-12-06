@@ -1,9 +1,11 @@
 """SPEC-016 FR-016.8 (T4 of docs/plans/modulo3b_iquitos_v6.md): generated peak against the bill's peak.
 
 Per building and month: the hourly peak of the dataset against the peak the bill implies, E / (LF x hours).
-Only months with a load factor count; synthetic months (B01, D-V6-36) are reported but kept out of the
+Only months with a load factor count; synthetic months (D-V6-36; none since D-V6-109) are reported but kept out of the
 statistics. The threshold is the owner's: without it the gate reports and never passes or fails silently.
 """
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -90,3 +92,19 @@ def test_only_peaks_above_the_bill_fail_and_low_ones_are_reported():
     assert summary['passed'] is False and [(f['month']) for f in summary['outside']] == [2]
     assert [f['month'] for f in summary['below']] == [3] and '15-minute' in summary['below_note']
     assert pc.summarize([rows[0], rows[2]], threshold=0.5)['passed'] is True
+
+
+def test_no_hourly_peak_may_exceed_the_15_minute_bill_maximum():
+    # SPEC-016 D-V6-105: upper 0 fails any month whose hourly peak is above the bill-implied peak; the band below
+    # stays a report (D-V6-48). trial24 let 1.49 x pass under the +/-50 % rule.
+    rows = [{'building_id': 8, 'year': 2023, 'month': m, 'ratio': r, 'synthetic': False}
+            for m, r in ((1, 0.95), (2, 1.49), (3, 0.6))]
+    summary = pc.summarize(rows, threshold=0.5, upper=0.0)
+    assert summary['passed'] is False and [f['month'] for f in summary['outside']] == [2]
+    assert summary['upper_threshold'] == 0.0 and summary['max_ratio'] == pytest.approx(1.49)
+    assert pc.summarize([rows[0], rows[2]], threshold=0.5, upper=0.0)['passed'] is True
+    assert pc.summarize(rows, threshold=0.5)['passed'] is True                    # the former +/-50 % rule
+    import yaml
+    gates = yaml.safe_load((Path(__file__).resolve().parents[2]/'configs/dataset/dataset_gates.yaml')
+                           .read_text(encoding='utf-8'))
+    assert gates['peak_contrast']['upper_threshold']['value'] == 0.0

@@ -58,6 +58,43 @@ RETIRED_TOOLS = (
     'tools/thesis/patch_cap5_rankings.py',
     'tools/thesis/update_word_quantitative_50episodes.py',
     'tools/training/prune_artifacts.ps1',
+    # Owner order 2026-12-06: v4-channel generators of the deleted package dataset (repository_hygiene_manifest.json).
+    'tools/eval/aggregate_colab_drive_kpis.py',
+    'tools/eval/hypothesis.py',
+    'tools/eval/objective_analysis.py',
+    'tools/eval/performance_figures.py',
+    'tools/figures/building_control.py',
+    'tools/figures/generate_architecture_pngs.py',
+    'tools/thesis/audit_decpomdp_crosschapter_word.py',
+    'tools/thesis/build_multiobjective_thesis_docx.py',
+    'tools/thesis/build_multiobjective_thesis_pdf.py',
+    'tools/thesis/fix_informe_impact_cap5_sync.py',
+    'tools/thesis/generate_borrador_tesis_docx.py',
+    'tools/thesis/patch_assets.py',
+    'tools/thesis/patch_cap2_control.py',
+    'tools/thesis/patch_cap2_decpomdp.py',
+    'tools/thesis/patch_cap36_decpomdp_crossref_docx.py',
+    'tools/thesis/patch_cap4_decpomdp_impl_align_docx.py',
+    'tools/thesis/patch_cap6_decpomdp_xref_docx.py',
+    'tools/thesis/patch_criteria.py',
+    'scripts/generate_borrador_tesis_docx.py',
+    # Owner order 2026-12-06: Word patchers replaced by tools/thesis/build_thesis_docx.py (repository_hygiene_manifest.json).
+    'tools/thesis/_audit_word_cap_ranges.py',
+    'tools/thesis/checklist_h0g_exploratoria_residuales.py',
+    'tools/thesis/patch_cap1_cap3_manual_docx.py',
+    'tools/thesis/patch_cap1_h0g_formal_decision_docx.py',
+    'tools/thesis/patch_cap3_hierarchy.py',
+    'tools/thesis/patch_cap6_conclusiones_desc_inf_docx.py',
+    'tools/thesis/patch_friedman.py',
+    'tools/thesis/patch_h0g_verdict.py',
+    'tools/thesis/patch_informe_resumen_friedman_docx.py',
+    'tools/thesis/patch_multicriteria_figures_docx.py',
+    'tools/thesis/patch_resumen_align_kpi_gains_docx.py',
+    'tools/thesis/patch_tesis_resumen_h0g_align_docx.py',
+    'tools/thesis/run_thesis_word_pipeline.py',
+    'tools/thesis/sync_cap5_to_canon_words.py',
+    'tools/thesis/thesis_word_canons.py',
+    'tools/thesis/update_pg_pe_oe_h_exact_docx.py',
 )
 RETIRED_DOCUMENTS = (
     'docs/analisis_reorganizacion_tools_dataset.md',
@@ -98,8 +135,3 @@ def test_no_active_surface_points_at_a_retired_file():
         text = target.read_text(encoding='utf-8', errors='ignore')
         offenders += [(path, needle) for needle in needles if needle in text]
     assert offenders == []
-
-
-def test_the_word_pipeline_has_no_retired_quantitative_step():
-    source = (REPO/'tools/thesis/run_thesis_word_pipeline.py').read_text(encoding='utf-8')
-    assert '--with-quantitative' not in source

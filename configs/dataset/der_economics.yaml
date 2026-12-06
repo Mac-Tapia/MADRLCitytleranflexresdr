@@ -32,6 +32,23 @@ pv:
     origin: user_decision
     source: user decision 2026-11-01 (campaign v3) "usa las areas existentes"; factor of the base generator (fix_solar_pvlib.AREA_UTIL_FACTOR = 0.70 roof use x 0.90 packing)
     reason: area techada usada como techo disponible; Area_Techada_m2 is covered built area, not a roof survey
+  system_losses_pct:
+    # SPEC-016 D-V6-119 (2026-12-06): the SAPM chain of fix_solar_pvlib models AOI, spectrum, cell temperature and
+    # the inverter, but no balance-of-system loss. These are the PVWatts v5 default components, combined
+    # multiplicatively by pvlib.pvsystem.pvwatts_losses (14.08 %), applied to the DC power before the inverter.
+    # Snow is 0 in the default and in Iquitos; age is 0 because the campaign years are the first years of operation.
+    source: Dobos, A. P. (2014). PVWatts Version 5 Manual (NREL/TP-6A20-62641), National Renewable Energy Laboratory, Table 2 (default losses); pvlib.pvsystem.pvwatts_losses
+    status: cited
+    soiling: {value: 2.0, status: cited, origin: cited}
+    shading: {value: 3.0, status: cited, origin: cited}
+    snow: {value: 0.0, status: cited, origin: cited}
+    mismatch: {value: 2.0, status: cited, origin: cited}
+    wiring: {value: 2.0, status: cited, origin: cited}
+    connections: {value: 0.5, status: cited, origin: cited}
+    lid: {value: 1.5, status: cited, origin: cited}
+    nameplate_rating: {value: 1.0, status: cited, origin: cited}
+    age: {value: 0.0, status: cited, origin: cited}
+    availability: {value: 3.0, status: cited, origin: cited}
   max_pv_to_load_ratio:
     value: 1.0
     status: design_rule
@@ -39,7 +56,7 @@ pv:
     source: SPEC-014 D-M2-1, chosen under the owner's delegation of 2026-11-04; project criterion, no norm behind it
     reason: >-
       With export credited 1:1 and only the area bound, the LP fills the roof and a building becomes an exporting
-      plant (B14 produced 66 times its load in iquitos_v4), a scheme that does not exist in Iquitos today. The area
+      plant (Building_10 produced 66 times its load in iquitos_v4), a scheme that does not exist in Iquitos today. The area
       fraction and the export credit above stay as the owner decided. Raise this value to relax the limit.
     applies_to_dataset_versions: [v5]
     superseded_by: >-
@@ -49,40 +66,33 @@ pv:
       economic optimum under the roof bound (der_sizing_microgrids.json pv_kwp_lp). Kept here because the v5
       datasets (iquitos_v5, SPEC-014) were built with it.
 bess:
-  capex_usd_per_wh:
-    value: 0.40
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Battery_Invesment_Cost
-    reason: upstream example value; not an Iquitos quotation
-    reference_to_verify: NREL ATB commercial battery storage or a local supplier quotation
+  # SPEC-016 D-V6-116 (owner 2026-12-06): the LP optimizes the catalog battery the schema installs. Round trip, depth
+  # of discharge and charge/discharge time come from the catalog model (CityLearn/data/misc/battery_choices.yaml,
+  # first model with every parameter: PowerPlus LiFe2433P, 3.3 kWh, 1.61 kW, 0.96, DoD 1.0) through
+  # size_der_microgrids.catalog_bess_economics; the upstream MicroGrids example values (0.40 USD/Wh, 0.95 x 0.95,
+  # minimum SOC 0.2, 5 h) are no longer used. Investment per kWh = pack + PCS x kW/kWh of the module.
+  pack_usd_per_kwh:
+    value: 215.0
+    status: cited
+    origin: cited
+    source: 'NREL Annual Technology Baseline 2024, Commercial Battery Storage, Table 1 (2023 cost benchmark model inputs, 2022 USD): LIB price, 2-hour system, 215 USD/kWh; https://atb.nrel.gov/electricity/2024/commercial_battery_storage'
+    reason: 'the catalog module stores 3.3 kWh at 1.61 kW (2.05 h), the 2-hour row'
+  pcs_usd_per_kw:
+    value: 162.825
+    status: cited_derived
+    origin: cited
+    source: 'NREL ATB 2024, Commercial Battery Storage, Table 1 (2022 USD): central inverter 97.5 USD/kW-DC x inverter/storage ratio 1.67'
+    reason: 'power conversion cost per kW of battery power; pack + PCS leaves out balance of system, EPC and soft costs, so the investment is a lower bound of the installed cost (declared limitation)'
   om_fraction_of_capex_per_year:
-    value: 0.015
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Maintenance_Operation_Cost_Battery
+    value: 0.025
+    status: cited
+    origin: cited
+    source: 'NREL ATB 2024, Commercial Battery Storage: FOM costs are estimated at 2.5 % of the capital costs'
   replacement_year:
-    value: 10
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Battery_Reposition_Time
-  charge_efficiency:
-    value: 0.95
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Charge_Battery_Efficiency
-  discharge_efficiency:
-    value: 0.95
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Discharge_Battery_Efficiency
-  minimum_soc_fraction:
-    value: 0.20
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Deep_of_Discharge (MicroGrids uses it as the minimum state of charge)
-  max_charge_time_h:
-    value: 5
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Maximun_Battery_Charge_Time
-  max_discharge_time_h:
-    value: 5
-    status: repository_example
-    source: external/MicroGrids/MicroGrids/Example/data.dat Maximun_Battery_Discharge_Time
+    value: 15
+    status: cited
+    origin: cited
+    source: 'NREL ATB 2024, Commercial Battery Storage: 15-year lifetime'
 project:
   discount_rate:
     value: 0.08

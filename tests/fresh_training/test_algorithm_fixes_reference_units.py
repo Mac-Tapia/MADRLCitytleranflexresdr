@@ -208,7 +208,7 @@ def test_a_trace_without_an_action_column_fails_instead_of_sending_zero(report, 
 
 
 def test_the_report_rebuilds_the_run_on_its_own_schema(report, tmp_path, monkeypatch):
-    """L-5: the adapter used to be built without schema_path (the library's default 17-building dataset)."""
+    """L-5: the adapter used to be built without schema_path (the library's default inherited package dataset)."""
     built = []
     monkeypatch.setattr(report, 'CityLearnV3BackendAdapter', lambda **kw: built.append(kw) or _ReplayAdapter(**kw))
     meta = report._metadata({'algorithm': 'matd3', 'scenario': 'E2', 'seed': 7, 'episode_time_steps': 48}, tmp_path)
@@ -220,12 +220,12 @@ def test_the_report_rebuilds_the_run_on_its_own_schema(report, tmp_path, monkeyp
         report._resolve_schema_path({}, None)                       # a run without a recorded schema: no default
     with pytest.raises(FileNotFoundError):
         report._resolve_schema_path({'schema_path': str(tmp_path/'absent.json')}, None)
-    from citylearn.dec_pomdp import DEFAULT_17_BUILDING_EV_SCHEMA     # recorded None: the run itself used the default
-    assert report._resolve_schema_path({'schema_path': None}, None) == Path(DEFAULT_17_BUILDING_EV_SCHEMA)
+    with pytest.raises(ValueError, match='--schema-path'):       # recorded None: no default schema (D-V6-117)
+        report._resolve_schema_path({'schema_path': None}, None)
 
 
 def test_results_json_records_the_schema_of_the_run(tmp_path):
-    """The launchers' results.json names the schema the report must replay on (None: the adapter's default)."""
+    """The launchers' results.json names the schema the report must replay on (None only for a run of an older launcher, D-V6-117)."""
     import argparse
     import json
     args = argparse.Namespace(scenario='E1', seed=1, episode_time_steps=4, schema_path=str(SCHEMA))

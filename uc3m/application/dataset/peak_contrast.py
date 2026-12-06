@@ -2,7 +2,8 @@
 
 implied peak = monthly energy / (load factor x hours of the month), the maximum demand the distributor's load
 factor stands for. A month counts when it is measured, has a load factor in (0, 1] and is not flagged as a
-partial or mis-keyed bill. Synthetic months (B01, D-V6-36) are reported and kept out of the statistics. The
+partial or mis-keyed bill. A month of provenance 'synthetic' is reported and kept out of the statistics (D-V6-36;
+since D-V6-109 the v6 build writes none: every site building has its own bills). The
 acceptance threshold is the owner's (implementation plan, decision table): without it the gate only reports.
 """
 from __future__ import annotations
@@ -39,17 +40,23 @@ def peak_contrast(hourly_kw: Mapping[int, np.ndarray], month_of_hour: np.ndarray
     return rows
 
 
-def summarize(rows: Sequence, *, threshold: Optional[float]) -> dict:
+def summarize(rows: Sequence, *, threshold: Optional[float], upper: Optional[float] = None) -> dict:
+    """``threshold``: reporting band below the bill (D-V6-48); ``upper``: the gate above it, ``threshold`` if unset.
+
+    SPEC-016 D-V6-105: the dataset passes ``upper`` = 0, an hourly peak never above the 15-minute bill maximum.
+    """
     counted = [r for r in rows if not r['synthetic']]
     deviation = np.array([abs(r['ratio'] - 1.0) for r in counted])
     share = {str(b): float((deviation <= b + _TOL).mean()) if len(counted) else 0.0 for b in REPORTED_BANDS}
+    upper = threshold if upper is None else upper
     summary = {'months': len(counted), 'synthetic_months': len(rows) - len(counted), 'share_within': share,
                'median_ratio': float(np.median([r['ratio'] for r in counted])) if counted else None,
-               'threshold': threshold}
+               'max_ratio': float(max(r['ratio'] for r in counted)) if counted else None,
+               'threshold': threshold, 'upper_threshold': upper}
     if threshold is None:
         return {**summary, 'status': 'threshold_pending_owner', 'passed': None, 'outside': []}
-    # D-V6-48: only a generated peak above (1 + threshold) x the bill's fails; below is expected (hourly vs 15 min)
-    outside = [r for r in counted if r['ratio'] > 1.0 + threshold + _TOL]
+    # D-V6-48: only a generated peak above (1 + upper) x the bill's fails; below is expected (hourly vs 15 min)
+    outside = [r for r in counted if r['ratio'] > 1.0 + upper + _TOL]
     below = [r for r in counted if r['ratio'] < 1.0 - threshold - _TOL]
     return {**summary, 'status': 'checked', 'passed': not outside, 'outside': outside, 'below': below,
             'below_note': BELOW_NOTE}

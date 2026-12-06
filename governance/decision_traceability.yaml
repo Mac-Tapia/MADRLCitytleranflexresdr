@@ -133,7 +133,7 @@ decisions:
            uc3m/adapters/citylearn/frozen_adapters.py, uc3m/multicriteria/stats_tests.py,
            uc3m/multicriteria/ahp.py, uc3m/multicriteria/topsis.py, uc3m/multicriteria/campaign_algorithms.py,
            tools/eval/power_coverage_n12.py]
-    evidence: [tests/fresh_training/test_statistical_corrections_d_m3_28.py, docs/chapters/cap3.md]
+    evidence: [tests/fresh_training/test_statistical_corrections_d_m3_28.py, specs/015-modulo3-algoritmos/spec.md]
   D-M3-29:
     code: [CityLearn/scripts/train_citylearn_v3_matd3.py, configs/algorithms/native.yaml]
   D-M3-30:
@@ -238,7 +238,10 @@ decisions:
   D-V6-6:
     code: [uc3m/application/dataset/ev_sizing.py, configs/dataset/ev_v6.yaml]
   D-V6-7:
-    code: [uc3m/application/dataset/bess_sizing.py, tools/dataset/build_v6_parts.py]
+    no_code:
+      kind: superseded
+      reason: "BESS sized on the day of largest PV surplus; replaced on 2026-12-06 by the MicroGrids LP optimum with the catalog battery"
+      superseded_by: D-V6-116
   D-V6-8:
     code: [uc3m/application/dataset/bill_tariff.py, tools/dataset/build_fresh_campaign_dataset.py, configs/evaluation/kpis.yaml,
            CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/internal/runtime.py, CityLearn/citylearn/v3/bill.py,
@@ -296,8 +299,7 @@ decisions:
   D-V6-29:
     code: [uc3m/application/dataset/ev_queue.py, configs/dataset/ev_v6.yaml]
   D-V6-30:
-    code: [uc3m/application/dataset/bess_sizing.py, uc3m/application/dataset/ev_queue.py,
-           tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py]
+    code: [uc3m/application/dataset/ev_queue.py, tools/dataset/build_fresh_campaign_dataset.py]
   D-V6-31:
     code: [uc3m/application/dataset/ev_queue.py]
   D-V6-32:
@@ -309,9 +311,7 @@ decisions:
   D-V6-35:
     code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_ev_v6.py, configs/dataset/ev_v6.yaml]
   D-V6-36:
-    code: [uc3m/application/dataset/b01_synthetic.py, uc3m/application/dataset/peak_contrast.py,
-           tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_b01_synthetic_bill.py,
-           configs/dataset/b01_synthetic_bill.yaml]
+    code: [uc3m/application/dataset/peak_contrast.py]   # the synthetic bill left with its building (D-V6-62, D-V6-109)
   D-V6-37:
     code: [uc3m/application/dataset/ev_queue.py]
   D-V6-38:
@@ -332,7 +332,10 @@ decisions:
   D-V6-45:
     code: [configs/dataset/ev_v6.yaml, tools/dataset/write_ev_v6.py]
   D-V6-46:
-    code: [configs/dataset/b01_synthetic_bill.yaml]
+    no_code:
+      kind: superseded
+      reason: "synthetic bill values of a building that left the site (D-V6-62); its synthetic bill files were removed (2026-12-06)"
+      superseded_by: D-V6-109
   D-V6-47:
     code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py, configs/dataset/dataset_gates.yaml]
   D-V6-48:
@@ -352,7 +355,7 @@ decisions:
   D-V6-57:
     code: [uc3m/application/dataset/construction.py, tools/dataset/build_fresh_campaign_dataset.py]
   D-V6-58:
-    code: [uc3m/application/dataset/construction.py, tools/dataset/build_fresh_campaign_dataset.py]
+    code: [uc3m/application/dataset/construction.py]   # its only case left the site (D-V6-62)
   D-V6-59:
     code: [uc3m/application/dataset/weather_correction.py, tools/dataset/fit_weather_station_correction.py, tools/dataset/build_fresh_campaign_dataset.py]
   D-V6-62:
@@ -423,9 +426,15 @@ decisions:
       reason: "question with no rule row; answered by D-V6-34 (pilot battery and charger values)"
       superseded_by: D-V6-34
   P-V6-18:
-    code: [uc3m/application/dataset/b01_synthetic.py, tools/dataset/write_b01_synthetic_bill.py, configs/dataset/b01_synthetic_bill.yaml]
+    no_code:
+      kind: superseded
+      reason: "question on the synthetic bill of a building that left the site (D-V6-62); its files were removed"
+      superseded_by: D-V6-109
   P-V6-19:
-    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_b01_synthetic_bill.py, configs/dataset/b01_synthetic_bill.yaml]   # confirmed by D-V6-46
+    no_code:
+      kind: superseded
+      reason: "question on the synthetic bill step of the builder; the step was removed with its building (D-V6-62)"
+      superseded_by: D-V6-109
   P-V6-20:
     code: [configs/dataset/ev_v6.yaml]
   P-V6-21:
@@ -487,7 +496,7 @@ decisions:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py, CityLearn/citylearn/scenario_manager.py, CityLearn/citylearn/v3/bill.py, CityLearn/citylearn/v3/export_tariff.py, CityLearn/citylearn/v3/reward.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, tools/dataset/write_ev_v6.py]
     evidence: [CityLearn/tests/test_wp_env_owner_20261204.py, CityLearn/tests/test_wp_env_export_series_required_20261205.py, tests/fresh_training/test_write_ev_v6.py]
   D-V6-76:
-    code: [uc3m/application/dataset/operation.py, uc3m/application/dataset/site.py, configs/dataset/building_operation.yaml, tools/dataset/fit_building_operation.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py, uc3m/application/dataset/holidays.py, uc3m/application/dataset/ev_queue.py, uc3m/application/dataset/ev_sizing.py, uc3m/application/dataset/hvac_capacity.py, uc3m/application/dataset/construction.py, configs/dataset/dataset_gates.yaml, configs/dataset/hvac_norms.yaml, configs/dataset/ev_v6.yaml, tools/dataset/size_bess_optimal.py, tools/dataset/dimension_ev_chargers.py, tools/dataset/distill_building_loads.py, tools/dataset/write_ev_v6.py]
+    code: [uc3m/application/dataset/operation.py, uc3m/application/dataset/site.py, configs/dataset/building_operation.yaml, tools/dataset/fit_building_operation.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py, uc3m/application/dataset/holidays.py, uc3m/application/dataset/ev_queue.py, uc3m/application/dataset/ev_sizing.py, uc3m/application/dataset/hvac_capacity.py, uc3m/application/dataset/construction.py, configs/dataset/dataset_gates.yaml, configs/dataset/hvac_norms.yaml, configs/dataset/ev_v6.yaml, tools/dataset/distill_building_loads.py, tools/dataset/write_ev_v6.py]
     evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py, tests/fresh_training/test_dataset_no_building_type_artifacts.py]
   D-V6-77:
     code: [uc3m/application/dataset/operation.py, configs/dataset/building_operation.yaml, tools/dataset/fit_building_operation.py, tools/dataset/build_fresh_campaign_dataset.py]
@@ -537,9 +546,72 @@ decisions:
   D-V6-96:
     code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-116:
+    code: [uc3m/application/dataset/bess_sizing.py, tools/dataset/size_der_microgrids.py, tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/der_economics.yaml]
+    evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py, tests/fresh_training/test_builder_v6_mode.py]
+  D-V6-120:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/v3/thermal.py, tools/dataset/split_campaign.py,
+           uc3m/adapters/citylearn/v3_device_check.py, uc3m/application/training/fresh_campaign.py]
+    evidence: [tests/fresh_training/test_v3_thermal_storage.py]
+  D-V6-119:
+    code: [tools/dataset/fix_solar_pvlib.py, tools/dataset/size_der_microgrids.py, tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/der_economics.yaml]
+    evidence: [tests/fresh_training/test_v3_thermal_storage.py]
+  D-V6-118:
+    code: [tools/dataset/building_ids.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/buildingcsv_inputs.py, tools/dataset/write_ev_v6.py]
+    evidence: [tests/fresh_training/test_building_ids_v6.py, tests/fresh_training/test_write_ev_v6.py]
+  D-V6-115:
+    code: [CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/__init__.py, tools/dataset/build_fresh_campaign_dataset.py, uc3m/adapters/citylearn/fresh_observations.py, uc3m/adapters/citylearn/rbc_baseline.py]
+    evidence: [tests/fresh_training/test_v3_single_simulator_factory.py, CityLearn/tests/test_v3_single_simulator_20261206.py]
+  D-V6-114:
+    code: [CityLearn/citylearn/v3/battery.py, CityLearn/citylearn/dec_pomdp.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [CityLearn/tests/test_v3_battery_datasheet_20261206.py, tests/fresh_training/test_v6_loads.py]
+  D-V6-113:
+    no_code:
+      kind: rationale
+      reason: "declared limitation (audit M5): Building_3 and Building_8 run 24/7 and DOE reference schedules are typed, which D-V6-76 forbids; Peru has an efficiency label (DS 009-2017-EM) but no mandatory minimum COP"
+  D-V6-112:
+    code: [CityLearn/citylearn/dec_pomdp.py, tools/thesis/dec_pomdp_tuple.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_110_112_20261205.py, tests/fresh_training/test_dec_pomdp_tuple.py]
+  D-V6-117:
+    code: [uc3m/application/training/dataset_gate.py, tools/dataset/fix_solar_pvlib.py]   # the inherited package dataset was deleted
+  D-V6-111:
+    code: [CityLearn/citylearn/v3/charger_aggregate.py, CityLearn/citylearn/dec_pomdp.py, tools/thesis/dec_pomdp_tuple.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_110_112_20261205.py, tests/fresh_training/test_v3_charger_observation.py, tests/fresh_training/test_dec_pomdp_tuple.py]
+  D-V6-110:
+    code: [CityLearn/citylearn/v3/bill.py, CityLearn/citylearn/dec_pomdp.py, uc3m/adapters/citylearn/fresh_observations.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_110_112_20261205.py]
+  D-V6-109:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/compare_campaign_baselines.py, uc3m/application/dataset/peak_contrast.py]
+    evidence: [tests/fresh_training/test_builder_v6_mode.py, tests/remediation/test_d01_baseline_compare.py]
+  D-V6-108:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/building_operation.yaml, uc3m/application/evaluation/tuple_contract.py, uc3m/adapters/citylearn/policy_inference.py, tools/thesis/dec_pomdp_tuple.py]
+    evidence: [tests/fresh_training/test_dhw_storage_v6.py, tests/fresh_training/test_v3_tuple_contract.py]
+  D-V6-107:
+    code: [tools/dataset/build_bill_tariffs.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/export_tariff_periods.yaml, uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_fx_bcrp_v6.py, tests/fresh_training/test_frozen_evaluation.py]
+  D-V6-106:
+    code: [uc3m/application/dataset/grid_carbon.py, tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/grid_emissions.yaml]
+    evidence: [tests/fresh_training/test_grid_carbon_v6.py]
+  D-V6-105:
+    code: [uc3m/application/dataset/peak_contrast.py, tools/dataset/build_fresh_campaign_dataset.py, configs/dataset/dataset_gates.yaml]
+    evidence: [tests/fresh_training/test_peak_contrast.py]
+  D-V6-104:
+    no_code:
+      kind: superseded
+      reason: "BESS by the energy balance of the peak block; replaced on 2026-12-06 by the MicroGrids LP optimum with the catalog battery"
+      superseded_by: D-V6-116
+  D-V6-103:
+    code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py, uc3m/application/dataset/grid_connection.py, uc3m/adapters/citylearn/fresh_observations.py, tools/dataset/split_campaign.py, uc3m/application/evaluation/tuple_contract.py, uc3m/adapters/citylearn/policy_inference.py, uc3m/application/evaluation/kpi_contract.py, configs/evaluation/kpis.yaml]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_103_20261205.py, tests/fresh_training/test_grid_connection.py, tests/fresh_training/test_v3_tuple_contract.py, tests/fresh_training/test_kpi_physical_contract.py, tests/fresh_training/test_kpi_catalog_complete.py]
+  D-V6-102:
+    code: [tools/thesis/dec_pomdp_tuple.py]
+    evidence: [tests/fresh_training/test_dec_pomdp_tuple.py]
+  D-V6-101:
+    code: [CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/v3/bill.py, uc3m/application/dataset/splits.py, uc3m/adapters/citylearn/fresh_observations.py, tools/dataset/split_campaign.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_101_20261205.py, tests/fresh_training/test_v3_tuple_contract.py]
   D-V6-100:
-    code: [CityLearn/citylearn/dec_pomdp.py, uc3m/application/dataset/splits.py]
-    evidence: [CityLearn/tests/test_wp_env_d_v6_100_20261205.py, tests/fresh_training/test_temporal_contract.py]
+    code: [CityLearn/citylearn/dec_pomdp.py, uc3m/application/dataset/splits.py, uc3m/adapters/citylearn/policy_inference.py, uc3m/application/evaluation/frozen_evaluation.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_100_20261205.py, tests/fresh_training/test_temporal_contract.py, tests/fresh_training/test_frozen_evaluation_writer.py]
   D-V6-98:
     code: [CityLearn/citylearn/v3/bill.py, uc3m/application/evaluation/tuple_contract.py]
     evidence: [CityLearn/tests/test_wp_env_d_v6_75_20261204.py, tests/fresh_training/test_v3_bill_reward.py, tests/fresh_training/test_tutorial_notebooks.py]
@@ -653,7 +725,7 @@ decisions:
     code: [uc3m/application/training/layout.py, CityLearn/citylearn/v3/thermal.py]
     evidence: [tests/fresh_training/test_short_layout.py, tests/unit/test_v3_heating.py, tests/fresh_training/test_v3_universal_site.py]
   FR-017.5:
-    code: [uc3m/application/dataset/site.py, configs/dataset/b01_synthetic_bill.yaml, configs/dataset/dataset_gates.yaml]
+    code: [uc3m/application/dataset/site.py, configs/dataset/dataset_gates.yaml]
   P-017-1:
     code: [CityLearn/citylearn/v3/backend_contract.py]
   P-017-2:
@@ -687,7 +759,7 @@ decisions:
   D-18.5:
     no_code:
       kind: process
-      reason: "bidirectional pickups in B05, B13, B15; implemented and traced under D-V6-63"
+      reason: "bidirectional pickups in Building_3, Building_9, Building_11; implemented and traced under D-V6-63"
   D-18.6:
     code: [uc3m/application/evaluation/step_trace.py, uc3m/application/evaluation/frozen_evaluation.py, uc3m/adapters/citylearn/policy_inference.py]
     evidence: [tests/fresh_training/test_step_trace.py, tests/fresh_training/test_step_trace_campaign.py, tests/fresh_training/test_step_trace_figures.py]
@@ -770,5 +842,8 @@ decisions:
     code: [uc3m/application/evaluation/bill_cost.py, uc3m/application/evaluation/frozen_evaluation.py, uc3m/adapters/citylearn/frozen_adapters.py]
     evidence: [tests/fresh_training/test_bill_cost.py]
   D-18.20:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_tutorial_notebooks.py]
+  D-18.21:
     code: [configs/experiments/iquitos.yaml]
     evidence: [tests/fresh_training/test_tutorial_notebooks.py]

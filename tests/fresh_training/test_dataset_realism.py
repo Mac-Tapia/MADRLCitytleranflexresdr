@@ -1,16 +1,16 @@
 """Realism contract of the active Iquitos campaign dataset.
 
 Owner criteria (2026-11-01): every dataset calculation is realistic and traceable;
-Iquitos has no charging stations and no mass EV fleet (only a 2-motorcycle pilot at
-B01); rooftop PV and BESS are sized by the MicroGrids LP on pvlib AC per kWp; every
+rooftop PV and BESS are sized by the MicroGrids LP on pvlib AC per kWp; every
 building is grid-connected, nothing is curtailed and export is credited at the
 building's purchase price (user decision, net billing scenario); one schedule per building
 across modules (SPEC-016 D-V6-76: its own, inferred from its bills, no building type); heat pumps frozen at
-the calibration values; controlled machines inside the bills; constant carbon
-factor; the bills close against what CityLearn actually simulates.
+the calibration values; controlled machines inside the bills; the bills close against what CityLearn actually
+simulates.
 
-Superseded since then: the B01 pilot by the fleet of SPEC-016 (D-V6-27 to D-V6-35, D-V6-45; bound by
-test_write_ev_v6.py) and the controlled machines by base load (D-V6-1).
+Superseded since then: the v5 EV pilot by the fleet of SPEC-016 (D-V6-27 to D-V6-35, D-V6-45; bound by
+test_write_ev_v6.py), the controlled machines by base load (D-V6-1) and the constant carbon factor by the measured
+factor of each year of the isolated grid (D-V6-106, owner 2026-12-05: "simulaciones reales con datos reales").
 
 Unit tests use tmp_path; integration tests read the active dataset (configs/experiments/iquitos.yaml) and fail
 (never skip) when it is absent.
@@ -28,8 +28,7 @@ sys.path.insert(0, str(REPO/'tools/dataset'))
 CAMPAIGN = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']
 DATASET = CAMPAIGN/'dataset'
 REGISTRY = yaml.safe_load((REPO/'configs/dataset/building_operation.yaml').read_text(encoding='utf-8'))
-EV_PILOT = yaml.safe_load((REPO/'configs/dataset/ev_pilot.yaml').read_text(encoding='utf-8'))
-# SPEC-016 D-V6-62: B01 (synthetic bill), B06 (8 modeled months) and B11 (projected second supply) left the site
+# SPEC-016 D-V6-62: the site keeps only buildings with measured bills over the whole period
 # SPEC-019 D-19.5: the site's N buildings come from its registry, never a fixed list
 SITE = tuple(sorted(int(b) for b in REGISTRY['buildings']))
 # SPEC-016 D-V6-74: from trial15 the dataset names are Building_0..13 with original_id; SITE stays the inventory IDs
@@ -54,18 +53,24 @@ def _csv_column(path, column):
 # ── registry and configuration (unit) ───────────────────────────────────────
 
 def test_registry_declares_each_buildings_own_operation():
-    # SPEC-016 D-V6-76: every site building has its own operation block with origin, method and fit error
+    # SPEC-016 D-V6-76: every site building has its own operation block with origin, method and fit error; its
+    # public schedule source (D-V6-77) and its declared bill-fit limitation (D-V6-81) sit next to it
     from uc3m.application.dataset.operation import OperatingSchedule
     assert {int(b) for b in REGISTRY['buildings']} == set(SITE) and 'schedules' not in REGISTRY
     for b, row in REGISTRY['buildings'].items():
-        assert set(row) <= {'operation', 'dhw'}, (b, set(row))
+        assert set(row) <= {'operation', 'dhw', 'public_source', 'bill_fit_limitation'}, (b, set(row))
+        if 'public_source' in row:            # searched with its date; a source found is cited
+            source = row['public_source']
+            assert source.get('retrieved'), b
+            assert source.get('origin') == 'cited' if source.get('found') else source.get('note'), b
         OperatingSchedule.from_block(row['operation'])
         assert row['operation']['method'] and 'passes_criteria' in row['operation']['fit_error'], b
 
 
 def test_der_economics_declares_source_and_status():
     economics = yaml.safe_load((REPO/'configs/dataset/der_economics.yaml').read_text(encoding='utf-8'))
-    allowed = {'repository_example', 'design_rule', 'assumption_pending_user_verification'}
+    # SPEC-016 D-V6-116: the battery costs are cited (NREL ATB 2024) or derived from cited values
+    allowed = {'repository_example', 'design_rule', 'assumption_pending_user_verification', 'cited', 'cited_derived'}
     for group in ('pv', 'bess', 'project'):
         for name, entry in economics[group].items():
             assert entry['status'] in allowed, (group, name)
@@ -76,7 +81,7 @@ def test_der_economics_declares_source_and_status():
 
 def test_tou_blocks_scaled_to_printed_total(tmp_path):
     from uc3m.application.dataset import construction as cn
-    path = tmp_path/'B_04.csv'
+    path = tmp_path/'Building_2.csv'
     path.write_text('E;Mes;Año;EnergiaActivaHoraPunta;EnergiaActivaFueraPunta;EnergiaReactiva;FactorCarga;'
                     'totalEnergiaActiva;TotalFacturado;Tarifa\n'
                     'X;ene;2023;100,0;400,0;0;0,5;600,0;10,0;MT3\n'
@@ -92,13 +97,15 @@ def test_tou_blocks_scaled_to_printed_total(tmp_path):
     assert legacy[0].energy_kwh == pytest.approx(500.0)  # the earlier campaign rule is unchanged
 
 
-def test_carbon_factor_is_constant_and_derived():
-    import generate_iquitos_dataset as gen
-    value, derivation = gen.constant_carbon_intensity(REPO/'configs/dataset/grid_emissions.yaml')
-    assert value == pytest.approx(74100*3.6e-6/0.40)
-    assert derivation['origin'] == 'model' and derivation['inputs']
-    frame = gen.SupportFilesGenerator().build_constant_carbon_intensity(10, value)
-    assert frame['carbon_intensity'].nunique() == 1
+def test_carbon_factor_of_each_year_is_measured_from_the_plant_fuel():
+    # SPEC-016 D-V6-106: fuel of the Iquitos plants (MINEM Anexo 9) over their production (Anexo 7), IPCC 2006
+    from uc3m.application.dataset import grid_carbon as gc
+    factors = gc.yearly_carbon_intensity(gc.load_grid_emissions(REPO/'configs/dataset/grid_emissions.yaml'),
+                                         (2023, 2024, 2025))
+    assert factors[2023]['value'] == pytest.approx(0.6945, abs=5e-4) and factors[2023]['origin'] == 'measured'
+    assert factors[2024]['value'] == pytest.approx(0.7069, abs=5e-4) and factors[2024]['origin'] == 'measured'
+    assert factors[2025]['value'] == factors[2024]['value'] and factors[2025]['origin'] == 'assumption'
+    assert factors[2025]['same_as'] == 2024 and factors[2025]['reason']
 
 
 def test_citylearn_cooling_cop_matches_heat_pump():
@@ -108,23 +115,6 @@ def test_citylearn_cooling_cop_matches_heat_pump():
     t_out = np.array([20.0, 26.5, 34.0])
     pump = HeatPump(nominal_power=10.0, efficiency=0.21, target_cooling_temperature=8.5)
     assert dl.citylearn_cooling_cop(t_out, 0.21, 8.5) == pytest.approx(pump.get_cop(t_out, heating=False))
-
-
-def test_depot_sessions_are_overnight_and_respect_year_boundaries():
-    import dimension_ev_chargers as ev
-    frame = ev.generate_depot_charger_csv(EV_PILOT['pilot'], vehicle_index=1)
-    state = frame['electric_vehicle_charger_state'].to_numpy()
-    assert len(state) == 26304 and set(state) <= {1, 2, 3}
-    hours = frame.index.hour
-    starts = [i for i in range(1, len(state)) if state[i] == 1 and state[i-1] != 1]
-    assert starts and all(hours[i] == 18 for i in starts)
-    for boundary in (8760, 17544):  # no session crosses a split boundary
-        assert state[boundary - 1] != 1 or frame['electric_vehicle_departure_time'].iloc[boundary - 1] == 0
-        assert state[boundary] != 1
-    ends = [i for i in range(len(state) - 1) if state[i] == 1 and state[i+1] != 1]
-    assert all(hours[i] in (7, 23) for i in ends)
-    ids = set(frame['electric_vehicle_id']) - {'NONE'}
-    assert len(ids) == 1  # one dedicated vehicle per socket
 
 
 # ── built dataset (integration) ──────────────────────────────────────────────
@@ -186,13 +176,12 @@ def test_every_provenance_quantity_has_an_origin_class():
             assert entry.get('source'), entry
     names = {e['name'] for e in quantities}
     for required in ('pv_kwp', 'bess_kwh', 'carbon_intensity', 'cooling_efficiency',
-                     'controlled_machine_cycle_kwh', 'pv_capex_usd_per_wp', 'monthly_energy_targets'):
+                     'pv_capex_usd_per_wp', 'monthly_energy_targets'):
         assert required in names, required
+    # SPEC-016 D-V6-1: v6 has no controlled machine (its energy stays in the base load), so no machine cycle
     # EV battery: v6 declares it per vehicle class (SPEC-016 D-V6-27..35); v5 had one pilot value.
     assert 'ev_battery_kwh' in names or {f'ev_{c}_battery_kwh' for c in ('moto', 'mototaxi', 'pickup')} <= names
-    if provenance.get('dataset_version', 'v6') == 'v6' or 'ev_pickup_battery_kwh' in names:
-        machine = [e for e in quantities if e['name'] == 'controlled_machine_cycle_kwh']
-        assert all('D-V6-1' in e['reason'] for e in machine), 'v6 keeps the machine energy in the base load'
+    assert 'controlled_machine_cycle_kwh' not in names
 
 
 def test_one_own_schedule_per_building_across_modules():
@@ -214,11 +203,13 @@ def test_one_own_schedule_per_building_across_modules():
 
 def test_heat_pump_parameters_in_schema_equal_the_declared_and_the_frozen_ones():
     schema = _schema()
+    # SPEC-016 D-V6-76 (4): one design COP, hence one heat-pump efficiency, for every building (scope district)
     declared = {e['scope']: e['value'] for e in _json(CAMPAIGN/'provenance.json')['quantities']
                 if e['name'] == 'cooling_efficiency'}
+    assert set(declared) == {'district'}
     for b in SITE:
         device = schema['buildings'][bi.dataset_name(schema, b)]['cooling_device']['attributes']
-        assert device['efficiency'] == pytest.approx(declared[f'B{b:02d}']), b
+        assert device['efficiency'] == pytest.approx(declared['district']), b
     split = _json(CAMPAIGN/'split_manifest.json')['fixed_device_sizes']
     assert set(split) == {bi.dataset_name(schema, b) for b in SITE}
     for key, devices in split.items():
@@ -239,9 +230,18 @@ def test_controlled_machines_left_and_the_distillation_closes_on_the_bills():
         assert abs(float(row['delta_%'])) < 1e-3, (row['building_id'], row['year'], row['mes'])
 
 
-def test_carbon_intensity_is_one_constant():
-    values = {float(v) for v in _csv_column(DATASET/'carbon_intensity.csv', 'carbon_intensity')}
-    assert len(values) == 1 and values.pop() == pytest.approx(74100*3.6e-6/0.40, rel=1e-6)
+def test_carbon_intensity_is_the_measured_factor_of_each_hours_year():
+    # SPEC-016 D-V6-106: every hour carries the factor of its year (a dataset built before D-V6-106 fails here)
+    from uc3m.application.dataset import grid_carbon as gc
+    from site_time import hourly_index
+    years = tuple(yaml.safe_load((REPO/'configs/sites/iquitos.yaml').read_text(encoding='utf-8'))['campaign_years']['years'])
+    factors = gc.yearly_carbon_intensity(gc.load_grid_emissions(REPO/'configs/dataset/grid_emissions.yaml'), years)
+    values = [float(v) for v in _csv_column(DATASET/'carbon_intensity.csv', 'carbon_intensity')]
+    hour_years = hourly_index(years, 'America/Lima').year
+    assert len(values) == len(hour_years)
+    for year in years:
+        seen = {round(v, 9) for v, y in zip(values, hour_years) if y == year}
+        assert seen == {round(factors[year]['value'], 9)}, year
 
 
 def test_bills_close_against_citylearn_no_control_simulation():
@@ -269,11 +269,11 @@ def test_export_step_is_credited_at_the_declared_export_price():
     assert schema['community_market']['enabled'] is False and 'grid_export_price' not in schema['community_market']
     assert schema['community_market']['export_settlement'] == (
         'export_tariff_series' if declared else 'net_billing_at_hourly_purchase_price')
-    from citylearn.citylearn import CityLearnEnv
-    env = CityLearnEnv(str(CAMPAIGN/'splits/train_2023/schema.json'))
+    from citylearn.dec_pomdp import make_citylearn_v3_simulator   # SPEC-016 D-V6-115
+    env = make_citylearn_v3_simulator(str(CAMPAIGN/'splits/train_2023/schema.json'))
     env.reset()
     assert env.community_market_enabled is False
-    office = bi.dataset_name(_json(CAMPAIGN/'splits/train_2023/schema.json'), 2)   # B02 municipal office, roof PV >> load
+    office = bi.dataset_name(_json(CAMPAIGN/'splits/train_2023/schema.json'), 0)   # Building_0 municipal office, roof PV >> load
     building = next(b for b in env.buildings if b.name == office)
     zero = [[0.0]*len(names) for names in env.action_names]
     for _ in range(48):
@@ -290,6 +290,6 @@ def test_export_step_is_credited_at_the_declared_export_price():
                 assert price != pytest.approx(purchase)          # never the purchase price (D-V6-69)
             break
     else:
-        pytest.fail(f'no exporting step for {office} (B02) in the first 48 h')
+        pytest.fail(f'no exporting step for {office} (Building_0) in the first 48 h')
     rules = [e for e in _json(CAMPAIGN/'provenance.json')['quantities'] if e['name'] == 'export_settlement_citylearn']
     assert rules and rules[0]['origin'] == 'user_decision'

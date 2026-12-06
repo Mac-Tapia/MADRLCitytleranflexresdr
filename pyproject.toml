@@ -39,7 +39,7 @@ dependencies = [
 train = [
     "torch>=2.0",
     "gym==0.20.0",
-    # uc3m/env/wrappers.py; same versions as requirements.txt, CityLearn needs gymnasium<=0.28.1.
+    # used by the CityLearn v3 layer; same versions as requirements.txt, CityLearn needs gymnasium<=0.28.1.
     "gymnasium==0.28.1",
     "pettingzoo==1.12.0",
     "pvlib>=0.10",

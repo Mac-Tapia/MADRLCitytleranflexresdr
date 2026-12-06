@@ -243,6 +243,12 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
     payload['comparison_references'] = {'trace': 'rbc', 'trace_second_reference': NO_CONTROL_REFERENCE,
                                         'citylearn_v3': 'citylearn_native_baseline'}
     payload['service_gate'] = service_gate(control.citylearn_v3_report, baseline.citylearn_v3_report)
+    # SPEC-016 D-V6-100 (owner 2026-12-05, 'recortar y declarar'): steps each building's normalized observation was
+    # clipped to the frozen train bounds, by observation name, so the shift between years is declared per run.
+    payload['observation_out_of_range'] = {'control': dict(control.contract.get('observation_out_of_range') or {}),
+                                           'rbc': dict(baseline.contract.get('observation_out_of_range') or {}),
+                                           NO_CONTROL_REFERENCE: dict(no_control.contract.get('observation_out_of_range')
+                                                                      or {})}
     # SPEC-018 D-18.19: the bill of the policy, the RBC and the no-control reference of the same episode, with the
     # energy purchase and the export credit apart (USD, without IGV; None when a rate is missing).
     breakdown = getattr(adapters, 'bill_breakdown', None)

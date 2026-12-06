@@ -517,6 +517,24 @@ def catalog_sha256(catalog_path: Path) -> str:
     return digest.hexdigest()
 
 
+def require_frozen_dataset(dataset_root: Path) -> None:
+    """SPEC-016 D-V6-120: a campaign is prepared only on a verified dataset whose splits, train-only normalizer and v3
+    device check were written by the project (the builder runs split_campaign.py itself). Checked before anything is
+    written, so a refused prepare leaves no partial campaign behind."""
+    dataset_root = Path(dataset_root)
+    acceptance = dataset_root/'dataset_acceptance.json'
+    if not acceptance.is_file() or not json.loads(acceptance.read_text(encoding='utf-8')).get('dataset_verified'):
+        raise ValueError(f'{dataset_root}: the dataset is not verified (dataset_acceptance.json)')
+    missing = [name for name in ('split_manifest.json', 'normalizer.json', 'split_smoke.json', 'v3_device_check.json')
+               if not (dataset_root/name).is_file()]
+    if missing:
+        raise ValueError(f'{dataset_root}: splits not frozen by the project, missing {missing} '
+                         '(tools/dataset/split_campaign.py, run by the builder)')
+    check = json.loads((dataset_root/'v3_device_check.json').read_text(encoding='utf-8'))
+    if not check.get('ok'):
+        raise ValueError(f'{dataset_root}: v3 device check failed: {check.get("problems")}')
+
+
 def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Optional[Path] = None):
     """Write the campaign and stage manifests; nothing is trained and no GPU is probed."""
     root = Path(project_root)
@@ -530,6 +548,7 @@ def prepare_campaign(config_path: Path, project_root: Path, *, artifact_root: Op
         shape = pilot_shape_reasons([t.as_dict() for t in dag.treatments if t.stage == 'pilot'])
         if shape:
             raise ValueError('the pilot cannot decide its learning gate (SPEC-015 D-M3-24(6)): ' + ', '.join(shape))
+    require_frozen_dataset(root/config['dataset_root'])
     artifact_root = Path(artifact_root or root/'outputs/campaigns'/config['storage_alias'])
     # Restoring from an empty Drive folder leaves an empty root: nothing was prepared there yet.
     if artifact_root.exists() and any(artifact_root.iterdir()):

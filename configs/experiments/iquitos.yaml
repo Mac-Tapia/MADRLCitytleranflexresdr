@@ -3,10 +3,11 @@
 #   with --owner-authorized <written decision> (this file is a hashed input of the campaign)
 #   D-M3-24: learning fixes of MATD3 and HAPPO and the pilot learning gate (factura_v21); the gate is robust and
 #   the screen trains the 3 development seeds since SPEC-018 D-18.3 and D-M3-36
-#   D-V6-62: B01, B06 and B11 out of the site (since dataset iquitos_v6_trial14)
+#   D-V6-62: only buildings with measured bills over the whole period (since dataset iquitos_v6_trial14)
 #   SPEC-018 (owner 2026-12-04): campaign factura_v22 on dataset iquitos_v6_trial15 (D-V6-73..75), retired unlaunched
 #   D-V6-76..97 (owner 2026-12-05): campaign factura_v23 on dataset iquitos_v6_trial24
-#   D-18.20 (owner 2026-12-05): the 5 stages of factura_v23 are authorized
+#   D-18.20 (owner 2026-12-05): the 5 stages of factura_v23 were authorized; retired unlaunched by D-18.21
+#   D-18.21 (owner 2026-12-06): campaign factura_v24 on dataset iquitos_v6_trial27 (D-V6-104..113), 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -14,6 +15,10 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v24 (propietario, 2026-12-06: «deja listo para lanzar el entrenamiento»): factura_v23 se retiró sin lanzarse
+# tras la auditoría del 2026-12-05 (SPEC-016 D-V6-104..113). Dataset iquitos_v6_trial27: BESS por balance de energía,
+# pico horario acotado por la máxima demanda facturada, CO2 medido del sistema aislado, tipo de cambio mensual BCRP,
+# tanque de ACS en Building_3 y Building_8, cotas de factura congeladas en train, 4 observaciones por toma y tiempo restante.
 # factura_v23 (propietario, 2026-12-05): factura_v22 se retiró sin lanzarse (SPEC-016 D-V6-76: ningún edificio se
 # clasifica por tipo, dataset nuevo). Dataset iquitos_v6_trial24 con horarios propios, capa de VE por clase con cola en
 # línea y CO2 directo de los viajes servidos (D-V6-90..97, perfil thesis_indicators_v9); mismas etapas que factura_v22.
@@ -24,8 +29,8 @@ schema_version: 1
 # gradiente por año). SPEC-015 D-M3-24: MATD3 actualiza en cada paso, con ruido de medio nivel de la rejilla y 3 episodios de calentamiento; HAPPO usa 4
 # minilotes; MAAC no cambia. El cribado entrenaba cada candidato una vez en E1 con la semilla 901 (24 intentos; superado por SPEC-018 D-18.3: 3 semillas, 72) y el
 # piloto exigía que cada algoritmo mejorara su recompensa entre el primer y el último episodio (desde SPEC-018 D-18.3 y
-# D-M3-36, compuerta robusta sobre 3 semillas con evaluación determinista frente a la referencia sin control). SPEC-016 D-V6-62: B01
-# sale del sitio (su factura era sintética), y también B06 y B11, que tenían meses modelados; quedan 14 edificios con facturas medidas en todo el periodo (iquitos_v6_trial14).
+# D-M3-36, compuerta robusta sobre 3 semillas con evaluación determinista frente a la referencia sin control). SPEC-016 D-V6-62: salen
+# del sitio los tres edificios con factura sintética o meses modelados; quedan 14 edificios con facturas medidas en todo el periodo (iquitos_v6_trial14).
 # SPEC-015 D-M3-26 (propietario, 2026-12-03): la tesis compara exactamente HAPPO, MATD3 y MAAC (justificación
 # en la spec); la campaña termina con un solo ganador.
 # factura_v20 (propietario, 2026-12-02): auditoría de raíz de toda la cadena tras el cribado de factura_v19, que dejó
@@ -70,19 +75,20 @@ schema_version: 1
 # factura_v12 no lo declaraba ni lo contaba y nunca se lanzó.
 # factura_v12 (propietario, 2026-11-29): HAPPO mantiene la razón conjunta de sus autores (prod) solo sobre
 # los equipos reales: las salidas de relleno D03 quedan fuera (external/HARL happo.py log_ratio). Con prod
-# sobre las 44 salidas, 7 de 17 actores dejaban de aprender; factura_v11 nunca se lanzó.
+# sobre las 44 salidas, 7 actores del sitio anterior a D-V6-62 dejaban de aprender; factura_v11 nunca se lanzó.
 # factura_v11 (propietario, 2026-11-29): los MADRL usan las reglas de actualización de sus autores
 # (configs/algorithms/native.yaml, tests/fresh_training/test_author_capacity.py). En factura_v10 los
 # lanzadores usaban valores por defecto propios que el plan no pasaba: MATD3 actualizaba en cada paso
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261205_factura_v23
-storage_alias: iquitos_factura_v23
-# SPEC-016 D-V6-76..97 (owner 2026-12-05): 14 buildings (Building_0..13 = B02..B17), each with its own schedule
-# from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of the served
-# trips (thesis_indicators_v9); built on 6acfb088, hash 03012dfa..., 21/21 gates.
-dataset_root: data/campaigns/iquitos_v6_trial24
+campaign_id: fresh_iquitos_20261206_factura_v24
+storage_alias: iquitos_factura_v24
+# SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
+# own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
+# the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the
+# BCRP monthly exchange rate; SPEC-018 D-18.21.
+dataset_root: data/campaigns/iquitos_v6_trial27
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml

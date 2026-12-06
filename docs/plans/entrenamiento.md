@@ -1,6 +1,6 @@
 # Entrenamiento MADRL nuevo sin resultados históricos — Implementation Plan
 
-> **HISTÓRICO (2026-12-03):** este plan implementa el diseño inicial del 2026-11-01 (`docs/design/entrenamiento.md`), con los 4 algoritmos (incluido MASAC) y los 17 edificios del corte del 2026-11-01 (`docs/decisions/contrato_v1_pt.md`) e intentos interrumpidos que se reiniciaban desde cero. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62) y reanudación exacta desde el último episodio completo (D-M3-14). Ver la nota de situación vigente de `docs/design/entrenamiento.md`, `docs/architecture/runbook.md` y `specs/STATUS.md`.
+> **HISTÓRICO (2026-12-03):** este plan implementa el diseño inicial del 2026-11-01 (`docs/design/entrenamiento.md`), con los 4 algoritmos (incluido MASAC) y los edificios del sitio anterior a D-V6-62 (corte del 2026-11-01, `docs/decisions/contrato_v1_pt.md`) e intentos interrumpidos que se reiniciaban desde cero. No describe la campaña vigente. El estado vigente es `factura_v21` (`configs/experiments/iquitos.yaml`): 3 MADRL (HAPPO, MATD3 y MAAC; MASAC retirado, SPEC-015 D-M3-26), una sola fase (D-M3-27), `data/campaigns/iquitos_v6_trial14` con 14 edificios (SPEC-016 D-V6-62) y reanudación exacta desde el último episodio completo (D-M3-14). Ver la nota de situación vigente de `docs/design/entrenamiento.md`, `docs/architecture/runbook.md` y `specs/STATUS.md`.
 
 > **For agentic workers:** Use `superpowers:executing-plans` para implementar secuencialmente este plan. No delegar por defecto. Si el usuario pide agentes, leer primero `tools/skills/madrl-agent-coordination/SKILL.md` y asignar un solo escritor por archivo. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -102,7 +102,7 @@ Los tipos públicos definidos en una tarea se reutilizan en las posteriores. Su 
 
 - [ ] Pruebas `test_generated_bill_is_not_measured_source`, `test_b01_has_explicit_modeled_provenance`, `test_b06_fit_excludes_heldout_years`, `test_monthly_and_peak_energy_close`, `test_no_write_inside_dependency`, `test_same_raw_and_seed_reproduce_dataset_hash`.
 - [ ] Ejecutar el archivo y confirmar RED para los contratos nuevos.
-- [ ] Construir desde fuentes primarias verificadas y clima nuevo; parametrizar herramientas para que no escriban en CityLearn ni reutilicen caches de outputs anteriores. Registrar calidad de B01/B06 y capas PV/EV/máquina. No usar una auditoría previa como prueba de construcción nueva.
+- [ ] Construir desde fuentes primarias verificadas y clima nuevo; parametrizar herramientas para que no escriban en CityLearn ni reutilicen caches de outputs anteriores. Registrar la calidad de los edificios con meses modelados y de las capas PV/EV/máquina. No usar una auditoría previa como prueba de construcción nueva.
 - [ ] Verificar pruebas y ejecutar construcción real únicamente bajo raíz nueva autorizada. Guardar `provenance.json`, banderas de calidad, balance y hashes; sin inventar fuentes cuando no estén disponibles.
 - [ ] Registrar limitaciones de modelado y cualquier fuente bloqueada. No marcar `dataset_verified` si falta procedencia de una primaria usada.
 

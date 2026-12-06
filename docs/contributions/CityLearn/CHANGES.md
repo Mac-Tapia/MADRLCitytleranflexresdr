@@ -1,5 +1,29 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-06 — Un solo constructor del simulador v3 (SPEC-016 D-V6-115)
+
+- **Decisión.** Propietario, 2026-12-06: todas las simulaciones del proyecto se hacen en CityLearn v3, nunca en el simulador v2 desnudo, como regla de la v3 con su arnés.
+- **Cambio.** `citylearn/dec_pomdp.py`: nuevo `make_citylearn_v3_simulator(schema, *, scenario=None, central_agent=False, offline=True, **kwargs)`, que acepta ruta, nombre de dataset o diccionario y aplica las curvas de ficha del BESS (D-V6-114) y el escenario con sus límites reestimados (D-V6-100); `make_citylearn_dec_pomdp` se construye sobre él. `citylearn/v3/__init__.py` lo exporta.
+- **Pruebas:** `tests/test_v3_single_simulator_20261206.py` (fork) y `tests/fresh_training/test_v3_single_simulator_factory.py` (padre; ningún código ni cuaderno del proyecto llama a `CityLearnEnv`).
+
+## 2026-12-06 — La batería se comporta como su ficha (SPEC-016 D-V6-114)
+
+- **Hallazgo.** CityLearn v2 sortea con la semilla, para una `Battery` sin curvas declaradas, curvas genéricas: potencia de 0,20-0,30 de la nominal cerca de la carga completa y rendimiento de 0,85-1,0 del declarado. No son de ningún producto.
+- **Cambio.** Nuevo `citylearn/v3/battery.py` (`flat_curves`, `apply_datasheet_curves`, `describe`): una batería sin curvas declaradas usa la eficiencia de ida y vuelta declarada y la potencia nominal en toda la ventana de SOC; las curvas que el esquema declara se conservan. El constructor del dataset escribe esas curvas planas en el esquema (`tools/dataset/build_v6_parts.py`, `bess_attributes`).
+- **Pruebas:** `tests/test_v3_battery_datasheet_20261206.py` (fork), `tests/fresh_training/test_v6_loads.py` (padre).
+
+## 2026-12-05 — Límites del punto de conexión con la red pública (SPEC-016 D-V6-103)
+
+- **Decisión.** Propietario, 2026-12-05: el agente aprende los límites del punto de conexión; importación = suma de la máxima demanda facturada de 2023 (2 655,5 kW en `iquitos_v6_trial24`), exportación = el mismo valor (supuesto declarado); nada se recorta.
+- **Cambio.** `citylearn/v3/reward.py`: `dso_excess` definido, máx(0, P − L_imp) + máx(0, −P − L_exp), lineal y sobre su media sin control, 1/4 del eje de flexibilidad; `grid_connection_limits` instala los límites; un split congelado conserva los de train; `grid_headroom` da los márgenes. `citylearn/dec_pomdp.py`: observaciones `grid_import_headroom` y `grid_export_headroom`. CityLearn upstream modela límites del servicio eléctrico por edificio (`electrical_service`, `charging_constraints`) que restringen cargadores y BESS; la capa v3 los lleva al punto de conexión del distrito como señal de aprendizaje, sin recortar FV. Commit del fork `5a65bde1`.
+- **Pruebas:** `tests/test_wp_env_d_v6_103_20261205.py` (fork), `tests/fresh_training/test_grid_connection.py` (padre).
+
+## 2026-12-05 — La red llega al adaptador y los splits usan las referencias de train (SPEC-016 D-V6-101)
+
+- **Hallazgo (auditoría independiente).** El adaptador de entrenamiento recorta toda observación normalizada a [0, 1], así que la potencia del distrito negativa (exportación FV) llegaba como 0 a actores y estado. En validación y test, las referencias de la recompensa v3 y las cotas de factura salían del split cargado, de modo que un mismo valor físico se escalaba distinto en cada split. Los extras del crítico no se reiniciaban al abrir un día.
+- **Corrección.** `citylearn/dec_pomdp.py`: normalizada, la potencia del distrito se codifica como (x/10 + 1)/2 y los valores del día como x/10; los extras del crítico se ponen a 0 al abrir un día y se acotan a (10, 10, 1). `citylearn/v3/reward.py`: `frozen_baseline_references` sirve las referencias de train a la recompensa de otro split. `citylearn/v3/bill.py`: cotas de exportación y de tarifa de demanda congelables. En el padre, `normalizer.json` guarda `v3_references` (`fit_v3_references`). Commit del fork `b2ea5e39`.
+- **Pruebas:** `tests/test_wp_env_d_v6_101_20261205.py` (fork), `tests/fresh_training/test_v3_tuple_contract.py` (padre).
+
 ## 2026-12-05 — Observaciones normalizadas dentro de su espacio (SPEC-016 D-V6-100)
 
 - **Hallazgo.** El normalizador congelado declara `clip_and_record`, pero el escalado min-max de CityLearn no recorta: el precio de 2024 llegaba a la política en −0,67. En la ruta genérica, además, el edificio guardaba sus cotas antes de que el escenario reescribiera el precio (fuera de [0, 1] en el 72-77 % de las horas de E1 y E3).
@@ -20,7 +44,7 @@
 
 ## 2026-12-05 — Cola de VE en línea y CO₂ directo de los VE (SPEC-016 D-V6-90 a D-V6-93, D-V6-96 y D-V6-97)
 
-Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, construido el 2026-12-05). Commits del fork `8992ad0b`, `bcb85473` y `e76fcbd1`. La calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)) va en su propia entrada, más arriba.
+Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, construido el 2026-12-05 y borrado el 2026-12-06; el vigente es `iquitos_v6_trial27`). Commits del fork `8992ad0b`, `bcb85473` y `e76fcbd1`. La calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)) va en su propia entrada, más arriba.
 
 - **Cola de VE en línea (D-V6-90).** Nuevo `citylearn/v3/ev_queue.py`: el constructor escribe por edificio una tabla exógena de llegadas (`electric_vehicle_arrivals`) y las tomas quedan libres en los CSV de cargador; durante el episodio una cola FIFO por edificio y clase llena las filas de cada toma, así que el MADRL decide a quién atiende. Un VE se conecta a su llegada solo bajo su umbral de inicio de carga o si el próximo viaje medio lo dejaría bajo la reserva (D-V6-84); la toma descansa una hora tras cada liberación; una llegada que no conecta antes de su salida queda sin atender. Lo activan `citylearn.py` (crea y reinicia la cola al empezar el episodio), `internal/runtime.py` (libera y escribe las filas t y t + 1 de las tomas antes de leerlas) e `internal/building_ops.py` (el viaje del siguiente arribo de la tabla).
 - **Observación de la cola por clase (D-V6-91).** `citylearn/v3/charger_aggregate.py` añade `ev_<clase>_queue_count` (VE en espera) y `ev_<clase>_queue_pending_kwh` (su energía hasta lleno), acotados por la flota de la clase en el edificio; sin cola en línea valen 0.
@@ -72,7 +96,7 @@ Decisión del propietario tras las auditorías del 2026-12-04: corregir todos lo
 - **Aporte A1 activo en la simulación.** `Building.update_electrical_storage` fija `electrical_storage.cell_temperature_celsius` con la temperatura de bulbo seco exterior del paso, y `Battery.charge` la pasa a `degrade()`. Antes se llamaba siempre a 25 °C (f_T = 1). Supuesto declarado: BESS sin modelo térmico de la celda. Las baterías de los VE siguen a 25 °C. Prueba: `tests/test_battery_arrhenius_wiring.py`. El docstring de `degrade()` corrige las cifras: f_T(35 °C) = 1,38, no 1,14, y f_crate < 1 por debajo de 1C, de modo que A1 no es retrocompatible en magnitud.
 - **Recompensa D-M3-25.** La referencia del eje de costo incluye `cost_peak_billing`, reproducido con la regla de `BillTracker` (A1 de la auditoría), y `carbon_ci_import` tiene referencia propia (A6). Perfil `thesis_indicators_v8`.
 - **`scripts/check_citylearn_v3_training_ready.py`.**
-  - Los conteos de acciones de VE salen del schema: 31/154 en el dataset de 17 edificios del paquete, 62/78 en `iquitos_v6_trial14`.
+  - Los conteos de acciones de VE salen del schema: 31/154 en el dataset heredado del paquete (retirado, D-V6-117), 62/78 en `iquitos_v6_trial14`.
   - Las columnas estándar se exigen como prefijo y las añadidas en v6 se informan.
   - Las camionetas se reconocen con el formato v5 (`ev_type`) y con el v6 (`vehicle_class: pickup`, `direction: v2b_through_v2l`).
 - **`citylearn/v3/marllib_env.py`.** La descripción de MARLlib usa el número real de edificios.
@@ -310,3 +334,14 @@ Cambios en el árbol de trabajo del submódulo, pendientes de commit en la fecha
   entrenaron: MASAC se retiró de `factura_v21` (D-M3-26) y su código se conserva para reproducir
   campañas anteriores. Pruebas: `tests/fresh_training/test_d_m3_24_learning_fixes.py`,
   `tests/fresh_training/test_d_m3_26_masac_retired.py`.
+
+## 2026-12-06 — Almacenamiento térmico con su propio tanque (SPEC-016 D-V6-120)
+
+- `citylearn/building.py` del núcleo v2 calcula la energía de la acción `dhw_storage` con
+  `heating_storage.capacity` y la de `heating_storage` con `cooling_storage.capacity`; la de
+  `cooling_storage` omite la duración del paso. Sin tanque de calefacción (Iquitos), el tanque de ACS
+  de Building_3 y Building_8 nunca cargaba: SOC 0 durante 24 h con la acción +1.
+- `citylearn/v3/thermal.py`, `ISO13790Building`: redefine `update_cooling_storage`,
+  `update_heating_storage` y `update_dhw_storage` con la capacidad de su propio tanque, la salida libre
+  del equipo al cargar y la demanda al descargar. El núcleo v2 no se modifica.
+  Prueba: `tests/fresh_training/test_v3_thermal_storage.py`.

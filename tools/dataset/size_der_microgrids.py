@@ -1,4 +1,4 @@
-"""Rooftop PV and BESS sizing per building with the MicroGrids LP (campaign v2).
+"""Rooftop PV and BESS sizing per building with the MicroGrids LP (campaign v2; v6 BESS: SPEC-016 D-V6-116).
 
 Chain (owner decision 2026-11-01):
   1. pvlib ModelChain SAPM (tools/dataset/fix_solar_pvlib.py, Sandia module and
@@ -65,15 +65,28 @@ def _v(entry):
 
 # ── PV per kWp from pvlib ────────────────────────────────────────────────────
 
-def pv_ac_w_per_kw(weather: pd.DataFrame, n_modules: int, module_params: dict) -> pd.Series:
-    """Hourly AC output [W per kW DC] of a Sandia array of n_modules (fix_solar_pvlib chain)."""
+def pv_system_losses_pct(economics: Mapping = None) -> float:
+    """Total DC system losses [%] of the PV (SPEC-016 D-V6-119): the PVWatts v5 components of der_economics.yaml
+    pv.system_losses_pct combined multiplicatively by ``pvlib.pvsystem.pvwatts_losses``."""
+    import pvlib
+    economics = load_economics() if economics is None else economics
+    parts = {name: float(entry['value']) for name, entry in economics['pv']['system_losses_pct'].items()
+             if isinstance(entry, Mapping) and 'value' in entry}
+    return float(pvlib.pvsystem.pvwatts_losses(**parts))
+
+
+def pv_ac_w_per_kw(weather: pd.DataFrame, n_modules: int, module_params: dict, building=None,
+                   losses_pct: float = None) -> pd.Series:
+    """Hourly AC output [W per kW DC] of a Sandia array of n_modules (fix_solar_pvlib chain), after the PVWatts v5
+    system losses of der_economics.yaml (SPEC-016 D-V6-119) unless ``losses_pct`` is given."""
     import fix_solar_pvlib as fs
     module_kwp = float(module_params['Vmpo']*module_params['Impo']/1000.0)
     pdc_kw = n_modules*module_kwp
     _, inverter, n_inverters = fs.select_sandia_inverter(pdc_kw)
+    losses = pv_system_losses_pct() if losses_pct is None else float(losses_pct)
     return fs.calc_solar_pvlib(weather_full=weather, n_modules=n_modules, modules_per_string=fs.MODULES_PER_STRING,
                                module_params=module_params, inverter_params=inverter, n_inverters=n_inverters,
-                               bldg_id=0, pdc_kw=pdc_kw)
+                               bldg_id=building, pdc_kw=pdc_kw, dc_losses_pct=losses)
 
 
 def roof_modules(area_m2: float, module_params: dict, usable_fraction: float = 1.0) -> int:
@@ -123,7 +136,7 @@ def fit_pv_modules(n_modules: int, annual_load_kwh: float, annual_pv_kwh, max_ra
     """The largest count up to n_modules whose real array output stays within max_ratio of the load.
 
     The LP bound uses a reference array's yield per kWp; each real array selects its own inverter, and
-    small arrays yield more per kWp (B14 reached 1.165 in the first iquitos_v5 build). annual_pv_kwh(n)
+    small arrays yield more per kWp (Building_10 reached 1.165 in the first iquitos_v5 build). annual_pv_kwh(n)
     is the design-year output of the real n-module array. Never adds modules beyond the LP's choice.
     """
     limit = float(max_ratio)*float(annual_load_kwh)
@@ -342,24 +355,30 @@ def round_bess(bess_kwh_lp: float) -> float:
     return 0.0 if bess_kwh_lp < MIN_BESS_KWH else round(bess_kwh_lp, 1)
 
 
-def bess_design_rule(block_peak_kw: float, block_hours: int, economics: Mapping, rule: Mapping) -> dict:
-    """Declared peak-shaving size (configs/dataset/bess_design_rule.yaml), not an LP optimum."""
-    bess = economics['bess']
-    shaved = float(rule['shave_fraction_of_peak_block']['value'])*max(0.0, float(block_peak_kw))
-    window = float(rule['soc_ceiling']['value']) - float(_v(bess['minimum_soc_fraction']))
-    usable = float(_v(bess['discharge_efficiency']))*window
-    capacity = round_bess(shaved*int(block_hours)/usable)
-    if not capacity:
-        return {'shaved_kw': 0.0, 'capacity_kwh': 0.0, 'nominal_power_kw': 0.0}
-    return {'shaved_kw': shaved, 'capacity_kwh': capacity,
-            'nominal_power_kw': round(capacity/float(_v(bess['max_discharge_time_h'])), 3)}
+def catalog_bess_economics(economics: Mapping, model) -> dict:
+    """The economics the LP optimizes with the catalog battery the schema installs (SPEC-016 D-V6-116).
 
-
-def bess_rule_curves(efficiency: float, rule: Mapping) -> dict:
-    """Schema attributes that stop CityLearn from drawing the battery curves from the env seed."""
-    return {'capacity_power_curve': [list(point) for point in rule['capacity_power_curve']['value']],
-            'power_efficiency_curve': [[float(x), float(factor)*float(efficiency)]
-                                       for x, factor in rule['power_efficiency_factors']['value']]}
+    Technical parameters come from the catalog model (uc3m.application.dataset.bess_sizing.lp_battery_parameters):
+    round trip, depth of discharge and energy/power ratio. The investment per kWh is the battery pack cost plus the
+    power conversion cost spread over the module's energy: pack_usd_per_kwh + pcs_usd_per_kw x (kW / kWh of the
+    module), both from der_economics.yaml with their source. The upstream MicroGrids example values (0.40 USD/Wh,
+    0.95 x 0.95, minimum SOC 0.2, 5 h) were not the project's battery and made the optimum 0 in 13 of 14 buildings.
+    """
+    import copy
+    from uc3m.application.dataset.bess_sizing import lp_battery_parameters
+    out = copy.deepcopy(dict(economics))
+    bess = out['bess']
+    source = f'CityLearn catalog model {model.name} (data/misc/battery_choices.yaml), SPEC-016 D-V6-116'
+    for key, value in lp_battery_parameters(model).items():
+        bess[key] = {'value': float(value), 'status': 'catalog_datasheet', 'source': source}
+    pack = float(_v(bess['pack_usd_per_kwh']))
+    pcs = float(_v(bess['pcs_usd_per_kw']))
+    per_kwh = pack + pcs*model.nominal_power_kw/model.capacity_kwh
+    bess['capex_usd_per_wh'] = {
+        'value': per_kwh/1000.0, 'status': 'cited_derived',
+        'source': f'pack_usd_per_kwh {pack} + pcs_usd_per_kw {pcs} x {model.nominal_power_kw}/{model.capacity_kwh} '
+                  f'kW/kWh of {model.name} (der_economics.yaml)'}
+    return out
 
 
 def sensitivity(base: Mapping[int, Mapping], scaled: Mapping[float, Mapping[int, Mapping]], threshold: float) -> dict:
@@ -387,5 +406,5 @@ def write_json(path: Path, payload) -> None:
     Path(path).write_text(json.dumps(payload, indent=2, ensure_ascii=False, default=str), encoding='utf-8')
 
 
-__all__ = ['load_economics', 'pv_ac_w_per_kw', 'roof_modules', 'roof_bound_kwp', 'pv_roof_sized_gate', 'load_bound_kwp',
-           'binding_pv_bound', 'pv_to_load_gate', 'fit_pv_modules', 'solve_microgrids', 'prosumpy_check', 'round_pv', 'round_bess', 'sensitivity', 'write_json']
+__all__ = ['load_economics', 'pv_system_losses_pct', 'pv_ac_w_per_kw','roof_modules', 'roof_bound_kwp', 'pv_roof_sized_gate', 'load_bound_kwp',
+           'binding_pv_bound', 'pv_to_load_gate', 'fit_pv_modules', 'solve_microgrids', 'prosumpy_check', 'round_pv', 'round_bess', 'catalog_bess_economics', 'sensitivity', 'write_json']

@@ -222,7 +222,7 @@ ANTECEDENTES_NACIONALES: list[Antecedent] = [
         ),
         "aporte_tesis": (
             "Sustenta el uso de datos climaticos y demanda reales (PVGIS/NASA POWER) en el dataset "
-            "citylearn_iquitos_2023_2025 y la relevancia de prediccion para control flexible."
+            "del SEAI y la relevancia de prediccion para control flexible."
         ),
         "doi": "http://hdl.handle.net/20.500.14076/27731",
         "variables_vi_vd": "Contexto Peru/UNI; PV; demanda; clima tropical",
@@ -254,7 +254,7 @@ ANTECEDENTES_NACIONALES: list[Antecedent] = [
         ),
         "aporte_tesis": (
             "Paralelo latinoamericano de coordinacion multiagente en redes locales; informa la "
-            "lectura CTDE del distrito SEAI como comunidad de 17 nodos energeticos."
+            "lectura CTDE del distrito SEAI como comunidad de nodos energeticos, uno por edificio."
         ),
         "doi": "[PV]",
         "variables_vi_vd": "Microredes; coordinacion; gestion energetica autonoma",

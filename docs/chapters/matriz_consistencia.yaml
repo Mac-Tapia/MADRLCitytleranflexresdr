@@ -1,0 +1,107 @@
+# Matriz de consistencia de la tesis: fuente única del esqueleto PG/PE -> OG/OE -> H -> variables ->
+# análisis -> resultados -> conclusiones -> recomendaciones. La lee tools/thesis/build_thesis_docx.py, que la
+# valida (--check) y genera con ella las tablas de los capítulos y del artículo. Los textos literales de
+# PG, PE, OG, OE e hipótesis están en docs/chapters/cap1_objetivos.md (fuente literal de
+# configs/thesis/hypotheses.yaml); aquí solo se enlazan por su identificador.
+schema: madrl.thesis_consistency.v1
+sources:
+  literal_text: docs/chapters/cap1_objetivos.md
+  hypotheses_rule: configs/thesis/hypotheses.yaml
+  experiment: configs/experiments/iquitos.yaml
+  algorithms: configs/algorithms/native.yaml
+  kpi_catalog: configs/evaluation/kpis.yaml
+  kpi_derivation: uc3m.application.evaluation.fresh_analysis.comparable_kpis
+  traceability: governance/decision_traceability.yaml
+  dec_pomdp: docs/architecture/tupla_dec_pomdp.json
+
+# Orden de los capítulos de la tesis (estructura de la plantilla UNI) y su título en el Word. El texto literal de
+# cap1_objetivos.md entra en el capítulo 1 por los marcadores tesis:literal.
+chapters:
+  - {file: preliminares.md, title: null}
+  - {file: cap1.md, number: 1, title: "Planteamiento del problema"}
+  - {file: cap2.md, number: 2, title: "Marco teórico"}
+  - {file: cap3.md, number: 3, title: "Metodología"}
+  - {file: cap4.md, number: 4, title: "Desarrollo e implementación"}
+  - {file: cap5.md, number: 5, title: "Resultados"}
+  - {file: cap6.md, number: 6, title: "Conclusiones"}
+  - {file: cap7.md, number: 7, title: "Recomendaciones"}
+  - {file: referencias.md, title: "Referencias bibliográficas"}
+
+general:
+  problem: PG
+  objective: OG
+  h0: H0G
+  h1: H1G
+  result: R6
+  conclusion: CG
+  recommendations: [RG]
+
+specific:
+  - {problem: PE.1, objective: OE.1, h0: HE10, h1: HE11, scenario: E1, axis: flexibility, result: R3, conclusion: C1, recommendations: [RE1]}
+  - {problem: PE.2, objective: OE.2, h0: HE20, h1: HE21, scenario: E2, axis: co2_emissions, result: R4, conclusion: C2, recommendations: [RE2]}
+  - {problem: PE.3, objective: OE.3, h0: HE30, h1: HE31, scenario: E3, axis: energy_cost, result: R5, conclusion: C3, recommendations: [RE3]}
+
+axes:
+  flexibility: {label: "Flexibilidad energética", scenario: E1}
+  co2_emissions: {label: "Emisiones de CO₂", scenario: E2}
+  energy_cost: {label: "Costos energéticos", scenario: E3}
+
+# Plan de análisis (capítulo 3) en el mismo orden que las secciones del capítulo 5.
+analysis_plan:
+  - {id: A1, title: "Estadística descriptiva por algoritmo, escenario y KPI", result: R1}
+  - {id: A2, title: "Verificación de supuestos", result: R2}
+  - {id: A3, title: "Contraste inferencial de las hipótesis específicas", result: [R3, R4, R5]}
+  - {id: A4, title: "Contraste de la hipótesis general", result: R6}
+  - {id: A5, title: "Análisis factorial algoritmo × escenario", result: R7}
+  - {id: A6, title: "Selección multicriterio del algoritmo", result: R8}
+  - {id: A7, title: "Resultados por edificio", result: R9}
+  - {id: A8, title: "Discusión frente a los antecedentes", result: R10}
+
+# Secciones del capítulo 5. `files` son rutas relativas a la raíz de resultados de la campaña
+# (espejo de Drive) o a la carpeta de interpretación (thesis_results); el constructor nunca escribe un valor
+# que no lea de ellos.
+results:
+  - {id: R1, section: "5.1", title: "Estadística descriptiva", kind: descriptive, files: [analysis/confirm_test_2025/seed_table.json]}
+  - {id: R2, section: "5.2", title: "Verificación de supuestos", kind: assumptions, files: [analysis/confirm_test_2025/seed_table.json]}
+  - {id: R3, section: "5.3", title: "Efectos sobre la flexibilidad energética (OE.1)", kind: hypothesis, hypothesis: HE11, files: [thesis_results.json]}
+  - {id: R4, section: "5.4", title: "Efectos sobre las emisiones de CO₂ (OE.2)", kind: hypothesis, hypothesis: HE21, files: [thesis_results.json]}
+  - {id: R5, section: "5.5", title: "Efectos sobre los costos energéticos (OE.3)", kind: hypothesis, hypothesis: HE31, files: [thesis_results.json]}
+  - {id: R6, section: "5.6", title: "Contraste de la hipótesis general (OG)", kind: hypothesis, hypothesis: H1G, files: [thesis_results.json]}
+  - {id: R7, section: "5.7", title: "Análisis factorial algoritmo × escenario", kind: factorial, files: [analysis/confirm_test_2025/scientific_report.json]}
+  - {id: R8, section: "5.8", title: "Selección multicriterio del algoritmo", kind: selection, files: [analysis/confirm_validation_2024/model_selection.json]}
+  - {id: R9, section: "5.9", title: "Resultados por edificio", kind: buildings, files: [thesis_results.json]}
+  - {id: R10, section: "5.10", title: "Discusión", kind: discussion, files: [thesis_results.json]}
+
+conclusions:
+  - {id: C1, objective: OE.1, result: R3}
+  - {id: C2, objective: OE.2, result: R4}
+  - {id: C3, objective: OE.3, result: R5}
+  - {id: CG, objective: OG, result: R6}
+  - {id: CF, objective: OG, result: R7}
+  - {id: CS, objective: OG, result: R8}
+  - {id: CB, objective: OG, result: R9}
+
+recommendations:
+  - {id: RE1, conclusion: C1}
+  - {id: RE2, conclusion: C2}
+  - {id: RE3, conclusion: C3}
+  - {id: RG, conclusion: CG}
+  - {id: RF, conclusion: CF}
+
+# Figuras: capítulo y sección donde deben aparecer. `static` es un archivo del repositorio que debe existir;
+# `render` la dibuja el constructor desde un archivo de resultados (pendiente si aún no existe).
+figures:
+  - {id: control, chapter: cap2.md, section: "2.4", static: docs/architecture/control.png, title: "Control por edificio de la capa CityLearn v3 sobre CityLearn v2"}
+  - {id: dataset_der, chapter: cap3.md, section: "3.4", render: dataset_der, title: "Recursos distribuidos por edificio del conjunto de datos"}
+  - {id: training_curves, chapter: cap4.md, section: "4.7", render: training_curves, title: "Curvas de aprendizaje por algoritmo y escenario"}
+  - {id: descriptive_box, chapter: cap5.md, section: "5.1", render: descriptive_box, title: "Distribución por semilla de la ganancia de cada eje"}
+  - {id: interaction, chapter: cap5.md, section: "5.7", render: interaction, title: "Interacción algoritmo × escenario"}
+
+article:
+  title_from: docs/chapters/cap1_objetivos.md
+  sections:
+    - {heading: "Introducción", from: [[cap1.md, "1.1"], [cap1.md, "1.2"], [cap1.md, "1.3"], [cap1.md, "1.4"]]}
+    - {heading: "Métodos", from: [[cap3.md, "*"], [cap4.md, "4.1"]]}
+    - {heading: "Resultados", from: [[cap5.md, "5.1"], [cap5.md, "5.2"], [cap5.md, "5.3"], [cap5.md, "5.4"], [cap5.md, "5.5"], [cap5.md, "5.6"], [cap5.md, "5.7"], [cap5.md, "5.8"]]}
+    - {heading: "Discusión", from: [[cap5.md, "5.10"]]}
+    - {heading: "Conclusiones", from: [[cap6.md, "*"]]}

@@ -22,7 +22,7 @@ submodules:
     evidence: "Backend MAAC: CityLearn/scripts/train_citylearn_v3_maac.py usa external/MAAC."
   external/MARLlib:
     role: runtime
-    evidence: "Backend opcional: uc3m/algorithms/factory.py y CityLearn/citylearn/v3/marllib_env.py importan marllib."
+    evidence: "Backend opcional: CityLearn/citylearn/v3/marllib_env.py importa marllib."
   external/MATD3implementation:
     role: runtime
     evidence: "Backend MATD3: CityLearn/scripts/check_citylearn_v3_training_ready.py añade external/MATD3implementation/matd3 al path."
@@ -41,7 +41,7 @@ submodules:
     evidence: "No lo importan uc3m/ ni CityLearn/; el constructor solo cita valores de su plantilla y de core/loadpoint.go (build_time)."
     build_time:
       authorized_by: "usuario (2026-11-01, relayed by coordinator)"
-      used_by: ["configs/dataset/ev_pilot.yaml"]
+      used_by: ["configs/dataset/ev_v6.yaml"]
       use: "Se leen templates/definition/vehicle/niu-e-scooter.yaml (capacidad 4 kWh) y los valores por defecto 6-16 A de core/loadpoint.go; no se ejecuta ni se importa código."
       license: "MIT"
       obligations: "Se citan los archivos de origen en provenance.json; no se copia código."

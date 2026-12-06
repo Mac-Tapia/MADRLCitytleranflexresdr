@@ -15,7 +15,7 @@ def _ignored(path: str) -> bool:
 
 
 @pytest.mark.parametrize('path', ['outputs/x/source_snapshot.zip', 'a.tmp', 'tools/b.tmp', 'outputs/_tmp_x',
-                                  '_tmp_y/file.txt', '.codex_tmp/z', 'docs/~$tesis.docx',
+                                  '_tmp_y/file.txt', '.codex_tmp/z', 'docs/~$documento.docx',
                                   'data/validation/cubems/raw/2018Floor1.csv'])
 def test_temporaries_and_raw_files_are_ignored(path):
     assert _ignored(path), path

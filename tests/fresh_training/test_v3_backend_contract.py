@@ -16,7 +16,7 @@ from citylearn.v3.environment import make_citylearn_v3_env
 REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 SCHEMA = REPO/CAMPAIGN['dataset_root']/'splits/train_2023/schema.json'
-N_AGENTS = 14          # one agent per building of the site; B01, B06 and B11 left it (SPEC-016 D-V6-62)
+N_AGENTS = 14          # one agent per building of the site (SPEC-016 D-V6-62)
 
 
 @pytest.fixture(scope='module')

@@ -415,7 +415,7 @@ def test_a_missing_or_corrupt_trace_is_a_clear_error(evaluations, tmp_path):
         read_step_trace(copy, 'rbc_control')
     with pytest.raises(FileNotFoundError):
         read_step_trace(tmp_path/'nothing', 'rbc')
-    # Audit B11: an unreadable manifest or a step_traces of another type is a StepTraceCorrupt, not a raw error.
+    # Audit finding 11: an unreadable manifest or a step_traces of another type is a StepTraceCorrupt, not a raw error.
     manifest = copy/'evaluation_manifest.json'
     manifest.write_text('{"step_traces": [1, 2]}', encoding='utf-8')
     with pytest.raises(StepTraceCorrupt, match='neither'):
@@ -506,12 +506,12 @@ def test_peak_block_reads_the_episode_rows_and_requires_the_bill_tariff(tmp_path
     (tmp_path/'bill.csv').write_text('peak_block,x\n' + ''.join(f'{h % 3 == 0:d},0\n' for h in range(10)),
                                      encoding='utf-8')
     declared = {'bill_tariff': 'bill.csv'}
-    np.testing.assert_array_equal(_bill_peak_block(tmp_path, 'B1', declared, 0, 4), [1, 0, 0, 1])
-    np.testing.assert_array_equal(_bill_peak_block(tmp_path, 'B1', declared, 2, 4), [0, 1, 0, 0])
+    np.testing.assert_array_equal(_bill_peak_block(tmp_path, 'Building_0', declared, 0, 4), [1, 0, 0, 1])
+    np.testing.assert_array_equal(_bill_peak_block(tmp_path, 'Building_0', declared, 2, 4), [0, 1, 0, 0])
     with pytest.raises(ValueError, match='bill tariff rows'):
-        _bill_peak_block(tmp_path, 'B1', declared, 8, 4)
+        _bill_peak_block(tmp_path, 'Building_0', declared, 8, 4)
     with pytest.raises(ValueError, match='declares no bill_tariff'):
-        _bill_peak_block(tmp_path, 'B1', {}, 0, 4)
+        _bill_peak_block(tmp_path, 'Building_0', {}, 0, 4)
 
 
 def test_the_trace_refuses_steps_that_are_not_hourly():

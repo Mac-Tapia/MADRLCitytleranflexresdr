@@ -21,8 +21,8 @@ SPLIT = 'train_2023'
 
 
 def _env():
-    from citylearn.citylearn import CityLearnEnv
-    env = CityLearnEnv(str(CAMPAIGN/'splits'/SPLIT/'schema.json'))
+    from citylearn.dec_pomdp import make_citylearn_v3_simulator   # SPEC-016 D-V6-115
+    env = make_citylearn_v3_simulator(str(CAMPAIGN/'splits'/SPLIT/'schema.json'))
     env.reset()
     env.step([[0.0 for _ in names] for names in env.action_names])
     return env
@@ -66,9 +66,9 @@ def test_trace_refuses_different_carbon_series():
 
 def _trace(price_a, price_b, district_price=None):
     series = {name: {'net_power': [1.0, 2.0, 3.0], 'price': price}
-              for name, price in (('B1', price_a), ('B2', price_b))}
+              for name, price in (('Building_0', price_a), ('Building_1', price_b))}
     district = {} if district_price is None else {'price': district_price}
-    return SimpleNamespace(timestamps=('a', 'b', 'c'), building_ids=('B1', 'B2'), series_by_building=series,
+    return SimpleNamespace(timestamps=('a', 'b', 'c'), building_ids=('Building_0', 'Building_1'), series_by_building=series,
                            district_series=district)
 
 

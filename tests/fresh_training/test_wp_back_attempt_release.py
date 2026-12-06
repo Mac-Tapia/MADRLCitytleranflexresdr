@@ -202,3 +202,33 @@ def test_no_attempt_folder_is_created_after_a_cancellation(tmp_path):
     result = fc.run_stage(tmp_path/'campaign/campaign_manifest.json', 'pilot', learner, REPO, authorized=True)
     assert result['completed_treatments'] == 0
     assert not list((tmp_path/'campaign').glob('pilot/**/try_*'))
+
+
+def test_a_cleared_release_keeps_only_the_last_maac_episode_model_and_a_retaining_one_keeps_all(tmp_path):
+    """SPEC-015 D-M3-51 (owner 2026-12-06): a finished MAAC attempt carries one per-episode model to Drive, not one per episode."""
+    import json as _json
+    from uc3m.application.training.checkpoint_release import release_checkpoints
+    for name, retain in (('cleared', None), ('kept', tmp_path/'retained')):
+        attempt = tmp_path/name/'try_01'
+        checkpoints = attempt/'native/E1/checkpoints'
+        checkpoints.mkdir(parents=True)
+        for episode in (1, 2, 3, 10):
+            (checkpoints/f'checkpoint_episode_{episode}.pt').write_bytes(b'm%d' % episode)
+        (checkpoints/'model.pt').write_bytes(b'model')
+        (checkpoints/'checkpoint_latest.pt').write_bytes(b'latest')
+        resume = attempt/'native/E1/resume'
+        resume.mkdir()
+        (resume/'state_ep_00010.pt').write_bytes(b'state')
+        (resume/'manifest.json').write_text(_json.dumps({'episode': 10}), encoding='utf-8')
+        # the evidence names episode 2 as the model bundle: it is never removed
+        (attempt/'learning_evidence.json').write_text(_json.dumps(
+            {'verified': True, 'checkpoint_files': ['native/E1/checkpoints/checkpoint_episode_2.pt']}), encoding='utf-8')
+        result = release_checkpoints(attempt, retain)
+        left = sorted(p.name for p in checkpoints.iterdir())
+        if retain is None:
+            assert result['pruned_episode_models'] == ['native/E1/checkpoints/checkpoint_episode_1.pt',
+                                                       'native/E1/checkpoints/checkpoint_episode_3.pt']
+            assert left == ['checkpoint_episode_10.pt', 'checkpoint_episode_2.pt', 'checkpoint_latest.pt', 'model.pt']
+            assert not resume.exists()
+        else:
+            assert 'pruned_episode_models' not in result and len(left) == 6      # the continuation rewinds to them

@@ -18,7 +18,11 @@ release a cut interrupted:
   the record (``reconcile_retained``);
 * a manifest is the last file removed from a cleared checkpoint, so a pending release stays visible
   (``pending_release``) until it is done;
-* a checkpoint already moved under ``retained/`` (same episode) is not moved again.
+* a checkpoint already moved under ``retained/`` (same episode) is not moved again;
+* SPEC-015 D-M3-51 (owner 2026-12-06): when nothing is retained, the per-episode models of MAAC (``checkpoint_episode_<N>.pt``, one
+  per episode) are pruned to the last one before the checkpoints are cleared, so a finished attempt does not carry
+  every episode's model to Drive. A retaining stage keeps them: its continuation rewinds to the retained checkpoint,
+  whose artifact index names them.
 """
 from __future__ import annotations
 
@@ -39,6 +43,34 @@ DEFERRED_KEY, DEFERRED = 'checkpoint_release', 'deferred_to_completion'
 LEGACY_RELEASE_ERROR = 'post_verification_error'
 # SPEC-015 D-M3-38: retained.json is written planned before the move and retained after it.
 RETAINED_PLANNED, RETAINED_DONE = 'planned', 'retained'
+
+
+EPISODE_MODEL_PREFIX = 'checkpoint_episode_'
+
+
+def prune_episode_models(attempt_root: Path) -> List[str]:
+    """Remove every per-episode model but the last of its folder and any file the evidence names as the model.
+
+    Only ``native/**/checkpoint_episode_<N>.pt`` outside ``resume/`` is touched; ``model.pt``, ``checkpoint_latest.pt``
+    and the bundle of ``learning_evidence.json`` (``checkpoint_files``) stay. Idempotent."""
+    attempt_root = Path(attempt_root)
+    named = {Path(p).as_posix() for p in (_read_json(attempt_root/EVIDENCE) or {}).get('checkpoint_files') or []}
+    folders: Dict[Path, List[tuple]] = {}
+    for path in attempt_root.glob(f'native/**/{EPISODE_MODEL_PREFIX}*.pt'):
+        if RESUME_DIR in path.relative_to(attempt_root).parts:
+            continue
+        suffix = path.stem[len(EPISODE_MODEL_PREFIX):]
+        if suffix.isdigit():
+            folders.setdefault(path.parent, []).append((int(suffix), path))
+    removed = []
+    for items in folders.values():
+        last = max(number for number, _ in items)
+        for number, path in items:
+            relative = path.relative_to(attempt_root).as_posix()
+            if number < last and relative not in named:
+                path.unlink(missing_ok=True)
+                removed.append(relative)
+    return sorted(removed)
 
 
 def resume_manifests(attempt_root: Path) -> List[Path]:
@@ -106,9 +138,10 @@ def release_checkpoints(attempt_root: Path, retain_target: Optional[Path] = None
         return {'action': 'none', 'checkpoints': []}
     found = [{'path': m.parent.relative_to(attempt_root).as_posix(), 'episode': _episode(m)} for m in manifests]
     if retain_target is None:
+        pruned = prune_episode_models(attempt_root)     # before the clear, so a cut leaves the release pending
         for manifest in manifests:
             _clear(manifest.parent)
-        return {'action': 'cleared', 'checkpoints': found}
+        return {'action': 'cleared', 'checkpoints': found, **({'pruned_episode_models': pruned} if pruned else {})}
     target = Path(retain_target)
     record = _read_json(target/RETAINED_RECORD) or {}
     kept = {entry['path']: entry for entry in record.get('checkpoints') or [] if isinstance(entry, dict)}

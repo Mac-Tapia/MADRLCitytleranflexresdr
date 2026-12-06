@@ -318,3 +318,43 @@ def test_an_unverified_checkpoint_in_drive_is_never_restored(tmp_path):
     restored = ds.restore_finished_attempts(drive, tmp_path/'fresh', 'c')
     assert restored['rejected'] == {'pilot/matd3/e1/seed_901/try_01': ['inprogress_checkpoint_unverified']}
     assert not (tmp_path/'fresh/pilot').exists()
+
+
+def test_every_unfinished_attempt_keeps_its_logs_in_drive_from_its_first_minute(tmp_path):
+    """SPEC-015 D-M3-51 (owner 2026-12-06): an attempt cut before its first episode checkpoint keeps its log, series and timings in
+    Drive; the copy follows each sync, skips checkpoints and weights, is never restored, and goes once finished."""
+    local, drive, fresh = tmp_path/'local', tmp_path/'drive', tmp_path/'fresh'
+    _prepared_local(local)
+    attempt = _attempt(local, 'try_01', finished=False)          # no resume/ checkpoint yet
+    (attempt/'child.log').write_text('episode 1 step 10\n', encoding='utf-8')
+    (attempt/'segment_durations.jsonl').write_text('{"seconds": 3}\n', encoding='utf-8')
+    (attempt/'native/E1/data').mkdir(parents=True)
+    (attempt/'native/E1/data/timeseries.csv').write_text('episode,reward_mean\n0,1.0\n', encoding='utf-8')
+    (attempt/'native/E1/resume').mkdir(parents=True)
+    (attempt/'native/E1/resume/state_ep_00001.pt').write_bytes(b'state')
+    (attempt/'native_cache').mkdir()
+    (attempt/'native_cache/cache.json').write_text('{}', encoding='utf-8')
+    report = ds.sync_finished_attempts(local, drive)
+    logs = drive/ds.ATTEMPT_LOGS/'pilot/try_01'
+    assert report['attempt_logs_copied'] == ['pilot/try_01'] and report['inprogress_copied'] == []
+    assert (logs/'child.log').read_text(encoding='utf-8') == 'episode 1 step 10\n'
+    assert (logs/'segment_durations.jsonl').is_file() and (logs/'native/E1/data/timeseries.csv').is_file()
+    assert (logs/'attempt.json').is_file()
+    assert not (logs/'native.bin').exists() and not (logs/'native/E1/resume').exists()
+    assert not (logs/'native_cache').exists() and not (drive/'pilot/try_01').exists()
+    # unchanged files are not copied again; a grown log is
+    assert ds.sync_finished_attempts(local, drive)['attempt_logs_copied'] == []
+    with open(attempt/'child.log', 'a', encoding='utf-8') as log:
+        log.write('episode 1 step 20\n')
+    assert ds.sync_finished_attempts(local, drive)['attempt_logs_copied'] == ['pilot/try_01']
+    assert (logs/'child.log').read_text(encoding='utf-8').endswith('step 20\n')
+    # the restore reads the Drive manifest only: the log copy never comes back as an attempt
+    restored = ds.restore_finished_attempts(drive, fresh, 'fresh_x_v1')
+    assert restored['conflicts'] == [] and not (fresh/'pilot/try_01').exists()
+    assert not (fresh/ds.ATTEMPT_LOGS).exists()
+    # once the attempt finishes and its full copy is recorded, the log copy is released
+    (attempt/'completion.json').write_text(json.dumps({'training_complete': False}), encoding='utf-8')
+    done = ds.sync_finished_attempts(local, drive)
+    assert done['copied'] == ['pilot/try_01'] and (drive/'pilot/try_01/child.log').is_file()
+    assert done['attempt_logs_released'] == ['pilot/try_01'] and not logs.exists()
+    assert ds._read_manifest(drive)[ds.ATTEMPT_LOGS] == {}

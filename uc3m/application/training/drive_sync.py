@@ -138,6 +138,87 @@ def finished_attempts(artifacts: Path) -> List[Path]:
 INPROGRESS = 'inprogress'
 
 
+# SPEC-015 D-M3-51 (owner 2026-12-06): every attempt that has not finished keeps its logs, series and timings in Drive at every sync,
+# from its first minute: an attempt cut before its first episode checkpoint is not in INPROGRESS (it restarts from
+# episode 0), and the INPROGRESS copy is refreshed only at a new checkpoint. The restore never reads this folder (it
+# reads the Drive manifest only); the copy is a record, released once the finished attempt is recorded in Drive.
+ATTEMPT_LOGS = 'attempt_logs'
+LOG_SUFFIXES = ('.log', '.txt', '.json', '.jsonl', '.csv', '.md')
+LOG_MAX_BYTES = 64 * 2 ** 20       # a larger file waits for the finished or in-progress copy (reported, never silent)
+
+
+def unfinished_attempts(artifacts: Path) -> List[Path]:
+    """Attempts with an attempt.json and no completion.json, whether or not they hold an episode checkpoint."""
+    return sorted(p.parent for p in _walk_files(Path(artifacts))
+                  if p.name == 'attempt.json' and not (p.parent/'completion.json').is_file()
+                  and INPROGRESS not in p.relative_to(Path(artifacts)).parts)
+
+
+def _sync_attempt_logs(artifacts, drive, manifest, report):
+    """Copy the text records of every unfinished attempt to ``<drive>/attempt_logs/<attempt>`` incrementally."""
+    recorded = manifest[ATTEMPT_LOGS]
+    report.update(attempt_logs_copied=[], attempt_logs_retry=[], attempt_logs_released=[], attempt_logs_too_large=[])
+    active = set()
+    for attempt in unfinished_attempts(artifacts):
+        relative = attempt.relative_to(artifacts).as_posix()
+        active.add(relative)
+        previous = dict(recorded.get(relative) or {})
+        target = contained_path(drive, f'{ATTEMPT_LOGS}/{relative}')
+        current, changed = {}, False
+        try:
+            for file in _walk_files(attempt, exclude_root=INPROGRESS_EXCLUDED, skip_tmp=True):
+                inner = file.relative_to(attempt)
+                if file.suffix.lower() not in LOG_SUFFIXES or 'resume' in inner.parts:
+                    continue                  # checkpoints and weights travel with the in-progress copy
+                name = inner.as_posix()
+                try:
+                    info = file.stat()
+                except FileNotFoundError:
+                    continue
+                if info.st_size > LOG_MAX_BYTES:
+                    report['attempt_logs_too_large'].append(f'{relative}/{name}')
+                    continue
+                key = [info.st_size, info.st_mtime_ns]
+                destination = target/inner
+                if previous.get(name) == key and destination.is_file():
+                    current[name] = key
+                    continue
+                try:
+                    _copy_file_atomic(file, destination)
+                    after = file.stat()
+                except FileNotFoundError:
+                    continue
+                changed = True
+                if [after.st_size, after.st_mtime_ns] == key:
+                    current[name] = key       # a file written during its copy is copied again at the next sync
+        except (OSError, ValueError):
+            report['attempt_logs_retry'].append(relative)   # retried at the next sync; training never stops
+            continue
+        if changed or relative not in recorded:
+            recorded[relative] = current
+            _write_manifest(drive, manifest)
+            report['attempt_logs_copied'].append(relative)
+    return active
+
+
+def _release_attempt_logs(drive, manifest, report, active):
+    """Remove the log copy of an attempt once its finished copy (logs included) is recorded in Drive."""
+    recorded = manifest[ATTEMPT_LOGS]
+    for relative in sorted(set(recorded) - active):
+        if relative not in manifest['attempts']:
+            continue                          # cut and not restarted yet, or its finished copy is still pending
+        target = contained_path(drive, f'{ATTEMPT_LOGS}/{relative}')
+        try:
+            if target.exists():
+                shutil.rmtree(target)
+        except OSError:
+            report['attempt_logs_retry'].append(relative)
+            continue
+        del recorded[relative]
+        _write_manifest(drive, manifest)
+        report['attempt_logs_released'].append(relative)
+
+
 def _resume_manifests(attempt: Path) -> List[Path]:
     return sorted(Path(attempt).glob('native/**/resume/manifest.json'))
 
@@ -270,7 +351,7 @@ def _read_manifest(drive: Path) -> Dict[str, object]:
         raise ValueError(f'unreadable Drive manifest {MANIFEST}: {type(exc).__name__}: {exc}; it is left as it '
                          'is for inspection and the sync is refused') from exc
     for key in ('attempts', 'files', 'pending_files', 'pending_attempts', 'attempt_scopes', 'post_files',
-                'inprogress', 'retained', 'attempt_stats', 'inprogress_files'):
+                'inprogress', 'retained', 'attempt_stats', 'inprogress_files', ATTEMPT_LOGS):
         state.setdefault(key, {})
         if not isinstance(state[key], dict):
             raise ValueError(f'invalid Drive manifest {key}')
@@ -550,6 +631,7 @@ def _sync(artifacts, drive, deep=False):
     # WP-BACK hallazgo 2: also before the campaign files, so a Drive error there never costs a session's checkpoints.
     # The in-progress copies only need the Drive manifest; the restore of the campaign files is unchanged.
     running = _sync_inprogress(artifacts, drive, manifest, report)
+    logging = _sync_attempt_logs(artifacts, drive, manifest, report)
     # Restore needs the bound plan before it can judge any copied native model.
     for file in _campaign_files(artifacts):
         relative = file.relative_to(artifacts).as_posix()
@@ -591,6 +673,7 @@ def _sync(artifacts, drive, deep=False):
     for attempt in finished_attempts(artifacts):
         _sync_finished_attempt(artifacts, drive, manifest, report, attempt, deep)
     _release_inprogress(artifacts, drive, manifest, report, running)
+    _release_attempt_logs(drive, manifest, report, logging)
     _sync_retained(artifacts, drive, manifest, report)
     for file in _postprocessing_files(artifacts, local):
         relative = file.relative_to(artifacts).as_posix()

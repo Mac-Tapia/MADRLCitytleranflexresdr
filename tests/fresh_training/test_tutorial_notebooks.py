@@ -2094,3 +2094,16 @@ def test_section_9_states_the_analysis_method_of_chapter_3_with_the_code_constan
         assert step in text, step
     method = (REPO/'docs/chapters/cap3.md').read_text(encoding='utf-8')
     assert 'se desempatan con TOPSIS' in method and f'{permutations} permutaciones' in method
+
+def test_the_observation_and_action_sizes_the_tutorial_states_are_the_measured_tuple():
+    # Owner 2026-12-06: the tutorial and the local code say the same. tupla_dec_pomdp.json is the tuple the code
+    # builds (test_dec_pomdp_tuple.py); section 4 quotes its sizes.
+    t = json.loads((REPO/'docs/architecture/tupla_dec_pomdp.json').read_text(encoding='utf-8'))
+    def words(values):
+        values = [str(v) for v in sorted(values)]
+        return ', '.join(values[:-1]) + (' u ' if values[-1].startswith(('8', '11')) else ' o ') + values[-1]
+    section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
+    d_o, d_a = {a['d_o'] for a in t['agents']}, {a['d_a'] for a in t['agents']}
+    assert f"({words(d_o)} valores; Σ {t['sum_d_o']} y {t['critic_state_dim']} en el estado del crítico)" in section
+    assert f"({words(d_a)} canales; Σ {t['sum_d_a']})" in section
+    assert t['dataset_root'] == yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['dataset_root']

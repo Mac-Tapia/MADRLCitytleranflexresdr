@@ -11,6 +11,7 @@ import sys
 
 import pandas as pd
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
@@ -18,7 +19,7 @@ sys.path.insert(0, str(REPO/'tools/dataset'))
 import building_ids as bi  # noqa: E402
 
 BUILDER = (REPO/'tools/dataset/build_fresh_campaign_dataset.py').read_text(encoding='utf-8')
-CAMPAIGN = Path(os.environ.get('WP_ENV_IDS_CAMPAIGN', REPO/'data/campaigns/iquitos_v6_trial15'))
+CAMPAIGN = Path(os.environ.get('WP_ENV_IDS_CAMPAIGN', REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']))   # the configured dataset
 SITE = (2, 3, 4, 5, 7, 8, 9, 10, 12, 13, 14, 15, 16, 17)
 
 

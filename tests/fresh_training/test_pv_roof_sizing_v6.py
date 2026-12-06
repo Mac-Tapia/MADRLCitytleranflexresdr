@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
@@ -19,7 +20,7 @@ import size_der_microgrids as sd  # noqa: E402
 
 BUILDER = (REPO/'tools/dataset/build_fresh_campaign_dataset.py').read_text(encoding='utf-8')
 MODULE = {'Vmpo': 40.0, 'Impo': 5.0, 'Area': 1.5}          # 0.2 kWp per module, 1.5 m2
-CAMPAIGN = Path(os.environ.get('WP_ENV_ROOF_CAMPAIGN', REPO/'data/campaigns/iquitos_v6_trial15'))
+CAMPAIGN = Path(os.environ.get('WP_ENV_ROOF_CAMPAIGN', REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root']))   # the configured dataset
 V6_BUILDINGS = 14
 
 

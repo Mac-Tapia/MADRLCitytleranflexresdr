@@ -1,8 +1,14 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-05 — Calefacción por termostato en el modelo térmico v3 (SPEC-017 FR-017.6 (b))
+
+- **Hallazgo.** `ISO13790Building.update_heating_demand` no controlaba la calefacción, porque Iquitos no la tiene; un sitio frío del Perú (sierra y altiplano) la necesita.
+- **Corrección.** `citylearn/v3/thermal.py` (`_controls_heating`, `update_heating_demand`, `_heating_thermostat_limit_kwh`): en modo calefacción (`hvac_mode` 2 o 3) la acción `heating_device` es la fracción de la potencia eléctrica nominal del equipo, limitada por un termostato en consigna + banda de confort, simétrico a la refrigeración; el nodo 5R1C recibe ese calor sensible. Sin equipo de calefacción controlado (Iquitos) el comportamiento no cambia. Commit del fork `7ce7f22c`.
+- **Pruebas (repositorio padre):** `tests/unit/test_v3_heating.py` y la prueba de aceptación `tests/fresh_training/test_v3_universal_site.py` (sitio sintético frío de 3 edificios con calefacción y un backend de referencia registrado, un episodio en v3 sin editar la capa).
+
 ## 2026-12-05 — Cola de VE en línea y CO₂ directo de los VE (SPEC-016 D-V6-90 a D-V6-93, D-V6-96 y D-V6-97)
 
-Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, en construcción). Commit del fork `8992ad0b`. No incluye la calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)), que se desarrolla en otra sesión.
+Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, en construcción). Commits del fork `8992ad0b`, `bcb85473` y `e76fcbd1`. La calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)) va en su propia entrada, más arriba.
 
 - **Cola de VE en línea (D-V6-90).** Nuevo `citylearn/v3/ev_queue.py`: el constructor escribe por edificio una tabla exógena de llegadas (`electric_vehicle_arrivals`) y las tomas quedan libres en los CSV de cargador; durante el episodio una cola FIFO por edificio y clase llena las filas de cada toma, así que el MADRL decide a quién atiende. Un VE se conecta a su llegada solo bajo su umbral de inicio de carga o si el próximo viaje medio lo dejaría bajo la reserva (D-V6-84); la toma descansa una hora tras cada liberación; una llegada que no conecta antes de su salida queda sin atender. Lo activan `citylearn.py` (crea y reinicia la cola al empezar el episodio), `internal/runtime.py` (libera y escribe las filas t y t + 1 de las tomas antes de leerlas) e `internal/building_ops.py` (el viaje del siguiente arribo de la tabla).
 - **Observación de la cola por clase (D-V6-91).** `citylearn/v3/charger_aggregate.py` añade `ev_<clase>_queue_count` (VE en espera) y `ev_<clase>_queue_pending_kwh` (su energía hasta lleno), acotados por la flota de la clase en el edificio; sin cola en línea valen 0.

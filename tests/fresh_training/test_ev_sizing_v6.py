@@ -4,7 +4,7 @@ Spaces = parking area / area per space from RNE A.010 (half aisle included); pow
 D.S. 036-2023-EM at 220 V. Heavy-vehicle buildings count light spaces only. Three classes (motorcycles, mototaxis,
 V2G pickups) in every building. The earlier rules (EPBD 1 per 10 spaces, 5 % of the spaces, 80/20 split by type,
 PE by use) are replaced: EVs = spaces x peak occupancy (D-V6-83) x Iquitos class share (D-V6-95, CONAM 2006
-counts) x PE of the class (D-V6-94: pickup cited, moto and mototaxi owner assumption), largest-remainder rounding.
+land counts) x PE of the class (D-V6-94: pickup cited, moto and mototaxi owner assumption), largest-remainder rounding.
 D-V6-76 (owner 2026-12-05): no building use type. The space of a class is the smallest A.010 area of the class
 (ev_v6.yaml space_bound) and the D.S. 036-2023-EM demand-factor table is only a declared upper bound (its largest
 first threshold), without a row per installation type.
@@ -52,7 +52,7 @@ def test_named_classes_follow_the_predominant_type(rules):
 
 
 @pytest.mark.parametrize('vehicle_type, n, expected', [
-    ('Motos_Motokars_Massive', 52, {'moto': 32, 'mototaxi': 14, 'pickup': 6}),
+    ('Motos_Motokars_Massive', 52, {'moto': 33, 'mototaxi': 14, 'pickup': 5}),
     ('Emergency_Ambulances', 11, {'moto': 7, 'mototaxi': 3, 'pickup': 1}),
     ('Motos_Students', 7, {'moto': 4, 'mototaxi': 2, 'pickup': 1}),
     ('Motos_Cars', 1, {'moto': 1, 'mototaxi': 0, 'pickup': 0}),
@@ -95,7 +95,8 @@ def test_every_building_of_the_site_has_evs_and_sockets_even_with_a_low_pe(rules
 def test_the_evs_are_the_iquitos_shares_times_the_official_pe_of_each_class(rules):
     # D-V6-94 and D-V6-95 (owner 2026-12-05): spaces x 0.85 (D-V6-83) x sum(class share x class PE)
     plan = es.ev_plan(parking_m2=9000.0, vehicle_type='Motos_Motokars_Massive', use='Commercial_Mall', rules=rules)
-    share = 0.6229*0.01 + 0.2737*0.01 + 0.1034*0.05
+    share = 0.6305*0.01 + 0.2746*0.01 + 0.0949*0.05   # CONAM 2006 table 6, land counts
+    assert rules['fleet_split']['composition'] == {'moto': 0.6305, 'mototaxi': 0.2746, 'pickup': 0.0949}
     assert plan.vehicles == round(0.85*plan.spaces*share) and plan.space_class == 'moto'
     assert plan.vehicles <= plan.chargers and plan.penetration == {'moto': 0.01, 'mototaxi': 0.01, 'pickup': 0.05}
     assert plan.fleet['moto'] > plan.fleet['pickup'] > 0 and plan.penetration_group == ''
@@ -140,7 +141,7 @@ def test_every_inventory_building_gets_a_plan_and_heavy_fleets_are_declared(rule
     totals = {c: sum(p.fleet[c] for b, p in plans.items() if b in site) for c in ('moto', 'mototaxi', 'pickup')}
     # D-V6-76: smallest A.010 space; D-V6-83: x 0.85 peak occupancy; D-V6-94/95: official PE x Iquitos class shares;
     # before the V2G pickups of D-V6-63 that the build adds
-    assert totals == {'moto': 18, 'mototaxi': 6, 'pickup': 10}               # CONAM 2006 counts (audit 2026-12-05)
+    assert totals == {'moto': 19, 'mototaxi': 4, 'pickup': 10}               # CONAM 2006 land counts (audit 2026-12-05)
     assert all(min(p.fleet.values()) >= 0 for p in plans.values())
     assert sum(p.chargers for p in plans.values()) > 2                      # replaces the 2-motorcycle pilot
 
@@ -203,7 +204,7 @@ def test_each_class_counts_its_own_penetration_factor(rules):
     more = es.ev_plan(parking_m2=9000.0, vehicle_type='Motos_Motokars_Massive', use='Commercial_Mall',
                       rules=_with_penetration(rules, pickup=0.10))
     assert abs(more.fleet['pickup'] - 2*base.fleet['pickup']) <= 1 and abs(more.fleet['moto'] - base.fleet['moto']) <= 1
-    assert more.vehicles == round(more.spaces*0.85*(0.6229*0.01 + 0.2737*0.01 + 0.1034*0.10))   # D-V6-83/95
+    assert more.vehicles == round(more.spaces*0.85*(0.6305*0.01 + 0.2746*0.01 + 0.0949*0.10))   # D-V6-83/95
     assert 'ev_share' not in rules                                   # the single share is gone
 
 

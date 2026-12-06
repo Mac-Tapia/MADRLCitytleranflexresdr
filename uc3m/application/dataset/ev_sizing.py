@@ -92,7 +92,7 @@ def space_class(vehicle_type: str, rules: Mapping) -> str:
 
 def class_weights(vehicle_type: str, rules: Mapping) -> dict[str, float]:
     """D-V6-95 (owner 2026-12-05, replaces the 80/20 split by predominant type of D-V6-26): the share of each class in
-    the vehicle fleet of Iquitos (CONAM 2006 counts), the same in every building; ``vehicle_type`` no longer weighs."""
+    the land vehicle fleet of Iquitos (CONAM 2006, table 6 counts), the same in every building; ``vehicle_type`` no longer weighs."""
     composition = {c: float(rules['fleet_split']['composition'][c]) for c in CLASSES}
     total = sum(composition.values())
     if total <= 0:

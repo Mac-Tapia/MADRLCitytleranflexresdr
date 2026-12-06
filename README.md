@@ -36,7 +36,7 @@ El próximo trial, `iquitos_v6_trial24`, sustituye a trial15 y está en construc
 - **Penetración (PE) por clase, igual en todo edificio (D-V6-94):**
   - camioneta: 5 %, de la meta oficial de la NDC (medida ECM30: 171 359 vehículos livianos eléctricos a 2030) y MINEM/GIZ 2023;
   - moto y mototaxi: 1 %, **supuesto declarado del propietario**. Ninguna norma peruana fija meta para la categoría L; el valor extrapola el escenario tendencial nacional del 1 % a 2030 de Robinson et al. (2022, para el Banco Mundial y Osinergmin), que no cubre motos ni mototaxis.
-- **Composición de clases (D-V6-95):** el parque de Iquitos según los conteos de CONAM 2006 sobre 47 107 vehículos: 29 342 motos (0,6229), 12 780 mototaxis (0,2713) y 4 985 otros vehículos, contados como camionetas (0,1058). Los porcentajes impresos por la fuente no cuadran con sus propios conteos (imprime 27,37 % para los mototaxis; 12 780 / 47 107 = 27,13 %), así que se adoptan los conteos y se declara la discrepancia. Sustituye el reparto 80/20 por tipo predominante.
+- **Composición de clases (D-V6-95):** las cuotas del parque terrestre de Iquitos calculadas con la tabla 6 de CONAM (2006, p. 16): de los 47 107 «vehículos» del documento, 570 son embarcaciones fluviales (171 motonaves y 399 embarcaciones mayores); los 46 537 terrestres son 29 342 motos (0,6305), 12 780 mototaxis (0,2746) y 4 415 vehículos mayores (autos, camionetas, camiones, combis, ómnibus), contados como camionetas (0,0949). El documento es incoherente consigo mismo (su texto da 46 125 terrestres e imprime 62,29 % y 27,37 % sobre el total con embarcaciones), así que se usan los conteos terrestres de su tabla y la discrepancia queda declarada; una versión anterior contaba las embarcaciones como camionetas (auditoría del 2026-12-05). Las mismas cifras de motos y mototaxis están en el PDUS de Iquitos 2011-2021 (Municipalidad Provincial de Maynas, 2011, Tomo I, cuadro 58, p. 104). Sustituye el reparto 80/20 por tipo predominante.
 - **Puntos de carga (PC) por uso declarado (D-V6-85):** EPBD 2024 art. 14(1); 1 por cada 2 plazas en oficinas y 1 por cada 5 en el resto. Es un tope de infraestructura, no la cantidad instalada.
 - **VE y llegadas (D-V6-83, D-V6-86):**
   - VE = plazas × ocupación pico 0,85 (Shoup 2005) × Σ (cuota de clase × PE).
@@ -46,7 +46,7 @@ El próximo trial, `iquitos_v6_trial24`, sustituye a trial15 y está en construc
   - FC es el factor de demanda del D.S. 036-2023-EM art. 13.3.1, que vale 1 por debajo de 100 kW.
   - Todo edificio tiene al menos 1 VE y 2 tomas (D-V6-89).
 - **Cálculo previo** (14 edificios, antes de construir), con la composición corregida:
-  - antes de añadir las camionetas bidireccionales de D-V6-63: 18 motos, 6 mototaxis y 10 camionetas (con el reparto anterior eran 18/5/10; B17 gana 1 mototaxi);
+  - antes de añadir las camionetas bidireccionales de D-V6-63: 19 motos, 4 mototaxis y 10 camionetas con la composición terrestre de CONAM (las versiones anteriores, con embarcaciones o con los porcentajes impresos, daban 18/6/10 y 18/5/10);
   - el total de VE con las camionetas de D-V6-63, las tomas y el porcentaje de llegadas sin toma están **por actualizar con el dataset `iquitos_v6_trial24` (en construcción)**.
 - **Lo que decide cada MADRL (en implementación, D-V6-90 a D-V6-93, D-V6-96):**
   - una cola en línea en CityLearn v3 asigna los VE en espera;

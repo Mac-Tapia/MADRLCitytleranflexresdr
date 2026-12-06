@@ -261,3 +261,16 @@ def test_load_factor_and_peak_terms_sum_to_the_daily_kpis(catalog):
     values = kc.compute_fresh_kpis(_trace(power, PRICE, CARBON), _trace(power, PRICE, CARBON), catalog).values
     assert sums['load_factor'] == pytest.approx(DAYS*values['one_minus_load_factor']['value'])
     assert sums['daily_peak'] == pytest.approx(DAYS*values['district_daily_peak']['value']/25.0)
+
+
+def test_d_v6_97_the_direct_co2_indicator_is_read_from_citylearn_and_never_dropped(payload):
+    # SPEC-016 D-V6-97: the indicator of the carbon_ev_direct reward term comes from CityLearn's objectives report
+    # (the physical trace carries no trips); without the report it is reported unavailable, not dropped
+    row = next(r for r in payload['thesis_indicators'] if r['name'] == 'ev_co2_avoided_direct')
+    assert row['reward_term'] == 'carbon_ev_direct' and row['axis'] == 'co2_emissions'
+    report = {'axes': {'OE2': {'kpis': {'ev_co2_avoided_direct': {'value': 39.0},
+                                        'ev_co2_avoided_direct_baseline': {'value': 75.0}}}}}
+    value = kc.thesis_indicator_values({}, [row], report)[0]
+    assert (value['value'], value['baseline'], value['available']) == (39.0, 75.0, True)
+    missing = kc.thesis_indicator_values({}, [row])[0]
+    assert missing['name'] == 'ev_co2_avoided_direct' and missing['available'] is False

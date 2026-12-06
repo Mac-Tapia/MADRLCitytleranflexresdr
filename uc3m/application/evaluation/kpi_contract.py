@@ -197,8 +197,13 @@ def _ratio_or_none(value, base):
 
 
 def thesis_indicator_values(values: Mapping[str, Mapping[str, object]],
-                            indicators: Sequence[Mapping[str, object]]) -> List[Dict[str, object]]:
-    """Layer A values from the trace cross-check entries; pending indicators stay None with their status."""
+                            indicators: Sequence[Mapping[str, object]],
+                            citylearn_v3_report: Optional[Mapping[str, object]] = None) -> List[Dict[str, object]]:
+    """Layer A values from the trace cross-check entries; pending indicators stay None with their status.
+
+    ``citylearn_v3:<objective>:<control KPI>:<baseline KPI>`` reads an indicator the physical trace does not carry
+    from ``citylearn.v3.objectives.evaluate_objectives`` (SPEC-016 D-V6-97: the direct CO2 the EVs avoid, measured
+    on the trips their batteries served); without that report the indicator is unavailable, never dropped."""
     rows, ratios = [], {}
     for indicator in indicators:
         source = indicator.get('value_from') or ''
@@ -215,6 +220,12 @@ def thesis_indicator_values(values: Mapping[str, Mapping[str, object]],
                 ratios[indicator['name']] = value
             else:
                 value, baseline = control, base
+        elif source.startswith('citylearn_v3:'):
+            _, objective, control_name, baseline_name = source.split(':')
+            kpis = (((citylearn_v3_report or {}).get('axes') or {}).get(objective) or {}).get('kpis') or {}
+            control, base = (kpis.get(control_name) or {}).get('value'), (kpis.get(baseline_name) or {}).get('value')
+            value = float(control) if _finite_kpi(control) else None
+            baseline = float(base) if _finite_kpi(base) else None
         elif source == 'derived:layer_a_ratios':
             parts = [ratios.get(n) for n in ('peak_average', 'ramping_average', 'one_minus_load_factor_average')]
             value, baseline = (None, None) if any(v is None for v in parts) else (sum(parts)/3.0, 1.0)
@@ -615,7 +626,7 @@ def compute_fresh_kpis(trace: PhysicalTrace, baseline: PhysicalTrace, catalog: K
     for axis, members in catalog.axes.items():
         gains = [values[m]['gain'] for m in members]
         axis_gains[axis] = None if any(g is None for g in gains) else sum(gains)/len(gains)
-    indicators = tuple(thesis_indicator_values(values, thesis_indicators or ()))
+    indicators = tuple(thesis_indicator_values(values, thesis_indicators or (), citylearn_v3_report))
     citylearn_definitions = (load_citylearn_v3_kpis(citylearn_v3_catalog_path)
                             if citylearn_v3_kpis is None else citylearn_v3_kpis)
     return KpiReport(dict(context or {}), values, trace.trace_hash(), baseline.trace_hash(),

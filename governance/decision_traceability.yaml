@@ -641,8 +641,8 @@ decisions:
   FR-017.4:
     code: [tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/v3/backend_contract.py]
   FR-017.6:
-    code: [uc3m/application/training/layout.py]
-    evidence: [tests/fresh_training/test_short_layout.py]
+    code: [uc3m/application/training/layout.py, CityLearn/citylearn/v3/thermal.py]
+    evidence: [tests/fresh_training/test_short_layout.py, tests/unit/test_v3_heating.py]
   FR-017.5:
     code: [uc3m/application/dataset/site.py, configs/dataset/b01_synthetic_bill.yaml, configs/dataset/dataset_gates.yaml]
   P-017-1:

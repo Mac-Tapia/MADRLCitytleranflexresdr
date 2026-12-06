@@ -2277,7 +2277,7 @@ def ev_provenance_quantities(version, buildings, fleet=None):
                         group['origin'], source=group['source'], uses=list(group['uses'])))
         reason = (f'SPEC-016 D-V6-27 to D-V6-43 rules of {_rel(EV_V6_PATH)} on the building inventory; '
                   'inputs include the PE per class (D-V6-94: pickup cited, NDC ECM30; moto and mototaxi owner assumption), '
-                  'the Iquitos class shares (D-V6-95, CONAM 2006 counts) and assumptions pending owner verification (daily km)')
+                  'the Iquitos class shares (D-V6-95, CONAM 2006 land counts) and assumptions pending owner verification (daily km)')
         for building in sorted(int(b) for b in (fleet or {})):
             if building not in buildings:
                 continue

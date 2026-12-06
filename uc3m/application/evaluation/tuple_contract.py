@@ -21,8 +21,11 @@ REWARD_AXIS_TO_CATALOG = {'flex': 'flexibility', 'carbon': 'co2_emissions', 'cos
 REWARD_OBSERVATIONS = ('hour', 'net_electricity_consumption', 'electricity_pricing', 'carbon_intensity',
                        'electrical_storage_soc')
 # SPEC-016 D-V6-75: the pending demand charge of the spread reward is observed, so the reward stays Markovian.
+# D-V6-98: the export price of the public grid, which settles an exported kWh in the cost terms, is observed too.
 BILL_OBSERVATIONS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month',
-                     'bill_demand_charge_debt')
+                     'bill_export_usd_kwh', 'bill_demand_charge_debt')
+# D-V6-99: the public grid connection point the shared flexibility terms read (CityLearnDecPOMDPEnv.GRID_FIELDS).
+GRID_OBSERVATIONS = ('grid_district_net_power', 'grid_day_max_abs_power', 'grid_day_mean_abs_power')
 CHARGER_PREFIX = 'electric_vehicle_storage_'
 # Controllable equipment whose action is deferred by an owner decision, with that decision. Empty since D-V6-53:
 # the air conditioning (deferred by D-V6-51) is an action with the ISO 13790 5R1C dynamics of citylearn.v3.thermal.
@@ -109,7 +112,8 @@ def action_violations(agent: str, action_names: Sequence[str], *, chargers: Iter
 
 
 def observation_violations(agent: str, observation_names: Sequence[str], *, billed: bool,
-                           thermal: bool = False) -> List[str]:
-    required = REWARD_OBSERVATIONS + (BILL_OBSERVATIONS if billed else ()) + (THERMAL_OBSERVATIONS if thermal else ())
+                           thermal: bool = False, grid: bool = False) -> List[str]:
+    required = (REWARD_OBSERVATIONS + (BILL_OBSERVATIONS if billed else ()) + (THERMAL_OBSERVATIONS if thermal else ())
+                + (GRID_OBSERVATIONS if grid else ()))
     return [f'{agent}: the reward reads {name!r}, which is not in O_i' for name in required
             if name not in observation_names]

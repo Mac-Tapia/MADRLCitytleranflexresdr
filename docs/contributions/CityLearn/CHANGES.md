@@ -1,5 +1,11 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-05 — La red pública es observación (SPEC-016 D-V6-98 y D-V6-99)
+
+- **Hallazgo.** Verificando las observaciones contra los KPI: los términos de costo pagan la exportación a su precio (D-V6-69), que ningún agente observaba, y los términos de flexibilidad compartidos (pico diario, rampa y 1 − factor de carga) leen la potencia del distrito del paso anterior y el máximo y la media de \|P\| del día, que solo veían los críticos de HAPPO y MATD3 (D-V6-64); los actores y el crítico de MAAC no.
+- **Corrección.** `citylearn/v3/bill.py`: cuarto campo de factura `bill_export_usd_kwh` (precio de exportación del paso). `citylearn/dec_pomdp.py`: `GRID_FIELDS` = `grid_district_net_power`, `grid_day_max_abs_power`, `grid_day_mean_abs_power`, antes de los campos de factura, en unidades del pico diario medio sin control; `citylearn/v3/reward.py`: `observed_grid_state`, los valores que leerá la recompensa del paso siguiente (0 al abrir un día). Commit del fork `15195a9d`.
+- **Pruebas:** `tests/test_wp_env_d_v6_99_20261205.py` (fork; reproduce la traza de potencia del distrito de la recompensa) y `tests/test_wp_env_d_v6_75_20261204.py`; en el padre `test_v3_tuple_contract.py`, `test_v3_bill_reward.py` y `test_tutorial_notebooks.py`.
+
 ## 2026-12-05 — Calefacción por termostato en el modelo térmico v3 (SPEC-017 FR-017.6 (b))
 
 - **Hallazgo.** `ISO13790Building.update_heating_demand` no controlaba la calefacción, porque Iquitos no la tiene; un sitio frío del Perú (sierra y altiplano) la necesita.

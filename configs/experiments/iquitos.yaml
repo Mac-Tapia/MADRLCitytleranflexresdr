@@ -4,7 +4,9 @@
 #   D-M3-24: learning fixes of MATD3 and HAPPO and the pilot learning gate (factura_v21); the gate is robust and
 #   the screen trains the 3 development seeds since SPEC-018 D-18.3 and D-M3-36
 #   D-V6-62: B01, B06 and B11 out of the site (since dataset iquitos_v6_trial14)
-#   SPEC-018 (owner 2026-12-04): campaign factura_v22 on dataset iquitos_v6_trial15 (D-V6-73..75)
+#   SPEC-018 (owner 2026-12-04): campaign factura_v22 on dataset iquitos_v6_trial15 (D-V6-73..75), retired unlaunched
+#   D-V6-76..97 (owner 2026-12-05): campaign factura_v23 on dataset iquitos_v6_trial24
+#   D-18.20 (owner 2026-12-05): the 5 stages of factura_v23 are authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -12,6 +14,9 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v23 (propietario, 2026-12-05): factura_v22 se retiró sin lanzarse (SPEC-016 D-V6-76: ningún edificio se
+# clasifica por tipo, dataset nuevo). Dataset iquitos_v6_trial24 con horarios propios, capa de VE por clase con cola en
+# línea y CO2 directo de los viajes servidos (D-V6-90..97, perfil thesis_indicators_v9); mismas etapas que factura_v22.
 # factura_v22 (propietario, 2026-12-04): factura_v21 se retiró sin lanzarse tras las seis auditorías del 2026-12-04
 # (SPEC-018). Corrige algoritmos (D-M3-29..36), entorno (D-V6-63..75) y robustez; dataset nuevo iquitos_v6_trial15,
 # compuerta robusta del piloto sobre las 3 semillas de desarrollo y cribado con 3 semillas (72 intentos).
@@ -72,11 +77,12 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261204_factura_v22
-storage_alias: iquitos_factura_v22
-# SPEC-016 D-V6-73..75, SPEC-018: 14 buildings (Building_0..13 = B02..B17, D-V6-74), PV sized per roof with pvlib,
-# export tariff and V2G pickups in every building; build hash c427cd73..., 15/15 gates.
-dataset_root: data/campaigns/iquitos_v6_trial15
+campaign_id: fresh_iquitos_20261205_factura_v23
+storage_alias: iquitos_factura_v23
+# SPEC-016 D-V6-76..97 (owner 2026-12-05): 14 buildings (Building_0..13 = B02..B17), each with its own schedule
+# from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of the served
+# trips (thesis_indicators_v9); built on 6acfb088, hash 03012dfa..., 21/21 gates.
+dataset_root: data/campaigns/iquitos_v6_trial24
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml

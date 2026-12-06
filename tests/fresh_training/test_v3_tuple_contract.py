@@ -114,5 +114,7 @@ def test_every_observation_the_reward_reads_is_in_each_agents_observation(active
     assert thermal                                             # D-V6-53: every v6 building has its 5R1C dynamics
     violations = []
     for agent in env.possible_agents:
-        violations += tc.observation_violations(agent, env.observation_names(agent), billed=billed, thermal=thermal)
+        # D-V6-99: the public grid connection point the shared flexibility terms read is in every O_i
+        violations += tc.observation_violations(agent, env.observation_names(agent), billed=billed, thermal=thermal,
+                                                grid=True)
     assert violations == []

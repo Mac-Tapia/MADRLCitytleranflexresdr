@@ -1131,14 +1131,19 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert len(rows) == 14 and '14 edificios verificados' in capsys.readouterr().out   # SPEC-016 D-V6-62
     for row in rows:
         assert {'electrical_storage', 'cooling_device'} <= set(row['actions'])
-        # SPEC-016 D-V6-75: the bill state plus the pending demand charge of the spread reward.
-        assert row['observations'][-4:] == ['bill_month_block_peak_kw', 'bill_in_peak_block',
-                                            'bill_demand_usd_kw_month', 'bill_demand_charge_debt']
+        # SPEC-016 D-V6-99: the public grid connection point; D-V6-75: the bill state plus the pending demand charge
+        # of the spread reward; D-V6-98: the export price of the public grid.
+        assert row['observations'][-8:] == ['grid_district_net_power', 'grid_day_max_abs_power',
+                                            'grid_day_mean_abs_power', 'bill_month_block_peak_kw',
+                                            'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh',
+                                            'bill_demand_charge_debt']
         classes = [n.split('_')[1] for n in row['observations'] if n.startswith('ev_') and n.endswith('_soc_mean')]
-        assert len(row['observations']) == 21 + 5*len(classes) + 4
+        # SPEC-016 D-V6-91: 5 per class plus the online queue (queue_count, queue_pending_kwh)
+        assert len(row['observations']) == 21 + 7*len(classes) + 3 + 5
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
-    assert '21 valores propios' in section and '5 valores por clase' in section
-    assert '3 del estado de factura y 1 de la deuda del cargo por potencia' in section
+    assert '21 valores propios' in section and '7 valores por clase' in section
+    assert '4 del estado de factura y 1 de la deuda del cargo por potencia' in section
+    assert '3 del punto de conexión con la red pública' in section and 'D-V6-99' in section
 
 
 def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
@@ -1804,6 +1809,10 @@ def test_tutorial_campaign_status_cell_does_not_repeat_its_docstring():
 
 # --- WP-NB, decisions of 2026-12-04 (SPEC-016 D-V6-74, SPEC-018 D-18.3 and D-18.13, SPEC-015 D-M3-29..46) ----------
 
+def _configured_campaign():
+    return yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
+
+
 def _configured_schema():
     config = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))
     return json.loads((REPO/config['dataset_root']/'splits/train_2023/schema.json').read_text(encoding='utf-8'))
@@ -1839,7 +1848,7 @@ def test_notebook_code_never_hard_codes_a_building_name(relative):
 
 def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
     # SPEC-016 D-V6-74 (coordinator, 2026-12-04): agent k is Building_k, with its inventory ID next to it; since step 2
-    # of SPEC-018 D-18.13 (2026-12-05) the configured dataset is trial15, already renamed.
+    # of SPEC-018 D-18.13 (2026-12-05) the configured dataset is renamed (trial15, then trial24 since D-18.20).
     from tools.dataset.building_ids import id_map, originals_by_name
     mapping = list(id_map(originals_by_name(_configured_schema()).values()).items())
     diagram = _code_cell('# ── 0.3')
@@ -1849,7 +1858,8 @@ def test_tutorial_agent_diagram_numbers_agents_from_zero_with_both_ids():
     assert 'Agente 1 · B02' not in diagram and f'Agente {len(mapping)} ' not in diagram
     assert 'π₀(a₀|o₀)' in diagram and 'π₁₃(a₁₃|o₁₃)' in diagram and 'π₁₄' not in diagram
     assert 'concat(o₀,...,o₁₃)' in diagram
-    assert 'trial15' in diagram and 'building_id_map.json' in diagram and 'trial14' not in diagram
+    trial = _configured_campaign()['dataset_root'].rsplit('_', 1)[1]          # the configured dataset, renamed
+    assert trial in diagram and 'building_id_map.json' in diagram and 'trial14' not in diagram
 
 
 def test_tutorial_dataset_preview_resolves_an_inventory_id_and_labels_every_building(capsys):
@@ -1919,8 +1929,14 @@ def test_load_environment_lists_the_buildings_with_their_original_id(capsys):
 
 def test_tutorial_text_states_the_decisions_of_2026_12_04():
     heading = _source(_load(NOTEBOOKS[2])['cells'][0])
-    # SPEC-018 D-18.13 step 2 (2026-12-05): factura_v22 is prepared on trial15; the campaign history is in the README.
-    assert 'factura_v22' in heading and 'trial15' in heading and 'factura_v21' not in heading.split('## Protocolo')[0]
+    # SPEC-018 D-18.20 (owner 2026-12-05): factura_v23 is prepared on trial24 and factura_v22 is retired; the campaign
+    # history is in the README.
+    campaign = _configured_campaign()
+    version = campaign['storage_alias'].rsplit('_', 1)[1]
+    assert version in heading and campaign['dataset_root'].rsplit('/', 1)[1] in heading
+    assert 'factura_v22' not in heading.split('## Protocolo')[0]
+    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.20'):
+        assert decision in heading, decision
     for decision in ('D-M3-29', 'D-M3-31', 'D-M3-32', 'D-M3-35', 'D-M3-36', 'D-V6-69', 'D-V6-70', 'D-V6-73',
                      'D-V6-74'):
         assert decision in heading, decision

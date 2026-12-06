@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parents[2]
 CAMPAIGN = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 ROOT = REPO/CAMPAIGN['dataset_root']
 SPLIT = ROOT/'splits/train_2023'
-FIELDS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month')
+FIELDS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh')   # D-V6-98
 STEPS = 30          # 00:00 to 06:00 of day 2: two 18:00-23:00 blocks of day 1 are inside
 # The probe building is B04 (retail, MT3), the same tariff and use as the B06 mall that left the site (D-V6-62).
 # SPEC-016 D-V6-74: its dataset name comes from original_id (Building_4 in trial14, Building_2 from trial15).

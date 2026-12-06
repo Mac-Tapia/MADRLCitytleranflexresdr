@@ -25,7 +25,7 @@ runtime_flags: [--cuda]
 #   WP-ALG (2026-12-04): every v20 figure above was measured with the algorithms BEFORE the WP-ALG corrections
 #   (MATD3 without delayed actor, bounded actor or clipped target noise; no time-limit bootstrap in the 3 MADRL;
 #   HAPPO with one PPO iteration per year; MAAC entropy weighed K times) and on the trial13 dataset. They are a
-#   hypothesis for the grid, to be validated by the factura_v22 pilot, not evidence about the corrected learners.
+#   hypothesis for the grid, to be validated by the factura_v23 pilot, not evidence about the corrected learners.
 #   Each algorithm searches its author rate and one neighbour (hyperparameter_grid_override below):
 #   - on-policy HAPPO and the attention critic of MAAC, which take few gradient steps per year, search 5e-4 and 1e-3;
 #   - off-policy MATD3, which updates once per step, searches 3e-4 and 5e-4.
@@ -66,7 +66,7 @@ algorithms:
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
     # On-policy rollout: WP-ALG item 4 stores one 730-step fragment (12 per episode) instead of the whole 8760-step
     # episode (~1.2 GiB float32 obs + state until factura_v21), about a twelfth of it; the measured peak below is the
-    # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v22 pilot measures it.
+    # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v23 pilot measures it.
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5); num_mini_batch is 4
     # instead of the author's 1 (fixed above, SPEC-015 D-M3-24); bound by tests/fresh_training/test_author_capacity.py.
     # SPEC-015 D-M3-16 (factura_v18, owner 2026-11-30): the reservation is the measured peak x 1.10, rounded up; the
@@ -192,5 +192,5 @@ algorithms:
       - "4 updates per 100 environment steps differ from the update budget of the other backends (declared confound)."
       - "D-M3-32, WP-ALG item 5 (owner 2026-12-04): with the multi-discrete head (D-M3-9, action branching, Tavakoli et al. 2018, AAAI) Q is the mean of the K branch values and log pi the sum of the K branch log-probabilities, so the entropy weighed K times the scale of Q. The soft target and the policy loss divide log pi by K (mean entropy per branch, the per-dimension temperature of discrete SAC, Christodoulou 2019, arXiv:1910.07207); K = 1 keeps the author's terms. The temperature is then per branch, alpha = 1/reward_scale on standardized rewards (std/reward_scale in reward units, entropy_weight_per_branch_by_agent in data/algorithm_diagnostics.jsonl), and over an agent's joint policy it is 1/(reward_scale K) (joint_entropy_temperature_by_agent), different between agents with different equipment counts. As in the author's code, the soft target subtracts the entropy term outside gamma, r + gamma Q'(s', a') - alpha log pi(a'|s'), instead of SAC's r + gamma (Q' - alpha log pi')."
       - "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML): the end of the split is a time limit; the replay stores done 0 with the real final observation (the environment does not auto-reset), so the target bootstraps."
-      - "critic input: MAAC's attention critic is the authors' (Iqbal and Sha 2019): each agent's own observation and action plus attention over the other agents' encodings; it does not read CityLearnDecPOMDPEnv.state() and so does not get its critic-only day accumulators (SPEC-016 D-V6-64)."
+      - "critic input: MAAC's attention critic is the authors' (Iqbal and Sha 2019): each agent's own observation and action plus attention over the other agents' encodings; it does not read CityLearnDecPOMDPEnv.state(); since SPEC-016 D-V6-99 the day max|P|, mean|P| and the district power of the last step are local observations (GRID_FIELDS), so the attention critic sees them through the agents' observations."
       - "reward normalization (author's behaviour kept, Dec-POMDP audit item 6): every sampled reward is standardized with the mean and std of the whole filled replay (utils/buffer.py sample, norm_rews True), statistics that move while the replay fills; reward_scale 100 is 1/alpha on standardized rewards, so the entropy weight in reward units is std / 100. Kept because the replay holds the whole run (lossless bound), so the statistics converge as the replay fills, a frozen early estimate would come from the first near-random episode, and the v20 pilot that learned used the author's rule. Each episode records the replay reward mean, std and the effective weight (data/algorithm_diagnostics.jsonl)."

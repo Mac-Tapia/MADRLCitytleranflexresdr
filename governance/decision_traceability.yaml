@@ -537,6 +537,12 @@ decisions:
   D-V6-96:
     code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-98:
+    code: [CityLearn/citylearn/v3/bill.py, uc3m/application/evaluation/tuple_contract.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_75_20261204.py, tests/fresh_training/test_v3_bill_reward.py, tests/fresh_training/test_tutorial_notebooks.py]
+  D-V6-99:
+    code: [CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/reward.py, uc3m/application/evaluation/tuple_contract.py, configs/algorithms/native.yaml]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_99_20261205.py, tests/fresh_training/test_v3_tuple_contract.py, tests/fresh_training/test_tutorial_notebooks.py]
   D-V6-97:
     code: [CityLearn/citylearn/v3/reward.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/internal/runtime.py, uc3m/application/dataset/ev_gates.py, configs/dataset/ev_v6.yaml, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/write_ev_v6.py, CityLearn/citylearn/internal/kpi.py, CityLearn/citylearn/v3/baseline.py, CityLearn/citylearn/v3/objectives.py, CityLearn/citylearn/madrl_kpis.py, configs/evaluation/kpis.yaml]
     evidence: [CityLearn/tests/test_reward_ev_direct_co2_20261205.py, tests/fresh_training/test_ev_layer_gates.py, tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py, CityLearn/tests/test_ev_online_queue_20261205.py, tests/fresh_training/test_write_ev_v6.py, CityLearn/tests/test_ev_queue_audit_20261205.py]
@@ -760,3 +766,6 @@ decisions:
   D-18.19:
     code: [uc3m/application/evaluation/bill_cost.py, uc3m/application/evaluation/frozen_evaluation.py, uc3m/adapters/citylearn/frozen_adapters.py]
     evidence: [tests/fresh_training/test_bill_cost.py]
+  D-18.20:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_tutorial_notebooks.py]

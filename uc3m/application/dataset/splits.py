@@ -219,15 +219,29 @@ def materialize_splits(dataset_dir: Path, output_dir: Path, *, campaign_id: str,
                          {'normalizer': 'train_2023 only', 'predicted_fields': 'deactivated'}, root=output_dir)
 
 
+# SPEC-016 D-V6-100 (audit 2026-12-05): the purchase price is the regulated monthly energy charge (Osinergmin), flat
+# within each month, so the min-max of 2023 spans only 0.097-0.116 USD/kWh and the lower charges of 2024 fell below
+# it in every hour (normalized -0.67 to -0.12). Its lower bound is the physical 0, not a value fitted on held-out
+# data; the upper bound stays the train maximum, like the bill fields (citylearn.v3.bill: [0, max]).
+ZERO_FLOOR_OBSERVATIONS = ('electricity_pricing', 'electricity_pricing_predicted_1',
+                           'electricity_pricing_predicted_2', 'electricity_pricing_predicted_3')
+
+
+def _floored(name: str, low: float, high: float) -> Tuple[float, float]:
+    if name in ZERO_FLOOR_OBSERVATIONS:
+        return 0.0, float(high)
+    return float(low), float(high)
+
+
 def fit_normalizer(manifest: SplitManifest, limits: Callable[[Path], Bounds],
                    periodic_limits: Callable[[Path], Bounds] = None) -> NormalizerSpec:
     """Bounds come from the training split alone; held-out splits are never read."""
     train = manifest.split('train_2023')
-    bounds = {b: {n: (float(lo), float(hi)) for n, (lo, hi) in row.items()}
+    bounds = {b: {n: _floored(n, lo, hi) for n, (lo, hi) in row.items()}
               for b, row in limits(manifest.path('train_2023')).items()}
     periodic = {}
     if periodic_limits is not None:
-        periodic = {b: {n: (float(lo), float(hi)) for n, (lo, hi) in row.items()}
+        periodic = {b: {n: _floored(n, lo, hi) for n, (lo, hi) in row.items()}
                     for b, row in periodic_limits(manifest.path('train_2023')).items()}
     body = json.dumps({'train': train.sha256, 'bounds': bounds, 'periodic': periodic}, sort_keys=True)
     return NormalizerSpec('train_2023', train.sha256, bounds, periodic, 'clip_and_record',

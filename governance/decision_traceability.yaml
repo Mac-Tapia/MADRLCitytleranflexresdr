@@ -537,6 +537,9 @@ decisions:
   D-V6-96:
     code: [CityLearn/citylearn/v3/ev_queue.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_ev_online_queue_20261205.py]
+  D-V6-100:
+    code: [CityLearn/citylearn/dec_pomdp.py, uc3m/application/dataset/splits.py]
+    evidence: [CityLearn/tests/test_wp_env_d_v6_100_20261205.py, tests/fresh_training/test_temporal_contract.py]
   D-V6-98:
     code: [CityLearn/citylearn/v3/bill.py, uc3m/application/evaluation/tuple_contract.py]
     evidence: [CityLearn/tests/test_wp_env_d_v6_75_20261204.py, tests/fresh_training/test_v3_bill_reward.py, tests/fresh_training/test_tutorial_notebooks.py]

@@ -85,9 +85,9 @@ donde \(\mathcal{I}=\{1,\ldots,N\}\) son los agentes, \(\mathcal{S}\) el estado,
 
 **Cola de VE (SPEC-016 D-V6-90 y D-V6-91, fork `e76fcbd1`; implementado y probado sin entrenamiento; el dataset que la usa es trial24).** Con la cola en línea, cada agente observa además, por clase, los VE en espera y la energía pendiente de su edificio. El número de VE atendidos deja de ser un dato del dataset y pasa a ser un resultado del control (§3.4.7).
 
-**Estado del crítico.** `state()` concatena las 14 observaciones y añade 3 valores **solo para el crítico** (`CRITIC_EXTRA_NAMES`): `critic_day_max_abs_power` y `critic_day_mean_abs_power` (máx\|P\| y media\|P\| del distrito en lo que va del día, divididos por el pico diario medio sin control) y `critic_day_step_fraction` (fracción del día transcurrida), con cotas inferiores 0 y superiores 10, 10 y 1. Son los acumuladores de los términos diarios de flexibilidad; sin ellos la recompensa no sería markoviana en el estado del crítico (SPEC-016 D-V6-64(6)). El actor no los recibe.
+**Estado del crítico.** `state()` concatena las 14 observaciones y añade 3 valores **solo para el crítico** (`CRITIC_EXTRA_NAMES`): `critic_day_max_abs_power` y `critic_day_mean_abs_power` (máx\|P\| y media\|P\| del distrito en lo que va del día, divididos por el pico diario medio sin control) y `critic_day_step_fraction` (fracción del día transcurrida), con cotas inferiores 0 y superiores 10, 10 y 1. Son los acumuladores de los términos diarios de flexibilidad; sin ellos la recompensa no sería markoviana en el estado del crítico (SPEC-016 D-V6-64(6)). Desde D-V6-99 (propietario, 2026-12-05: «la red pública es observación») cada agente observa además el punto de conexión del distrito: `grid_district_net_power` (potencia neta del paso anterior, referencia de la rampa), `grid_day_max_abs_power` y `grid_day_mean_abs_power`, con la misma unidad, tal como los leerá la recompensa del paso siguiente (0 al abrir un día). Así el actor, y el crítico de MAAC, que se construye sobre las observaciones, ven aquello de lo que dependen el pico, la rampa y el factor de carga; en campo los mide un medidor en el punto de conexión (SPEC-019 D-19.6).
 
-**Valores medidos.** Con el código de CityLearn `460507aa` (2026-12-05; anterior a las observaciones de cola de `8992ad0b`, D-V6-91) sobre `iquitos_v6_trial15/splits/train_2023` (hash del dataset `c427cd73…`, 15/15 puertas; Tabla 2.A): \(c_i\in\{2,3\}\), \(d_{o_i}\in\{32,37\}\), \(\sum_i d_{o_i}=503\), \(d_{s^{\mathrm c}}=506\), \(d_{a_i}\in[6,26]\), \(\sum_i d_{a_i}=178\). Respecto de trial14 (474, 477 y 168), cada observación suma la deuda del cargo por potencia (D-V6-75) y las camionetas añadidas a B05, B13 y B15 (D-18.5) aumentan su \(c_i\) y su \(d_{a_i}\).
+**Valores medidos.** Con el código de CityLearn `15195a9d` (2026-12-05) sobre `iquitos_v6_trial24/splits/train_2023` (hash del dataset `03012dfa…`, 21/21 puertas; Tabla 2.A), con las observaciones normalizadas del entrenamiento (mes, tipo de día y hora en seno y coseno): \(c_i\in\{2,3\}\), \(d_{o_i}\in\{43,50\}\), \(\sum_i d_{o_i}=630\), \(d_{s^{\mathrm c}}=633\), \(d_{a_i}\in\{6,8\}\), \(\sum_i d_{a_i}=92\). Respecto de trial15 (503, 506 y 178), cada observación suma la cola en línea por clase (D-V6-91), el precio de exportación (D-V6-98) y el punto de conexión con la red pública (D-V6-99), y las tomas pasan de 150 a 64 (32 unidades de 2 tomas, D-V6-95).
 
 El **problema de formulación** que motiva Dec-POMDP (no un MDP centralizado ni 14 MDP independientes) es triple: (i) cada edificio solo observa \(o_i\) (observabilidad parcial); (ii) la calidad de la política conjunta depende del pico, la rampa, las emisiones y el costo **distritales**, no solo del edificio; (iii) las tipologías son heterogéneas (\(d_{o_i}\) y \(d_{a_i}\) varían con las clases de vehículo y el número de tomas). La solución operativa es CTDE (§2.2.3).
 
@@ -236,25 +236,25 @@ Esta recompensa es el **objetivo de entrenamiento**. La **selección del modelo*
 
 **Fin del episodio.** CityLearn no tiene estado absorbente: el fin del *split* es un límite de tiempo, y los tres backends lo tratan como truncamiento, no como terminal (Pardo et al., 2018; D-M3-30). MATD3 y MAAC guardan la observación final real con `done` = 0; HAPPO usa `use_proper_time_limits` del autor, que anula la ventaja de esa transición en lugar de hacer *bootstrap* desde el estado final (limitación declarada).
 
-**Tabla 2.A — Dimensiones Dec-POMDP por edificio.** Medidas el 2026-12-05 con el código vigente (`make_citylearn_dec_pomdp`, `observation_space` y `action_space` de cada agente, sin dar pasos) sobre `iquitos_v6_trial15/splits/train_2023/schema.json` (hash del dataset `c427cd73…`, 15/15 puertas). \(c_i\) es el número de clases de vehículo del edificio; \(d_{o_i}=22+5c_i\) y \(d_{a_i}=2+n_i^{\mathrm{ch}}\). Las cifras de trial14 (26/31/36, 474, 477 y 168) quedan sustituidas: trial15 añade la deuda del cargo por potencia a cada observación (D-V6-75) y camionetas a B05, B13 y B15 (D-18.5). Los edificios se nombran Building_0 … Building_13 con su ID original (SPEC-016 D-V6-74). La medición usó CityLearn `460507aa`; el commit del fork `e76fcbd1` añade dos observaciones por clase de vehículo (VE en espera y su energía pendiente, D-V6-91), así que \(d_{o_i}\) y \(d_{s^{\mathrm c}}\) se volverán a medir sobre `iquitos_v6_trial24`.
+**Tabla 2.A — Dimensiones Dec-POMDP por edificio.** Medidas el 2026-12-05 con el código vigente (CityLearn `15195a9d`, `make_citylearn_v3_env` con `normalize_observations=True`, `observation_space` y `action_space` de cada agente, sin dar pasos) sobre `iquitos_v6_trial24/splits/train_2023/schema.json` (hash del dataset `03012dfa…`, 21/21 puertas). \(c_i\) es el número de clases de vehículo del edificio; \(d_{o_i}=29+7c_i\) (21 valores propios, 7 por clase, 3 del punto de conexión, 4 de factura y 1 de deuda) y \(d_{a_i}=2+n_i^{\mathrm{ch}}\). Sin normalizar, mes, tipo de día y hora ocupan 1 valor cada uno y \(d_{o_i}=26+7c_i\). Las cifras de trial15 (503, 506 y 178) quedan sustituidas. Los edificios se nombran Building_0 … Building_13 con su ID original (SPEC-016 D-V6-74).
 
-| Índice trial15 | ID original | Edificio | Tomas \(n_i^{\mathrm{ch}}\) | \(c_i\) | \(d_{o_i}\) | \(d_{a_i}\) |
+| Índice trial24 | ID original | Edificio | Tomas \(n_i^{\mathrm{ch}}\) | \(c_i\) | \(d_{o_i}\) | \(d_{a_i}\) |
 |---|---|---|---:|---:|---:|---:|
-| Building_0 | B02 | Munic. San Juan Bautista | 6 | 3 | 37 | 8 |
-| Building_1 | B03 | Aeropuerto Internacional | 24 | 3 | 37 | 26 |
-| Building_2 | B04 | Hipermercados Tottus | 14 | 3 | 37 | 16 |
-| Building_3 | B05 | Hotel Plaza S.A. | 4 | 2 | 32 | 6 |
-| Building_4 | B07 | UNAP Biología | 8 | 3 | 37 | 10 |
-| Building_5 | B08 | PNP Escuela Técnica | 10 | 3 | 37 | 12 |
-| Building_6 | B09 | GORE Loreto COER | 6 | 2 | 32 | 8 |
-| Building_7 | B10 | Gobierno Regional Loreto | 14 | 3 | 37 | 16 |
-| Building_8 | B12 | EsSalud | 6 | 2 | 32 | 8 |
-| Building_9 | B13 | UNAP Cs. Económicas | 8 | 3 | 37 | 10 |
-| Building_10 | B14 | Autoridad Portuaria | 12 | 3 | 37 | 14 |
-| Building_11 | B15 | DREL Colegio Nacional | 12 | 3 | 37 | 14 |
-| Building_12 | B16 | SIMA Iquitos | 14 | 3 | 37 | 16 |
-| Building_13 | B17 | Asoc. Civil Selva Amazónica | 12 | 3 | 37 | 14 |
-| **Distrito** | | \(\sum_i\) | **150** | — | **503** (+3 extras = **506** en `state()`) | **178** |
+| Building_0 | B02 | Munic. San Juan Bautista | 4 | 2 | 43 | 6 |
+| Building_1 | B03 | Aeropuerto Internacional | 6 | 3 | 50 | 8 |
+| Building_2 | B04 | Hipermercados Tottus | 6 | 3 | 50 | 8 |
+| Building_3 | B05 | Hotel Plaza S.A. | 4 | 2 | 43 | 6 |
+| Building_4 | B07 | UNAP Biología | 4 | 2 | 43 | 6 |
+| Building_5 | B08 | PNP Escuela Técnica | 4 | 2 | 43 | 6 |
+| Building_6 | B09 | GORE Loreto COER | 4 | 2 | 43 | 6 |
+| Building_7 | B10 | Gobierno Regional Loreto | 6 | 3 | 50 | 8 |
+| Building_8 | B12 | EsSalud | 4 | 2 | 43 | 6 |
+| Building_9 | B13 | UNAP Cs. Económicas | 4 | 2 | 43 | 6 |
+| Building_10 | B14 | Autoridad Portuaria | 4 | 2 | 43 | 6 |
+| Building_11 | B15 | DREL Colegio Nacional | 4 | 2 | 43 | 6 |
+| Building_12 | B16 | SIMA Iquitos | 6 | 3 | 50 | 8 |
+| Building_13 | B17 | Asoc. Civil Selva Amazónica | 4 | 2 | 43 | 6 |
+| **Distrito** | | \(\sum_i\) | **64** | — | **630** (+3 extras = **633** en `state()`) | **92** |
 
 La operacionalización por escenario (pesos flex/carbon/cost E1/E2/E3) pertenece al diseño metodológico (Cap. 3–4); la **teoría multiobjetivo** (Roijers et al., 2013; Felten et al., 2024) justifica políticas separadas bajo esos vectores sin cambiar la física v2 ni la tupla Dec-POMDP.
 
@@ -282,8 +282,8 @@ $$
 siguiendo y extendiendo Oliehoek y Amato (2016):
 
 - $\mathcal{I}=\{1,\ldots,N\}$ — agentes-edificio (Iquitos: $N=14$);
-- $\mathcal{S}$ — estado del simulador; el crítico de HAPPO y MATD3 recibe `state()`, de dimensión $\sum_i d_{o_i}+3=506$ en trial15 (Tabla 2.A) (oculto en ejecución);
-- $\mathcal{A}=\prod_{i\in\mathcal{I}}\mathcal{A}_i$ — acciones conjuntas, cada canal en una rejilla de 5 niveles, $d_{a_i}=2+n_i^{\mathrm{ch}}\in[6,26]$ en trial15 (Tabla 2.A);
+- $\mathcal{S}$ — estado del simulador; el crítico de HAPPO y MATD3 recibe `state()`, de dimensión $\sum_i d_{o_i}+3=633$ en trial24 (Tabla 2.A) (oculto en ejecución);
+- $\mathcal{A}=\prod_{i\in\mathcal{I}}\mathcal{A}_i$ — acciones conjuntas, cada canal en una rejilla de 5 niveles, $d_{a_i}=2+n_i^{\mathrm{ch}}\in\{6,8\}$ en trial24 (Tabla 2.A);
 - $\mathcal{O}=\prod_{i\in\mathcal{I}}\mathcal{O}_i$ — observaciones parciales, $d_{o_i}=22+5c_i\in\{32,37\}$ en trial15;
 - $\mathcal{T}:\mathcal{S}\times\mathcal{A}\to\Delta(\mathcal{S})$ — núcleo de transición (física CityLearn v2);
 - $\mathcal{R}=(r^{(1)},\ldots,r^{(7)})$ — vector de recompensas por eje (sustento 7-D);
@@ -307,13 +307,13 @@ donde $K_a$ indexa tipos de activos (PV, BESS, EV, HP, ACS, …), $K_c$ el descr
 
 #### 2.2.6.3 Observaciones y acciones (valores reales Iquitos)
 
-Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}=22+5c_i\) no crece con el número de cargadores; Tabla 2.A):
+Cada agente \(i\) recibe en \(t\) el vector parcial estructurado por bloques del `schema.json` activo (las observaciones de las tomas VE se agregan por clase de vehículo, D-V6-49, de modo que \(d_{o_i}=29+7c_i\) no crece con el número de cargadores; Tabla 2.A):
 
 $$
 o_{i,t}=\big(o_{i,t}^{\mathrm{cal}},o_{i,t}^{\mathrm{met}},o_{i,t}^{\mathrm{ld}},o_{i,t}^{\mathrm{th}},o_{i,t}^{\mathrm{gen}},o_{i,t}^{\mathrm{stor}},o_{i,t}^{\mathrm{ev,clase}},o_{i,t}^{\mathrm{tar}},o_{i,t}^{\mathrm{emi}}\big)\in\mathbb{R}^{d_{o_i}},
 $$
 
-con \(\sum_{i=1}^{14}d_{o_i}=503\) en trial15 (Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología de la hora *t* (las predicciones están desactivadas en los *splits*); carga no desplazable; térmica interior y consigna; generación PV; SOC del BESS; neto del edificio; tomas VE agregadas por clase de vehículo (D-V6-49); estado de la factura; precio de compra; intensidad de carbono (constante, D-V6-67).
+con \(\sum_{i=1}^{14}d_{o_i}=630\) en trial24 (Tabla 2.A). Bloques: calendario (`month`, `day_type`, `hour`); meteorología de la hora *t* (las predicciones están desactivadas en los *splits*); carga no desplazable; térmica interior y consigna; generación PV; SOC del BESS; neto del edificio; tomas VE agregadas por clase de vehículo, con su cola en línea (D-V6-49 y D-V6-91); punto de conexión con la red pública (potencia del distrito del paso anterior, máx\|P\| y media\|P\| del día, D-V6-99); estado de la factura y precio de exportación (D-V6-75 y D-V6-98); precio de compra; intensidad de carbono (constante, D-V6-67).
 
 Las acciones del schema vigente son exactamente tres familias:
 

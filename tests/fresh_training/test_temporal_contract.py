@@ -175,3 +175,16 @@ def test_d_v6_90_arrivals_table_is_split_by_window_with_relative_steps(tmp_path)
     assert [r[2:4] for r in rows['train_2023'][1:]] == [['10', '18'], ['8755', '8760']]
     assert [r[:4] for r in rows['validation_2024'][1:]] == [['EV_2', 'pickup', '10', '20']]
     assert [r[2:4] for r in rows['test_2025'][1:]] == [['0', '6']]
+
+
+def test_the_purchase_price_is_bounded_from_zero(tmp_path):
+    """SPEC-016 D-V6-100: the regulated monthly charge of 2023 spans a narrow band; the lower charges of 2024 must
+    not fall below the space, so the price's lower bound is the physical 0 and its upper bound the train maximum."""
+    manifest = sp.materialize_splits(_dataset(tmp_path/'dataset'), tmp_path/'splits', campaign_id='fresh_test_v1')
+    spec = sp.fit_normalizer(manifest, lambda d: {'Building_1': {'electricity_pricing': (0.097, 0.116),
+                                                                 'outdoor_dry_bulb_temperature': (21.0, 35.0)}})
+    assert spec.bounds['Building_1']['electricity_pricing'] == (0.0, 0.116)
+    assert spec.bounds['Building_1']['outdoor_dry_bulb_temperature'] == (21.0, 35.0)
+    scaled, flags = sp.apply_frozen_normalizer({'Building_1': {'electricity_pricing': 0.0735,
+                                                               'outdoor_dry_bulb_temperature': 30.0}}, spec)
+    assert 0.0 < scaled['Building_1']['electricity_pricing'] < 1.0 and flags == []

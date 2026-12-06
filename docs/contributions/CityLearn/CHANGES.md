@@ -1,5 +1,11 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-05 — Observaciones normalizadas dentro de su espacio (SPEC-016 D-V6-100)
+
+- **Hallazgo.** El normalizador congelado declara `clip_and_record`, pero el escalado min-max de CityLearn no recorta: el precio de 2024 llegaba a la política en −0,67. En la ruta genérica, además, el edificio guardaba sus cotas antes de que el escenario reescribiera el precio (fuera de [0, 1] en el 72-77 % de las horas de E1 y E3).
+- **Corrección.** `citylearn/dec_pomdp.py`: con observaciones normalizadas cada valor se recorta a su espacio y se registra (`infos[agente]['observation_clipped']`, `out_of_range_record()`); `make_citylearn_dec_pomdp` reestima las cotas tras aplicar el escenario. En el padre, `uc3m/application/dataset/splits.py` acota el precio de compra desde 0 (`ZERO_FLOOR_OBSERVATIONS`). Commit del fork `960f0feb`.
+- **Pruebas:** `tests/test_wp_env_d_v6_100_20261205.py` (fork) y `tests/fresh_training/test_temporal_contract.py` (padre).
+
 ## 2026-12-05 — La red pública es observación (SPEC-016 D-V6-98 y D-V6-99)
 
 - **Hallazgo.** Verificando las observaciones contra los KPI: los términos de costo pagan la exportación a su precio (D-V6-69), que ningún agente observaba, y los términos de flexibilidad compartidos (pico diario, rampa y 1 − factor de carga) leen la potencia del distrito del paso anterior y el máximo y la media de \|P\| del día, que solo veían los críticos de HAPPO y MATD3 (D-V6-64); los actores y el crítico de MAAC no.

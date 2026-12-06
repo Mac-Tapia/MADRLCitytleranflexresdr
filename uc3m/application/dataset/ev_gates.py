@@ -3,6 +3,8 @@
 Decisions checked here (governance/decision_traceability.yaml):
   D-V6-89: every building of the site has at least one EV and the minimum dual-socket charger (pilot minimum)
   D-V6-88: the installed sockets never exceed the charging points (PC) the declared use allows (D-V6-85)
+  D-V6-88/90: every class with EVs in a building has a socket of its class (the online queue serves a class only on
+           its own sockets; audit 2026-12-05)
   D-V6-90: the schema runs the online queue and every building with sockets has its arrivals table
   D-V6-97: every EV class carries its energy per km and the tailpipe CO2 of the combustion vehicle it replaces
 
@@ -35,6 +37,16 @@ def sockets_within_charging_points_gate(fleet: Mapping[str, Mapping]) -> dict:
     return {'passed': not failing, 'failing': failing}
 
 
+def every_class_has_a_socket_gate(fleet: Mapping[str, Mapping]) -> dict:
+    """D-V6-88/90: a class with EVs in a building has at least one socket of its class (audit/ev_fleet_v6.json rows
+    ``fleet`` and ``class_chargers``); otherwise its sessions could never be served."""
+    failing = {b: [c for c, n in (row.get('fleet') or {}).items()
+                   if int(n) > 0 and int((row.get('class_chargers') or {}).get(c, 0)) < 1]
+               for b, row in fleet.items()}
+    failing = {b: classes for b, classes in failing.items() if classes}
+    return {'passed': not failing, 'failing': failing}
+
+
 def online_queue_gate(schema: Mapping, dataset_dir: Path) -> dict:
     """D-V6-90: ``electric_vehicle_queue: online`` and an existing arrivals table in every building with sockets."""
     failing = {}
@@ -62,5 +74,6 @@ def ev_layer_gates(schema: Mapping, fleet: Mapping[str, Mapping], dataset_dir: P
     """All EV-layer gates by name, as the build writes them to audit/ev_layer_gates.json."""
     return {'ev_pilot_minimum': pilot_minimum_gate(fleet, min_vehicles=min_vehicles, min_sockets=min_sockets),
             'ev_sockets_within_charging_points': sockets_within_charging_points_gate(fleet),
+            'ev_every_class_has_a_socket': every_class_has_a_socket_gate(fleet),
             'ev_online_queue_written': online_queue_gate(schema, dataset_dir),
             'ev_direct_co2_factors': direct_co2_factors_gate(schema)}

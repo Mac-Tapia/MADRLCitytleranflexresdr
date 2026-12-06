@@ -158,7 +158,7 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operation
         thresholds = charging.plug_thresholds or {}
         for ev, kind in charging.vehicle_class.items():
             evs[ev] = ev_entry(kind, rules, thresholds.get(ev))
-        # D-V6-85: the installed sockets (queue need, D-V6-43) must fit in the pilot's charging points (PC)
+        # D-V6-85/88: the installed sockets (analytic formula with FC, D-V6-87) must fit in the pilot's charging points
         if len(chargers) > int(plan.chargers):
             raise SystemExit(f'B{building:02d}: {len(chargers)} sockets exceed the {plan.chargers} charging points of '
                              f'the pilot (PC group {plan.charging_point_group!r}, D-V6-85)')

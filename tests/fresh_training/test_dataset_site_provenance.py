@@ -68,11 +68,11 @@ def test_v6_ev_quantities_come_from_the_v6_fleet_and_its_config():
         for key in ('battery_kwh', 'charge_kw', 'discharge_kw', 'kwh_per_km', 'km_per_day'):
             q = by[(f'ev_{cls}_{key}', 'district')]
             assert q['value'] == row[key]['value'], (cls, key)
-    # D-V6-94: official PE per class (cited); D-V6-95: Iquitos class shares (cited); D-V6-85: PC by declared use
+    # D-V6-94: PE per class (pickup cited, moto/mototaxi assumption); D-V6-95: CONAM 2006 counts; D-V6-85: PC by use
     assert by[('ev_pickup_penetration', 'district')]['value'] == 0.05 and by[('ev_pickup_penetration', 'district')]['origin'] == 'cited'
     moto = by[('ev_moto_penetration', 'district')]                     # owner assumption, declared with its reason
     assert moto['origin'] == 'assumption' and moto['assumption'] is True and 'extrapolates' in moto['reason']
-    assert by[('ev_fleet_composition', 'district')]['value'] == {'moto': 0.6229, 'mototaxi': 0.2737, 'pickup': 0.1034}
+    assert by[('ev_fleet_composition', 'district')]['value'] == {'moto': 0.6229, 'mototaxi': 0.2713, 'pickup': 0.1058}
     assert not any(n.startswith('ev_pilot_penetration_') for n in names)
     # D-V6-97: direct CO2 factors per class and per fuel, cited (RAGEI 2019, UPME, Enfoque UTE 2024, Toyota WLTP)
     assert by[('ev_pickup_tailpipe_co2_kg_per_km', 'district')]['value'] == 0.249
@@ -162,5 +162,6 @@ def test_every_v6_ev_assumption_states_its_reason():
 def test_the_build_hashes_every_configuration_it_reads():
     source = (bf.ROOT/'tools/dataset/build_fresh_campaign_dataset.py').read_text(encoding='utf-8')
     block = source[source.index('    design_inputs = ['):source.index("limitations = site_limitations(")]
-    for name in ('B01_SYNTHETIC_PATH', 'DATASET_GATES_PATH', 'HVAC_NORMS_PATH', 'EV_PILOT_PATH', 'BATTERY_CATALOG_PATH'):
+    for name in ('B01_SYNTHETIC_PATH', 'DATASET_GATES_PATH', 'HVAC_NORMS_PATH', 'EV_PILOT_PATH', 'BATTERY_CATALOG_PATH',
+                 'EV_PILOT_BY_USE_PATH'):
         assert name in block, name

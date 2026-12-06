@@ -5,12 +5,13 @@ Decisions implemented here (governance/decision_traceability.yaml):
   D-V6-83: EVs = spaces x cited peak parking occupancy x penetration
   D-V6-85: EV pilot by the declared use: PC charging points (configs/dataset/ev_pilot_by_use.yaml)
   D-V6-89: every building of the site has at least one EV and one dual-socket charger (pilot minimum)
-  D-V6-94: official PE per class (pickup 5 %, moto and mototaxi 1 %), the same in every building; the use sets the PC
+  D-V6-94: PE per class, the same in every building (pickup 5 % cited, NDC ECM30; moto and mototaxi 1 %, owner
+           assumption); the use sets the PC only
   D-V6-95: class shares of the Iquitos fleet (CONAM 2006) replace the 80/20 split by predominant type
 
-Spaces = parking area / area per space (RNE A.010 dimensions with half the aisle); charging points =
-1 per 10 spaces when there are more than 20 (EPBD 2024 art. 14(2)); EVs = share of the spaces
-(declared assumption), and none where there is no charging point. Heavy-vehicle buildings count their
+Spaces = parking area / area per space (RNE A.010 dimensions with half the aisle); charging points (PC) by the
+declared use (D-V6-85, configs/dataset/ev_pilot_by_use.yaml); EVs = concurrent vehicles x class share x class PE
+(D-V6-83/94/95), with at least one EV and one dual-socket charger in every building (D-V6-89). Heavy-vehicle buildings count their
 parking as light spaces and leave the heavy fleet out of electrification, declared.
 
 D-V6-23: three classes, electric motorcycles, mototaxis and V2G pickups, in every building, split by the class shares
@@ -26,7 +27,7 @@ the parking (practical capacity, cited), not every space. D-V6-82: every class c
 dual-socket wallbox (configs/dataset/ev_v6.yaml).
 
 D-V6-85 (owner 2026-12-05): Iquitos has no EV today, so the EV layer is a pilot whose charging points (PC, EPBD 2024
-art. 14(1)) follow the use the inventory declares for the building; its PE is the official one per class (D-V6-94). Only this EV layer reads that
+art. 14(1)) follow the use the inventory declares for the building; its PE is the one per class (D-V6-94). Only this EV layer reads that
 use; schedules, HVAC norms and loads stay without a type (D-V6-76).
 """
 from __future__ import annotations
@@ -61,8 +62,9 @@ def _group(use: str, groups: Mapping, kind: str) -> tuple[str, Mapping]:
 
 
 def class_penetration(rules: Mapping) -> dict[str, float]:
-    """D-V6-94 (owner 2026-12-05, replaces the PE steps by use of D-V6-85): the official PE of each class, the same in
-    every building (pickup 5 %, NDC ECM30; moto and mototaxi 1 %, no target, business-as-usual scenario)."""
+    """D-V6-94 (owner 2026-12-05, replaces the PE steps by use of D-V6-85): the PE of each class, the same in every
+    building (pickup 5 %, cited, NDC ECM30; moto and mototaxi 1 %, owner assumption: no target exists for L-category
+    vehicles, configs/dataset/ev_v6.yaml)."""
     return {c: float(rules['classes'][c]['penetration']['value']) for c in CLASSES}
 
 
@@ -90,7 +92,7 @@ def space_class(vehicle_type: str, rules: Mapping) -> str:
 
 def class_weights(vehicle_type: str, rules: Mapping) -> dict[str, float]:
     """D-V6-95 (owner 2026-12-05, replaces the 80/20 split by predominant type of D-V6-26): the share of each class in
-    the vehicle fleet of Iquitos (CONAM 2006), the same in every building; ``vehicle_type`` no longer weighs."""
+    the vehicle fleet of Iquitos (CONAM 2006 counts), the same in every building; ``vehicle_type`` no longer weighs."""
     composition = {c: float(rules['fleet_split']['composition'][c]) for c in CLASSES}
     total = sum(composition.values())
     if total <= 0:
@@ -122,7 +124,7 @@ def concurrent_vehicles(spaces: int, rules: Mapping) -> float:
 def penetrated_fleet(vehicle_type: str, spaces: int, rules: Mapping,
                      penetration: Mapping[str, float] = None) -> dict[str, int]:
     """D-V6-27 (3), D-V6-83, D-V6-94 and D-V6-95: EVs = sum over classes of the concurrent vehicles (spaces x peak
-    occupancy) x the class's share of the Iquitos fleet x the class's official penetration factor.
+    occupancy) x the class's share of the Iquitos fleet x the class's penetration factor (D-V6-94).
 
     The total is rounded once and split by weight x PE (largest remainder); with one PE for every class
     this is the D-V6-26 split of round(PE x spaces x occupancy).

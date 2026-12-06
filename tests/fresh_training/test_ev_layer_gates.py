@@ -1,4 +1,4 @@
-"""SPEC-016 D-V6-88, D-V6-89, D-V6-90 and D-V6-97: acceptance gates of the EV layer of iquitos_v6."""
+"""SPEC-016 D-V6-88, D-V6-89, D-V6-90 and D-V6-97: acceptance gates of the EV layer of iquitos_v6 (five gates)."""
 import sys
 from pathlib import Path
 
@@ -51,5 +51,13 @@ def test_d_v6_97_every_class_declares_its_direct_co2_factors(tmp_path):
     partial = {k: v for k, v in CLASSES.items() if k != 'mototaxi'}
     assert eg.direct_co2_factors_gate(_schema(tmp_path, classes=partial))['failing'] == ['mototaxi']
     gates = eg.ev_layer_gates(_schema(tmp_path), {'2': _row(2, 2, 54)}, tmp_path, min_vehicles=1, min_sockets=2)
-    assert set(gates) == {'ev_pilot_minimum', 'ev_sockets_within_charging_points', 'ev_online_queue_written',
-                          'ev_direct_co2_factors'} and all(g['passed'] for g in gates.values())
+    assert set(gates) == {'ev_pilot_minimum', 'ev_sockets_within_charging_points', 'ev_every_class_has_a_socket',
+                          'ev_online_queue_written', 'ev_direct_co2_factors'} and all(g['passed'] for g in gates.values())
+
+
+def test_d_v6_88_every_class_with_evs_has_a_socket_of_its_class():
+    ok = {'3': {'fleet': {'moto': 3, 'mototaxi': 2, 'pickup': 0}, 'class_chargers': {'moto': 2, 'mototaxi': 2}}}
+    assert eg.every_class_has_a_socket_gate(ok)['passed']
+    bad = eg.every_class_has_a_socket_gate({'17': {'fleet': {'moto': 1, 'mototaxi': 1, 'pickup': 1},
+                                                   'class_chargers': {'moto': 2, 'mototaxi': 0, 'pickup': 2}}})
+    assert not bad['passed'] and bad['failing'] == {'17': ['mototaxi']}

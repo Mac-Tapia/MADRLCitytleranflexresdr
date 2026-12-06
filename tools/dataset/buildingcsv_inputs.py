@@ -85,7 +85,7 @@ class BuildingInventory:
     split_units: int
     area_estacionamiento_m2: float
     tipo_vehiculo_predominante: str
-    # D-V6-85 (owner 2026-12-05): declared use (Tipo_Uso_CityLearn), read only by the EV pilot (PE and PC by use)
+    # D-V6-85 (owner 2026-12-05): declared use (Tipo_Uso_CityLearn), read only by the EV pilot (PC by use; the PE is per class, D-V6-94)
     ev_pilot_use: str = ''
 
     @property

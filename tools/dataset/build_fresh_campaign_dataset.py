@@ -379,7 +379,7 @@ B01_SYNTHETIC_PATH = ROOT/'configs/dataset/b01_synthetic_bill.yaml'
 # D-V6-46: one tariff for the bill, the price and the bill table (the former constant MT2 was a transcription error)
 B01_TARIFF_ASSUMPTION = yaml.safe_load(B01_SYNTHETIC_PATH.read_text(encoding='utf-8'))['tariff']['value']
 EV_V6_PATH = ROOT/'configs/dataset/ev_v6.yaml'
-EV_PILOT_BY_USE_PATH = ROOT/'configs/dataset/ev_pilot_by_use.yaml'   # D-V6-85: PE and PC by declared use
+EV_PILOT_BY_USE_PATH = ROOT/'configs/dataset/ev_pilot_by_use.yaml'   # D-V6-85: PC by declared use (the PE is per class, D-V6-94)
 BATTERY_CATALOG_PATH = ROOT/'CityLearn/data/misc/battery_choices.yaml'
 DATASET_GATES_PATH = ROOT/'configs/dataset/dataset_gates.yaml'
 HVAC_NORMS_PATH = ROOT/'configs/dataset/hvac_norms.yaml'
@@ -2276,8 +2276,8 @@ def ev_provenance_quantities(version, buildings, fleet=None):
                                                              'minimum_spaces': group['minimum_spaces']},
                         group['origin'], source=group['source'], uses=list(group['uses'])))
         reason = (f'SPEC-016 D-V6-27 to D-V6-43 rules of {_rel(EV_V6_PATH)} on the building inventory; '
-                  'inputs include the official PE per class (D-V6-94), the Iquitos class shares (D-V6-95) and assumptions pending owner '
-                  'verification (daily km)')
+                  'inputs include the PE per class (D-V6-94: pickup cited, NDC ECM30; moto and mototaxi owner assumption), '
+                  'the Iquitos class shares (D-V6-95, CONAM 2006 counts) and assumptions pending owner verification (daily km)')
         for building in sorted(int(b) for b in (fleet or {})):
             if building not in buildings:
                 continue

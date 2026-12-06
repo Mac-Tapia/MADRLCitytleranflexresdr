@@ -1,14 +1,14 @@
 """SPEC-016 FR-016.5, D-V6-6 and D-V6-21: chargers and vehicles per building from verified sources.
 
-Spaces = parking area / area per space from RNE A.010 (half aisle included); charging points = 1 per
-10 spaces above 20 (EPBD 2024 art. 14(2)); EVs = 5 % of the spaces (declared assumption); power by
-vehicle class from D.S. 036-2023-EM at 220 V. Heavy-vehicle buildings count light spaces only.
-D-V6-23 and D-V6-26: three classes (motorcycles, mototaxis, V2G pickups) in every building, the classes
-named by the predominant type sharing 80 % and the others 20 %, with largest-remainder rounding.
+Spaces = parking area / area per space from RNE A.010 (half aisle included); power by vehicle class from
+D.S. 036-2023-EM at 220 V. Heavy-vehicle buildings count light spaces only. Three classes (motorcycles, mototaxis,
+V2G pickups) in every building. The earlier rules (EPBD 1 per 10 spaces, 5 % of the spaces, 80/20 split by type,
+PE by use) are replaced: EVs = spaces x peak occupancy (D-V6-83) x Iquitos class share (D-V6-95, CONAM 2006
+counts) x PE of the class (D-V6-94: pickup cited, moto and mototaxi owner assumption), largest-remainder rounding.
 D-V6-76 (owner 2026-12-05): no building use type. The space of a class is the smallest A.010 area of the class
 (ev_v6.yaml space_bound) and the D.S. 036-2023-EM demand-factor table is only a declared upper bound (its largest
 first threshold), without a row per installation type.
-D-V6-85 (owner 2026-12-05): Iquitos has no EV today, so the EV layer is a pilot whose PE per class and PC charging
+D-V6-85 (owner 2026-12-05): Iquitos has no EV today, so the EV layer is a pilot whose PC charging
 points (EPBD 2024 art. 14(1)) follow the inventory's declared use (configs/dataset/ev_pilot_by_use.yaml); only the EV
 layer reads that use.
 """
@@ -52,7 +52,7 @@ def test_named_classes_follow_the_predominant_type(rules):
 
 
 @pytest.mark.parametrize('vehicle_type, n, expected', [
-    ('Motos_Motokars_Massive', 52, {'moto': 33, 'mototaxi': 14, 'pickup': 5}),
+    ('Motos_Motokars_Massive', 52, {'moto': 32, 'mototaxi': 14, 'pickup': 6}),
     ('Emergency_Ambulances', 11, {'moto': 7, 'mototaxi': 3, 'pickup': 1}),
     ('Motos_Students', 7, {'moto': 4, 'mototaxi': 2, 'pickup': 1}),
     ('Motos_Cars', 1, {'moto': 1, 'mototaxi': 0, 'pickup': 0}),
@@ -140,7 +140,7 @@ def test_every_inventory_building_gets_a_plan_and_heavy_fleets_are_declared(rule
     totals = {c: sum(p.fleet[c] for b, p in plans.items() if b in site) for c in ('moto', 'mototaxi', 'pickup')}
     # D-V6-76: smallest A.010 space; D-V6-83: x 0.85 peak occupancy; D-V6-94/95: official PE x Iquitos class shares;
     # before the V2G pickups of D-V6-63 that the build adds
-    assert totals == {'moto': 18, 'mototaxi': 5, 'pickup': 10}
+    assert totals == {'moto': 18, 'mototaxi': 6, 'pickup': 10}               # CONAM 2006 counts (audit 2026-12-05)
     assert all(min(p.fleet.values()) >= 0 for p in plans.values())
     assert sum(p.chargers for p in plans.values()) > 2                      # replaces the 2-motorcycle pilot
 

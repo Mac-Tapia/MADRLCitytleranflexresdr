@@ -5,7 +5,7 @@
 #   P-V6-8: demand-factor row assignment (airport, laboratory, military school); replaced by D-V6-76 (no type row)
 #   D-V6-82: every class charges on a mode 3 Type 2 wallbox with two sockets; the vehicle limits the power
 #   D-V6-83: EVs = spaces x peak parking occupancy (practical capacity) x penetration
-#   D-V6-94: official PE per class (pickup 5 % NDC ECM30; moto and mototaxi 1 %, no target, BAU)
+#   D-V6-94: PE per class (pickup 5 % cited, NDC ECM30; moto and mototaxi 1 %, owner assumption, no target)
 #   D-V6-97: direct CO2 avoided per class (fuel_co2, classes.<class>.tailpipe_co2_kg_per_km)
 #   D-V6-95: class composition of Iquitos (CONAM 2006) replaces the 80/20 split by predominant type
 #   D-V6-89: every building has at least one EV and one dual-socket charger
@@ -39,7 +39,7 @@ space_bound:
   note: "D-V6-76 (3): spaces = Area_Estacionamiento_m2 // min(space_m2 of the class); the public/private choice by building type of A.010 art. 54 is not made; chosen under the owner's delegation"
 
 # D-V6-83 (owner 2026-12-05): the vehicles parked at the same time are the spaces times the peak occupancy of the
-# parking; the EVs are that concurrent fleet times the Iquitos share of each class (D-V6-95) and its official PE (D-V6-94).
+# parking; the EVs are that concurrent fleet times the Iquitos share of each class (D-V6-95) and its PE (D-V6-94: pickup cited; moto and mototaxi owner assumption).
 parking_occupancy:
   peak: {value: 0.85, origin: cited, source: "practical capacity of a parking supply, the peak-hour occupancy at
     which it is effectively full (Shoup 2005, The High Cost of Free Parking); applied as the planning target in
@@ -90,9 +90,9 @@ vehicle_type_tokens:
 # fleet of Iquitos, replacing the 80/20 split by the predominant inventory type of D-V6-26. The predominant type still
 # sets the space class (moto or car space) and the class of the D-V6-89 minimum EV.
 fleet_split:
-  composition: {moto: 0.6229, mototaxi: 0.2737, pickup: 0.1034}
+  composition: {moto: 0.6229, mototaxi: 0.2713, pickup: 0.1058}
   origin: cited
-  source: "CONAM, Plan Integral de Saneamiento Atmosferico 'A Limpiar el Aire' de Iquitos, 2006: 47 107 vehicles, '29 342 son motocicletas (62,29%) y 12 780 son Motocarros (27,37%)'; the remaining 4 985 (10,34 %, computed) are the larger vehicles (cars, pickups, trucks, buses), counted as the pickup class. Consistent with the 91 % 'vehiculos menores' of the Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021 (cited in Congreso, Informe de Investigacion 79/2014-2015, p. 4). The only Iquitos split by class found; dated, declared"
+  source: "CONAM, Plan Integral de Saneamiento Atmosferico 'A Limpiar el Aire' de Iquitos, 2006: 47 107 vehicles, '29 342 son motocicletas (62,29%) y 12 780 son Motocarros (27,37%)'; the remaining 4 985 are the larger vehicles (cars, pickups, trucks, buses), counted as the pickup class. The shares are the counts over 47 107 (computed): 0.6229, 0.2713 and 0.1058; the printed 27,37 % does not match its own count (12 780 / 47 107 = 27,13 %; the three counts add up to 47 107), so the counts are used and the discrepancy of the source is declared (audit 2026-12-05). Consistent with the 91 % 'vehiculos menores' of the Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021 (cited in Congreso, Informe de Investigacion 79/2014-2015, p. 4). The only Iquitos split by class found; dated, declared"
 
 # D-V6-97 (owner 2026-12-05): the CO2 axis counts the direct CO2 an EV avoids, the tailpipe CO2 of the combustion
 # vehicle of its class per km, over the km its delivered energy drives (energy / kwh_per_km). Fuel factors: Peru's
@@ -137,8 +137,8 @@ classes:
     penetration: {value: 0.05, origin: cited, source: "D-V6-94 (owner 2026-12-05): NDC mitigation measure ECM30 'Promocion de vehiculos electricos a nivel nacional' (MINAM, Catalogo de Medidas de Mitigacion, measure 30, p. 74; lead sector MINEM): 'Al 2030, se espera que circulen 6707 omnibus electricos y 171 359 vehiculos livianos electricos'; read as 'la electrificacion del 5% de su parque automotor al 2030' (MINEM-DGEE/GIZ, Integracion de electromovilidad en Peru, 2023, p. 8). The figures are confirmed by MINAM, OFICIO N. 00383-2023-MINAM/DM, Informe N. 00232-2023-MINAM/SG/OGAJ (https://api.congreso.gob.pe/spley-portal-service/archivo/OTU0MjU=/pdf): 'Se espera que al 2030 circulen 6,707 omnibus electricos y 171,359 vehiculos livianos electricos', and by Robinson et al. (2022, IIT Comillas for World Bank and OSINERGMIN), p. 29, whose 5 % optimistic scenario is 'alineado con las NDC'; the catalogue page (p. 74) and its edition year (2019, https://sinia.minam.gob.pe/sites/default/files/sinia/archivos/public/docs/catalogo_mm.pdf) are pending verification"}
     tailpipe_co2_kg_per_km: {value: 0.249, origin: cited, source: "D-V6-97 (owner 2026-12-05): direct CO2 of the diesel pickup the EV replaces. Toyota GB, Toyota Hilux Technical Specifications (21 March 2025, https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/250321-Hilux-Tech-Specs.pdf), 2.4 diesel 6AT, CO2 combined WLTP 241-257 g/km; the midpoint 249 g/km (computed), consistent with 28.9-30.1 mpg x 2.6426 kg CO2/L (fuel_co2.diesel). Peruvian-market units may differ (B5 diesel, emission standard), declared"}
 
-# D-V6-34 (owner 2026-11-07): battery and charger parameters of every class, carried from the B01 pilot
-# (configs/dataset/ev_pilot.yaml) until datasheets per class exist. D-V6-35: the agent modulates the charging
+# D-V6-34 (owner 2026-11-07): battery and charger parameters of every class, carried from the earlier EV pilot file
+# (configs/dataset/ev_pilot.yaml; historical, its building is retired) until datasheets per class exist. D-V6-35: the agent modulates the charging
 # power between the minimum and the maximum of each class (in mode 2 a declared modelling assumption).
 battery_and_charger:
   battery_efficiency: {value: 0.92, origin: assumption, source: "D-V6-34; ev_pilot.yaml battery_efficiency, carried from the earlier light-EV battery, no datasheet"}
@@ -197,7 +197,7 @@ socket_sizing:
   percentile: {value: 95, origin: design_rule, source: "D-V6-43; D-V6-86 (owner 2026-12-05): the 95th percentile of the most vehicles connected at the same time over the open days (design day), no longer the sockets that serve every session"}
 
 # D-V6-86 (owner 2026-12-05, option 'Aleatorio por dia'): the number of EVs that come is unknown to the agent. The
-# planned EVs of a class (spaces x peak occupancy x PE of its declared use) are its mean daily arrivals; each open day
+# planned EVs of a class (spaces x peak occupancy x Iquitos class share x PE of the class, D-V6-94/95) are its mean daily arrivals; each open day
 # a Poisson number of vehicles comes from a pool that covers the busiest day.
 daily_arrivals:
   distribution: poisson

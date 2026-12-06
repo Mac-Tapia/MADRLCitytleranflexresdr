@@ -35,8 +35,8 @@ charging_point_groups:
       replaces. The pilot is treated as a major renovation of the parking"
 
 installed_sockets:
-  rule: queue_need_within_charging_points
+  rule: analytic_sockets_within_charging_points
   origin: design_rule
-  source: "D-V6-85: the sockets installed per class stay the 95th percentile of the queue need (D-V6-43) in
-    dual-socket units (D-V6-38); the charging points of PC are the infrastructure the pilot allows, and the build
+  source: "D-V6-85 and D-V6-88: the sockets installed per class are the analytic formula with FC of D-V6-87 (charging
+    by turns) in dual-socket units (D-V6-38); the charging points of PC are the infrastructure the pilot allows, and the build
     stops if the installed sockets exceed them"

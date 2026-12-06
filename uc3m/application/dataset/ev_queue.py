@@ -22,10 +22,11 @@ Decisions implemented here (governance/decision_traceability.yaml):
 - Charging time (D-V6-31): what the battery needs at connection, (1 - SOC) x battery / (power x efficiency),
   in whole hours and cut at the departure. Motos and mototaxis release the socket when full; a bidirectional
   pickup stays connected until it leaves (D-V6-42), available for V2B through V2L.
-- Sockets (D-V6-86, replaces the serve-every-session sizing of D-V6-37/43 in the build): per class, the 95th
-  percentile over the open days of 20 drawn years of the most vehicles connected at the same time (unlimited
-  sockets), so the number of EVs no longer fixes the sockets; a day above it leaves vehicles without a socket
-  (reported as unserved). ``required_chargers`` stays as the serve-everyone reference.
+- Sockets (D-V6-88, which replaces the design day of D-V6-86 and the serve-every-session sizing of D-V6-37/43): per
+  class, the analytic formula of D-V6-87, ceil(daily energy by SOC / (socket power x open hours x FC)), in dual-socket
+  units and within the PC of the pilot; vehicles that arrive together wait their turn (FIFO). The design day (the 95th
+  percentile of the most vehicles connected at the same time) is only reported. ``required_chargers`` stays as the
+  serve-everyone reference.
 - Load factor (D-V6-27 (5)): delivered energy / (sockets x power x hours).
 """
 from __future__ import annotations
@@ -433,8 +434,8 @@ def building_charging(building: int, plan, *, operation, rules: Mapping, days: S
 
     D-V6-86: the planned EVs of a class are its mean daily arrivals; a pool of ``daily_arrivals.pool_quantile`` of
     Poisson(planned EVs) vehicles exists, and each open day a Poisson number of them comes. Sockets per class: the
-    95th percentile, over the open days of ``socket_sizing.seeds`` drawn years, of the most vehicles connected at the
-    same time (design day), rounded up to dual-socket units (D-V6-38). An arrival that finds no socket on a busier day
+    analytic formula with FC of D-V6-87 (D-V6-88: charging by turns), rounded up to dual-socket units (D-V6-38); the
+    design day of D-V6-86 is only reported. An arrival that finds no socket on a busier day
     is unserved and reported. The dataset's own year is the draw with ``queue_rules.seed``. The PC points of the plan
     (D-V6-85) bound the sockets in write_ev_v6.
     """
@@ -503,7 +504,7 @@ def building_charging(building: int, plan, *, operation, rules: Mapping, days: S
     analytic_by_class, demand_factor = analytic, fc
     for kind in CLASSES:
         units_by_class[kind] = -(-sockets[kind]//per_unit)
-    # D-V6-86 (owner: 'con tope en el PC'): the design-day units of all classes fit in the pilot's charging points
+    # D-V6-86/88 (owner: 'con tope en el PC'): the analytic units of all classes fit in the pilot's charging points
     # (D-V6-85); above them the units are split by the need of each class (P-V6-14 split, one per class first)
     cap_units = int(plan.chargers)//per_unit
     if sum(units_by_class.values()) > cap_units:

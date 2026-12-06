@@ -687,6 +687,8 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     # silent child.log, and a frozen one is not, however recently the heartbeat rewrote the file.
     live = stopped / 'outputs' / 'live_progress.json'
     live.parent.mkdir()
+    # Past its random warm-up: the launcher has written the warm-up rows (D-18.23).
+    (live.parent / 'algorithm_diagnostics.jsonl').write_text('{"phase": "warmup"}\n', encoding='utf-8')
 
     def beat(step):
         live.write_text(json.dumps({'global_step': step, 'episode_step': 4380, 'episode_time_steps': 8760,
@@ -811,6 +813,49 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         segments.write(json.dumps({'started_at': after, 'resumed_from_episode': 7}) + '\n')
     row = next(r for r in namespace['stage_progress_lines'](tmp_path, 'hpo_screen') if 'HAPPO' in r)
     assert ' sin actividad ' in row and ' en cola ' not in row
+
+
+def test_the_monitor_shows_the_matd3_warm_up_as_such_and_measures_the_step_rate(tmp_path):
+    # SPEC-018 D-18.23, factura_v24 pilot of 2026-12-06: the three random warm-up episodes of MATD3 (D-M3-24) showed
+    # as '3/3 episodios completos, cierre en curso', then the row fell back to episode 1 at gs 0; and the fps of
+    # live_progress.json (a moving average written every 250 steps) still read 5 to 7 steps/s while training moved
+    # 250 steps every 10 min, so the remaining time read ~90 min instead of hours.
+    import time
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    namespace = {'CAMPAIGN_ID': 'x', 'IN_COLAB': False, 'PROJECT_ROOT': str(REPO)}
+    exec(stage[:stage.index('stage_command =')], namespace)
+    assert namespace['warmup_episodes']('MATD3') == 3 and namespace['warmup_episodes']('HAPPO') is None
+    (tmp_path / 'stages').mkdir()
+    (tmp_path / 'stages' / 'pilot.json').write_text(json.dumps({'stage': 'pilot', 'treatments': [
+        {'treatment_id': 'pilot/matd3/e1/seed_901', 'episodes': 3, 'episode_time_steps': 8760}]}), encoding='utf-8')
+    attempt = tmp_path / 'pilot' / 'matd3' / 'e1' / 'seed_901' / 'try_01'
+    (attempt / 'outputs').mkdir(parents=True)
+    (attempt / 'attempt.json').write_text('{}', encoding='utf-8')
+    (attempt / 'child.log').write_text('[matd3] replay per_policy=43800\n', encoding='utf-8')
+    live = attempt / 'outputs' / 'live_progress.json'
+
+    def row(step, episode_step, completed, fps=6.0):
+        live.write_text(json.dumps({'global_step': step, 'episode_step': episode_step, 'episode_time_steps': 8760,
+                                    'completed_episode_count': completed, 'fps': fps}), encoding='utf-8')
+        return namespace['stage_progress_lines'](tmp_path, 'pilot')[0]
+    warm = row(21520, 4000, 2)
+    assert 'calentamiento aleatorio: episodio 3/3, paso 4000/8760, gs 21520' in warm
+    assert 'fuera del presupuesto' in warm and '%' not in warm and 'fin del intento' not in warm
+    closed = row(26279, 8760, 3)
+    assert 'calentamiento aleatorio: episodio 3/3 cerrado, gs 26279' in closed and 'cierre en curso' not in closed
+    # The launcher writes the warm-up rows when the warm-up ends; training starts at gs 0.
+    (attempt / 'outputs' / 'algorithm_diagnostics.jsonl').write_text('{"phase": "warmup"}\n', encoding='utf-8')
+    train = row(0, 0, 0)
+    assert '[....................]   0.0 % · episodio 1/3, paso 0/8760, gs 0' in train
+    assert 'calentamiento' not in train
+    # Two step changes the monitor saw 1200 s apart: 250 steps in 1200 s, not the 6 steps/s of the file.
+    namespace['_RATE_SEEN'][attempt] = [(0, None), (250, time.time() - 1200)]
+    slow = row(500, 500, 0)
+    assert '0.21 pasos/s' in slow and '6 pasos/s' not in slow
+    assert re.search(r'fin del intento en ~20\d\d min', slow)
+    # Changes closer than RATE_MIN_SECONDS keep the file's rate.
+    namespace['_RATE_SEEN'][attempt] = [(500, None)]
+    assert '6 pasos/s' in row(750, 750, 0)
 
 
 def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):

@@ -8,7 +8,8 @@
 
 pull      read-only mirror of <drive>/<alias>/<campaign_id>/outputs into outputs/drive_mirror/<alias>/<campaign_id>/
            (uc3m.application.training.drive_sync.mirror_campaign_readonly: sha256-verified, no lock and no write in
-           Drive, safe while Colab trains; idempotent).
+           Drive, safe while Colab trains; idempotent), plus the tutorial's figures/ (figures/datos too), gates/ and
+           delivery/ of <drive>/<alias>/<campaign_id> into campaign_folders/ of the mirror (D-18.22).
 check      completeness of the mirror (3 MADRL x stages x seeds x scenarios, 26 KPI) and verified analyses.
 interpret  decisions of HE10..HE31 and H0G/H1G on confirm/test_2025 (configs/thesis/hypotheses.yaml) and the
            chapter 5 structure, written to outputs/thesis_results/<alias>/<campaign_id>/{thesis_results.json,
@@ -191,6 +192,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                               '(the campaign has not synced any output yet)'}, ensure_ascii=False))
             return 1
         report = mirror_campaign_readonly(source, mirror, deep=args.deep)
+        if report['status'] != 'refused':
+            # SPEC-018 D-18.22: the tutorial's figures, gate reports and delivery, beside outputs/ in Drive. They
+            # are not results: their copy never changes the status of the mirror of the results.
+            from uc3m.application.training.drive_sync import mirror_campaign_folders
+            folders = mirror_campaign_folders(source, mirror)
+            report['campaign_folders'] = {**folders, 'copied': len(folders['copied'])}
         print(json.dumps({k: (len(v) if isinstance(v, list) and len(v) > 20 else v) for k, v in report.items()},
                          ensure_ascii=False, indent=1))
         if report['status'] == 'refused':

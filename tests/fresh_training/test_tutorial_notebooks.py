@@ -2075,3 +2075,22 @@ def test_figure_5_reads_one_training_curve_per_attempt(tmp_path):
     assert curves['episode'].tolist() == [0, 1] and curves['reward_mean'].tolist() == [2.0, 5.0]
     (run/'data'/'timeseries.csv').unlink()                     # an attempt with only one file still has its curve
     assert len(namespace['learning_curve_frame']([attempt])) == 2
+
+
+def test_section_9_states_the_analysis_method_of_chapter_3_with_the_code_constants():
+    # Owner 2026-12-06: the descriptive and inferential statistics of the tutorial follow the method (cap3 3.5.2).
+    from uc3m.application.evaluation.fresh_analysis import FrozenProtocol
+    protocol = FrozenProtocol.for_algorithms(['HAPPO', 'MATD3', 'MAAC'])
+    text = _markdown_cell('## Sección 9: Evaluación estadística')
+    rule = yaml.safe_load((REPO/'configs/thesis/hypotheses.yaml').read_text(encoding='utf-8'))
+    assert rule['general']['rule'] == 'closed_testing' and 'pruebas cerradas' in text
+    resamples = f'{protocol.resamples:,}'.replace(',', ' ')
+    permutations = f'{protocol.permutations:,}'.replace(',', ' ')
+    for step in (f'bootstrap BCa ({resamples} remuestreos, semilla {protocol.bootstrap_seed})',
+                 f'({permutations} permutaciones)', 'intervalo t', 'desviación estándar', 'rango intercuartílico',
+                 'IQM', 'Shapiro-Wilk', 'Anderson-Darling', "D'Agostino-Pearson", 'C1', 'C2', 'Holm',
+                 '`no_storage_reference`', 'ART', 'D-M3-49', 'D-M3-50', 'hipervolumen', 'TOPSIS',
+                 'sin superioridad estadística', '26 KPI comparables (12/5/9)'):
+        assert step in text, step
+    method = (REPO/'docs/chapters/cap3.md').read_text(encoding='utf-8')
+    assert 'se desempatan con TOPSIS' in method and f'{permutations} permutaciones' in method

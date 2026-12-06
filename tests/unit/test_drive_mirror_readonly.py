@@ -138,3 +138,34 @@ def test_drive_mirror_refuses_a_destination_inside_the_drive_folder(tmp_path):
     drive = _drive(tmp_path)
     with pytest.raises(ValueError):
         ds.mirror_campaign_readonly(drive, drive/'mirror')
+
+
+def test_the_mirror_brings_the_tutorial_figures_gates_and_delivery_without_writing_to_drive(tmp_path):
+    """D-18.22: figures/ (figures/datos too), gates/ and delivery/ sit beside outputs/ and are not in the manifest."""
+    import os
+    drive = _drive(tmp_path)
+    campaign = drive.parent
+    _write(campaign/'figures'/'datos'/'datos_clima.png', b'\x89PNG' * 64)
+    _write(campaign/'figures'/'confirm'/'fig1_ejes.png', b'\x89PNG' * 32)
+    _write(campaign/'gates'/'software_gate.json', {'passed': True})
+    _write(campaign/'delivery'/'model_selection.json', {'winner': 'HAPPO'})
+    _write(campaign/'figures'/'.partial.fig.png.tmp', b'unfinished')
+    before = _tree(drive.parent.parent)
+    mirror = tmp_path/'mirror'/'iquitos_factura_v22'/CAMPAIGN
+    assert ds.mirror_campaign_readonly(drive, mirror)['status'] == 'complete'
+    report = ds.mirror_campaign_folders(drive, mirror)
+    assert report['status'] == 'complete' and report['decision'] == 'D-18.22', report
+    assert _tree(drive.parent.parent) == before                       # read-only on Drive
+    local = mirror/ds.CAMPAIGN_FOLDERS_DIR
+    for rel in ('figures/datos/datos_clima.png', 'figures/confirm/fig1_ejes.png', 'gates/software_gate.json',
+                'delivery/model_selection.json'):
+        assert _sha(local/rel) == _sha(campaign/rel) and rel in report['copied']
+    assert not (local/'figures'/'.partial.fig.png.tmp').exists()
+    again = ds.mirror_campaign_folders(drive, mirror)                 # idempotent
+    assert again['copied'] == [] and again['unchanged'] == 4
+    _write(campaign/'figures'/'confirm'/'fig1_ejes.png', b'\x89PNG' * 48)   # redrawn in Colab
+    os.utime(campaign/'figures'/'confirm'/'fig1_ejes.png', (1, 2_000_000_000))
+    assert ds.mirror_campaign_folders(drive, mirror)['copied'] == ['figures/confirm/fig1_ejes.png']
+    assert _sha(local/'figures/confirm/fig1_ejes.png') == _sha(campaign/'figures/confirm/fig1_ejes.png')
+    empty = ds.mirror_campaign_folders(drive.parent/'nothing'/'outputs', tmp_path/'other')
+    assert empty['absent'] == list(ds.CAMPAIGN_FOLDERS) and empty['status'] == 'complete'

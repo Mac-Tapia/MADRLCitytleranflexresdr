@@ -870,3 +870,6 @@ decisions:
   D-18.21:
     code: [configs/experiments/iquitos.yaml]
     evidence: [tests/fresh_training/test_tutorial_notebooks.py]
+  D-18.22:
+    code: [uc3m/application/training/drive_sync.py, tools/thesis/campaign_results.py]
+    evidence: [tests/unit/test_drive_mirror_readonly.py]

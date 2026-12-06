@@ -1332,6 +1332,54 @@ def mirror_campaign_readonly(drive_campaign_root: Path, mirror_root: Path, *, de
     return report
 
 
+# SPEC-018 D-18.22 (owner 2026-12-06): the tutorial writes the figures (section 8 and figures/datos), the software
+# gate reports and the final delivery beside outputs/, in <alias>/<campaign_id>/{figures,gates,delivery}; they are
+# not in the Drive manifest, so mirror_campaign_readonly never brought them to the PC where the chapters are written.
+CAMPAIGN_FOLDERS = ('figures', 'gates', 'delivery')
+CAMPAIGN_FOLDERS_DIR = 'campaign_folders'
+
+
+def mirror_campaign_folders(drive_campaign_root: Path, mirror_root: Path) -> Dict[str, object]:
+    """Copy ``figures/``, ``gates/`` and ``delivery/`` of the campaign from Drive to ``<mirror>/campaign_folders``.
+
+    ``drive_campaign_root`` is the same ``<base>/<alias>/<campaign_id>/outputs`` given to mirror_campaign_readonly;
+    the folders are its siblings. Read-only on Drive. These are figures and reports the tutorial redraws, not
+    evidence: a file is copied when it is missing locally or its size or modification time differs, and a newer
+    Drive copy replaces the local one. Files under a ``.tmp`` name (a copy Colab has not finished) are skipped.
+    """
+    drive_campaign = Path(drive_campaign_root).parent
+    target_root = Path(mirror_root)/CAMPAIGN_FOLDERS_DIR
+    if _inside(target_root, drive_campaign) or _inside(drive_campaign, target_root):
+        raise ValueError('the mirror and the Drive campaign folder must not contain each other')
+    report = {'decision': 'D-18.22', 'copied': [], 'unchanged': 0, 'absent': [], 'errors': {}}
+    for folder in CAMPAIGN_FOLDERS:
+        source_root = drive_campaign/folder
+        if not source_root.is_dir():
+            report['absent'].append(folder)
+            continue
+        try:
+            sources = list(_walk_files(source_root, skip_tmp=True))
+        except (OSError, ValueError) as exc:
+            report['errors'][folder] = f'{type(exc).__name__}: {exc}'
+            continue
+        for source in sources:
+            relative = f'{folder}/{source.relative_to(source_root).as_posix()}'
+            try:
+                target = contained_path(target_root, relative)
+                info = source.stat()
+                if target.is_file():
+                    local = target.stat()
+                    if local.st_size == info.st_size and int(local.st_mtime) == int(info.st_mtime):
+                        report['unchanged'] += 1
+                        continue
+                _copy_file_atomic(source, target)      # copy2: the local copy keeps the Drive modification time
+                report['copied'].append(relative)
+            except (OSError, ValueError) as exc:
+                report['errors'][relative] = f'{type(exc).__name__}: {exc}'
+    report['status'] = 'incomplete' if report['errors'] else 'complete'
+    return report
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--artifacts', type=Path, required=True)

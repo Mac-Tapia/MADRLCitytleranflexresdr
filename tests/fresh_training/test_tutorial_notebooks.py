@@ -992,7 +992,7 @@ def test_tutorial_kpi_counts_in_markdown_match_the_catalog():
     from collections import Counter
     from uc3m.application.evaluation.kpi_contract import comparable_kpi_names
     catalog = yaml.safe_load((REPO/'configs/evaluation/kpis.yaml').read_text(encoding='utf-8'))
-    section = _markdown_cell('## Sección 8: KPIs de la campaña nueva')
+    section = _markdown_cell('## Sección 8: KPIs de la campaña')
     trace, citylearn, thesis = (len(catalog[k]) for k in ('definitions', 'citylearn_v3_kpis', 'thesis_indicators'))
     axes = Counter(row['axis'] for row in catalog['citylearn_v3_kpis'])
     comparable = sum(len(names) for _, names in comparable_kpi_names().values())
@@ -1680,7 +1680,7 @@ def test_tutorial_trace_cells_say_there_is_no_trace_and_draw_nothing(tmp_path, c
 
 def test_tutorial_section_8_lists_the_trace_figures_and_the_primary_kpi_formulas():
     import importlib
-    section = _markdown_cell('## Sección 8: KPIs de la campaña nueva')
+    section = _markdown_cell('## Sección 8: KPIs de la campaña')
     for figure in ('6', '7', '8', '9', '10'):
         assert f'| {figure} | 8.6 |' in section, figure
     assert _code_cell('# ── 8.6  Figuras 6-10') and _code_cell('# ── 8.7  Ganancia por eje')
@@ -2107,3 +2107,25 @@ def test_the_observation_and_action_sizes_the_tutorial_states_are_the_measured_t
     assert f"({words(d_o)} valores; Σ {t['sum_d_o']} y {t['critic_state_dim']} en el estado del crítico)" in section
     assert f"({words(d_a)} canales; Σ {t['sum_d_a']})" in section
     assert t['dataset_root'] == yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['dataset_root']
+
+def test_the_tutorial_markdown_is_third_person_descriptive_prose():
+    # Owner 2026-12-06: every markdown cell is written in the third person, as an author describes the work: no
+    # instructions to the reader (imperatives, "tú"), no first person and no log of edits ("corrige", "ahora usa").
+    second = re.compile(r'\b(tú|tu|tus|puedes|debes|tienes|quieres|necesitas|verás|ves|usas|ejecutas|ejecútala|'
+                        r'vacíala|hazlo|ponlo)\b', re.I)
+    first = re.compile(r'\b(hice|hemos|hicimos|nosotros|nuestro|nuestra|corregí|añadí|cambié|revisé|implementé|'
+                       r'verifiqué|dejé|quité)\b', re.I)
+    imperative = re.compile(r'(?:^|[.:;]\s+|^\s*(?:[-*]|\d+\.)\s+)(Ejecuta|Activa|Abre|Haz|Pon|Deja|Usa|Revisa|'
+                            r'Selecciona|Confirma|Consulta|Elige|Sube|Reserva|Completa|Cambia|Verifica|Lanza)\b', re.M)
+    changelog = re.compile(r'Qué trae|corrige lo hallado|Se conserva lo de|\bahora (?:usa|actor)|\bya no\b|'
+                           r'\bpasó a\b|Desde la revisión|Desde SPEC|campaña nueva|vía nueva')
+    found = []
+    for index, cell in enumerate(_load(NOTEBOOKS[2])['cells']):
+        if cell['cell_type'] != 'markdown':
+            continue
+        for line in _source(cell).splitlines():
+            for pattern in (second, first, imperative, changelog):
+                hit = pattern.search(line)
+                if hit:
+                    found.append((index, hit.group(0).strip(), line.strip()[:120]))
+    assert not found, found

@@ -40,7 +40,7 @@ El alcance ejecutado y contrastado en esta tesis comprende exclusivamente los tr
 
 ## 3.4 Datos utilizados — Dataset `iquitos_v6_trial15`
 
-> **Estado (2026-12-05).** El dataset de `factura_v22` (retirada sin lanzarse) es `data/campaigns/iquitos_v6_trial15`; la próxima campaña usará `iquitos_v6_trial24`, en construcción. trial15 se construyó con `tools/dataset/build_fresh_campaign_dataset.py`. Su primera construcción quedó superada (`dataset_verified=false`); la reconstrucción vigente pasa las 15 puertas (`dataset_acceptance.json`, 2026-12-04 23:55 UTC; hash `c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f`; 1 512 balances sin fallos y 504 metas mensuales medidas, ninguna modelada) e incluye: límites de la envolvente 5R1C con fuente, 1,0-9,0 W/m²K (D-18.7; SPEC-016 D-V6-65, derivados de EM.110, NBR 15220-3 y ASHRAE 90.1-2022 addendum bf); V2G con exportación en los 14 edificios, con camionetas bidireccionales añadidas a B05 (+1), B13 (+3) y B15 (+4) como supuesto de diseño (D-18.4, D-18.5; D-V6-63); exportación pagada con el componente de generación, 0,3335 S/kWh (D-18.9; D-V6-69); y referencia sin control con la carga de VE sin gestión (D-18.10; D-V6-70). Tiene 150 tomas, 139 VE, FV de 15 332,3 kWp y BESS de 82 414,2 kWh / 40 208,1 kW en el distrito (Tabla 3.0, leídas de `splits/train_2023/schema.json`); sus dimensiones Dec-POMDP están en la Tabla 2.A. La intensidad de carbono es constante, 0,6669 kgCO₂/kWh, cálculo propio (IPCC 2006, eficiencia supuesta 0,40; D-V6-67). El dataset anterior `iquitos_v6_trial14` (140 tomas, 131 VE, BESS 19 031,1 kWh, PV 4 768,3 kWp) no tiene exportación. **Histórico:** las tablas de §3.4.1 y §3.4.2 y el pipeline de §3.4.4 describen la versión de 17 edificios con lavadoras, retirada.
+> **Estado (2026-12-05).** El dataset de `factura_v22` (retirada sin lanzarse) es `data/campaigns/iquitos_v6_trial15`; la próxima campaña usará `iquitos_v6_trial24`, construido el 2026-12-05 (hash `03012dfa…`, 21/21 compuertas). trial15 se construyó con `tools/dataset/build_fresh_campaign_dataset.py`. Su primera construcción quedó superada (`dataset_verified=false`); la reconstrucción vigente pasa las 15 puertas (`dataset_acceptance.json`, 2026-12-04 23:55 UTC; hash `c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f`; 1 512 balances sin fallos y 504 metas mensuales medidas, ninguna modelada) e incluye: límites de la envolvente 5R1C con fuente, 1,0-9,0 W/m²K (D-18.7; SPEC-016 D-V6-65, derivados de EM.110, NBR 15220-3 y ASHRAE 90.1-2022 addendum bf); V2G con exportación en los 14 edificios, con camionetas bidireccionales añadidas a B05 (+1), B13 (+3) y B15 (+4) como supuesto de diseño (D-18.4, D-18.5; D-V6-63); exportación pagada con el componente de generación, 0,3335 S/kWh (D-18.9; D-V6-69); y referencia sin control con la carga de VE sin gestión (D-18.10; D-V6-70). Tiene 150 tomas, 139 VE, FV de 15 332,3 kWp y BESS de 82 414,2 kWh / 40 208,1 kW en el distrito (Tabla 3.0, leídas de `splits/train_2023/schema.json`); sus dimensiones Dec-POMDP están en la Tabla 2.A. La intensidad de carbono es constante, 0,6669 kgCO₂/kWh, cálculo propio (IPCC 2006, eficiencia supuesta 0,40; D-V6-67). El dataset anterior `iquitos_v6_trial14` (140 tomas, 131 VE, BESS 19 031,1 kWh, PV 4 768,3 kWp) no tiene exportación. **Histórico:** las tablas de §3.4.1 y §3.4.2 y el pipeline de §3.4.4 describen la versión de 17 edificios con lavadoras, retirada.
 
 Decisiones del propietario del 2026-12-04 que fijan el diseño de trial15:
 
@@ -146,7 +146,7 @@ Detalle de retención e integración: `docs/INTEGRACION_CITYLEARN_THESIS_2026-07
 
 ### 3.4.7 Capa de vehículos eléctricos del próximo dataset (piloto; SPEC-016, decisiones del 2026-12-05)
 
-> Estado: las reglas del dataset están implementadas y probadas. La cola en línea (D-V6-90 a D-V6-93, D-V6-96) y el KPI y el término de recompensa de CO₂ directo (D-V6-97) están implementados en el fork `e76fcbd1` y probados sin entrenamiento. El dataset trial24 está en construcción: las cifras de esta sección son el cálculo previo sobre los 14 edificios del sitio y se reemplazan por las del dataset construido. La tabla de decisión → código → GitHub → prueba está en SPEC-016, «Nueva construcción del dataset».
+> Estado: las reglas del dataset están implementadas y probadas. La cola en línea (D-V6-90 a D-V6-93, D-V6-96) y el KPI y el término de recompensa de CO₂ directo (D-V6-97) están implementados en el fork `e76fcbd1` y probados sin entrenamiento. El dataset trial24 está construido (hash `03012dfa…`, 21/21 compuertas); las cifras de esta sección son las suyas. La tabla de decisión → código → GitHub → prueba está en SPEC-016, «Nueva construcción del dataset».
 
 **Por qué un piloto.** Iquitos no tiene vehículos eléctricos en los estacionamientos del inventario. Su parque es de vehículos menores: el 91 % según el Plan de Desarrollo Urbano Sostenible de Iquitos 2011-2021 (Municipalidad Provincial de Maynas, 2011, Tomo I, p. 104; también citado por Magallanes Reyes, 2014, p. 5); en el inventario de CONAM (2006, tabla 6), 29 342 motos y 12 780 mototaxis de 46 537 vehículos terrestres. Por eso la capa de VE es un piloto con dos factores declarados: la penetración (PE), que dice cuántos vehículos estacionados son eléctricos, y los puntos de carga (PC), que dicen cuánta infraestructura se admite.
 
@@ -176,25 +176,25 @@ Detalle de retención e integración: `docs/INTEGRACION_CITYLEARN_THESIS_2026-07
 - **Día de diseño:** el percentil 95 de conexiones simultáneas se informa, pero no dimensiona.
 - **Espera:** los VE que no encuentran toma esperan en la cola.
 
-**Tabla 3.4.7 — Cálculo previo por edificio (14 edificios; antes de construir el trial).** **Por actualizar con el dataset `iquitos_v6_trial24` (en construcción).** Las filas siguientes se calcularon con una composición anterior de D-V6-95 y se reemplazarán enteras por `audit/ev_fleet_v6.json` del dataset construido. Con la composición terrestre corregida (moto 0,6305, mototaxi 0,2746, camioneta 0,0949) los totales del distrito antes de añadir las camionetas bidireccionales de D-V6-63 son 19 motos, 4 mototaxis y 10 camionetas.
+**Tabla 3.4.7 — Flota de VE y tomas por edificio del dataset `iquitos_v6_trial24` (hash `03012dfa…`, 21/21 compuertas; `audit/ev_fleet_v6.json`).** VE por clase = VE planificados por día abierto (plazas × 0,85 × Σ cuota × PE, D-V6-83/94/95, más la camioneta bidireccional de D-V6-63 en los edificios que no tenían ninguna). Grupo = vehículos distintos que rotan por el edificio en los tres años (D-V6-86). Las sesiones sin atender son la estimación del constructor (cola FIFO a potencia nominal, sin control) sobre 2023–2025; en el entrenamiento la cola corre en línea en CityLearn y la decide el MADRL (D-V6-90). Totales antes de D-V6-63: 19 motos, 4 mototaxis y 10 camionetas; D-V6-63 añade 6 camionetas.
 
-| Edificio | VE moto / mototaxi / camioneta | Tomas (equipos de dos tomas) | PC permitido | Llegadas sin toma |
-|---|---:|---:|---:|---:|
-| Building_0 | 1 / 0 / 1 | 4 (2) | 54 | 0,0 % |
-| Building_1 | 3 / 2 / 3 | 6 (3) | 133 | 3,9 % |
-| Building_2 | 2 / 1 / 1 | 6 (3) | 60 | 2,7 % |
-| Building_3 | 1 / 0 / 1 | 4 (2) | 4 | 0,1 % |
-| Building_4 | 1 / 0 / 1 | 4 (2) | 30 | 0,0 % |
-| Building_5 | 1 / 0 / 1 | 4 (2) | 31 | 0,0 % |
-| Building_6 | 1 / 0 / 1 | 4 (2) | 39 | 0,2 % |
-| Building_7 | 2 / 1 / 1 | 6 (3) | 151 | 4,2 % |
-| Building_8 | 1 / 0 / 1 | 4 (2) | 20 | 0,0 % |
-| Building_9 | 1 / 0 / 1 | 4 (2) | 18 | 0,2 % |
-| Building_10 | 1 / 0 / 1 | 4 (2) | 39 | 0,2 % |
-| Building_11 | 1 / 0 / 1 | 4 (2) | 24 | 0,0 % |
-| Building_12 | 1 / 1 / 1 | 6 (3) | 52 | 0,8 % |
-| Building_13 | 1 / 1 / 1 (camioneta según D-V6-63, por actualizar) | por actualizar | 41 | por actualizar |
-| **Distrito** | **19 / 4 / por actualizar** (10 camionetas antes de D-V6-63; filas por actualizar) | **por actualizar** | | **por actualizar** |
+| Edificio | VE moto / mototaxi / camioneta | Grupo moto / mototaxi / camioneta | Tomas (equipos de dos tomas) | PC permitido | Sesiones sin atender |
+|---|---:|---:|---:|---:|---:|
+| Building_0 (B02) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 54 | 0,0 % |
+| Building_1 (B03) | 4 / 1 / 3 | 11 / 5 / 10 | 6 (3) | 133 | 2,0 % |
+| Building_2 (B04) | 2 / 1 / 1 | 8 / 5 / 5 | 6 (3) | 60 | 2,1 % |
+| Building_3 (B05) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 4 | 0,2 % |
+| Building_4 (B07) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 30 | 0,1 % |
+| Building_5 (B08) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 31 | 0,0 % |
+| Building_6 (B09) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 39 | 0,3 % |
+| Building_7 (B10) | 2 / 1 / 1 | 8 / 5 / 5 | 6 (3) | 151 | 3,3 % |
+| Building_8 (B12) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 20 | 0,1 % |
+| Building_9 (B13) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 18 | 0,3 % |
+| Building_10 (B14) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 39 | 0,1 % |
+| Building_11 (B15) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 24 | 0,0 % |
+| Building_12 (B16) | 1 / 1 / 1 | 5 / 5 / 5 | 6 (3) | 52 | 0,9 % |
+| Building_13 (B17) | 1 / 0 / 1 | 5 / 0 / 5 | 4 (2) | 41 | 0,0 % |
+| **Distrito** | **19 / 4 / 16** | **82 / 20 / 75** | **64 (32)** | | **1,2 %** (449 de 37 312) |
 
 **Lo que decide el MADRL (D-V6-90 a D-V6-93, D-V6-96; implementado en el fork `e76fcbd1`, probado sin entrenamiento).**
 - **Asignación:** el dataset no fija qué VE ocupa cada toma. CityLearn v3 lleva una cola en línea por clase con la tabla de llegadas de cada edificio.

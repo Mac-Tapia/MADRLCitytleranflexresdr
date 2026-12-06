@@ -8,7 +8,7 @@
 
 ## 2026-12-05 — Cola de VE en línea y CO₂ directo de los VE (SPEC-016 D-V6-90 a D-V6-93, D-V6-96 y D-V6-97)
 
-Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, en construcción). Commits del fork `8992ad0b`, `bcb85473` y `e76fcbd1`. La calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)) va en su propia entrada, más arriba.
+Decisiones del propietario del 2026-12-05 para el próximo dataset (`iquitos_v6_trial24`, construido el 2026-12-05). Commits del fork `8992ad0b`, `bcb85473` y `e76fcbd1`. La calefacción de `citylearn/v3/thermal.py` (SPEC-017 FR-017.6 (b)) va en su propia entrada, más arriba.
 
 - **Cola de VE en línea (D-V6-90).** Nuevo `citylearn/v3/ev_queue.py`: el constructor escribe por edificio una tabla exógena de llegadas (`electric_vehicle_arrivals`) y las tomas quedan libres en los CSV de cargador; durante el episodio una cola FIFO por edificio y clase llena las filas de cada toma, así que el MADRL decide a quién atiende. Un VE se conecta a su llegada solo bajo su umbral de inicio de carga o si el próximo viaje medio lo dejaría bajo la reserva (D-V6-84); la toma descansa una hora tras cada liberación; una llegada que no conecta antes de su salida queda sin atender. Lo activan `citylearn.py` (crea y reinicia la cola al empezar el episodio), `internal/runtime.py` (libera y escribe las filas t y t + 1 de las tomas antes de leerlas) e `internal/building_ops.py` (el viaje del siguiente arribo de la tabla).
 - **Observación de la cola por clase (D-V6-91).** `citylearn/v3/charger_aggregate.py` añade `ev_<clase>_queue_count` (VE en espera) y `ev_<clase>_queue_pending_kwh` (su energía hasta lleno), acotados por la flota de la clase en el edificio; sin cola en línea valen 0.

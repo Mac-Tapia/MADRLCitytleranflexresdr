@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
   "updated_at": "2026-12-06",
-  "campaign_id": "fresh_iquitos_20261206_factura_v25",
-  "purpose": "Current factura_v25 (SPEC-018 D-18.21, D-18.24, SPEC-016 D-V6-62, D-V6-117): dataset -> explicit campaign -> native training -> frozen evaluation -> analysis -> delivery; the agent count comes from the configured dataset",
+  "campaign_id": "fresh_iquitos_20261206_factura_v26",
+  "purpose": "Current factura_v26 (SPEC-018 D-18.21, D-18.24, D-18.25, SPEC-016 D-V6-62, D-V6-117): dataset -> explicit campaign -> native training -> frozen evaluation -> analysis -> delivery; the agent count comes from the configured dataset",
   "config": "configs/experiments/iquitos.yaml",
   "dataset_root": "data/campaigns/iquitos_v6_trial27",
   "methodology": "docs/decisions/contrato_v1_pt.md",

@@ -178,7 +178,8 @@ LAUNCHERS = {'HAPPO': 'happo', 'MATD3': 'matd3', 'MAAC': 'maac'}
 
 # SPEC-015 D-M3-24 (factura_v21, owner 2026-12-03): declared departures from an author update rule, each with
 # the value the plan passes. The launcher default stays the author's; the plan passes the declared value.
-D_M3_24_DEPARTURES = {'MATD3': {'train_interval': 1, 'num_random_episodes': 2}}
+# SPEC-015 D-M3-53 (factura_v26, owner 2026-12-06): train_interval 25 replaces the 1 of D-M3-24.
+D_M3_24_DEPARTURES = {'MATD3': {'train_interval': 25, 'num_random_episodes': 2}}
 
 
 @pytest.mark.parametrize('name', sorted(LAUNCHERS))

@@ -32,7 +32,7 @@ SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text
     /'splits/train_2023/schema.json'
 STEPS, EPISODES, BUFFER = 24, 3, 60
 # Test scale: --train-interval 10, --batch-size 16 and --num-random-episodes 1 keep the 3 short episodes cheap; the
-# campaign uses train_interval 1 (configs/algorithms/native.yaml, SPEC-015 D-M3-24). The resume contract (state
+# campaign uses train_interval 25 (configs/algorithms/native.yaml, SPEC-015 D-M3-53). The resume contract (state
 # equality at the cut) does not depend on the update interval.
 ARGS = ['--schema-path', str(SCHEMA), '--scenario', 'E1', '--seed', '901', '--episode-time-steps', str(STEPS),
         '--episodes', str(EPISODES), '--buffer-size', str(BUFFER), '--batch-size', '16', '--train-interval', '10',

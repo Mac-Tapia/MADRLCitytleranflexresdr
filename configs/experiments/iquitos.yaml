@@ -9,7 +9,9 @@
 #   D-18.20 (owner 2026-12-05): the 5 stages of factura_v23 were authorized; retired unlaunched by D-18.21
 #   D-18.21 (owner 2026-12-06): campaign factura_v24 on dataset iquitos_v6_trial27 (D-V6-104..113), 5 stages authorized;
 #   stopped in its pilot by D-18.24
-#   D-18.24 (owner 2026-12-06): campaign factura_v25, same dataset, stages and seeds, MATD3 with SPEC-015 D-M3-52
+#   D-18.24 (owner 2026-12-06): campaign factura_v25, same dataset, stages and seeds, MATD3 with SPEC-015 D-M3-52;
+#   retired unlaunched by D-18.25
+#   D-18.25 (owner 2026-12-06): campaign factura_v26, factura_v25 with MATD3 train_interval 25 (SPEC-015 D-M3-53)
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -17,6 +19,9 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v26 (propietario, 2026-12-06: «¿por qué tanto tiempo en MATD3? debería ser igual que los demás»): MATD3
+# actualiza cada 25 pasos, unas 1 051 rondas por intento de 3 episodios, las mismas que MAAC (SPEC-015 D-M3-53;
+# SPEC-018 D-18.25). factura_v25 se retira sin lanzarse; el resto de su diseño se mantiene.
 # factura_v25 (propietario, 2026-12-06: «lo que realmente se necesite para el entrenamiento; corregir MATD3»): el
 # piloto de factura_v24 se detuvo con HAPPO y MAAC cerrados y MATD3 a ~0,7 pasos/s por intento (SPEC-018 D-18.24).
 # MATD3 hace la misma actualización copiando del réplay solo lo que cada política lee (SPEC-015 D-M3-52); el
@@ -88,8 +93,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261206_factura_v25
-storage_alias: iquitos_factura_v25
+campaign_id: fresh_iquitos_20261206_factura_v26
+storage_alias: iquitos_factura_v26
 # SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the

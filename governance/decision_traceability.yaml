@@ -180,6 +180,9 @@ decisions:
   D-M3-51:
     code: [uc3m/application/training/drive_sync.py, uc3m/application/training/checkpoint_release.py]
     evidence: [tests/fresh_training/test_drive_sync.py, tests/fresh_training/test_wp_back_attempt_release.py]
+  D-M3-53:
+    code: [configs/algorithms/native.yaml]
+    evidence: [tests/fresh_training/test_d_m3_24_learning_fixes.py, tests/fresh_training/test_author_capacity.py]
   D-M3-52:
     no_code:
       kind: process
@@ -878,6 +881,9 @@ decisions:
   D-18.22:
     code: [uc3m/application/training/drive_sync.py, tools/thesis/campaign_results.py]
     evidence: [tests/unit/test_drive_mirror_readonly.py]
+  D-18.25:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_tutorial_notebooks.py]
   D-18.24:
     code: [configs/experiments/iquitos.yaml]
     evidence: [tests/fresh_training/test_tutorial_notebooks.py]

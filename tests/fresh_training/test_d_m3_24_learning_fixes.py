@@ -22,9 +22,18 @@ def _text(path):
 
 # --- MATD3 and HAPPO --------------------------------------------------------------------------------
 
-def test_matd3_updates_every_step_with_noise_that_crosses_a_level():
+def test_matd3_updates_as_often_as_maac_with_noise_that_crosses_a_level():
+    # SPEC-015 D-M3-53 (factura_v26): train_interval 25 replaces the 1 of D-M3-24; the update rounds per
+    # 3-episode attempt match MAAC's (steps_per_update 100 x num_updates 4).
     row = NATIVE['MATD3']
-    assert row['fixed']['train_interval'] == 1
+    assert row['fixed']['train_interval'] == 25
+    steps = 3*8760
+    maac = NATIVE['MAAC']['fixed']
+    matd3_rounds = steps//row['fixed']['train_interval']
+    maac_rounds = steps//maac['steps_per_update']*maac['num_updates']
+    assert abs(matd3_rounds - maac_rounds) <= 0.01*maac_rounds
+    assert any('D-M3-53' in text and 'train_interval 25' in text for text in row['declared_limitations'])
+    assert not any('declared confound' in text for text in row['declared_limitations'])
     levels = row['fixed']['action_grid_levels']
     spacing = 2.0/(levels - 1)          # actions in [-1, 1] on 5 levels: 0.5
     assert row['fixed']['act_noise_std'] == spacing/2

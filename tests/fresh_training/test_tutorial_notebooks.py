@@ -2019,14 +2019,16 @@ def test_load_environment_lists_the_buildings_with_their_original_id(capsys):
 def test_tutorial_text_states_the_decisions_of_2026_12_04():
     heading = _source(_load(NOTEBOOKS[2])['cells'][0])
     # SPEC-018 D-18.21 (owner 2026-12-06): factura_v24 is prepared on trial27 and factura_v23 is retired; D-18.24 stops
-    # the factura_v24 pilot and repeats it as factura_v25 with MATD3 under SPEC-015 D-M3-52. The campaign history is in
-    # the README.
+    # the factura_v24 pilot and repeats it as factura_v25 with MATD3 under SPEC-015 D-M3-52; D-18.25 retires factura_v25
+    # unlaunched for factura_v26, MATD3 with train_interval 25 (D-M3-53). The campaign history is in the README.
     campaign = _configured_campaign()
     version = campaign['storage_alias'].rsplit('_', 1)[1]
     assert version in heading and campaign['dataset_root'].rsplit('/', 1)[1] in heading
     assert 'factura_v22' not in heading.split('## Protocolo')[0]
-    assert 'factura_v24' not in heading.split('El historial')[0]
-    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-18.24', 'D-M3-52', 'D-V6-114',
+    for retired in ('factura_v24', 'factura_v25'):
+        assert retired not in heading.split('El historial')[0], retired
+    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-18.24', 'D-18.25', 'D-M3-52', 'D-M3-53',
+                     'D-V6-114',
                      'D-V6-115', 'D-V6-116'):
         assert decision in heading, decision
     for decision in ('D-M3-29', 'D-M3-31', 'D-M3-32', 'D-M3-35', 'D-M3-36', 'D-V6-69', 'D-V6-70', 'D-V6-73',

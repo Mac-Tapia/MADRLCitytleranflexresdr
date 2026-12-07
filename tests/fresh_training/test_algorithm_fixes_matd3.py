@@ -274,6 +274,107 @@ def test_targets_move_only_with_the_actor_update():
     assert soft['n'] == 3*AGENTS
 
 
+# ---- D-M3-52: same update with less copying ------------------------------------------------------------------
+
+def _update_runner(seed, full_sample):
+    """A runner of two MATD3 policies on the shared buffer; full_sample=True samples every field of every policy."""
+    torch.manual_seed(seed)
+    args = _args()
+    policies = _policies(args)
+    runner = object.__new__(MlpRunner)
+    runner.trainer = MATD3(args, AGENTS, policies, lambda a: f'policy_{a}', device=torch.device('cpu'))
+    runner.policies, runner.policy_ids = policies, sorted(policies)
+    runner.use_per, runner.use_same_share_obs, runner.batch_size = False, True, BATCH
+    runner.use_soft_update, runner.hard_update_interval = True, 200
+    runner.total_env_steps, runner.last_hard_update_T, runner.total_train_steps = 0, 0, 0
+    runner.buffer = _buffer(policies, args)
+    if full_sample:
+        original = runner.buffer.sample
+        runner.buffer.sample = lambda batch_size, update_policy_id=None: original(batch_size)
+    return runner
+
+
+def _state(runner):
+    out = {}
+    for p_id, policy in runner.policies.items():
+        for name in ('actor', 'critic', 'target_actor', 'target_critic'):
+            for key, value in getattr(policy, name).state_dict().items():
+                out[f'{p_id}/{name}/{key}'] = value.clone()
+        for name in ('actor_optimizer', 'critic_optimizer'):
+            for index, slot in getattr(policy, name).state_dict()['state'].items():
+                for key, value in slot.items():
+                    out[f'{p_id}/{name}/{index}/{key}'] = torch.as_tensor(value).clone()
+    return out
+
+
+def test_the_partial_sample_returns_the_same_values_for_every_field_the_update_reads():
+    """SPEC-015 D-M3-52: one draw of indices; the updated policy gets every field, the others only their actions,
+    next observations and next available actions (what get_update_info reads), the same arrays."""
+    args = _args()
+    buffer = _buffer(_policies(args), args)
+    np.random.seed(21)
+    full = buffer.sample(BATCH)
+    np.random.seed(21)
+    partial = buffer.sample(BATCH, update_policy_id='policy_0')
+    for field, (a, b) in enumerate(zip(full, partial)):
+        if a is None:
+            assert b is None
+            continue
+        assert np.array_equal(a['policy_0'], b['policy_0']) if a['policy_0'] is not None else b['policy_0'] is None
+        if field in (2, 4, 10):                                  # acts, next_obs, next_avail_acts
+            assert (a['policy_1'] is None and b['policy_1'] is None) or np.array_equal(a['policy_1'], b['policy_1'])
+        else:
+            assert b['policy_1'] is None, field
+    with pytest.raises(KeyError, match='policy_9'):
+        buffer.sample(BATCH, update_policy_id='policy_9')
+
+
+def test_training_with_the_partial_sample_is_bitwise_identical_to_the_full_sample():
+    """D-M3-52: six steps of batch_train (critic, delayed actor and Polyak targets of both policies) leave every
+    weight, target and Adam moment equal, bit for bit, with the partial and with the full sample."""
+    states = []
+    for full_sample in (True, False):
+        runner = _update_runner(31, full_sample)
+        np.random.seed(32)
+        for step in range(6):
+            runner.total_env_steps = step + 1
+            runner.batch_train()
+        states.append(_state(runner))
+    reference, fast = states
+    assert reference.keys() == fast.keys() and len(reference) > 20
+    for key in reference:
+        assert torch.equal(reference[key], fast[key]), key
+
+
+def test_the_target_actions_stay_on_the_training_device_with_the_same_values():
+    """D-M3-52: get_update_info returns the centralized next actions as one tensor (no .cpu() round trip), the
+    concatenation of each policy's target actions with the same target noise."""
+    torch.manual_seed(41)
+    args = _args()
+    policies = _policies(args)
+    trainer = MATD3(args, AGENTS, policies, lambda a: f'policy_{a}', device=torch.device('cpu'))
+    batch = _buffer(policies, args).sample(BATCH)
+    obs, act, nobs, navail = batch[0], batch[2], batch[4], batch[10]
+    torch.manual_seed(42)
+    _, start, cent_nact = trainer.get_update_info('policy_1', obs, act, nobs, navail)
+    torch.manual_seed(42)
+    expected = torch.cat([policies[p].get_actions(np.concatenate(nobs[p], axis=0), use_target=True)[0]
+                          for p in sorted(policies)], dim=-1)
+    assert torch.is_tensor(cent_nact) and start == 1
+    assert torch.equal(cent_nact, expected)
+
+
+def test_the_kept_actor_update_mask_is_the_author_mask():
+    """D-M3-52: 1 on the updated policy's action columns, 0 elsewhere, tiled over the batch; built once."""
+    args = _args()
+    trainer = MATD3(args, AGENTS, _policies(args), lambda a: f'policy_{a}', device=torch.device('cpu'))
+    mask = trainer.actor_update_mask('policy_1', 1, BATCH)
+    expected = np.tile(np.concatenate([np.zeros(ACT), np.ones(ACT)]).astype(np.float32), (BATCH, 1))
+    assert torch.equal(mask, torch.as_tensor(expected))
+    assert trainer.actor_update_mask('policy_1', 1, BATCH) is mask
+    assert torch.equal(trainer.actor_update_mask('policy_0', 0, BATCH), torch.as_tensor(expected[:, ::-1].copy()))
+
+
 # ---- 2. bounded actor and clipped target smoothing -----------------------------------------------------------
 
 def _loud_policy(args, mask=None):

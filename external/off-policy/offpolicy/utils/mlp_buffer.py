@@ -68,10 +68,16 @@ class MlpReplayBuffer(object):
                                                          np.array(avail_acts[p_id]), np.array(next_avail_acts[p_id]))
         return idx_range
 
-    def sample(self, batch_size):
+    def sample(self, batch_size, update_policy_id=None):
         """
         Sample a set of transitions from buffer, uniformly at random.
         :param batch_size: (int) number of transitions to sample from buffer.
+        :param update_policy_id: (str) MADRLCitytleranflexresdr SPEC-015 D-M3-52: the policy that this sample updates.
+            When given, the other policies return only what MADDPG/MATD3 shared_train_policy_on_batch reads from them
+            (actions, next observations and next available actions, for the centralized actions); every other field
+            of theirs is None. The indices are the same single draw, so every field that is read is identical to the
+            full sample; the full sample copied the 945-wide centralized observation of all 14 policies 14 times per
+            environment step.
 
         :return: obs: (dict) maps policy id to sampled observations corresponding to that policy
         :return: share_obs: (dict) maps policy id to sampled observations corresponding to that policy
@@ -87,10 +93,15 @@ class MlpReplayBuffer(object):
         """
         inds = np.random.choice(len(self), batch_size)
         obs, share_obs, acts, rewards, next_obs, next_share_obs, dones, dones_env, valid_transition, avail_acts, next_avail_acts = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+        if update_policy_id is not None and update_policy_id not in self.policy_info:
+            raise KeyError(f'update_policy_id {update_policy_id!r} is not a policy of this buffer')
         for p_id in self.policy_info.keys():
+            sampler = self.policy_buffers[p_id].sample_inds
+            if update_policy_id is not None and p_id != update_policy_id:
+                sampler = self.policy_buffers[p_id].sample_inds_for_cent_act
             obs[p_id], share_obs[p_id], acts[p_id], rewards[p_id], next_obs[p_id], next_share_obs[p_id], \
             dones[p_id], dones_env[p_id], valid_transition[p_id], avail_acts[p_id], next_avail_acts[p_id] = \
-            self.policy_buffers[p_id].sample_inds(inds)
+            sampler(inds)
 
         return obs, share_obs, acts, rewards, next_obs, next_share_obs, dones, dones_env, valid_transition, avail_acts, next_avail_acts, None, None
 
@@ -255,6 +266,14 @@ class MlpPolicyBuffer(object):
             next_avail_acts = None
 
         return obs, share_obs, acts, rewards, next_obs, next_share_obs, dones, dones_env, valid_transition, avail_acts, next_avail_acts
+
+    def sample_inds_for_cent_act(self, sample_inds):
+        """SPEC-015 D-M3-52: the fields of sample_inds that the centralized actions of another policy's update read
+        (actions, next observations, next available actions), the same arrays as sample_inds; the rest is None."""
+        acts = _cast(self.acts[sample_inds])
+        next_obs = _cast(self.next_obs[sample_inds])
+        next_avail_acts = _cast(self.next_avail_acts[sample_inds]) if self.use_avail_acts else None
+        return None, None, acts, None, next_obs, None, None, None, None, None, next_avail_acts
 
 
 class PrioritizedMlpReplayBuffer(MlpReplayBuffer):

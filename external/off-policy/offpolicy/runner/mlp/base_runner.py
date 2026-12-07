@@ -190,6 +190,10 @@ class MlpRunner(object):
             if self.use_per:
                 beta = self.beta_anneal.eval(self.total_train_steps)
                 sample = self.buffer.sample(self.batch_size, beta, p_id)
+            elif self.use_same_share_obs:
+                # MADRLCitytleranflexresdr SPEC-015 D-M3-52: the same draw of indices, copying from the other policies
+                # only the fields shared_train_policy_on_batch reads; the update is identical to the full sample's.
+                sample = self.buffer.sample(self.batch_size, update_policy_id=p_id)
             else:
                 sample = self.buffer.sample(self.batch_size)
 

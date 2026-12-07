@@ -37,6 +37,44 @@ class MADDPG(Trainer):
         self.num_updates = {p_id : 0 for p_id in self.policy_ids}
         self.use_same_share_obs = self.args.use_same_share_obs
         self.actor_update_interval = actor_update_interval
+        self._actor_update_masks = {}
+
+    def actor_update_mask(self, update_policy_id, replace_ind_start, batch_size):
+        """MADRLCitytleranflexresdr SPEC-015 D-M3-52: the actor-update mask of shared_train_policy_on_batch (1 where the
+        centralized action comes from the updated policy's actor, 0 where it comes from the buffer), built as the
+        author built it and kept per (policy, start index, batch size) on the training device."""
+        key = (update_policy_id, replace_ind_start, batch_size)
+        cached = self._actor_update_masks.get(key)
+        if cached is not None:
+            return cached
+        update_policy = self.policies[update_policy_id]
+        num_update_agents = len(self.policy_agents[update_policy_id])
+        mask_temp = []
+        for p_id in self.policy_ids:
+            if isinstance(self.policies[p_id].act_dim, np.ndarray):
+                # multidiscrete case
+                sum_act_dim = int(sum(self.policies[p_id].act_dim))
+            else:
+                sum_act_dim = self.policies[p_id].act_dim
+            for _ in self.policy_agents[p_id]:
+                mask_temp.append(np.zeros(sum_act_dim, dtype=np.float32))
+        masks = []
+        # need to iterate through agents, but only formulate masks at each step
+        for i in range(num_update_agents):
+            curr_mask_temp = copy.deepcopy(mask_temp)
+            # set the mask to 1 at locations where the action should come from the actor output
+            if isinstance(update_policy.act_dim, np.ndarray):
+                # multidiscrete case
+                sum_act_dim = int(sum(update_policy.act_dim))
+            else:
+                sum_act_dim = update_policy.act_dim
+            curr_mask_temp[replace_ind_start + i] = np.ones(sum_act_dim, dtype=np.float32)
+            curr_mask_vec = np.concatenate(curr_mask_temp)
+            # expand this mask into the proper size
+            masks.append(np.tile(curr_mask_vec, (batch_size, 1)))
+        mask = to_torch(np.concatenate(masks)).to(**self.tpdv)
+        self._actor_update_masks[key] = mask
+        return mask
 
     # @profile
     def get_update_info(self, update_policy_id, obs_batch, act_batch, nobs_batch, navail_act_batch):
@@ -58,7 +96,9 @@ class MADDPG(Trainer):
         # iterate through policies to get the target acts and other centralized info
         ind = 0
         for p_id in self.policy_ids:
-            batch_size = obs_batch[p_id].shape[1]
+            # D-M3-52: the batch size from the next observations, which the partial sample keeps for every policy
+            # (the same draw as obs_batch: [agents, batch, dim]).
+            batch_size = nobs_batch[p_id].shape[1]
             policy = self.policies[p_id]
             if p_id == update_policy_id:
                 replace_ind_start = ind
@@ -73,14 +113,17 @@ class MADDPG(Trainer):
             # use target actor to get next step actions
             with torch.no_grad():
                 pol_nact, _ = policy.get_actions(combined_nobs_batch, combined_navail_act_batch, use_target=True)
-                ind_agent_nacts = pol_nact.cpu().split(split_size=batch_size, dim=0)
+                # MADRLCitytleranflexresdr SPEC-015 D-M3-52: the target actions stay on the training device. The
+                # author moved each policy's batch to the CPU (.cpu(), a device synchronization) and back for the
+                # target critic, 14 times per update; split and cat copy the same values on either device.
+                ind_agent_nacts = pol_nact.split(split_size=batch_size, dim=0)
             # cat to form the centralized next step actions
             cent_nact.append(torch.cat(ind_agent_nacts, dim=-1))
 
             ind += num_pol_agents
 
         cent_act = list(itertools.chain.from_iterable(cent_act))
-        cent_nact = np.concatenate(cent_nact, axis=-1)
+        cent_nact = torch.cat(cent_nact, dim=-1)
 
         return cent_act, replace_ind_start, cent_nact
 
@@ -170,38 +213,14 @@ class MADDPG(Trainer):
                 p.requires_grad = False
 
             num_update_agents = len(self.policy_agents[update_policy_id])
-            mask_temp = []
-            for p_id in self.policy_ids:
-                if isinstance(self.policies[p_id].act_dim, np.ndarray):
-                    # multidiscrete case
-                    sum_act_dim = int(sum(self.policies[p_id].act_dim))
-                else:
-                    sum_act_dim = self.policies[p_id].act_dim
-                for _ in self.policy_agents[p_id]:
-                    mask_temp.append(np.zeros(sum_act_dim, dtype=np.float32))
-
-            masks = []
+            # MADRLCitytleranflexresdr SPEC-015 D-M3-52: the mask depends only on the policy, its agents and the batch
+            # size; it is built once (actor_update_mask, the author's construction) instead of at every actor update.
+            mask = self.actor_update_mask(update_policy_id, replace_ind_start, batch_size)
             valid_trans_mask = []
-            # need to iterate through agents, but only formulate masks at each step
             for i in range(num_update_agents):
-                curr_mask_temp = copy.deepcopy(mask_temp)
-                # set the mask to 1 at locations where the action should come from the actor output
-                if isinstance(update_policy.act_dim, np.ndarray):
-                    # multidiscrete case
-                    sum_act_dim = int(sum(update_policy.act_dim))
-                else:
-                    sum_act_dim = update_policy.act_dim
-                curr_mask_temp[replace_ind_start + i] = np.ones(sum_act_dim, dtype=np.float32)
-                curr_mask_vec = np.concatenate(curr_mask_temp)
-                # expand this mask into the proper size
-                curr_mask = np.tile(curr_mask_vec, (batch_size, 1))
-                masks.append(curr_mask)
-
                 # agent valid transitions
                 agent_valid_trans_batch = to_torch(valid_transition_batch[update_policy_id][i]).to(**self.tpdv)
                 valid_trans_mask.append(agent_valid_trans_batch)
-            # cat to form into tensors
-            mask = to_torch(np.concatenate(masks)).to(**self.tpdv)
             valid_trans_mask = torch.cat(valid_trans_mask, dim=0)
             pol_agents_obs_batch = np.concatenate(obs_batch[update_policy_id], axis=0)
             if avail_act_batch[update_policy_id] is not None:
@@ -215,7 +234,8 @@ class MADDPG(Trainer):
 
             cent_act = list(map(lambda arr: to_torch(arr).to(**self.tpdv), cent_act))
 
-            actor_cent_acts = copy.deepcopy(cent_act)
+            # D-M3-52: a new list (the author deep-copied the tensors); only its entries are replaced, never modified.
+            actor_cent_acts = list(cent_act)
             for i in range(num_update_agents):
                 actor_cent_acts[replace_ind_start + i] = agent_actor_batches[i]
 

@@ -180,6 +180,11 @@ decisions:
   D-M3-51:
     code: [uc3m/application/training/drive_sync.py, uc3m/application/training/checkpoint_release.py]
     evidence: [tests/fresh_training/test_drive_sync.py, tests/fresh_training/test_wp_back_attempt_release.py]
+  D-M3-52:
+    no_code:
+      kind: process
+      reason: "implemented in the author backend external/off-policy (mlp_buffer.py, maddpg.py, mlp/base_runner.py), outside the code roots; declared in configs/algorithms/native.yaml"
+    evidence: [tests/fresh_training/test_algorithm_fixes_matd3.py]
   D-M3-50:
     code: [uc3m/application/evaluation/selection_criteria.py, uc3m/application/evaluation/model_selection.py, uc3m/application/pipeline.py, uc3m/adapters/algorithms/native_entrypoint.py]
     evidence: [tests/unit/test_selection_criteria.py]

@@ -90,6 +90,42 @@ def test_the_configured_pilot_shape_can_decide_the_gate():
         assert mean > pg.t_quantile(dof)*sigma/math.sqrt(len(series))
 
 
+def test_happo_trains_six_pilot_episodes_and_the_others_three():
+    """SPEC-015 D-M3-56 (owner 2026-12-08): episodes_by_algorithm of the pilot reaches every pilot attempt."""
+    config = fc.load_campaign_config(CONFIG, REPO)
+    dag = fc.build_dag(config, REPO)
+    pilot = [t for t in dag.treatments if t.stage == 'pilot']
+    episodes = {(t.algorithm, t.episodes) for t in pilot}
+    assert episodes == {('HAPPO', 6), ('MATD3', 3), ('MAAC', 3)}
+    for treatment in pilot:
+        arguments = list(treatment.native_arguments)
+        assert arguments[arguments.index('--episodes') + 1] == str(treatment.episodes)
+        if '--num-env-steps' in arguments:
+            assert arguments[arguments.index('--num-env-steps') + 1] == str(treatment.episodes*8760)
+    # the other stages keep one R for every algorithm
+    for stage in ('hpo_screen', 'hpo', 'confirm', 'sensitivity'):
+        assert len({t.episodes for t in dag.treatments if t.stage == stage}) == 1, stage
+    budget = dag.budget()["pilot"]
+    assert budget['episodes'] == 3*6 + 3*3 + 3*3
+
+
+@pytest.mark.parametrize('stage, value, message', [
+    ('hpo', {'HAPPO': 6}, 'only the pilot'), ('pilot', {'MASAC': 6}, 'not an algorithm'),
+    ('pilot', {'HAPPO': 0}, 'positive integer'), ('pilot', {'HAPPO': True}, 'positive integer'),
+    ('pilot', {}, 'must map')])
+def test_episodes_by_algorithm_is_refused_outside_the_pilot_or_malformed(tmp_path, stage, value, message):
+    payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
+    payload['stages']['pilot'].pop('episodes_by_algorithm', None)
+    payload['stages'][stage]['episodes_by_algorithm'] = value
+    path = REPO/'configs'/'experiments'/f'_tmp_d_m3_56_{tmp_path.name}.yaml'
+    path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding='utf-8')
+    try:
+        with pytest.raises(ValueError, match=message):
+            fc.load_campaign_config(path, REPO)
+    finally:
+        path.unlink()
+
+
 @pytest.fixture
 def scratch():
     # Campaign inputs must resolve inside the project (integrity._relative).
@@ -268,8 +304,11 @@ def test_the_factura_v26_pilot_passes_maac_and_matd3_and_stops_on_happo(monkeypa
 
 def _learner(treatment, attempt_root):
     from tests.fresh_training.test_campaign_contract import _learned
-    algorithm = treatment['algorithm']
-    kpis = _kpis(LEARNS[int(treatment['seed'])], WARMUP.get(algorithm, 0))
+    algorithm, seed, episodes = treatment['algorithm'], int(treatment['seed']), int(treatment['episodes'])
+    # SPEC-015 D-M3-56: HAPPO plans 6 pilot episodes; the series keeps the trend and the seed noise of LEARNS.
+    totals = LEARNS[seed] if episodes == 3 else [LEARNS[seed][0] + 0.1*i + 0.01*((seed + i) % 2)
+                                                  for i in range(episodes)]
+    kpis = _kpis(totals, WARMUP.get(algorithm, 0))
     return _learned(treatment, attempt_root, supervision={'constraint_dominance_ratio': 0.2,
                                                           'saturation_fraction': 0.0, 'episode_kpis': kpis})
 

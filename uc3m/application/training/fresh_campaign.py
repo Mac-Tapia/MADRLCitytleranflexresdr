@@ -40,8 +40,10 @@ CAMPAIGN_KEYS = {'schema_version', 'campaign_id', 'storage_alias', 'dataset_root
 EVALUATION_KEYS = {'step_trace_stages'}
 # retain_final_checkpoint (SPEC-015 D-M3-19, factura_v18): a verified attempt of the stage keeps its last episode
 # checkpoint under <artifacts>/retained/ so a later R can continue it instead of training it again.
+# episodes_by_algorithm (SPEC-015 D-M3-56, owner 2026-12-08, pilot only): episodes of the named algorithms instead of
+# the stage's; the factura_v26 pilot left HAPPO undecided after 3 episodes while MAAC and MATD3 learned.
 STAGE_KEYS = {'episodes', 'episode_time_steps', 'seeds', 'scenarios', 'grid', 'dominance', 'secondary_to_residual',
-              'promotion', 'retain_final_checkpoint'}
+              'promotion', 'retain_final_checkpoint', 'episodes_by_algorithm'}
 PROMOTION_KEYS = {'from', 'eta'}
 SUPERVISION_KEYS = {'max_constraint_dominance_ratio'}
 ALGORITHM_KEYS = {'mapping', 'fixed_flags', 'fixed', 'native_clamps', 'declared_limitations', 'optimizer_owners',
@@ -139,6 +141,28 @@ def _check_promotion(stages: Mapping[str, Mapping[str, object]], seeds: Mapping[
         raise ValueError('one promotion per campaign')
 
 
+# SPEC-015 D-M3-56: per-algorithm pilot episodes, declared and checked when the campaign is read.
+def _check_episodes_by_algorithm(name, stage, algorithms) -> None:
+    episodes = stage.get('episodes_by_algorithm')
+    if episodes is None:
+        return
+    if name != 'pilot':
+        raise ValueError(f'stages.{name}.episodes_by_algorithm: only the pilot may train algorithms for different '
+                         f'episodes (the tuning and confirmatory stages compare them at the same R)')
+    if not isinstance(episodes, Mapping) or not episodes:
+        raise ValueError(f'stages.{name}.episodes_by_algorithm must map algorithms to episodes')
+    for algorithm, value in episodes.items():
+        if algorithm not in algorithms:
+            raise ValueError(f'stages.{name}.episodes_by_algorithm: {algorithm} is not an algorithm of the campaign')
+        if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+            raise ValueError(f'stages.{name}.episodes_by_algorithm.{algorithm} must be a positive integer')
+
+
+def stage_episodes(stage: Mapping[str, object], algorithm: str) -> int:
+    """Episodes ``algorithm`` trains in ``stage`` (SPEC-015 D-M3-56: ``episodes_by_algorithm`` overrides)."""
+    return int((stage.get('episodes_by_algorithm') or {}).get(algorithm, stage['episodes']))
+
+
 def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]:
     payload = yaml.safe_load(Path(path).read_text(encoding='utf-8'))
     _strict(payload, CAMPAIGN_KEYS, str(path))
@@ -150,6 +174,7 @@ def load_campaign_config(path: Path, project_root: Path) -> Mapping[str, object]
         _strict(stage, STAGE_KEYS, f'stages.{name}')
         if not isinstance(stage.get('retain_final_checkpoint', False), bool):
             raise ValueError(f'stages.{name}.retain_final_checkpoint must be true or false')
+        _check_episodes_by_algorithm(name, stage, payload.get('algorithms') or [])
     if 'evaluation' in payload:
         _strict(payload['evaluation'] or {}, EVALUATION_KEYS, 'evaluation')
         # SPEC-018 D-18.6, second audit L-1: one rule for every reader (an empty section is the default) and the
@@ -375,6 +400,7 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
         scenarios = stage.get('scenarios') or config['scenarios']
         steps = int(stage['episode_time_steps'])
         for algorithm in config['algorithms']:
+            episodes = stage_episodes(stage, algorithm)
             if stage.get('grid'):
                 kept, members = _distinct_candidates(algorithm, algorithm_candidates(algorithm, candidates,
                                                                                     algorithm_config),
@@ -401,11 +427,11 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
                         if stage_name == 'sensitivity':
                             requires += ('derived_scenario_catalog',)
                         identity = ['--schema-path', schema, '--scenario', scenario, '--seed', str(seed),
-                                    '--episodes', str(stage['episodes']),
+                                    '--episodes', str(episodes),
                                     '--episode-time-steps', str(steps),
                                     '--artifact-profile', 'efficient']
                         if algorithm in NUM_ENV_STEPS_BACKENDS:
-                            identity += ['--num-env-steps', str(stage['episodes']*steps)]
+                            identity += ['--num-env-steps', str(episodes*steps)]
                         native = identity + resolve_native_arguments(algorithm, effective, algorithm_config)
                         single = single_candidate_arguments(algorithm, algorithm_config) if stage_name == 'pilot' else []
                         native += single
@@ -413,7 +439,7 @@ def build_dag(config: Mapping[str, object], project_root: Path) -> CampaignDag:
                                   'configuration_freeze' if 'configuration_freeze' in requires else
                                   'pilot_declared_candidate' if single else 'native_default')
                         dag.treatments.append(Treatment(
-                            stage_name, algorithm, scenario, int(seed), label, weights, int(stage['episodes']),
+                            stage_name, algorithm, scenario, int(seed), label, weights, episodes,
                             steps, hyper, tuple(native), schema,
                             definition.tariff_policy.policy_id, definition.constraint_policy.policy_id,
                             acceptance['dataset_hash'], requires, tuple(identity), effective, clamps, source))

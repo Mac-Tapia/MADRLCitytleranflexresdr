@@ -941,6 +941,9 @@ def test_tutorial_markdown_matches_the_local_campaign_configuration():
         row = rows[f'`{stage}`']
         assert f'| {expected} |' in row, row
         assert f"{spec['episodes']} x {spec['episode_time_steps']:,}".replace(',', ' ') in row, row
+        # SPEC-015 D-M3-56: the pilot row names every algorithm that trains other episodes.
+        for name, episodes in (spec.get('episodes_by_algorithm') or {}).items():
+            assert f"{name}: {episodes} x {spec['episode_time_steps']:,}".replace(',', ' ') in row, (name, row)
     assert 'Opcional' not in rows['`pilot`']
     grid = _markdown_cell('### 6.1 Fuente única de hiperparámetros')
     # D-M3-24: each campaign algorithm's learning rates are written in its row.
@@ -2020,14 +2023,17 @@ def test_tutorial_text_states_the_decisions_of_2026_12_04():
     heading = _source(_load(NOTEBOOKS[2])['cells'][0])
     # SPEC-018 D-18.21 (owner 2026-12-06): factura_v24 is prepared on trial27 and factura_v23 is retired; D-18.24 stops
     # the factura_v24 pilot and repeats it as factura_v25 with MATD3 under SPEC-015 D-M3-52; D-18.25 retires factura_v25
-    # unlaunched for factura_v26, MATD3 with train_interval 25 (D-M3-53). The campaign history is in the README.
+    # unlaunched for factura_v26, MATD3 with train_interval 25 (D-M3-53); D-18.26 (owner 2026-12-08) follows the
+    # factura_v26 pilot with factura_v27: trend-only gate (D-M3-55), parallel evaluations (D-M3-54) and HAPPO training
+    # 6 pilot episodes (D-M3-56). The campaign history is in the README.
     campaign = _configured_campaign()
     version = campaign['storage_alias'].rsplit('_', 1)[1]
     assert version in heading and campaign['dataset_root'].rsplit('/', 1)[1] in heading
     assert 'factura_v22' not in heading.split('## Protocolo')[0]
-    for retired in ('factura_v24', 'factura_v25'):
+    for retired in ('factura_v24', 'factura_v25', 'factura_v26'):
         assert retired not in heading.split('El historial')[0], retired
-    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-18.24', 'D-18.25', 'D-M3-52', 'D-M3-53',
+    for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-18.24', 'D-18.25', 'D-18.26', 'D-M3-52', 'D-M3-53',
+                     'D-M3-54', 'D-M3-55', 'D-M3-56',
                      'D-V6-114',
                      'D-V6-115', 'D-V6-116'):
         assert decision in heading, decision

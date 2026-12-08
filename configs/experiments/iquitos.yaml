@@ -11,7 +11,10 @@
 #   stopped in its pilot by D-18.24
 #   D-18.24 (owner 2026-12-06): campaign factura_v25, same dataset, stages and seeds, MATD3 with SPEC-015 D-M3-52;
 #   retired unlaunched by D-18.25
-#   D-18.25 (owner 2026-12-06): campaign factura_v26, factura_v25 with MATD3 train_interval 25 (SPEC-015 D-M3-53)
+#   D-18.25 (owner 2026-12-06): campaign factura_v26, factura_v25 with MATD3 train_interval 25 (SPEC-015 D-M3-53);
+#   its pilot did not pass the gate (2026-12-07), succeeded by D-18.26
+#   D-18.26 (owner 2026-12-08): campaign factura_v27, factura_v26 with the trend-only gate (SPEC-015 D-M3-55), parallel
+#   pilot evaluations (D-M3-54) and HAPPO training 6 pilot episodes (D-M3-56); 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -19,6 +22,10 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v27 (propietario, 2026-12-08: «has la opción 3», «piloto más largo» para HAPPO y «sí, las cinco»): el piloto
+# de factura_v26 no superó la compuerta; MAAC y MATD3 aprendían en 3/3 semillas y HAPPO en 1/3. La compuerta la decide
+# la tendencia (SPEC-015 D-M3-55), sus 12 evaluaciones corren en paralelo (D-M3-54) y HAPPO entrena 6 episodios en el
+# piloto (D-M3-56); el resto del diseño es el de factura_v26 (SPEC-018 D-18.26).
 # factura_v26 (propietario, 2026-12-06: «¿por qué tanto tiempo en MATD3? debería ser igual que los demás»): MATD3
 # actualiza cada 25 pasos, unas 1 051 rondas por intento de 3 episodios, las mismas que MAAC (SPEC-015 D-M3-53;
 # SPEC-018 D-18.25). factura_v25 se retira sin lanzarse; el resto de su diseño se mantiene.
@@ -93,8 +100,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261206_factura_v26
-storage_alias: iquitos_factura_v26
+campaign_id: fresh_iquitos_20261208_factura_v27
+storage_alias: iquitos_factura_v27
 # SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the
@@ -121,6 +128,9 @@ stages:
     # Owner decision 2026-11-01: 3 full years per algorithm to measure real RAM/VRAM
     # (the replay memory of MATD3 and MAAC depends on T) and wall time before the long campaign; not confirmatory.
     episodes: 3
+    # SPEC-015 D-M3-56 (owner 2026-12-08): HAPPO trains 6 pilot episodes (72 PPO iterations); in factura_v26 its 3
+    # episodes (36 iterations) improved 1 of 3 seeds, mean 0.0069 against a tolerance of 0.0074.
+    episodes_by_algorithm: {HAPPO: 6}
     episode_time_steps: 8760
     # SPEC-018 D-18.3 (owner 2026-12-04): the robust learning gate needs >= 2 seeds to estimate the episode noise;
     # the pilot trains the 3 development seeds (9 attempts).

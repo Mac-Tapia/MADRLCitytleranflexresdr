@@ -95,10 +95,10 @@ def test_every_building_of_the_site_has_evs_and_sockets_even_with_a_low_pe(rules
 def test_the_evs_are_the_iquitos_shares_times_the_official_pe_of_each_class(rules):
     # D-V6-94 and D-V6-95 (owner 2026-12-05): spaces x 0.85 (D-V6-83) x sum(class share x class PE)
     plan = es.ev_plan(parking_m2=9000.0, vehicle_type='Motos_Motokars_Massive', use='Commercial_Mall', rules=rules)
-    share = 0.6305*0.01 + 0.2746*0.01 + 0.0949*0.05   # CONAM 2006 table 6, land counts
+    share = 0.6305*0.05 + 0.2746*0.05 + 0.0949*0.05   # D-V6-132   # CONAM 2006 table 6, land counts
     assert rules['fleet_split']['composition'] == {'moto': 0.6305, 'mototaxi': 0.2746, 'pickup': 0.0949}
     assert plan.vehicles == round(0.85*plan.spaces*share) and plan.space_class == 'moto'
-    assert plan.vehicles <= plan.chargers and plan.penetration == {'moto': 0.01, 'mototaxi': 0.01, 'pickup': 0.05}
+    assert plan.vehicles <= plan.chargers and plan.penetration == {'moto': 0.05, 'mototaxi': 0.05, 'pickup': 0.05}  # D-V6-132
     assert plan.fleet['moto'] > plan.fleet['pickup'] > 0 and plan.penetration_group == ''
     # the predominant type no longer weighs the classes: a pickup parking gets the same split
     pickups = es.ev_plan(parking_m2=9000.0, vehicle_type='Ambulances_Staff', use='Commercial_Mall', rules=rules)
@@ -141,7 +141,7 @@ def test_every_inventory_building_gets_a_plan_and_heavy_fleets_are_declared(rule
     totals = {c: sum(p.fleet[c] for b, p in plans.items() if b in site) for c in ('moto', 'mototaxi', 'pickup')}
     # D-V6-76: smallest A.010 space; D-V6-83: x 0.85 peak occupancy; D-V6-94/95: official PE x Iquitos class shares;
     # before the V2G pickups of D-V6-63 that the build adds
-    assert totals == {'moto': 19, 'mototaxi': 4, 'pickup': 10}               # CONAM 2006 land counts (audit 2026-12-05)
+    assert totals == {'moto': 74, 'mototaxi': 32, 'pickup': 11}               # CONAM 2006 land counts (audit 2026-12-05)
     assert all(min(p.fleet.values()) >= 0 for p in plans.values())
     assert sum(p.chargers for p in plans.values()) > 2                      # replaces the 2-motorcycle pilot
 
@@ -177,7 +177,7 @@ def test_only_the_ev_pilot_reads_the_declared_use(rules):
 def test_the_pe_is_official_per_class_and_the_use_changes_only_the_pc(rules):
     # D-V6-94 (owner 2026-12-05): pickup 5 % cited (NDC ECM30, MINEM/GIZ); moto and mototaxi 1 %, an owner assumption
     # that extrapolates the national business-as-usual fleet scenario (it does not cover L-category vehicles)
-    assert es.class_penetration(rules) == {'moto': 0.01, 'mototaxi': 0.01, 'pickup': 0.05}
+    assert es.class_penetration(rules) == {'moto': 0.05, 'mototaxi': 0.05, 'pickup': 0.05}  # D-V6-132
     classes = rules['classes']
     assert classes['pickup']['penetration']['origin'] == 'cited'
     for c in ('moto', 'mototaxi'):
@@ -204,7 +204,7 @@ def test_each_class_counts_its_own_penetration_factor(rules):
     more = es.ev_plan(parking_m2=9000.0, vehicle_type='Motos_Motokars_Massive', use='Commercial_Mall',
                       rules=_with_penetration(rules, pickup=0.10))
     assert abs(more.fleet['pickup'] - 2*base.fleet['pickup']) <= 1 and abs(more.fleet['moto'] - base.fleet['moto']) <= 1
-    assert more.vehicles == round(more.spaces*0.85*(0.6305*0.01 + 0.2746*0.01 + 0.0949*0.10))   # D-V6-83/95
+    assert more.vehicles == round(more.spaces*0.85*(0.6305*0.05 + 0.2746*0.05 + 0.0949*0.10))   # D-V6-83/95
     assert 'ev_share' not in rules                                   # the single share is gone
 
 

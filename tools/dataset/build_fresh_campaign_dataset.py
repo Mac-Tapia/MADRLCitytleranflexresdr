@@ -1403,6 +1403,11 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
             from uc3m.application.dataset import bess_sizing as bs
             # SPEC-016 D-V6-116: the LP optimum of this building for the catalog battery, in whole catalog modules
             v6_size = bs.size_bess_lp(lp['bess_kwh'], design['bess_model'])
+            lp_units = v6_size.units
+            # SPEC-016 D-V6-130 (owner 2026-12-08): at least the battery that carries the PV surplus of the day
+            # through the night (EV first, then the loads), never smaller than the LP optimum
+            ev_2023 = np.asarray(design.get('ev_planned_kwh_h', {}).get(building, np.zeros(8760)), dtype=float)[:8760]
+            v6_size = bs.size_bess_night(pv_2023, load, ev_2023, design['bess_model'], v6_size)
             bess = v6_size.capacity_kwh
             annual = float(load.sum())
             catalog_size = {'capacity_kwh': bess, 'nominal_power_kw': v6_size.nominal_power_kw, 'units': v6_size.units,
@@ -1410,12 +1415,29 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
                             'lp_max_discharge_kw': float(lp.get('bess_max_discharge_kw') or 0.0),
                             'sizing_function': v6_size.sizing_function,
                             'capacity_days_of_consumption': bess/(annual/365.0) if annual > 0 else None,
-                            'decision': 'SPEC-016 D-V6-116 BESS = MicroGrids LP optimum with the catalog battery'}
+                            'lp_units': lp_units, 'night_required_kwh': v6_size.required_kwh
+                            if v6_size.sizing_function == 'night_coverage' else None,
+                            'decision': 'SPEC-016 D-V6-116 BESS = MicroGrids LP optimum with the catalog battery, '
+                                        'raised to the design night when larger (D-V6-130)'}
         else:
             bess = sd.round_bess(lp['bess_kwh'])
         check = sd.prosumpy_check(load, pv_2023, bess, economics)
         config = schema['buildings'][f'Building_{building}']
         config['pv'] = {'type': 'citylearn.energy_model.PV', 'autosize': False, 'attributes': {'nominal_power': kwp}}
+        if design['version'] == 'v6':
+            # SPEC-016 D-V6-131 (owner 2026-12-08): the BESS charges from the grid only in the building's valley
+            # hours, the lowest of its own hourly profile (2023, every load of the bill), outside the peak block
+            from citylearn.v3 import dispatch as dispatch_rule
+            # in the convention of the building's own ``hour`` column (the clock hour 0-23 here), the one the
+            # environment reads; the peak block is in the same convention (build_v6_parts uses frame['hour'] too)
+            hour_column = frame['hour'].to_numpy(dtype=int)[:8760]
+            profile = pd.Series(np.asarray(load, dtype=float)).groupby(hour_column).mean()
+            valley = dispatch_rule.valley_hours(profile.to_dict(), excluded=PEAK_BLOCK_HOURS)
+            config['dispatch_rule'] = {
+                'valley_hours': valley, 'valley_hours_convention': "values of the building CSV 'hour' column",
+                'valley_source': f'8 hours of lowest mean demand of Building_{building} in {DESIGN_YEAR} (billed '
+                                 'loads by hour of day), outside the 18:00-23:00 peak block (D-V6-131)'}
+            schema['dispatch_rule'] = {'mode': dispatch_rule.RULE, 'source': dispatch_rule.SOURCE}
         bess_cfg = economics['bess']
         if bess > 0:
             config['electrical_storage'] = {'type': 'citylearn.energy_model.Battery', 'autosize': False, 'attributes': {
@@ -1478,7 +1500,7 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
     _write_json(out/'schema.json', schema)
     threshold = float(economics['sensitivity']['material_change_threshold_relative'])
     report = {'solver': os.environ.get('MICROGRIDS_SOLVER', sd.DEFAULT_SOLVER), 'design_year': DESIGN_YEAR,
-              'bess_sizing': 'microgrids_lp_catalog_battery (SPEC-016 D-V6-116)' if design['version'] == 'v6'
+              'bess_sizing': 'max(microgrids_lp_catalog_battery, night_coverage) (SPEC-016 D-V6-116, D-V6-130)' if design['version'] == 'v6'
                              else 'microgrids_lp',
               'module': {k: module[k] for k in ('Vmpo', 'Impo', 'Area')}, 'reference_array_modules': reference_modules,
               'economics': economics, 'buildings': rows,
@@ -1638,12 +1660,25 @@ def simulated_shave_kw(net_kwh_h, *, capacity_kwh: float, power_kw: float, depth
                                  deliverable_kwh=deliverable, power_kw=available_kw)
 
 
+def valley_run_left(building, t: int) -> int:
+    """Valley hours left in the run that contains step ``t`` (0 outside the valley), by the building's ``hour`` column
+    and its ``dispatch_rule.valley_hours`` (SPEC-016 D-V6-131); without a dispatch rule the valley is 00:00-06:00,
+    the recharge window of D-V6-116."""
+    rule = getattr(building, '_dispatch_rule', None) or {}
+    hours = building.energy_simulation.hour
+    valley = set(int(h) for h in rule.get('valley_hours') or range(6))
+    left = 0
+    while t + left < len(hours) and int(hours[t + left]) in valley and left < 24:
+        left += 1
+    return left
+
+
 def citylearn_peak_shaving(campaign_root: Path, der, log):
     """CityLearn v3 train-split check of every sized BESS: no control vs a peak-shaving dispatch.
 
     Rule: in the peak block (18:00-23:00) discharge what the no-control run imports above
     the monthly target (the no-control maximum minus the shave the sized battery sustains on that
-    import, simulated_shave_kw); from 00:00 to 06:00 recharge evenly up to a full battery; otherwise idle. CityLearn scales actions by nominal power.
+    import, simulated_shave_kw); in the building's valley hours (D-V6-131) recharge evenly up to a full battery; otherwise idle. CityLearn scales actions by nominal power.
     The rule knows the no-control series in advance: this checks what the battery can do,
     it is not a usable control policy. Recorded: monthly peak-block maximum import with
     and without the battery.
@@ -1691,11 +1726,12 @@ def citylearn_peak_shaving(campaign_root: Path, der, log):
                         hour, month = index[t].hour, index[t].month
                         if hour in PEAK_BLOCK_HOURS:
                             value = -min(1.0, max(0.0, uncontrolled[key][t] - month_target(key, month))/nominal)
-                        elif hour < 6:
+                        elif valley_run_left(building, t) > 0:
+                            # SPEC-016 D-V6-131: the grid recharges the BESS only in the building's valley hours
                             storage = building.electrical_storage
                             soc = float(storage.soc[t - 1]) if t else float(storage.soc[0])
                             needed = max(0.0, ceiling - soc)*capacity/float(storage.round_trip_efficiency)
-                            value = min(1.0, needed/(6 - hour)/nominal)
+                            value = min(1.0, needed/valley_run_left(building, t)/nominal)
                     row.append(value)
                 actions.append(row)
             result = env.step(actions)

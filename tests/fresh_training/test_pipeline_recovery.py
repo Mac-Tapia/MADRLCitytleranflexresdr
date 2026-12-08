@@ -24,7 +24,7 @@ def _gate(root, manifest):
 
 def test_evaluation_failure_stops_the_cli(campaign, capsys):
     code = pipeline.main(['evaluate', '--manifest', str(campaign), '--stage', 'pilot',
-                          '--split', 'test_2025', '--project-root', str(REPO)])
+                          '--split', SPLIT, '--project-root', str(REPO)])
     assert code == 2
     report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert report['failed'] and report['status'] != 'ok'

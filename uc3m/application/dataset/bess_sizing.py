@@ -1,6 +1,7 @@
 # Decisions implemented here (governance/decision_traceability.yaml):
 #   P-V6-4: BESS model PowerPlus LiFe2433P in parallel units
 #   D-V6-116: the v6 BESS is the MicroGrids LP optimum with the catalog battery (size_bess_lp, lp_battery_parameters)
+#   D-V6-130: the BESS is at least the battery that covers the design night (size_bess_night)
 """BESS of iquitos_v6 (FR-016.6): the economic optimum of the MicroGrids LP with the catalog battery (SPEC-016 D-V6-116).
 
 The MicroGrids LP, run at build time by tools/dataset/size_der_microgrids.solve_microgrids (a reference-only build tool, governance/dependency_roles.yaml), minimizes the net present cost of
@@ -123,3 +124,61 @@ def sustained_shave_kw(block_days: np.ndarray, *, month_of_day: np.ndarray, deli
         middle = 0.5*(low + high)
         low, high = (middle, high) if fits(middle) else (low, middle)
     return low
+
+
+# SPEC-016 D-V6-130 (owner, 2026-12-08: "aumentar la capacidad del BESS para toda la noche y cargar el EV cuando el
+# sol ya no cubra"). The dispatch rule every MADRL learns (DS 031-2026-EM art. 14.1, autoproduccion first): PV serves
+# the EV, then the loads, then charges the BESS; the BESS holds that charge until PV no longer covers the building and
+# then serves the EV and the loads through the night. NIGHT_PERCENTILE is the planning percentile of D-V6-43.
+NIGHT_PERCENTILE = 95.0
+
+
+def night_requirement_kwh(pv_kwh, load_kwh, ev_kwh, *, charge_efficiency: float, discharge_efficiency: float,
+                          hours_per_day: int = 24) -> np.ndarray:
+    """Energy the BESS must deliver each night, limited by the PV surplus of that day it can store.
+
+    For day k: the stored energy is the PV surplus (PV - load - EV, >= 0) of the day up to its last surplus hour,
+    times the charge efficiency; the night is from that hour to the first surplus hour of the next day (or the end
+    of the series); its need is the deficit (load + EV - PV, >= 0) over the night. The delivered energy is
+    min(need, stored x discharge efficiency). A day without surplus stores nothing (0)."""
+    pv = np.asarray(pv_kwh, dtype=float)
+    demand = np.asarray(load_kwh, dtype=float) + np.asarray(ev_kwh, dtype=float)
+    if pv.shape != demand.shape or pv.size % hours_per_day:
+        raise ValueError('pv, load and ev must be aligned whole days')
+    surplus = np.clip(pv - demand, 0.0, None)
+    deficit = np.clip(demand - pv, 0.0, None)
+    n_days = pv.size//hours_per_day
+    surplus_hours = np.flatnonzero(surplus > 0.0)
+    out = np.zeros(n_days)
+    for k in range(n_days):
+        start, end = k*hours_per_day, (k + 1)*hours_per_day
+        day_hours = surplus_hours[(surplus_hours >= start) & (surplus_hours < end)]
+        if not day_hours.size:
+            continue
+        last = int(day_hours[-1])
+        later = surplus_hours[surplus_hours >= end]
+        night_end = int(later[0]) if later.size else pv.size
+        stored = float(surplus[start:last + 1].sum())*float(charge_efficiency)
+        need = float(deficit[last + 1:night_end].sum())
+        out[k] = min(need, stored*float(discharge_efficiency))
+    return out
+
+
+def size_bess_night(pv_kwh, load_kwh, ev_kwh, model: BatteryModel, lp_size: BessSize, *,
+                    percentile: float = NIGHT_PERCENTILE) -> BessSize:
+    """SPEC-016 D-V6-130: the larger of the LP optimum (D-V6-116) and the battery that covers the design night.
+
+    Capacity for the night = P95 of the nightly delivered energy / (discharge efficiency x depth of discharge),
+    rounded UP to whole catalog modules; the LP size is never reduced (a building without PV surplus keeps it)."""
+    params = lp_battery_parameters(model)
+    nights = night_requirement_kwh(pv_kwh, load_kwh, ev_kwh, charge_efficiency=params['charge_efficiency'],
+                                   discharge_efficiency=params['discharge_efficiency'])
+    design_kwh = float(np.percentile(nights, percentile)) if nights.size else 0.0
+    required = design_kwh/(params['discharge_efficiency']*model.depth_of_discharge) if design_kwh > 0 else 0.0
+    units = int(math.ceil(required/model.capacity_kwh - 1e-9)) if required >= MIN_BESS_KWH else 0
+    if units <= lp_size.units:
+        return lp_size
+    return BessSize(model=model, design_day=int(np.argmin(np.abs(nights - design_kwh))), required_kwh=required,
+                    required_kw=required*model.nominal_power_kw/model.capacity_kwh, units=units,
+                    capacity_kwh=units*model.capacity_kwh, nominal_power_kw=units*model.nominal_power_kw,
+                    sizing_function='night_coverage')

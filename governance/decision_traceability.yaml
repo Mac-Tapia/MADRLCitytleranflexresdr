@@ -207,6 +207,15 @@ decisions:
   D-M3-60:
     code: [uc3m/application/pipeline.py, uc3m/application/training/cli.py]
     evidence: [tests/fresh_training/test_d_m3_60_stop_rule.py]
+  D-V6-130:
+    code: [uc3m/application/dataset/bess_sizing.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_bess_night_sizing_20261208.py]
+  D-V6-131:
+    code: [CityLearn/citylearn/v3/dispatch.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [CityLearn/tests/test_dispatch_flow_20261208.py]
+  D-V6-132:
+    code: [configs/dataset/ev_v6.yaml]
+    evidence: [tests/fresh_training/test_ev_sizing_v6.py]
   D-V6-127:
     code: [configs/dataset/building_operation.yaml]
   D-V6-128:

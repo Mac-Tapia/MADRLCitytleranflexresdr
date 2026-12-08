@@ -18,6 +18,7 @@ pv:
   capex_usd_per_wp:
     value: 0.7025
     status: cited
+    origin: cited
     source: >-
       MINEM, Informe N. 004-2024-MINEM/DGE-DCE (annex of RD N. 0001-2024-MINEM/DGE, 2024-01-04), sec. 3.6
       "Presupuesto del proyecto": Central Solar Planta Fotovoltaica Milagros, San Juan Bautista, Maynas, Loreto,
@@ -150,7 +151,9 @@ export:
     All buildings are connected to the public grid and nothing is wasted: surplus PV goes first to the
     building's BESS and the rest is injected and credited at the effective busbar price of Electro Oriente MT in
     force (generation component of the tariff, draft DG regulation RM 439-2024-MINEM/DM art. 13.2.c). No such
-    scheme is in force in Iquitos today; it is a declared design scenario.
+    scheme is in force in Iquitos today; it is a declared design scenario. SPEC-016 D-V6-131 (owner, 2026-12-08):
+    the site is part of the distributor, so the PV surplus is exported without cap or curtailment (the DG limits of
+    DS 031-2026-EM art. 7 do not apply); only the PV exports, the BESS and the V2B never do.
 sensitivity:
   origin: implementation_rule
   note: set in 7a73c299 without a recorded source; pending owner confirmation (SPEC-017 P-017-4)

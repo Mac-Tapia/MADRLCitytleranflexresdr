@@ -127,8 +127,11 @@ def test_the_retained_record_is_written_atomically_before_the_move(tmp_path, mon
         ('write', Path(path).name, payload.get('status'))) or real_write(path, payload))
     monkeypatch.setattr(cr.shutil, 'move', lambda a, b: order.append(('move',)) or real_move(a, b))
     cr.release_checkpoints(attempt, tmp_path/'kept')
+    # Total audit 2026-12-08: the evidence records the finished retention last (checkpoint_release._mark_retained)
     assert order == [('write', 'learning_evidence.json', None), ('write', 'retained.json', 'planned'), ('move',),
-                     ('write', 'retained.json', 'retained')]
+                     ('write', 'retained.json', 'retained'), ('write', 'learning_evidence.json', None)]
+    evidence = json.loads((attempt/'learning_evidence.json').read_text(encoding='utf-8'))
+    assert evidence[cr.RETAINED_STATUS_KEY] == cr.RETAINED_DONE
 
 
 def test_a_planned_checkpoint_missing_from_the_target_is_an_error(tmp_path):

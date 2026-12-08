@@ -107,10 +107,13 @@ def test_evaluate_skips_existing_and_reports(campaign, workers):
 def test_evaluate_reports_refusals_without_writing(campaign):
     # The real evaluator refuses these synthetic, unloadable models; the pipeline reports
     # each refusal as data and writes no evaluation.
-    result = pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split='test_2025')
+    result = pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split=SPLIT)
     assert result['evaluated'] == [] and len(result['failed']) == PILOT
     assert all(item['reason'] for item in result['failed'])
     assert not any(campaign.parent.rglob('kpi_report.json'))
+    # Total audit 2026-12-08: test_2025 is evaluated for confirm only, never for an earlier stage
+    with pytest.raises(PermissionError):
+        pipeline.evaluate_stage(campaign, project_root=REPO, stage='pilot', split='test_2025')
 
 
 def test_analyze_writes_hashed_report_and_refuses_overwrite(campaign):

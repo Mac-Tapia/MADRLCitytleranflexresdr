@@ -47,7 +47,9 @@ def test_every_agent_satisfies_the_universal_dimensions(measured):
         assert agent['d_a'] == 1 + bess + s + tank, agent['agent']
         assert 'cooling_device' in agent['actions']
         assert agent['observation_bounds'] == [0.0, 1.0]
-    assert sum('electrical_storage' not in a['actions'] for a in t['agents']) == 2   # Building_7, Building_12 (LP 0 kWh)
+    # iquitos_v6_trial29: every building has a BESS (D-V6-130 raises it to the design night); none has a DHW tank
+    assert sum('electrical_storage' not in a['actions'] for a in t['agents']) == 0
+    assert sum('dhw_storage' in a['actions'] for a in t['agents']) == 0                # SPEC-016 D-V6-127
     assert t['critic_state_dim'] == t['sum_d_o'] + len(t['critic_extra'])
     assert len(t['agents']) == 14 and t['reward_aggregation'] == 'team_mean'
     assert set(t['scenarios']) == {'E1', 'E2', 'E3'}

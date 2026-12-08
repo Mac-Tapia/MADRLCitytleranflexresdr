@@ -1,7 +1,7 @@
 # tools/dataset/ — creación del dataset CityLearn Iquitos
 
 Carpeta **única** para generación, sincronización DER, auditoría y gate
-del dataset de cada campaña (`data/campaigns/<dataset>`, hoy `iquitos_v6_trial27`). No mezclar aquí scripts de
+del dataset de cada campaña (`data/campaigns/<dataset>`, hoy `iquitos_v6_trial29`). No mezclar aquí scripts de
 tesis, KPIs Drive, Colab ni entrenamiento.
 
 ## Campaña actual
@@ -12,7 +12,7 @@ describen en [el runbook](../../docs/architecture/runbook.md). La construcción
 no habilita por sí sola el entrenamiento ni la aceptación científica.
 
 El constructor v6 vigente (`--dataset-version v6`; la orden completa está en el runbook) construyó
-`iquitos_v6_trial27` el 2026-12-06 (hash `ea3ee5ef…`). Aplica, entre otras, estas decisiones de SPEC-016:
+`iquitos_v6_trial29` el 2026-12-08 desde el commit `4783ac03` (hash `70fb7806…`). Aplica, entre otras, estas decisiones de SPEC-016:
 
 - FV por techo: los módulos pvlib SAPM que caben en `Area_Techada_m2 × 0,63`, sin cota de carga; el LP de
   MicroGrids queda solo como auditoría (`pv_kwp_lp`) (D-V6-73).
@@ -31,7 +31,7 @@ El constructor v6 vigente (`--dataset-version v6`; la orden completa está en el
   0,7025 USD/Wp (D-V6-122); diésel B5 con su 5 % biogénico (D-V6-123).
 - Al terminar, regenera `docs/tesis.docx` y `docs/articulo.docx` si su origen cambió (D-V6-124).
 
-Las 21 compuertas de `dataset_acceptance.json` en trial27: `hourly_balance`, `citylearn_balance`,
+Las 21 compuertas de `dataset_acceptance.json` en trial29: `hourly_balance`, `citylearn_balance`,
 `microgrids_optimal`, `tariff_history_complete`, `tariff_crosscheck`, `csv_integrity`, `bess_verified`,
 `v3_operational`, `pv_roof_sized`, `ev_fleet_written`, `ev_pilot_minimum`, `ev_sockets_within_charging_points`,
 `ev_every_class_has_a_socket`, `ev_online_queue_written`, `ev_direct_co2_factors`, `peak_contrast`,
@@ -53,7 +53,7 @@ correcto, 2 fuente rechazada, 3 fallos de contraste.
 potencia y cargo fijo por edificio y mes (`BUILDINGS × YEARS × 12`: 14 × 36 = 504 desde SPEC-016 D-V6-62), con
 las reglas del constructor; la columna `building` es el ID original del inventario. La evaluación calcula la
 factura con esa tabla, no con el precio aplanado del simulador. Se regenera desde las fuentes crudas del dataset
-vigente (`iquitos_v6_trial27`) con las filas de los 14 edificios del sitio.
+vigente (`iquitos_v6_trial29`) con las filas de los 14 edificios del sitio.
 
 ```powershell
 .venv39-citylearn-v3\Scripts\python.exe -B tools\dataset\build_bill_tariffs.py

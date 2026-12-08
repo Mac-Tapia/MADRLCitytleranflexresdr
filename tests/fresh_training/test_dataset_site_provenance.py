@@ -163,7 +163,8 @@ def test_the_active_dataset_records_describe_its_site():
     for limitations in (provenance['limitations'], acceptance['limitations'], manifest['limitations']):
         assert not _foreign_buildings(_texts(limitations)) and 'CityLearn has no demand charge' not in _texts(limitations)
     scopes = {q['scope'] for q in provenance['quantities']}
-    assert scopes <= sites | {'district'}, scopes - sites
+    # a quantity of the whole site may be given per year of the dataset (the effective busbar export price, D-V6-121)
+    assert scopes <= sites | {'district'} | {str(year) for year in bf.YEARS}, scopes - sites
     names = {q['name'] for q in provenance['quantities']}
     assert not any(_foreign_buildings(n) for n in names)
     dhw = next(q for q in provenance['quantities'] if q['name'] == 'dhw_heater_efficiency')

@@ -36,6 +36,10 @@ its mean power in kW. Formulas, per building b and step t (sums over the split):
                                      occupied hours on days whose schedule factor is >= 0.5; ``None`` when the hours
                                      of the building are not resolved ("sin horario"), never invented
 
+    co2_*_kg               CO2 with the PV counted as replaced diesel (co2_credits, owner 2026-12-08)
+    co2_avoided_ev_direct_kg = sum ev_direct_co2_avoided (EV km replacing combustion, D-V6-97)
+    co2_credits_total_kg   = co2_avoided_pv_kg (indirect) + co2_avoided_ev_direct_kg (direct)
+
 District = sum of the buildings (an hours-split quantity only when every building has its hours). Each quantity is
 given for the three roles and as the difference control - no_control. Across seeds: mean and Student t interval of
 the 12 seeds (``fresh_analysis.t_interval``). Buildings are identified by their dataset code (Building_k, D-V6-118) and their inventory name.
@@ -59,7 +63,14 @@ QUANTITIES = ('grid_import_kwh', 'grid_export_kwh', 'net_kwh', 'pv_generation_kw
               'bess_charge_kwh', 'bess_discharge_kwh', 'bess_throughput_kwh', 'ev_g2v_kwh', 'ev_v2g_kwh',
               'cooling_kwh', 'non_shiftable_kwh', 'heating_kwh', 'dhw_kwh', 'washing_machine_kwh', 'bess_grid_kwh',
               'controlled_kwh', 'uncontrolled_kwh', 'balance_residual_kwh', 'grid_import_peak_kwh', 'grid_import_offpeak_kwh', 'net_peak_kwh',
-              'net_offpeak_kwh', 'grid_import_open_kwh', 'grid_import_closed_kwh', 'net_open_kwh', 'net_closed_kwh')
+              'net_offpeak_kwh', 'grid_import_open_kwh', 'grid_import_closed_kwh', 'net_open_kwh', 'net_closed_kwh',
+              'co2_gross_without_pv_kg', 'co2_avoided_pv_self_consumed_kg', 'co2_avoided_pv_via_bess_kg',
+              'co2_avoided_pv_export_kg', 'co2_avoided_pv_kg', 'co2_grid_net_kg', 'co2_bess_grid_shift_kg',
+              'co2_avoided_ev_direct_kg', 'co2_credits_total_kg')
+CO2_QUANTITIES = ('co2_gross_without_pv_kg', 'co2_avoided_pv_self_consumed_kg', 'co2_avoided_pv_via_bess_kg',
+                  'co2_avoided_pv_export_kg', 'co2_avoided_pv_kg', 'co2_grid_net_kg', 'co2_bess_grid_shift_kg')
+# owner, 2026-12-08: the carbon credits are the indirect CO2 (PV replacing diesel) plus the direct CO2 (EV km)
+CREDIT_QUANTITIES = ('co2_avoided_ev_direct_kg', 'co2_credits_total_kg')
 HOURS_SPLIT = ('grid_import_open_kwh', 'grid_import_closed_kwh', 'net_open_kwh', 'net_closed_kwh')
 BILL_VALUES = ('bill_cost_total', 'bill_energy_cost', 'bill_demand_charge')
 BALANCE_TOLERANCE = 1e-4      # float32 trace: relative to the gross energy of the building
@@ -111,12 +122,31 @@ def _sum(values) -> float:
     return float(math.fsum(float(v) for v in values))
 
 
+def co2_credits(net, pv, intensity, bess=None) -> Dict[str, float]:
+    """CO2 of the step balance with the PV counted as replaced diesel (owner, 2026-12-08, SPEC-015 D-M3-66), through
+    ``co2_credits.pv_co2_credit``: PV consumed at once, exported, or stored in the BESS and delivered later; the
+    BESS energy charged from the grid earns nothing. ``co2_gross_without_pv_kg`` = sum (net + pv) x CI (all the
+    consumption bought from the diesel grid); ``co2_grid_net_kg`` = sum net x CI."""
+    from uc3m.application.evaluation.co2_credits import pv_co2_credit
+    net, pv, intensity = (np.asarray(x, dtype=np.float64) for x in (net, pv, intensity))
+    credit = pv_co2_credit(net, pv, bess, intensity)
+    return {'co2_gross_without_pv_kg': _sum((net + pv)*intensity),
+            'co2_avoided_pv_self_consumed_kg': credit['co2_avoided_pv_direct_kg'],
+            'co2_avoided_pv_via_bess_kg': credit['co2_avoided_pv_via_bess_kg'],
+            'co2_avoided_pv_export_kg': credit['co2_avoided_pv_export_kg'],
+            'co2_avoided_pv_kg': credit['co2_avoided_pv_kg'], 'co2_grid_net_kg': _sum(net*intensity),
+            'co2_bess_grid_shift_kg': credit['co2_bess_grid_shift_kg']}
+
+
 def trace_balance(trace, schema: Mapping, hours: Mapping[str, Mapping]) -> Dict[str, object]:
     """Balance of one trace (one role of one evaluation), per building and for the district."""
     if int(trace.seconds_per_step) != SECONDS_PER_STEP:
         raise ValueError(f'{trace.candidate}: {trace.seconds_per_step} s per step; C5 needs {SECONDS_PER_STEP} s '
                          '(kWh per step = mean kW)')
     buildings = {}
+    # a trace written without the district carbon intensity has no CO2 credits (None, never invented)
+    intensity = (trace.district('carbon_intensity').astype(np.float64)
+                 if 'district/carbon_intensity' in trace.columns else None)
     for building in trace.buildings:
         net = trace.series(building, 'net_power').astype(np.float64)
         pv = trace.series(building, 'pv_generation').astype(np.float64)
@@ -133,7 +163,15 @@ def trace_balance(trace, schema: Mapping, hours: Mapping[str, Mapping]) -> Dict[
                'bess_grid_kwh': _sum(trace.series(building, 'bess_electricity')),
                **load_split(trace, building),
                'grid_import_peak_kwh': _sum(imported[peak]), 'grid_import_offpeak_kwh': _sum(imported[~peak]),
-               'net_peak_kwh': _sum(net[peak]), 'net_offpeak_kwh': _sum(net[~peak])}
+               'net_peak_kwh': _sum(net[peak]), 'net_offpeak_kwh': _sum(net[~peak]),
+               **(co2_credits(net, pv, intensity, trace.series(building, 'bess_electricity').astype(np.float64))
+                  if intensity is not None else dict.fromkeys(CO2_QUANTITIES))}
+        # direct CO2 of the EVs; a trace written before the series has no direct credit and no total (None)
+        direct = (_sum(trace.series(building, 'ev_direct_co2_avoided'))
+                  if f'{building}/ev_direct_co2_avoided' in trace.columns else None)
+        row['co2_avoided_ev_direct_kg'] = direct
+        row['co2_credits_total_kg'] = (None if direct is None or row['co2_avoided_pv_kg'] is None
+                                       else row['co2_avoided_pv_kg'] + direct)
         capacity, initial = _storage(schema, building)
         if capacity is None:
             row.update(bess_charge_kwh=None, bess_discharge_kwh=None, bess_throughput_kwh=None)

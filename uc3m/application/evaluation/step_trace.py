@@ -77,6 +77,9 @@ BUILDING_QUANTITIES = {
     'price': ('USD/kWh', 'electricity price used by the simulator'),
     'export_price': ('USD/kWh', 'export price of the step: the credit of an exported kWh '
                                 '(Building.electricity_export_pricing, citylearn.v3.export_tariff)'),
+    # owner, 2026-12-08: the carbon credits add the direct CO2 the EVs avoid to the indirect CO2 the PV avoids
+    'ev_direct_co2_avoided': ('kgCO2', 'direct CO2 the EVs of the building avoid in the step: served trip kWh x the '
+                                       "tailpipe kg/kWh of their class (SPEC-016 D-V6-97)"),
     # Hourly steps only (seconds_per_step == 3600): the energy of a step in kWh equals its mean power in kW.
 }
 CHANNEL_QUANTITIES = {

@@ -507,6 +507,28 @@ def _quantity(trace: PhysicalTrace, quantity: str) -> float:
         # SPEC-015 D-M3-65: net of the direct CO2 the EVs avoid (D-V6-97), the CO2 axis the reward defines; a trace
         # without the series (written before D-M3-65) keeps the grid emissions alone.
         return grid - sum(trace.district_series.get('ev_direct_co2_avoided') or [])
+    if quantity in ('co2_credits', 'co2_credits_pv', 'co2_credits_ev_direct'):
+        # SPEC-015 D-M3-66 (owner, 2026-12-08): the carbon credits are the indirect CO2 the PV avoids (every kWh it supplies, consumed
+        # on site, exported or delivered by the BESS, replaces diesel generation of the isolated grid at the step's
+        # carbon intensity; uc3m.application.evaluation.co2_credits) plus the direct CO2 the EVs avoid (D-V6-97).
+        # Reported, never added to the reward: the CO2 axis already falls with every kWh the PV supplies.
+        intensity = _require(trace, 'carbon_intensity', district=True)
+        pv_credit = 0.0
+        if quantity != 'co2_credits_ev_direct':
+            from uc3m.application.evaluation.co2_credits import pv_co2_credit
+            for building in trace.building_ids:
+                series = trace.series_by_building[building]
+                if series.get('pv_generation') is None:
+                    raise _Unavailable('missing_pv_generation')
+                # PV consumed at once, exported, or stored in the BESS and delivered later; grid-charged BESS
+                # energy earns nothing (owner 2026-12-08)
+                pv_credit += pv_co2_credit(series['net_power'], series['pv_generation'],
+                                           series.get('bess_electricity'), intensity, dt)['co2_avoided_pv_kg']
+        direct = trace.district_series.get('ev_direct_co2_avoided')
+        if quantity != 'co2_credits_pv' and direct is None:
+            raise _Unavailable('missing_ev_direct_co2_avoided')
+        direct_credit = 0.0 if quantity == 'co2_credits_pv' else sum(direct)
+        return pv_credit + direct_credit
     if quantity == 'energy_cost':
         shared_price = trace.district_series.get('price')
         cost = 0.0

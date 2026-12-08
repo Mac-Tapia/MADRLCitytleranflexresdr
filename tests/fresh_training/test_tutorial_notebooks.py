@@ -1201,12 +1201,12 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
         sockets = [n for n in row['observations'] if n.startswith('ev_socket_') and n.endswith('_connected')]
         chargers = [a for a in row['actions'] if a.startswith('electric_vehicle_storage_')]
         assert len(sockets) == len(chargers)                                       # D-V6-111: 4 per socket
-        tank = 'dhw_storage' in row['actions']                                     # D-V6-108: Building_3 and Building_8
+        tank = 'dhw_storage' in row['actions']                    # D-V6-108; no building since D-V6-127 (trial29)
         assert tank == ('dhw_storage_soc' in row['observations'])
         # SPEC-016 D-V6-91: 5 per class plus the online queue (queue_count, queue_pending_kwh)
         # grid 5, bill 4 + debt 1, the direct CO2 credit 1 (D-V6-125) and the remaining fraction 1
         assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 5 + 5 + 1 + 1
-    assert sum('dhw_storage' in row['actions'] for row in rows) == 2
+    assert sum('dhw_storage' in row['actions'] for row in rows) == 0        # SPEC-016 D-V6-127: DHW retired
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     assert '20 valores propios' in section and '7 valores por clase' in section and 'D-V6-120' in section
     assert '4 del estado de factura y 1 de la deuda del cargo por potencia' in section
@@ -1214,7 +1214,7 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '4 por toma de VE' in section and 'D-V6-111' in section and 'D-V6-110' in section
     assert '`episode_remaining_fraction`' in section and 'D-V6-112' in section and 'D-V6-108' in section
     assert '1 del crédito pendiente del CO₂ directo' in section and '`ev_direct_co2_credit`' in section
-    assert 'D-V6-125' in section and 'Σ 942 y 945' in section
+    assert 'D-V6-125' in section and 'Σ 1093 y 1096' in section     # tuple of iquitos_v6_trial29
 
 
 def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
@@ -1845,8 +1845,9 @@ def test_tutorial_cell_1_4_needs_cell_1_3_and_keeps_no_copy_of_its_helpers():
         exec(compile(cell, 'cell 1.4', 'exec'), {'same_executable': lambda left, right: True})
 
 
-def test_tutorial_ev_discharge_is_v2b_and_v2g_with_export_under_d_18_4():
-    # Audit M5: the pickups discharge to the building (V2B) and export to the grid (V2G); D-V6-45 is superseded.
+def test_tutorial_ev_discharge_is_v2b_only_under_d_v6_131():
+    # Audit M5: only the pickups discharge (D-18.4; D-V6-45 is superseded); SPEC-016 D-V6-131 (owner 2026-12-08): the
+    # discharge is V2B only, to the building or its BESS, never exported (replaces the V2G export of D-V6-63).
     glossary = _markdown_cell('### 0.A Glosario y versión de CityLearn')
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     control = _markdown_cell('### 4.2 Control, acciones y observaciones')
@@ -1856,7 +1857,7 @@ def test_tutorial_ev_discharge_is_v2b_and_v2g_with_export_under_d_18_4():
         for mention in re.finditer('D-V6-45', text):
             assert 'sustituye a D-V6-45' in text[max(0, mention.start() - 20):mention.end()], text[mention.start() - 80:]
     for text in (glossary, section):
-        assert 'V2B' in text and 'V2G con exportación' in text
+        assert 'V2B' in text and 'D-V6-131' in text and 'V2G con exportación' not in text
     assert 'V2L' not in section
     assert '-1, -0.25, 0, 0.25, 1' in section and '-0.5' not in section       # D-V6-66 BESS levels
 

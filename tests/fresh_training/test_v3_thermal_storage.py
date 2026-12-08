@@ -91,7 +91,11 @@ def test_dhw_tank_charges_with_its_own_capacity_and_serves_the_demand():
         env.step({a: np.asarray([value if n == 'dhw_storage' else 0.0 for n in names], dtype=np.float32)
                   for a, names in zip(agents, core.action_names)})
     tanks = [b for b in core.buildings if float(b.dhw_storage.capacity or 0) > 0]
-    assert tanks, 'no building with a DHW tank'
+    if not tanks:
+        # SPEC-016 D-V6-127 (owner 2026-12-08): the configured dataset has no DHW heater, so no tank to charge
+        schema = json.loads((SPLIT/'schema.json').read_text(encoding='utf-8'))
+        assert not any('dhw_device' in b for b in schema['buildings'].values())
+        return
     for b in tanks:
         soc = np.asarray(b.dhw_storage.soc[:10], dtype=float)
         assert soc[:5].max() > 0.9, (b.name, soc)                 # charged by its own capacity

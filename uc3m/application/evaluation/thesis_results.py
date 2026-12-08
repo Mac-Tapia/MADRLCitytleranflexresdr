@@ -710,11 +710,21 @@ ENERGY_ES = {'grid_import_kwh': 'Importación de la red', 'grid_export_kwh': 'Ex
              'pv_generation_kwh': 'FV generada', 'pv_self_consumed_kwh': 'FV autoconsumida (límite inferior)',
              'bess_charge_kwh': 'BESS carga', 'bess_discharge_kwh': 'BESS descarga',
              'bess_throughput_kwh': 'BESS energía que lo atraviesa', 'ev_g2v_kwh': 'VE G2V',
-             'ev_v2g_kwh': 'VE V2G (≤ 0)', 'cooling_kwh': 'Climatización', 'non_shiftable_kwh': 'Carga no desplazable',
+             'ev_v2g_kwh': 'VE V2B (≤ 0)', 'cooling_kwh': 'Climatización', 'non_shiftable_kwh': 'Carga no desplazable',
              'grid_import_peak_kwh': 'Importación en punta (18–23 h)',
              'grid_import_offpeak_kwh': 'Importación fuera de punta',
              'grid_import_open_kwh': 'Importación dentro del horario de atención',
-             'grid_import_closed_kwh': 'Importación fuera del horario de atención'}
+             'grid_import_closed_kwh': 'Importación fuera del horario de atención',
+             # owner, 2026-12-08: the PV replaces diesel generation, on site and exported (kg CO2, not kWh)
+             'co2_gross_without_pv_kg': 'CO₂ de todo el consumo con diésel, sin FV (kg CO₂)',
+             'co2_avoided_pv_self_consumed_kg': 'CO₂ evitado: FV autoconsumida reemplaza diésel (kg CO₂)',
+             'co2_avoided_pv_via_bess_kg': 'CO₂ evitado: FV guardada en el BESS y entregada (kg CO₂)',
+             'co2_avoided_pv_export_kg': 'CO₂ evitado: FV exportada reemplaza diésel (kg CO₂)',
+             'co2_avoided_pv_kg': 'CO₂ evitado por la FV, total (kg CO₂)',
+             'co2_grid_net_kg': 'CO₂ neto de la red (kg CO₂)',
+             'co2_bess_grid_shift_kg': 'CO₂ del BESS cargado de la red y descargado en punta (kg CO₂, no es crédito)',
+             'co2_avoided_ev_direct_kg': 'CO₂ directo evitado por los VE (kg CO₂)',
+             'co2_credits_total_kg': 'Créditos de CO₂: indirecto FV + directo VE (kg CO₂)'}
 
 
 def _energy_section(energy: Mapping, scenario: str, axis: str) -> List[str]:

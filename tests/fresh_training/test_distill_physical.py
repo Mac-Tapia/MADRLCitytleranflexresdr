@@ -107,9 +107,12 @@ def test_a_capped_block_is_always_declared_and_an_uncapped_building_keeps_its_ph
             assert result.declarations == []
 
 
-def test_declared_dhw_of_b05_is_kept_modelled(distilled):
+def test_no_building_keeps_a_dhw_demand_after_d_v6_127(distilled):
+    # SPEC-016 D-V6-127 (owner 2026-12-08, «retirar ACS»): the DHW load stays in the measured base load; the distilled
+    # files of the configured dataset carry no DHW demand and the distillation creates none.
     out, original, _ = distilled
-    assert pd.read_csv(out/'Building_5.csv')['dhw_demand'].sum() > 0 and original[5]['dhw_demand'].sum() > 0
+    for b in BUILDINGS:
+        assert original[b]['dhw_demand'].sum() == 0 and pd.read_csv(out/f'Building_{b}.csv')['dhw_demand'].sum() == 0
 
 
 def test_capacity_and_cop_are_recorded_for_the_schema(distilled):

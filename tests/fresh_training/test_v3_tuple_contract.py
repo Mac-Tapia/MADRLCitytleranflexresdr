@@ -153,7 +153,7 @@ def test_every_observation_the_reward_reads_is_in_each_agents_observation(active
         violations += tc.observation_violations(agent, env.observation_names(agent), billed=billed, thermal=thermal,
                                                 grid=True, direct=direct, storage=storage)
     assert violations == []
-    assert without_bess == ['Building_7', 'Building_12']                     # D-V6-120 on trial27
+    assert without_bess == []                  # trial29: every building has a BESS (D-V6-120, D-V6-130)
     assert tc.observation_violations('B', list(tc.REWARD_OBSERVATIONS), billed=False, storage=True) == []
     assert tc.observation_violations('B', ['hour', 'net_electricity_consumption', 'electricity_pricing',
                                            'carbon_intensity'], billed=False, storage=False) == []

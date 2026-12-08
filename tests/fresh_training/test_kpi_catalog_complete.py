@@ -117,8 +117,8 @@ def _stamps(n):
 def _trace(power, price, carbon):
     n = len(power)
     return kc.PhysicalTrace(
-        timestamps=_stamps(n), seconds_per_step=3600, building_ids=('Building_0',),
-        series_by_building={'Building_0': {'net_power': tuple(power)}},
+        timestamps=_stamps(n), seconds_per_step=3600, building_ids=('Building_99',),
+        series_by_building={'Building_99': {'net_power': tuple(power)}},
         district_series={'carbon_intensity': tuple(carbon), 'price': tuple(price)},
         units={'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh'},
         currency='USD', currency_provenance='tariff:synthetic', exogenous_hash='0'*64)
@@ -148,7 +148,7 @@ def test_layer_a_values_come_from_the_trace(payload, catalog):
     assert rows['carbon_emissions_delta']['value'] == pytest.approx(values['co2_total']['delta'])
     assert rows['ci_weighted_consumption']['value'] == pytest.approx(sum(p*c for p, c in zip(FLAT, CARBON)))
     assert rows['electricity_cost_delta']['value'] == pytest.approx(values['energy_cost_total']['delta'])
-    # The synthetic building Building_0 has no official rate: unavailable, never zero.
+    # A synthetic building outside the site (Building_99, D-V6-118 codes are 0..13) has no official rate: unavailable, never zero.
     assert rows['peak_billing']['available'] is False and rows['peak_billing']['definition_status'] == 'defined'
     assert rows['price_signal_deviation']['available'] is True
     assert len(report.comparable_kpi_gains) == 26 and not any(r['available'] for r in report.comparable_kpi_gains)

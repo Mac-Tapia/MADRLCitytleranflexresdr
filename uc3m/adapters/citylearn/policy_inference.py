@@ -46,7 +46,8 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 # export_price: SPEC-016 D-V6-69 / SPEC-018 D-18.9, Building.electricity_export_pricing (citylearn.v3.export_tariff).
 UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'export_price': 'USD/kWh',
          'battery_throughput': 'kWh', 'import_limit': 'kW', 'export_limit': 'kW',
-         'ev_direct_co2_avoided': 'kgCO2'}   # SPEC-015 D-M3-65
+         'ev_direct_co2_avoided': 'kgCO2', 'pv_generation': 'kW',
+         'bess_electricity': 'kW'}   # SPEC-015 D-M3-65
 NATIVE_ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 ADAPTER_PADDING = ('CityLearnV3BackendAdapter.padded_observations: CityLearn observations of the agent, '
                    'then its EV-type codes, then trailing zeros up to max_observation_dim')
@@ -187,6 +188,13 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
             # SPEC-016 D-V6-69 / SPEC-018 D-18.9: the exported kWh of the step is credited at this price by
             # kpi_contract energy_cost and bill_cost (a dataset without export_tariff gives the purchase price).
             'export_price': [float(v) for v in building.electricity_export_pricing[:taken]]}
+        # SPEC-015 D-M3-66: the PV replaces diesel generation and the PV share of the BESS discharge too; kpi_contract
+        # co2_credits counts them at the step CI (a building object without the series gives no PV credit)
+        if getattr(building, 'solar_generation', None) is not None:
+            series[building.name]['pv_generation'] = [-float(v) for v in building.solar_generation[:taken]]
+        if getattr(building, 'electrical_storage_electricity_consumption', None) is not None:
+            series[building.name]['bess_electricity'] = [
+                float(v) for v in building.electrical_storage_electricity_consumption[:taken]]
         if queue is not None:
             continue
         for charger in building.electric_vehicle_chargers or []:
@@ -218,15 +226,10 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     # SPEC-015 D-M3-65 (owner 2026-12-08, «sí, las tres»): the CO2 axis counts the direct CO2 the EVs avoid (SPEC-016
     # D-V6-97: served trip kWh x the class's tailpipe kg/kWh, the factors the reward uses). It depends on the policy,
     # so it is added after the exogenous hash; kpi_contract co2_emissions subtracts it from the grid emissions.
-    factors = getattr(getattr(core, 'reward_function', None), '_ev_direct', None) or []
     avoided = [0.0]*taken
-    for building, by_class in zip(core.buildings, factors):
-        served = getattr(building, '_ev_served_trip_kwh_by_class', None) or {}
-        for kind, kg_per_kwh in (by_class or {}).items():
-            kwh = served.get(kind)
-            if kwh is not None:
-                for t in range(min(taken, len(kwh))):
-                    avoided[t] += float(kwh[t])*float(kg_per_kwh)
+    for building_avoided in ev_direct_co2_by_building(core, taken).values():
+        for t, value in enumerate(building_avoided):
+            avoided[t] += value
     district['ev_direct_co2_avoided'] = avoided
     # SPEC-016 D-V6-74: the bill table is keyed by the inventory number; recorded only when a name does not carry it.
     from uc3m.application.evaluation.bill_cost import schema_building_numbers
@@ -541,6 +544,7 @@ def _step_trace(core, adapter, recorder: _StepTraceRecorder, taken: int, policy_
     values: Dict[str, Any] = {}
     static: Dict[str, Any] = {'chargers': {}, 'action_names': {}, 'action_levels': {}, 'bess': {},
                               'reward_terms': {}, 'agents': list(recorder.agents)}
+    direct = ev_direct_co2_by_building(core, taken)
     for index, building in enumerate(core.buildings):
         name, agent = building.name, recorder.agents[index]
         declared = schema['buildings'][name]
@@ -564,6 +568,7 @@ def _step_trace(core, adapter, recorder: _StepTraceRecorder, taken: int, policy_
         put('peak_block', _bill_peak_block(split_dir, name, declared, first, taken))
         put('price', building.pricing.electricity_pricing[:taken])
         put('export_price', building.electricity_export_pricing[:taken])
+        put('ev_direct_co2_avoided', direct[name])
         static['bess'][name] = {'capacity_kwh': float(storage.capacity or 0.0),
                                 'nominal_power_kw': float(storage.nominal_power or 0.0),
                                 'efficiency': float(getattr(storage, 'efficiency', float('nan'))),
@@ -605,6 +610,23 @@ def _step_trace(core, adapter, recorder: _StepTraceRecorder, taken: int, policy_
                              'discrete_action_mode': getattr(adapter, 'discrete_action_mode', None)}
     return build_step_trace(policy_name, split_dir.name, start, seconds_per_step,
                             [b.name for b in core.buildings], values, static)
+
+
+def ev_direct_co2_by_building(core, taken: int) -> Dict[str, List[float]]:
+    """kg CO2 per step the EVs of each building avoid (SPEC-016 D-V6-97: served trip kWh x the class's tailpipe
+    kg/kWh, the factors the reward uses); the direct CO2 credit of the carbon credits (owner, 2026-12-08)."""
+    factors = getattr(getattr(core, 'reward_function', None), '_ev_direct', None) or []
+    out = {}
+    for building, by_class in zip(core.buildings, list(factors) + [None]*len(core.buildings)):
+        avoided = [0.0]*taken
+        served = getattr(building, '_ev_served_trip_kwh_by_class', None) or {}
+        for kind, kg_per_kwh in (by_class or {}).items():
+            kwh = served.get(kind)
+            if kwh is not None:
+                for t in range(min(taken, len(kwh))):
+                    avoided[t] += float(kwh[t])*float(kg_per_kwh)
+        out[building.name] = avoided
+    return out
 
 
 def run_frozen_episode(split_dir: Path, policy, campaign_root: Path, *, steps: Optional[int] = None,

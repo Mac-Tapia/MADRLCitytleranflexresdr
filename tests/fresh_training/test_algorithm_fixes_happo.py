@@ -68,7 +68,8 @@ def test_the_campaign_runs_twelve_iterations_per_year(monkeypatch):
     spec = importlib.util.spec_from_file_location('happo_launcher_fragments', SCRIPTS/'train_citylearn_v3_happo.py')
     launcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launcher)
-    monkeypatch.setattr(sys, 'argv', ['train_citylearn_v3_happo.py', '--scenario', 'E1',
+    # SPEC-016 D-V6-117: the launcher has no default schema, so the campaign always passes one
+    monkeypatch.setattr(sys, 'argv', ['train_citylearn_v3_happo.py', '--schema-path', 'schema.json', '--scenario', 'E1',
                                       '--episode-time-steps', '8760'] + native)
     args = launcher.parse_args()
     fragments = hx.effective_fragments(args.episode_time_steps, args.rollout_fragments_per_episode)

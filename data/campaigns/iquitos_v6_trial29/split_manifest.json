@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "campaign_id": "fresh_iquitos_20261208_v6_trial29",
+  "source_dataset_sha256": "70fb780655253b131cd72f40cbb05e06e8578d4b911b4012fd0f04280943cd34",
+  "splits": [
+    {
+      "split_id": "train_2023",
+      "directory": "train_2023",
+      "schema_path": "train_2023/schema.json",
+      "start": "2023-01-01T00:00:00-05:00",
+      "end": "2023-12-31T23:00:00-05:00",
+      "rows": 8760,
+      "sha256": "7e42abbef8091ec4c46d6124b5f70dabbb7b332454840dddb3cb28e4673120d9"
+    },
+    {
+      "split_id": "validation_2024",
+      "directory": "validation_2024",
+      "schema_path": "validation_2024/schema.json",
+      "start": "2024-01-01T00:00:00-05:00",
+      "end": "2024-12-31T23:00:00-05:00",
+      "rows": 8784,
+      "sha256": "e3ee83a6e8050825813edc778df01a3b29c9c9c4eab83d9fdd32038748967602"
+    },
+    {
+      "split_id": "test_2025",
+      "directory": "test_2025",
+      "schema_path": "test_2025/schema.json",
+      "start": "2025-01-01T00:00:00-05:00",
+      "end": "2025-12-31T23:00:00-05:00",
+      "rows": 8760,
+      "sha256": "a09a0c89aec8dd7a4cfa6c3e1a8b27919fe2e806d4f808cda23df4cb8fa43397"
+    }
+  ],
+  "fit_dependencies": {
+    "normalizer": "train_2023 only",
+    "predicted_fields": "deactivated"
+  },
+  "dataset_hash": "70fb780655253b131cd72f40cbb05e06e8578d4b911b4012fd0f04280943cd34",
+  "fixed_device_sizes": {
+    "Building_0": {
+      "cooling_device": {
+        "nominal_power": 57.582087,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 49.62067821349645
+      }
+    },
+    "Building_1": {
+      "cooling_device": {
+        "nominal_power": 86.978109,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 47.09021269575944
+      }
+    },
+    "Building_2": {
+      "cooling_device": {
+        "nominal_power": 34.081551,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 49.25318768544359
+      }
+    },
+    "Building_3": {
+      "cooling_device": {
+        "nominal_power": 73.114035,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 48.71090421175031
+      }
+    },
+    "Building_4": {
+      "cooling_device": {
+        "nominal_power": 24.472387,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 45.72823366273938
+      }
+    },
+    "Building_5": {
+      "cooling_device": {
+        "nominal_power": 43.186565,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 46.47226730882483
+      }
+    },
+    "Building_6": {
+      "cooling_device": {
+        "nominal_power": 71.563186,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 46.89057680707931
+      }
+    },
+    "Building_7": {
+      "cooling_device": {
+        "nominal_power": 222.38196,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 45.641445829172035
+      }
+    },
+    "Building_8": {
+      "cooling_device": {
+        "nominal_power": 226.386849,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 49.06687627479095
+      }
+    },
+    "Building_9": {
+      "cooling_device": {
+        "nominal_power": 18.714178,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 45.307096299514505
+      }
+    },
+    "Building_10": {
+      "cooling_device": {
+        "nominal_power": 31.670148,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 49.63495266119722
+      }
+    },
+    "Building_11": {
+      "cooling_device": {
+        "nominal_power": 14.395522,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 48.41739747923369
+      }
+    },
+    "Building_12": {
+      "cooling_device": {
+        "nominal_power": 111.120497,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 48.72529580309184
+      }
+    },
+    "Building_13": {
+      "cooling_device": {
+        "nominal_power": 34.792543,
+        "efficiency": 0.30861,
+        "target_cooling_temperature": 8.5,
+        "target_heating_temperature": 46.80373523497328
+      }
+    }
+  }
+}

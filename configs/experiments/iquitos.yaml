@@ -109,7 +109,11 @@ storage_alias: iquitos_factura_v27
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the
 # BCRP monthly exchange rate; SPEC-018 D-18.21.
-dataset_root: data/campaigns/iquitos_v6_trial27
+# Owner 2026-12-08 (SPEC-016 D-V6-127..132): factura_v27 is republished on iquitos_v6_trial29, built from commit
+# 4783ac03: no DHW in Building_3/Building_8, GHI-consistent direct irradiance, low envelope bound declared for
+# Building_0/Building_9, BESS for the design night, the dispatch flow every MADRL learns inside (V2B, valley grid
+# charge, PV export without cap) and 5 % EV penetration of motos and mototaxis (21/21 gates, hash 70fb7806...).
+dataset_root: data/campaigns/iquitos_v6_trial29
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml

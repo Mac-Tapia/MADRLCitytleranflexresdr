@@ -31,10 +31,10 @@ def test_valid_arrivals_pass_and_corrupt_ones_fail(tmp_path):
 
 
 def test_the_campaign_arrivals_pass():
-    dataset = REPO/'data/campaigns/iquitos_v6_trial27/dataset'
+    dataset = REPO/'data/campaigns/iquitos_v6_trial29/dataset'
     if not dataset.is_dir():
         import pytest
-        pytest.skip('trial27 dataset not built in this checkout')
+        pytest.skip('trial29 dataset not built in this checkout')
     import json
     buildings = json.loads((dataset/'schema.json').read_text(encoding='utf-8'))['buildings']
     for path in sorted(dataset.glob('ev_arrivals_*.csv')):

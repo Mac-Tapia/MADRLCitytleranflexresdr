@@ -203,3 +203,38 @@ def test_the_district_bess_sums_only_the_buildings_that_have_one(tmp_path):
     view = te.evaluation_balance(_evaluation(tmp_path/'e'), schema, _hours())['roles']['control']
     assert view['buildings']['Building_1']['bess_throughput_kwh'] is None
     assert view['district']['bess_throughput_kwh'] == pytest.approx(view['buildings']['Building_0']['bess_throughput_kwh'])
+
+
+def test_the_pv_counts_as_replaced_diesel_on_site_exported_or_through_the_bess():
+    """SPEC-015 D-M3-66 (owner, 2026-12-08): the PV replaces diesel whether consumed at once, exported or stored in the BESS and
+    delivered later; the BESS energy charged from the grid (valley hours) earns no credit."""
+    import numpy as np
+    from uc3m.application.evaluation.co2_credits import pv_co2_credit
+    ci = np.full(4, 0.8)
+    # t0 noon: load 20, PV 50 -> 20 direct, 20 into the BESS, 10 exported (net -10)
+    # t1 valley: no PV, load 10, the BESS charges 10 from the grid (net 20)
+    # t2 evening: no PV, load 30, the BESS delivers 30 -> 20 of PV origin and 10 of grid origin (mixed pools 2:1)
+    # t3 night: no PV, load 5, no BESS
+    pv = np.array([50.0, 0.0, 0.0, 0.0])
+    bess = np.array([20.0, 10.0, -30.0, 0.0])
+    load = np.array([20.0, 10.0, 30.0, 5.0])
+    net = load + bess - pv
+    row = pv_co2_credit(net, pv, bess, ci)
+    assert np.isclose(row['co2_avoided_pv_direct_kg'], 20*0.8)
+    assert np.isclose(row['co2_avoided_pv_export_kg'], 10*0.8)
+    assert np.isclose(row['co2_avoided_pv_via_bess_kg'], 20*0.8)
+    assert np.isclose(row['co2_avoided_pv_kg'], 50*0.8)
+    assert np.isclose(row['bess_grid_charge_kwh'], 10.0)
+    # the grid-origin peak discharge (10) replaces the diesel its valley charge (10) burnt: no credit at a flat CI
+    assert np.isclose(row['co2_bess_grid_shift_kg'], 0.0)
+    # without a BESS the credit is the PV consumed or exported
+    plain = pv_co2_credit(load - pv, pv, None, ci)
+    assert np.isclose(plain['co2_avoided_pv_kg'], 50*0.8)
+
+
+def test_the_carbon_credits_add_the_direct_ev_co2_to_the_indirect_pv_co2():
+    """Owner, 2026-12-08: the carbon credits are the indirect CO2 (PV replacing diesel) plus the direct CO2 (EV km)."""
+    from uc3m.application.evaluation import step_trace as st
+    from uc3m.application.evaluation import thesis_energy as te
+    assert 'ev_direct_co2_avoided' in st.BUILDING_QUANTITIES
+    assert {'co2_avoided_ev_direct_kg', 'co2_credits_total_kg'} <= set(te.QUANTITIES)

@@ -300,6 +300,7 @@ def test_reference_actions_are_recorded_as_the_rbc_asked_and_sent_unscaled(evalu
 
 def test_departures_of_the_trace_are_those_of_the_kpi(evaluations):
     """Audit M2: the ev_departure flags count exactly the departures of ev_departure_success_rate."""
+    from citylearn.internal.kpi import CityLearnKPIService
     from uc3m.application.evaluation.step_trace import departures, read_step_trace
     total = 0
     for evaluation in (evaluations[0], evaluations[2]):
@@ -310,7 +311,8 @@ def test_departures_of_the_trace_are_those_of_the_kpi(evaluations):
                 for charger in trace.static['chargers'][building]:
                     soc, required = departures(trace, building, charger)
                     found += soc.size
-                    met += int(np.sum(np.maximum(required - soc, 0.0) <= 1e-6))
+                    # SPEC-016 D-V6-126: a departure is met within the KPI's own tolerance
+                    met += int(np.sum(np.maximum(required - soc, 0.0) <= CityLearnKPIService.EV_DEPARTURE_MET_TOLERANCE))
                 assert found == kpi[building]['departures_total'], (run.policy, building)
                 assert met == kpi[building]['departures_met'], (run.policy, building)
                 total += found

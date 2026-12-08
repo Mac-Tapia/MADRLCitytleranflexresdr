@@ -116,9 +116,9 @@ $Python = ".\.venv39-citylearn-v3\Scripts\python.exe"
 
 # Paso 8 — smoke test especifico del proyecto (falla si algo critico no esta listo).
 # --schema-path es obligatorio: no hay dataset por defecto (SPEC-016 D-V6-117). El esquema es el del
-# dataset de configs/experiments/iquitos.yaml (iquitos_v6_trial27; su estado y hash en specs/STATUS.md).
+# dataset de configs/experiments/iquitos.yaml (iquitos_v6_trial29; su estado y hash en specs/STATUS.md).
 & $Python -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict `
-    --schema-path "data\campaigns\iquitos_v6_trial27\splits\train_2023\schema.json" `
+    --schema-path "data\campaigns\iquitos_v6_trial29\splits\train_2023\schema.json" `
     --scenario E1
 ```
 
@@ -140,7 +140,7 @@ Antes de lanzar una corrida larga, confirmar:
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -m pip check
-.\.venv39-citylearn-v3\Scripts\python.exe -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict --schema-path data\campaigns\iquitos_v6_trial27\splits\train_2023\schema.json --scenario E1
+.\.venv39-citylearn-v3\Scripts\python.exe -B CityLearn\scripts\check_citylearn_v3_training_ready.py --strict --schema-path data\campaigns\iquitos_v6_trial29\splits\train_2023\schema.json --scenario E1
 ```
 
 Documentacion relacionada: `docs/architecture/runbook.md`.

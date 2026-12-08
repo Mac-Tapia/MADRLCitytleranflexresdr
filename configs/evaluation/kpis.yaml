@@ -82,6 +82,14 @@ definitions:
   - {name: ci_weighted_consumption, quantity: ci_weighted_import, unit: kgCO2, sense: minimize,
      level: district, window: total, aggregation: sum,
      convention: building_import_times_hourly_carbon_intensity}
+  # Owner, 2026-12-08: carbon credits = indirect CO2 the PV avoids (replaced diesel, on site and exported) + direct
+  # CO2 the EVs avoid (D-V6-97). Diagnostics of the CO2 axis (co2_total = gross - credits), reported, not primaries.
+  - {name: co2_credits_total, quantity: co2_credits, unit: kgCO2, sense: maximize, level: district,
+     window: total, aggregation: sum, convention: pv_generation_times_intensity_plus_ev_direct_co2_avoided}
+  - {name: co2_credits_pv_indirect, quantity: co2_credits_pv, unit: kgCO2, sense: maximize, level: district,
+     window: total, aggregation: sum, convention: pv_generation_times_intensity}
+  - {name: co2_credits_ev_direct, quantity: co2_credits_ev_direct, unit: kgCO2, sense: maximize, level: district,
+     window: total, aggregation: sum, convention: ev_served_trip_kwh_times_class_tailpipe_factor}
   - {name: price_signal_deviation, quantity: price_signal_deviation, unit: '1', sense: minimize,
      level: district, window: episode, aggregation: mean,
      convention: citylearn_v3_objectives_price_signal_deviation, citylearn_v3_name: price_signal_deviation}

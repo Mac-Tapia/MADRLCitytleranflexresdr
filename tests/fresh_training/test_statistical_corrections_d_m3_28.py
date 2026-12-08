@@ -270,8 +270,9 @@ def test_i7_candidates_failing_the_service_gate_are_excluded_and_recorded():
 def test_i7_no_candidate_passing_the_service_gate_refuses_the_selection():
     table, report = _analysis()
     gates = {(a, s, seed): False for a in ALGORITHMS for s, _ in AXES for seed in SEEDS}
-    with pytest.raises(ValueError, match='service gate'):
-        select_best_model(pipeline.selection_evaluation(table, report, _protocol(), service_gates=gates))
+    # SPEC-015 D-M3-64 (owner 2026-12-08): no candidate passing the gate is an explicit record without a winner
+    selection = select_best_model(pipeline.selection_evaluation(table, report, _protocol(), service_gates=gates))
+    assert selection['winner'] is None and selection['reason'] == 'all_excluded_by_service_gate'
 
 
 # --- m1: BCa bootstrap with a fixed seed and the t-interval ---------------------------------------------------------

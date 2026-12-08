@@ -46,10 +46,10 @@ def test_108_unique_confirmatory_treatments(dag):
     assert sum(budget[s]['env_steps'] for s in ('hpo_screen', 'hpo', 'confirm', 'sensitivity')) == 46_988_640
     # Owner decision 2026-11-01: the pilot walks 3 full years (8760 steps) per attempt so it measures real RAM/VRAM
     # and wall time. SPEC-018 D-18.3 (owner 2026-12-04): the robust gate needs >= 2 seeds, so the pilot trains the 3
-    # development seeds. SPEC-015 D-M3-56 (owner 2026-12-08): HAPPO trains 6 pilot episodes, MATD3 and MAAC 3:
-    # (3 x 6 + 6 x 3) x 8760 = 315 360 steps.
-    assert budget['pilot'] == {'treatments': 9, 'episodes': 36, 'env_steps': 315_360,
-                               'warmup_episodes': 3*3, 'simulated_env_steps': 315_360 + 3*3*8760}
+    # development seeds. SPEC-015 D-M3-59 (owner 2026-12-08): the three train 6 pilot episodes:
+    # 9 treatments x 6 x 8760 = 473 040 steps.
+    assert budget['pilot'] == {'treatments': 9, 'episodes': 54, 'env_steps': 473_040,
+                               'warmup_episodes': 3*3, 'simulated_env_steps': 473_040 + 3*3*8760}
     pilot = [t for t in dag.treatments if t.stage == 'pilot']
     assert {t.seed for t in pilot} == {901, 902, 903} and {t.scenario for t in pilot} == {'E1'}
 

@@ -327,7 +327,8 @@ def describe(values) -> Dict[str, object]:
 
 def normality(values) -> Dict[str, object]:
     """Normality of one algorithm's seed values: Shapiro-Wilk (thesis), Anderson-Darling and
-    D'Agostino-Pearson K2 (complementary). Informative only: inference is non-parametric."""
+    D'Agostino-Pearson K2 (complementary). Descriptive; the inferential choice of each comparison is
+    made by ``assumptions`` (SPEC-015 D-M3-63)."""
     from scipy import stats
     x = np.asarray(values, dtype=float)
     if x.size < 3 or np.all(x == x[0]):
@@ -399,6 +400,94 @@ def _friedman(matrix, protocol) -> Dict[str, object]:
                                               seed=protocol.permutation_seed),
             'p_value_asymptotic': asymptotic, 'p_method': 'within_block_permutation',
             'permutations': protocol.permutations}
+
+
+# --- SPEC-015 D-M3-63 (owner 2026-12-08: «primero las pruebas de normalidad; si no se cumplen, las no paramétricas,
+# con todas las que existan para MADRL»): the test of each comparison is chosen by its assumptions. ---------------
+
+def _shapiro_normal(values, alpha: float) -> Dict[str, object]:
+    """Shapiro-Wilk of ``values``; normal unless rejected at ``alpha`` (fewer than 3 or constant: not testable)."""
+    from scipy import stats
+    x = np.asarray(values, dtype=float)
+    if x.size < 3 or np.allclose(x, x[0]):
+        return {'testable': False, 'normal': False, 'p_value': None}
+    p = float(stats.shapiro(x).pvalue)
+    return {'testable': True, 'normal': p >= alpha, 'p_value': p}
+
+
+def mauchly(matrix) -> Dict[str, object]:
+    """Mauchly's sphericity test and the Greenhouse-Geisser epsilon of a seeds x algorithms matrix."""
+    from scipy import stats
+    x = np.asarray(matrix, dtype=float)
+    n, k = x.shape
+    p = k - 1
+    if n <= p or k < 3:
+        return {'testable': False, 'p_value': None, 'epsilon_gg': 1.0}
+    contrasts = np.linalg.qr(np.vstack([np.ones(k), np.eye(k)[:-1]]).T)[0][:, 1:]     # orthonormal, sum to 0
+    s = np.cov(x @ contrasts, rowvar=False)
+    trace = float(np.trace(s))
+    if trace <= 0:
+        return {'testable': False, 'p_value': None, 'epsilon_gg': 1.0}
+    w = float(np.linalg.det(s)/((trace/p)**p))
+    epsilon = min(1.0, trace**2/(p*float(np.trace(s @ s))))
+    if w <= 0:
+        return {'testable': True, 'w': w, 'p_value': 0.0, 'epsilon_gg': epsilon}
+    chi2 = -(n - 1 - (2*p*p + p + 2)/(6*p))*math.log(w)
+    df = p*(p + 1)/2 - 1
+    return {'testable': True, 'w': w, 'chi2': chi2, 'df': df, 'p_value': float(stats.chi2.sf(chi2, df)),
+            'epsilon_gg': epsilon}
+
+
+def assumptions(matrix, alpha: float) -> Dict[str, object]:
+    """Normality of the residuals of the additive seeds x algorithms model and of every paired difference, and
+    sphericity; ``parametric`` when every normality check holds (sphericity is handled by Greenhouse-Geisser)."""
+    x = np.asarray(matrix, dtype=float)
+    residuals = (x - x.mean(axis=1, keepdims=True) - x.mean(axis=0, keepdims=True) + x.mean()).ravel()
+    pairs = {f'{i}-{j}': _shapiro_normal(x[:, i] - x[:, j], alpha)
+             for i, j in itertools.combinations(range(x.shape[1]), 2)}
+    residual = _shapiro_normal(residuals, alpha)
+    checks = [residual] + list(pairs.values())
+    return {'alpha': alpha, 'residuals': residual, 'paired_differences': pairs, 'sphericity': mauchly(x),
+            'parametric': all(c['testable'] and c['normal'] for c in checks)}
+
+
+def _rm_anova(matrix, sphericity: Mapping) -> Dict[str, object]:
+    """One-way repeated-measures ANOVA (algorithms within seeds) with the Greenhouse-Geisser correction."""
+    from scipy import stats
+    x = np.asarray(matrix, dtype=float)
+    n, k = x.shape
+    grand = x.mean()
+    ss_treat = n*float(((x.mean(axis=0) - grand)**2).sum())
+    ss_subject = k*float(((x.mean(axis=1) - grand)**2).sum())
+    ss_error = float(((x - grand)**2).sum()) - ss_treat - ss_subject
+    df_treat, df_error = k - 1, (k - 1)*(n - 1)
+    if ss_error <= 0:
+        return {'p_value': 1.0 if ss_treat == 0 else 0.0, 'f': None, 'p_method': 'degenerate'}
+    f = (ss_treat/df_treat)/(ss_error/df_error)
+    epsilon = float(sphericity.get('epsilon_gg') or 1.0)
+    return {'p_value': float(stats.f.sf(f, epsilon*df_treat, epsilon*df_error)), 'f': f,
+            'df': [df_treat, df_error], 'epsilon_gg': epsilon, 'partial_eta_squared': ss_treat/(ss_treat + ss_error),
+            'p_method': 'f_greenhouse_geisser'}
+
+
+def _paired_by_assumption(first, second, alpha: float) -> Dict[str, object]:
+    """Paired comparison of first - second: paired t when the difference is normal (Shapiro-Wilk), else Wilcoxon.
+    The rank-biserial and the median difference are always reported; ``favourable`` is the direction of the test
+    used (mean difference for t, rank-biserial for Wilcoxon)."""
+    from scipy import stats
+    wilcoxon = _paired(first, second)
+    difference = np.asarray(first, dtype=float) - np.asarray(second, dtype=float)
+    check = _shapiro_normal(difference, alpha)
+    if check['testable'] and check['normal']:
+        sd = float(difference.std(ddof=1))
+        mean = float(difference.mean())
+        return {**wilcoxon, 'test': 'paired_t', 'p_value': float(stats.ttest_1samp(difference, 0.0).pvalue),
+                'p_method': 'student_t', 'mean_difference': mean, 'cohen_dz': mean/sd if sd > 0 else None,
+                'normality_of_difference': check, 'favourable': mean > 0,
+                'wilcoxon_p_value': wilcoxon['p_value']}
+    rb = wilcoxon['rank_biserial']
+    return {**wilcoxon, 'test': 'wilcoxon_signed_rank', 'normality_of_difference': check,
+            'mean_difference': float(difference.mean()), 'favourable': rb is not None and rb > 0}
 
 
 def _paired(first, second) -> Dict[str, object]:
@@ -590,7 +679,7 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
                 'ci95_mean': [interval['low'], interval['high']], 'ci95_mean_method': interval['method'],
                 'ci95_mean_t': list(t_interval(column)) if column.size >= 2 else None})   # undefined for one seed
             contrast = {'algorithm': algorithm, 'scenario': scenario, 'endpoint': endpoint,
-                        **_paired(column, np.zeros_like(column))}
+                        **_paired_by_assumption(column, np.zeros_like(column), protocol.alpha)}
             if reference_axis:
                 family['versus_no_storage_reference'].append(dict(contrast, axis=reference_axis,
                                                                   reference=NO_CONTROL_REFERENCE))
@@ -598,11 +687,20 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
                 family['versus_baseline'].append(dict(contrast, reference='rbc'))
         if reference_axis:     # one-sample family only: algorithms are compared on the RBC-gain endpoint
             continue
+        # SPEC-015 D-M3-63: the assumptions choose the omnibus: repeated-measures ANOVA (Greenhouse-Geisser) when
+        # the residuals and every paired difference pass Shapiro-Wilk, else Friedman; both are always reported.
+        checks = assumptions(matrix, protocol.alpha) if matrix.shape[0] >= 3 else {'parametric': False}
+        friedman = _friedman(matrix, protocol)
+        if checks.get('parametric'):
+            omnibus = {**_rm_anova(matrix, checks['sphericity']), 'test': 'rm_anova_greenhouse_geisser',
+                       'friedman_p_value': friedman['p_value']}
+        else:
+            omnibus = {**friedman, 'test': 'friedman'}
         family['omnibus'].append({'scenario': scenario, 'endpoint': endpoint, 'kendall_w': kendall_w(matrix),
-                                  **_friedman(matrix, protocol)})
+                                  'assumptions': checks, **omnibus})
         for (i, a), (j, b) in itertools.combinations(enumerate(protocol.algorithms), 2):
             family['pairwise'].append({'pair': f'{a}-{b}', 'scenario': scenario, 'endpoint': endpoint,
-                                       **_paired(matrix[:, i], matrix[:, j]),
+                                       **_paired_by_assumption(matrix[:, i], matrix[:, j], protocol.alpha),
                                        'effect_direction': f'positive favours {a} (paired {a} - {b})',
                                        'cliffs_delta': cliffs_delta(matrix[:, i], matrix[:, j])})
         if not np.all(matrix == matrix.flat[0]):
@@ -623,7 +721,10 @@ def analyze_campaign(table: SeedTable, protocol: FrozenProtocol) -> ScientificRe
     report.kpi_families = {k: {key: rows for key, rows in v.items() if key != 'versus_no_storage_reference'}
                            for k, v in families.items() if k != 'confirmatory'}
     report.battery = batteries
-    if any(endpoint.startswith(FACTORIAL_PREFIX) for _, endpoint in applicable):
+    # Total audit 2026-12-08 (high): ``applicable`` leaves the factorial endpoints out on purpose, so the condition
+    # looks at the protocol's endpoints; before, report.factorial was always {} and D-M3-49 never ran.
+    if any(str(endpoint).startswith(FACTORIAL_PREFIX) for scenario, endpoint in protocol.endpoints
+           if (scenario, endpoint) not in protocol.not_applicable_endpoints):
         report.factorial = factorial_analysis(table, protocol)
     detected = any(_significant(r['p_holm'], protocol.alpha) for r in main['omnibus'])
     report.decisions = {'scientifically_complete': True,

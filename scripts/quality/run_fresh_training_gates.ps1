@@ -75,6 +75,17 @@ try {
         Write-Output "Gate rejected: exit=$code; see $gateJson"
         exit 1
     }
+    # Total audit 2026-12-08 (high): the CityLearn fork's tests, cited as evidence of the D-V6-* and D-M3-* decisions
+    # in governance/decision_traceability.yaml, run in the gate too (11 of them had been broken unseen).
+    $cityLearnJunit = Join-Path $gateDir "CityLearn_profile_$stamp.xml"
+    Push-Location -LiteralPath (Join-Path $root 'CityLearn')
+    & $python -B -m pytest tests -q -p no:cacheprovider -o addopts= -rfEs "--junitxml=$cityLearnJunit"
+    $cityLearnCode = $LASTEXITCODE
+    Pop-Location
+    if ($cityLearnCode -ne 0) {
+        Write-Output "Gate rejected: CityLearn/tests exit=$cityLearnCode; see $cityLearnJunit"
+        exit 1
+    }
     Write-Output "Complete $Scope software gate passed: $($result.counters.tests) tests; scientific acceptance remains separate."
     exit 0
 }

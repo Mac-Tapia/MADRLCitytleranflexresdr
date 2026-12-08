@@ -54,6 +54,7 @@ from uc3m.application.evaluation.step_trace import (ROLES, StepTraceCorrupt, Ste
 
 DECISION = 'D-18.17'
 SECONDS_PER_STEP = 3600
+BESS_QUANTITIES = ('bess_charge_kwh', 'bess_discharge_kwh', 'bess_throughput_kwh')
 QUANTITIES = ('grid_import_kwh', 'grid_export_kwh', 'net_kwh', 'pv_generation_kwh', 'pv_self_consumed_kwh',
               'bess_charge_kwh', 'bess_discharge_kwh', 'bess_throughput_kwh', 'ev_g2v_kwh', 'ev_v2g_kwh',
               'cooling_kwh', 'non_shiftable_kwh', 'heating_kwh', 'dhw_kwh', 'washing_machine_kwh', 'bess_grid_kwh',
@@ -157,7 +158,13 @@ def trace_balance(trace, schema: Mapping, hours: Mapping[str, Mapping]) -> Dict[
     district = {}
     for quantity in QUANTITIES:
         values = [buildings[b][quantity] for b in trace.buildings]
-        district[quantity] = None if any(v is None for v in values) else _sum(values)
+        if quantity in BESS_QUANTITIES:
+            # Total audit 2026-12-08 (high): a building without a BESS (Building_7 and Building_12 of trial27) has
+            # no BESS quantity; the district sums the buildings that have one instead of turning to None.
+            present = [v for v in values if v is not None]
+            district[quantity] = _sum(present) if present else None
+        else:
+            district[quantity] = None if any(v is None for v in values) else _sum(values)
     return {'buildings': buildings, 'district': district}
 
 
@@ -223,7 +230,8 @@ def campaign_energy(attempts, split: str, schema: Mapping, hours: Mapping[str, M
                      'name': label, 'quantity': quantity, 'n_seeds': len(known),
                      'mean': _sum(known)/len(known) if known and len(known) == len(values) else None,
                      'ci95': _interval(known) if known and len(known) == len(values) else None,
-                     'note': None if len(known) == len(values) else 'sin horario'})
+                     'note': None if len(known) == len(values) else
+                     'sin BESS' if quantity in BESS_QUANTITIES and not known else 'sin horario'})
     bill_rows = []
     for (scenario, algorithm, name), values in sorted(bills.items()):
         sides = sorted({k for v in values if isinstance(v, Mapping) for k in v})

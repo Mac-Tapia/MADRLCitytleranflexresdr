@@ -47,9 +47,16 @@ def test_the_owner_retired_every_legacy_skill(registry):
     assert set(review['retired']) == LEGACY_NAMES
     assert 'legacy_skills_migration' not in registry['pending']
     active = {record['name'] for record in registry['skills']}
-    assert not active & LEGACY_NAMES
+    # Total audit 2026-12-08: a retired name may come back only as a declared restoration of the repository's own
+    # rewritten content (madrl-citylearn-thesis-plan, 2026-12-05), never as the legacy copy.
+    restored = {entry['name'] for entry in review.get('restored') or []}
+    assert active & LEGACY_NAMES == restored
+    for name in restored:
+        record = next(r for r in registry['skills'] if r['name'] == name)
+        assert record['source']['repo'] == 'this-repository' and record['status'] == 'installed'
     for name, source in zip(review['retired'], review['source_paths']):
-        assert not (REPO / 'tools/skills' / name).exists(), name
+        if name not in restored:
+            assert not (REPO / 'tools/skills' / name).exists(), name
         assert not (REPO / source).exists(), source
 
 

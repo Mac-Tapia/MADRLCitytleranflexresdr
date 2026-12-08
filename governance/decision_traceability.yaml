@@ -180,6 +180,44 @@ decisions:
   D-M3-51:
     code: [uc3m/application/training/drive_sync.py, uc3m/application/training/checkpoint_release.py]
     evidence: [tests/fresh_training/test_drive_sync.py, tests/fresh_training/test_wp_back_attempt_release.py]
+  D-M3-61:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py]
+    evidence: [CityLearn/tests/test_adapter_keeps_ev_physics_20261208.py]
+  D-M3-62:
+    code: [CityLearn/citylearn/madrl_kpis.py]
+    evidence: [CityLearn/tests/test_kpi_extractor_first_name_20261208.py]
+  D-M3-63:
+    code: [uc3m/application/evaluation/fresh_analysis.py, uc3m/application/evaluation/thesis_results.py]
+    evidence: [tests/unit/test_d_m3_63_test_selection.py]
+  D-M3-64:
+    code: [uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/evaluation/model_selection.py, CityLearn/citylearn/v3/objectives.py]
+    evidence: [tests/fresh_training/test_tuning_protocol.py, tests/unit/test_d_m3_63_test_selection.py]
+  D-M3-65:
+    code: [uc3m/adapters/citylearn/policy_inference.py, uc3m/application/evaluation/kpi_contract.py]
+    evidence: [tests/fresh_training/test_kpi_physical_contract.py]
+  D-M3-57:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py]
+    evidence: [CityLearn/tests/test_trace_executed_step_20261208.py]
+  D-M3-58:
+    code: [uc3m/adapters/citylearn/no_control_reward.py, uc3m/application/training/pilot_gate.py]
+    evidence: [tests/fresh_training/test_wp_back_pilot_gate.py]
+  D-M3-59:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_wp_back_pilot_gate.py, tests/fresh_training/test_campaign_contract.py]
+  D-M3-60:
+    code: [uc3m/application/pipeline.py, uc3m/application/training/cli.py]
+    evidence: [tests/fresh_training/test_d_m3_60_stop_rule.py]
+  D-V6-127:
+    code: [configs/dataset/building_operation.yaml]
+  D-V6-128:
+    code: [tools/dataset/build_v6_parts.py]
+    evidence: [tests/fresh_training/test_builder_v6_mode.py]
+  D-V6-129:
+    code: [tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/thermal_bound_decisions.yaml]
+    evidence: [tests/fresh_training/test_dataset_provenance_revision_20261208.py, tests/fresh_training/test_thermal_bound_side_20261208.py]
+  D-V6-126:
+    code: [CityLearn/citylearn/internal/kpi.py]
+    evidence: [CityLearn/tests/test_ev_departure_success_20261208.py]
   D-M3-56:
     code: [uc3m/application/training/fresh_campaign.py, configs/experiments/iquitos.yaml]
     evidence: [tests/fresh_training/test_wp_back_pilot_gate.py]

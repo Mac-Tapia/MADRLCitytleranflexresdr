@@ -100,9 +100,13 @@ def pending_release(attempt_root: Path) -> bool:
     """A verified attempt whose entrypoint deferred the release, that still holds episode checkpoints and whose
     release has not failed (an attempt of a learner without that deferral keeps its checkpoints as they are)."""
     evidence = _read_json(Path(attempt_root)/EVIDENCE) or {}
-    return (evidence.get('verified') is True and evidence.get(DEFERRED_KEY) == DEFERRED
-            and RELEASE_ERROR not in evidence
-            and LEGACY_RELEASE_ERROR not in evidence and bool(resume_manifests(attempt_root)))
+    eligible = (evidence.get('verified') is True and evidence.get(DEFERRED_KEY) == DEFERRED
+                and RELEASE_ERROR not in evidence and LEGACY_RELEASE_ERROR not in evidence)
+    # SPEC-015 D-M3-38, total audit 2026-12-08 (high): a cut after every checkpoint moved and before retained.json
+    # said 'retained' left nothing in resume/, so the release (and its reconciliation) never ran again; a planned
+    # retention not yet marked done in the evidence is still pending.
+    unfinished_retention = bool(evidence.get('retained_checkpoints')) and evidence.get(RETAINED_STATUS_KEY) != RETAINED_DONE
+    return eligible and (bool(resume_manifests(attempt_root)) or unfinished_retention)
 
 
 def _episode(manifest: Path) -> Optional[int]:
@@ -164,6 +168,7 @@ def release_checkpoints(attempt_root: Path, retain_target: Optional[Path] = None
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(manifest.parent), str(destination))
     _write_json_atomic(target/RETAINED_RECORD, {'status': RETAINED_DONE, 'checkpoints': listed})
+    _mark_retained(attempt_root)
     return {'action': 'retained', 'checkpoints': listed}
 
 
@@ -182,7 +187,19 @@ def reconcile_retained(attempt_root: Path, retain_target: Path) -> Dict[str, Any
     if record.get('status') != RETAINED_DONE or record.get('checkpoints') != planned:
         target.mkdir(parents=True, exist_ok=True)
         _write_json_atomic(target/RETAINED_RECORD, {'status': RETAINED_DONE, 'checkpoints': planned})
+    _mark_retained(attempt_root)
     return {'action': 'retained', 'checkpoints': planned}
+
+
+RETAINED_STATUS_KEY = 'retained_status'
+
+
+def _mark_retained(attempt_root: Path) -> None:
+    """Record in the evidence that the retention is complete (the last step, after retained.json)."""
+    path = Path(attempt_root)/EVIDENCE
+    evidence = _read_json(path)
+    if evidence is not None and evidence.get(RETAINED_STATUS_KEY) != RETAINED_DONE:
+        _write_json_atomic(path, dict(evidence, **{RETAINED_STATUS_KEY: RETAINED_DONE}))
 
 
 def record_release_error(attempt_root: Path, error: BaseException) -> None:

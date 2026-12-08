@@ -223,6 +223,15 @@ def main(argv=None):
                               'gate': str(artifacts/'stages'/PILOT_GATE_FILE), 'reason': reason,
                               'action': PILOT_GATE_ACTION}))
             return 3
+    if args.stage in STOP_RULE_STAGES:
+        # SPEC-015 D-M3-60 (owner 2026-12-08): confirm and sensitivity train only if a frozen configuration beats the
+        # no-control reference on validation_2024 (the rule is written at the freeze, pipeline.freeze_hpo).
+        passed, reason = stop_rule_passed(artifacts)
+        if not passed:
+            print(json.dumps({'status': 'stop_rule_not_passed', 'stage': args.stage, 'reason': reason,
+                              'action': 'no frozen configuration beats the no-control reference on validation_2024 '
+                                        '(SPEC-015 D-M3-60): the campaign stops before confirm; the owner decides'}))
+            return 4
     decision = (args.owner_authorized or '').strip()
     authorized = bool(decision) or args.stage in config['resource_authorization'].get('authorized_stages', [])
     if decision:
@@ -309,6 +318,24 @@ def main(argv=None):
             return 3
     # D-M3-23: a tuning stage whose remaining treatments were settled as infeasible is done; the chain goes on.
     return 0 if result['status'] in ('training_complete', 'training_settled') else 1
+
+
+STOP_RULE_STAGES = ('confirm', 'sensitivity')
+
+
+def stop_rule_passed(artifacts: Path):
+    """SPEC-015 D-M3-60: (True, '') only if stages/stop_rule_before_confirm.json exists and says "passed": true."""
+    from uc3m.application.pipeline import STOP_RULE_FILE
+    path = Path(artifacts)/'stages'/STOP_RULE_FILE
+    try:
+        rule = json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return False, f'missing {path}: freeze the HPO first (it writes the rule)'
+    except (OSError, ValueError) as exc:
+        return False, f'{path} unreadable ({type(exc).__name__})'
+    if not isinstance(rule, dict) or rule.get('passed') is not True:
+        return False, f'{path} does not say "passed": true'
+    return True, ''
 
 
 PILOT_GATE_ACTION = (

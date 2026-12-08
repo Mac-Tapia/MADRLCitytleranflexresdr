@@ -199,3 +199,17 @@ def test_dso_excess_is_the_energy_over_the_connection_point_limits():
     with pytest.raises(kc._Unavailable, match='no_connection_limits'):
         kc._quantity(base, 'dso_excess')
 
+
+
+def test_the_co2_axis_subtracts_the_direct_co2_the_evs_avoid():
+    """SPEC-015 D-M3-65 (owner 2026-12-08): the CO2 axis is grid emissions minus the direct CO2 avoided by the EVs
+    (SPEC-016 D-V6-97), the axis the reward defines; a trace without the series keeps the grid emissions."""
+    from uc3m.application.evaluation.kpi_contract import PhysicalTrace, _quantity
+    stamps = ('2025-01-01T00:00:00', '2025-01-01T01:00:00')
+    series = {'Building_0': {'net_power': [10.0, 5.0]}}
+    units = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'ev_direct_co2_avoided': 'kgCO2'}
+    plain = PhysicalTrace(stamps, 3600, ('Building_0',), series, {'carbon_intensity': [0.5, 0.5]}, units, 'USD', 'x', 'h')
+    with_ev = PhysicalTrace(stamps, 3600, ('Building_0',), series,
+                            {'carbon_intensity': [0.5, 0.5], 'ev_direct_co2_avoided': [1.0, 2.0]}, units, 'USD', 'x', 'h')
+    assert _quantity(plain, 'co2_emissions') == 7.5
+    assert _quantity(with_ev, 'co2_emissions') == 7.5 - 3.0

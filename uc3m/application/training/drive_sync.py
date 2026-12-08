@@ -42,8 +42,11 @@ from uc3m.application.training.lock import run_lock
 from uc3m.application.training.persistence import write_json_atomic
 
 MANIFEST = 'drive_sync_manifest.json'
+# Total audit 2026-12-08 (critical): hpo_promotion.json is recorded by hash in the manifest (fresh_campaign
+# write_hpo_promotion, SPEC-015 D-M3-12); without its copy a session cut after the promotion blocked hpo and every
+# stage after it (load_hpo_promotion refuses a missing file), against D-M3-14.
 CAMPAIGN_FILES = ('campaign_manifest.json', 'campaign.json', 'treatments.json', 'configuration_freezes.json',
-                  'test_unlock.json')
+                  'test_unlock.json', 'hpo_promotion.json')
 # Staging copies (SPEC-015 D-M3-22): hidden names '.<role>_<target>_<hex>' beside their target. factura_v19
 # (2026-12-02) named them '<target>.<role>_<hex>': a restore cut by a Drive read error left
 # 'try_01.restoring_<hex>' in the seed folder, the attempt numbering refused it as an occupied try_ path, the

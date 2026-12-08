@@ -170,3 +170,17 @@ def test_pilot_not_counted_as_confirmation(dag, protocol):
     rows = _rows(protocol, 'MATD3', lambda c, s: 0.1)
     with pytest.raises(PermissionError):       # pilot rows never enter HPO selection
         select_hyperparameters([dict(r, stage='pilot') for r in rows], protocol)
+
+
+def test_the_service_gate_compares_with_the_no_control_run_and_checks_served_sessions():
+    """SPEC-015 D-M3-64 (owner 2026-12-08): reference no_storage_reference and the served share of EV sessions."""
+    from uc3m.application.evaluation.frozen_evaluation import service_gate
+    reference = {'service': {'discomfort_hot_proportion': 0.10, 'ev_departure_success_rate': 0.9,
+                             'ev_served_ratio': 0.95}}
+    good = {'service': {'discomfort_hot_proportion': 0.10, 'ev_departure_success_rate': 0.9, 'ev_served_ratio': 0.95}}
+    starved = {'service': {'discomfort_hot_proportion': 0.10, 'ev_departure_success_rate': 0.9,
+                           'ev_served_ratio': 0.60}}
+    assert service_gate(good, reference)['passed'] is True
+    gate = service_gate(starved, reference)
+    assert gate['passed'] is False and gate['checks']['ev_served_ratio']['passed'] is False
+    assert gate['reference'] == 'no_storage_reference'

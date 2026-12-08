@@ -3,7 +3,7 @@
 #   D-V6-116: the v6 BESS is the MicroGrids LP optimum with the catalog battery (size_bess_lp, lp_battery_parameters)
 """BESS of iquitos_v6 (FR-016.6): the economic optimum of the MicroGrids LP with the catalog battery (SPEC-016 D-V6-116).
 
-The LP of external/MicroGrids (tools/dataset/size_der_microgrids.solve_microgrids) minimizes the net present cost of
+The MicroGrids LP, run at build time by tools/dataset/size_der_microgrids.solve_microgrids (a reference-only build tool, governance/dependency_roles.yaml), minimizes the net present cost of
 each building (energy and peak-block demand charge of its own tariff, export, investment, O&M and replacement) and
 returns the optimal battery energy. The battery it optimizes is the commercial model of CityLearn's catalog
 (data/misc/battery_choices.yaml, each with its datasheet URL; the first model that declares efficiency, depth of

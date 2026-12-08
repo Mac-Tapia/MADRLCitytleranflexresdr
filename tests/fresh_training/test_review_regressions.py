@@ -103,6 +103,20 @@ def test_drive_keeps_campaign_test_access_record_for_readback(tmp_path):
     assert (target/'test_unlock.json').read_bytes() == unlock.read_bytes()
 
 
+def test_drive_keeps_the_hpo_promotion_after_a_session_cut(tmp_path):
+    """Total audit 2026-12-08 (critical): hpo_promotion.json, recorded by hash in the manifest, travels to Drive"""
+    """and back, so a session cut after the promotion does not block hpo and the stages after it (D-M3-12, D-M3-14)."""
+    manifest = _campaign(tmp_path/'source')
+    promotion = manifest.parent/'hpo_promotion.json'
+    promotion.write_text('{"promoted": {"MAAC": ["c01"]}}', encoding='utf-8')
+    drive, target = tmp_path/'drive', tmp_path/'target'
+    drive_sync.sync_finished_attempts(manifest.parent, drive)
+    report = drive_sync.restore_finished_attempts(drive, target, CAMPAIGN_ID)
+    assert not report['conflicts'] and not report['rejected']
+    assert (target/'hpo_promotion.json').read_bytes() == promotion.read_bytes()
+    assert 'hpo_promotion.json' in drive_sync.CAMPAIGN_FILES
+
+
 def test_supervision_limit_cannot_be_relaxed_outside_the_frozen_identity(tmp_path):
     manifest_path = _campaign(tmp_path)
     manifest = json.loads(manifest_path.read_text())

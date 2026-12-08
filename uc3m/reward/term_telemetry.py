@@ -473,21 +473,38 @@ class RewardTelemetryRecorder:
         self._reset_episode()
         return summary
 
+    def _trained_episodes(self) -> List[dict]:
+        """Total audit 2026-12-08 (high, SPEC-015 D-M3-34/D-M3-37): the episodes the supervision judges, without the
+        random warm-up of MATD3 (training_phase 'warmup') and the internal evaluations (evaluation True); an
+        untagged episode counts as training. The dominance gate mixed MATD3's 3 random episodes with its 3 trained
+        ones, so it could refuse or pass an attempt on the random actions."""
+        return [e for e in self.episodes
+                if e.get("training_phase") != "warmup" and e.get("evaluation") is not True]
+
     def summary(self) -> dict:
-        """Attempt-level summary over every closed episode (closes the running one)."""
+        """Attempt-level summary over every closed episode (closes the running one); the ratios, the saturation
+        and the KPI trend use the trained episodes only."""
         self.close_episode()
-        abs_weighted = math.fsum(e["abs_weighted_axes_sum"] for e in self.episodes)
-        abs_constraints = math.fsum(e["abs_constraint_sum"] for e in self.episodes)
-        saturation = [e["saturation_fraction"] for e in self.episodes]
+        trained = self._trained_episodes()
+        abs_weighted = math.fsum(e["abs_weighted_axes_sum"] for e in trained)
+        abs_constraints = math.fsum(e["abs_constraint_sum"] for e in trained)
+        saturation = [e["saturation_fraction"] for e in trained]
+        every_weighted = math.fsum(e["abs_weighted_axes_sum"] for e in self.episodes)
+        every_constraints = math.fsum(e["abs_constraint_sum"] for e in self.episodes)
         return {
             "episodes": len(self.episodes),
+            "trained_episodes": len(trained),
             "steps": sum(e["steps"] for e in self.episodes),
             "effective_axis_weights": dict(self._weights) if self._weights else None,
             "constraint_dominance_ratio": (
-                self._ratio(abs_constraints, abs_weighted) if self.episodes else None
+                self._ratio(abs_constraints, abs_weighted) if trained else None
             ),
             "max_episode_constraint_dominance_ratio": (
-                max(e["constraint_dominance_ratio"] for e in self.episodes) if self.episodes else None
+                max(e["constraint_dominance_ratio"] for e in trained) if trained else None
+            ),
+            # diagnostic only: the same ratio over every episode, warm-up and evaluations included
+            "constraint_dominance_ratio_all_episodes": (
+                self._ratio(every_constraints, every_weighted) if self.episodes else None
             ),
             "saturation_fraction": (math.fsum(saturation) / len(saturation)) if saturation else None,
             "episodes_detail": list(self.episodes),
@@ -497,9 +514,10 @@ class RewardTelemetryRecorder:
 
     def kpi_trend(self) -> dict:
         """First versus last episode of every Layer A indicator (district) and Layer B gain."""
-        if not self.episodes:
+        trained = self._trained_episodes()
+        if not trained:
             return {}
-        first, last = self.episodes[0], self.episodes[-1]
+        first, last = trained[0], trained[-1]
         trend = {}
         for name in THESIS_INDICATORS:
             a = (first.get("thesis_indicators") or {}).get("district", {}).get(name)

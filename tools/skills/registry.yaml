@@ -257,7 +257,14 @@
       "agent-skills/iquitos-citylearn-dataset",
       "agent-skills/madrl-citylearn-literature-review"
     ],
-    "recover_from_commit": "034372dab3783808d91d9f1be2e5b0d0a20847f2"
+    "recover_from_commit": "034372dab3783808d91d9f1be2e5b0d0a20847f2",
+    "restored": [
+      {
+        "name": "madrl-citylearn-thesis-plan",
+        "date": "2026-12-05",
+        "decision": "Restored by the owner as this repository's own rewritten content (MIT, source this-repository), not the retired legacy copy; recorded by the total audit of 2026-12-08."
+      }
+    ]
   },
   "legacy_skills": [],
   "connectors": [

@@ -29,8 +29,11 @@ envelope_sources: &envelope_sources
 reason: &reason >-
   la calibración pide un valor fuera del rango citado; aceptado en el límite como limitación declarada,
   propietario 2026-12-04
+# Owner 2026-12-08 (total audit, SPEC-016 D-V6-65 and D-V6-129): Building_0 and Building_9 calibrate the envelope at the LOW
+# bound (1.0 W/m2K); the owner declared that bound («declarar el bajo») with the same norms. The gate now checks
+# the declared side (build_fresh_campaign_dataset.declared_side_matches).
 buildings:
-  0:  {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 9.0, bound: high, bound_value: 9.0,
+  0:  {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 1.0, bound: low, bound_value: 1.0,
        norms: *envelope_sources, reason: *reason,
        solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 7.96,
                                         norms: *aperture_sources, reason: *aperture_reason}}
@@ -40,7 +43,7 @@ buildings:
        norms: *envelope_sources, reason: *reason,
        solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 6.85,
                                         norms: *aperture_sources, reason: *aperture_reason}}
-  9: {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 9.0, bound: high, bound_value: 9.0,
+  9: {parameters: [envelope_w_m2k, solar_aperture_fraction], value: 1.0, bound: low, bound_value: 1.0,
        norms: *envelope_sources, reason: *reason,
        solar_aperture_fraction_record: {value: 0.32, bound: high, bound_value: 0.32, off_hours_excess_over_outdoor_c: 6.90,
                                         norms: *aperture_sources, reason: *aperture_reason}}

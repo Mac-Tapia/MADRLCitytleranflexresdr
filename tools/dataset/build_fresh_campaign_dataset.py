@@ -1980,6 +1980,17 @@ def _rel_or_abs(path: Path) -> str:
         return str(path)
 
 
+# Total audit 2026-12-08 (critical, SPEC-016 D-V6-65, D-V6-129): a declaration covers a bound only on its declared side. The
+# gate checked the parameter name alone, so Building_0 and Building_9 calibrated at the LOW envelope bound (1.0)
+# passed with the owner's declaration of the HIGH bound (9.0).
+def declared_side_matches(entry: dict, name: str, side) -> bool:
+    """Whether ``entry`` declares parameter ``name`` at the bound ``side`` ('low'/'high'; None when unknown)."""
+    if name not in (entry.get('parameters') or []):
+        return False
+    record = entry.get(f'{name}_record') or entry
+    return side is None or record.get('bound') == side
+
+
 def thermal_bounds_gate(calibration: dict, audit_dir: Path, decisions_path: Path = None) -> bool:
     """SPEC-016 D-V6-65: True when every 5R1C parameter at a calibration bound is a physical limit or declared.
 
@@ -2001,13 +2012,33 @@ def thermal_bounds_gate(calibration: dict, audit_dir: Path, decisions_path: Path
         for name, side in sides.items():
             if side is not None and (sources.get(name) or {}).get('physical_side') == side:
                 physical.setdefault(building, []).append(name)
-            elif name not in ((declared.get(str(building)) or {}).get('parameters') or []):
+            elif not declared_side_matches(declared.get(str(building)) or {}, name, side):
                 undeclared.setdefault(building, []).append(name)
     _write_json(audit_dir/'thermal_bounds_gate.json', {
         'bounds': {k: list(v) for k, v in bounds.items()}, 'bounds_sources': sources,
         'at_bound': hits, 'physical_limit': physical, 'declared': {b: declared[b] for b in hits if b in declared},
         'undeclared': undeclared, 'decisions_file': _rel_or_abs(decisions_path), 'passed': not undeclared})
     return not undeclared
+
+
+# SPEC-016 D-V6-129 (total audit 2026-12-08, high): trial27's generator_hash matched no commit, so the published code
+# could not be shown to have built the dataset. The build refuses uncommitted changes in the paths it hashes and
+# records the revision (with its submodules) in the build manifest.
+PROVENANCE_PATHS = ('tools/dataset', 'uc3m/application/dataset', 'configs/dataset', 'external/MicroGrids')
+
+
+def committed_revision(root=None, paths=PROVENANCE_PATHS, *, allow_dirty=False) -> dict:
+    """git HEAD, submodule revisions and whether ``paths`` have uncommitted changes; raises when they do."""
+    import subprocess
+    root = Path(root or ROOT)
+    def git(*args, check=True):
+        return subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True, check=check).stdout
+    dirty = [line for line in git('status', '--porcelain', '--', *paths).splitlines() if line.strip()]
+    if dirty and not allow_dirty:
+        raise RuntimeError('the dataset build needs a committed tree; uncommitted changes in '
+                           f'{list(paths)}: {dirty[:10]}')
+    return {'git_head': git('rev-parse', 'HEAD').strip(), 'dirty_paths': dirty,
+            'submodules': git('submodule', 'status', '--', 'external/MicroGrids', check=False).strip()}
 
 
 def main(argv=None):
@@ -2025,7 +2056,10 @@ def main(argv=None):
                         help='v6: SPEC-016 pieces (physical distillation, no washing machines, EV queue fleet, '
                              'bill tariff files, peak contrast). v5 needed the building-type registry that SPEC-016 '
                              'D-V6-76 removed; it is no longer built')
+    parser.add_argument('--allow-dirty', action='store_true',
+                        help='build from uncommitted code (never for a campaign dataset; recorded in the manifest)')
     args = parser.parse_args(argv)
+    revision = committed_revision(allow_dirty=args.allow_dirty)   # D-V6-129, before any work
     from uc3m.application.training.layout import storage_label
     campaign_root = ROOT/'data/campaigns'/storage_label(args.storage_alias)
     if campaign_root.parent.resolve() != ROOT.resolve()/'data'/'campaigns':
@@ -2162,6 +2196,10 @@ def main(argv=None):
         written = json.loads(manifest_path.read_text(encoding='utf-8'))
         written['building_id_map'] = id_map_record
         manifest_path.write_bytes(json.dumps(written, indent=2).encode('utf-8'))
+    manifest_path = campaign_root/'dataset_build_manifest.json'   # D-V6-129: the revision that built it
+    written = json.loads(manifest_path.read_text(encoding='utf-8'))
+    written['source_revision'] = revision
+    manifest_path.write_bytes(json.dumps(written, indent=2).encode('utf-8'))
     quality_flags(targets, weather_gaps, bess_method, version=design['version'], buildings=BUILDINGS,
                   fleet=_ev_fleet(campaign_root, design['version'])).to_csv(campaign_root/'quality_flags.csv', index=False)
     failed = [c for c in manifest.balance_checks if not c['passed']]

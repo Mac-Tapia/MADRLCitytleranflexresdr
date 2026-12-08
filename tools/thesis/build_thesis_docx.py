@@ -700,13 +700,9 @@ def render_figure(b: Build, fig: Dict) -> str:
         path, rows = _seed_rows(b, 'analysis/confirm_test_2025/seed_table.json')
         if rows is None:
             return b.pending(path, 'la tabla de semillas para la figura «' + fig['title'] + '»')
-        axes = list(b.matrix['axes'])
-        series = {}
-        for row in rows:
-            if row.get('endpoint') in axes and row.get('value') is not None:
-                series.setdefault(f'{row["algorithm"]} {row["scenario"]}', []).append(float(row['value']))
-        means = {k: sum(v)/len(v) for k, v in series.items()}
-        return _plot(b, fig, list(means), {'media de la ganancia': list(means.values())}, path)
+        # Total audit 2026-12-08 (high): one panel per axis; the former figure averaged the gains of the three axes
+        # (no common unit) into one bar per algorithm and scenario.
+        return _axis_panels(b, fig, rows, list(b.matrix['axes']), path, interaction=(kind == 'interaction'))
     if kind == 'training_curves':
         root = b.results_root/'confirm'
         files = sorted(root.rglob('learning_evidence.json')) if root.is_dir() else []
@@ -723,6 +719,49 @@ def render_figure(b: Build, fig: Dict) -> str:
         return _plot(b, fig, None, series, files[0].parent, line=True)
     b.problem(f'renderizador desconocido {kind}')
     return ''
+
+
+def axis_series(rows, axes) -> Dict[str, Dict[str, List[float]]]:
+    """Seed values by axis and by 'algorithm scenario', each series holding one endpoint only."""
+    out: Dict[str, Dict[str, List[float]]] = {axis: {} for axis in axes}
+    for row in rows:
+        if row.get('endpoint') in out and row.get('value') is not None:
+            out[row['endpoint']].setdefault(f'{row["algorithm"]} {row["scenario"]}', []).append(float(row['value']))
+    return out
+
+
+def _axis_panels(b: Build, fig, rows, axes, source: Path, interaction=False) -> str:
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    out = REPO/'outputs/thesis_figures'
+    out.mkdir(parents=True, exist_ok=True)
+    target = out/f'{fig["id"]}.png'
+    series = axis_series(rows, axes)
+    f, panels = plt.subplots(1, len(axes), figsize=(4.5*len(axes), 4), squeeze=False)
+    for ax, axis in zip(panels[0], axes):
+        cells = series[axis]
+        if interaction:
+            by_algorithm: Dict[str, Dict[str, float]] = {}
+            for label, values in cells.items():
+                algorithm, scenario = label.split(' ', 1)
+                by_algorithm.setdefault(algorithm, {})[scenario] = sum(values)/len(values)
+            for algorithm, means in sorted(by_algorithm.items()):
+                scenarios = sorted(means)
+                ax.plot(scenarios, [means[s] for s in scenarios], marker='o', label=algorithm)
+            ax.legend(fontsize=6)
+        else:
+            labels = sorted(cells)
+            ax.boxplot([cells[k] for k in labels])
+            ax.set_xticks(range(1, len(labels) + 1))
+            ax.set_xticklabels(labels, rotation=60, fontsize=6)
+        ax.set_title(axis, fontsize=8)
+        ax.set_ylabel('ganancia por semilla', fontsize=7)
+    f.tight_layout()
+    f.savefig(target, dpi=200)
+    plt.close(f)
+    head, foot = b.caption('figura', fig['title'], 'Elaborada por el constructor desde ' + b.use(source) + '.')
+    return f'{head}\n![]({target.as_posix()}){{width=15cm}}\n\n{foot}'
 
 
 def _plot(b: Build, fig, labels, series, source: Path, line=False) -> str:

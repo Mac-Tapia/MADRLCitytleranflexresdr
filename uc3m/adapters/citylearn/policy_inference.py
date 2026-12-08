@@ -45,7 +45,8 @@ from uc3m.application.evaluation.kpi_contract import PhysicalTrace
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # export_price: SPEC-016 D-V6-69 / SPEC-018 D-18.9, Building.electricity_export_pricing (citylearn.v3.export_tariff).
 UNITS = {'net_power': 'kW', 'carbon_intensity': 'kgCO2/kWh', 'price': 'USD/kWh', 'export_price': 'USD/kWh',
-         'battery_throughput': 'kWh', 'import_limit': 'kW', 'export_limit': 'kW'}
+         'battery_throughput': 'kWh', 'import_limit': 'kW', 'export_limit': 'kW',
+         'ev_direct_co2_avoided': 'kgCO2'}   # SPEC-015 D-M3-65
 NATIVE_ALGORITHMS = ('HAPPO', 'MATD3', 'MAAC')   # SPEC-015 D-M3-26
 ADAPTER_PADDING = ('CityLearnV3BackendAdapter.padded_observations: CityLearn observations of the agent, '
                    'then its EV-type codes, then trailing zeros up to max_observation_dim')
@@ -214,6 +215,19 @@ def _physical_trace(core, taken: int, campaign_root: Path, split_id: str):
     signals = {'district': district, 'building_prices': {b: s['price'] for b, s in series.items()},
                'building_export_prices': {b: s['export_price'] for b, s in series.items()}}
     exogenous = hashlib.sha256(json.dumps(signals, sort_keys=True).encode('utf-8')).hexdigest()
+    # SPEC-015 D-M3-65 (owner 2026-12-08, «sí, las tres»): the CO2 axis counts the direct CO2 the EVs avoid (SPEC-016
+    # D-V6-97: served trip kWh x the class's tailpipe kg/kWh, the factors the reward uses). It depends on the policy,
+    # so it is added after the exogenous hash; kpi_contract co2_emissions subtracts it from the grid emissions.
+    factors = getattr(getattr(core, 'reward_function', None), '_ev_direct', None) or []
+    avoided = [0.0]*taken
+    for building, by_class in zip(core.buildings, factors):
+        served = getattr(building, '_ev_served_trip_kwh_by_class', None) or {}
+        for kind, kg_per_kwh in (by_class or {}).items():
+            kwh = served.get(kind)
+            if kwh is not None:
+                for t in range(min(taken, len(kwh))):
+                    avoided[t] += float(kwh[t])*float(kg_per_kwh)
+    district['ev_direct_co2_avoided'] = avoided
     # SPEC-016 D-V6-74: the bill table is keyed by the inventory number; recorded only when a name does not carry it.
     from uc3m.application.evaluation.bill_cost import schema_building_numbers
     numbers = schema_building_numbers({name: (core.schema.get('buildings') or {}).get(name) or {} for name in series})

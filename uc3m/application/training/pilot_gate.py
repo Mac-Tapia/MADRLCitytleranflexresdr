@@ -297,7 +297,10 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
                 'attempt': entry['path'], 'scenario': scenario, 'seed': seed, 'train_rewards': rewards,
                 'improvement': (rewards[-1] - rewards[0]) if len(rewards) >= MIN_TRAIN_EPISODES else None,
                 'no_control_reward': _value(_reference_row(reference, scenario, seed)),
-                'final_evaluation_reward': _value(_evaluation_row(evaluation, entry['path']))}
+                'final_evaluation_reward': _value(_evaluation_row(evaluation, entry['path'])),
+                # SPEC-015 D-M3-58: the same comparison term by term (recorded, not decisive).
+                'no_control_terms': (_reference_row(reference, scenario, seed) or {}).get('reward_terms_mean'),
+                'final_evaluation_terms': (_evaluation_row(evaluation, entry['path']) or {}).get('reward_terms_mean')}
         if not units:
             reasons.append('no_trusted_pilot_attempt')
         usable = [row for row in units.values() if row['improvement'] is not None]
@@ -416,6 +419,11 @@ def _matches(row, request, keys=('scenario', 'seed', 'steps', 'schema_path', 'sc
 
 
 # SPEC-015 D-M3-36 (d): a stored row is reused only if scenario, seed, horizon and schema match.
+# SPEC-015 D-M3-58: each row also keeps the reward per term, the scalar KPIs and the evaluator's provenance.
+ROW_VALUE_KEYS = ('reward_mean', 'steps_taken', 'agents', 'split', 'reward_terms_mean', 'kpis', 'normalizer_sha256',
+                  'split_sha256')
+
+
 def _reference_order(row):
     return (str(row.get('scenario', '')), int(row.get('seed', -1)))
 
@@ -472,8 +480,7 @@ def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None,
             key = unit_key(request['scenario'], request['seed'])
             reference['rows'] = [r for r in reference['rows']
                                  if unit_key(r.get('scenario', ''), r.get('seed', -1)) != key]
-            reference['rows'].append({**request, **{k: value[k] for k in ('reward_mean', 'steps_taken', 'agents',
-                                                                           'split') if k in value}})
+            reference['rows'].append({**request, **{k: value[k] for k in ROW_VALUE_KEYS if k in value}})
             reference['rows'].sort(key=_reference_order)
             write_json_atomic(reference_path, reference)
 
@@ -482,8 +489,7 @@ def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None,
             evaluation['rows'] = [r for r in evaluation['rows'] if r.get('path') != entry['path']]
             evaluation['rows'].append({**request, 'algorithm': algorithm, 'path': entry['path'],
                                        'learning_evidence_sha256': evidence_sha256,
-                                       **{k: value[k] for k in ('reward_mean', 'steps_taken', 'agents', 'split',
-                                                                'deterministic') if k in value}})
+                                       **{k: value[k] for k in ROW_VALUE_KEYS + ('deterministic',) if k in value}})
             evaluation['rows'].sort(key=_evaluation_order)
             write_json_atomic(evaluation_path, evaluation)
 

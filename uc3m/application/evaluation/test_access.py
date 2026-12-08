@@ -80,4 +80,8 @@ def verify_test_unlock(manifest_path):
     path = contained_path(Path(manifest_path).parent, FILE)
     if not path.is_file() or _read(path) != _contract(manifest_path):
         raise PermissionError('test split locked: missing or changed campaign freeze/protocol')
+    # Total audit 2026-12-08 (high, FR-005.6): every reader of the held-out year (frozen evaluation, policy
+    # inference, analysis acceptance) also needs the model selection on validation, not the freeze alone.
+    from uc3m.application.pipeline import require_selection_before_test
+    require_selection_before_test(Path(manifest_path))
     return True

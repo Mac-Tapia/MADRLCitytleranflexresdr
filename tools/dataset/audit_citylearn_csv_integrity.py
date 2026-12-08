@@ -179,6 +179,40 @@ def _check_building(path: Path, issues: list[str]) -> dict[str, Any]:
     return entry
 
 
+ARRIVAL_COLUMNS = ['electric_vehicle_id', 'vehicle_class', 'arrival_step', 'departure_step', 'trip_kwh']
+VEHICLE_CLASSES = {'moto', 'mototaxi', 'pickup'}
+
+
+# Total audit 2026-12-08 (high, SPEC-016 D-V6-90..97): the online queue moves the vehicles from ev_arrivals_*.csv
+# alone; the audit opened only the (empty marker) charger CSVs, so a NaN or negative trip, a departure before the
+# arrival or a step outside the year reached the H100 pilot.
+def _check_arrivals(path: Path, issues: list[str], buildings) -> dict[str, Any]:
+    df = pd.read_csv(path)
+    rel = _rel(path)
+    problems = []
+    if list(df.columns) != ARRIVAL_COLUMNS:
+        problems.append(f'columnas {list(df.columns)}; esperado {ARRIVAL_COLUMNS}')
+    else:
+        if df.isna().any().any():
+            problems.append('celdas vacías o NaN')
+        steps = df[['arrival_step', 'departure_step']].apply(pd.to_numeric, errors='coerce')
+        trip = pd.to_numeric(df['trip_kwh'], errors='coerce')
+        if not np.isfinite(trip).all() or (trip < 0).any():
+            problems.append('trip_kwh no finito o negativo')
+        if ((steps['arrival_step'] < 0) | (steps['departure_step'] > EXPECTED_ROWS)
+                | (steps['arrival_step'] >= steps['departure_step'])).any():
+            problems.append(f'pasos fuera de 0 <= llegada < salida <= {EXPECTED_ROWS}')
+        unknown = sorted(set(df['vehicle_class']) - VEHICLE_CLASSES)
+        if unknown:
+            problems.append(f'clases de vehículo desconocidas {unknown}')
+    building = path.stem[len('ev_arrivals_'):]
+    if building not in buildings:
+        problems.append(f'edificio {building} fuera del schema')
+    issues.extend(f'{rel}: {p}' for p in problems)
+    return {'path': rel, 'status': 'ok' if not problems else 'failed', 'rows': int(len(df)),
+            'nan_cells': int(df.isna().sum().sum()), 'inf_cells': 0}
+
+
 def _check_charger(path: Path, issues: list[str]) -> dict[str, Any]:
     df = _read_csv(path, issues)
     if df is None:
@@ -371,6 +405,8 @@ def audit(dataset_dir: Path) -> dict[str, Any]:
         if not path.exists():
             issues.append(f"Falta CSV de maquina controlada referenciado: {_rel(path)}")
 
+    for path in sorted(dataset_dir.glob('ev_arrivals_*.csv')):
+        files[path.name] = _check_arrivals(path, issues, buildings)
     active_chargers = {p.name for p in dataset_dir.glob("charger_*.csv")}
     active_machines = {p.name for p in dataset_dir.glob("Washing_Machine_*.csv")}
     stale_schema_backups: set[str] = set()

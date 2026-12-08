@@ -34,8 +34,25 @@ def reward_per_agent_step(frozen) -> Dict[str, Any]:
     if taken <= 0 or agents <= 0:
         raise ValueError('the frozen episode took no step')
     total = math.fsum(float(v) for v in terms['totals'].values())
+    # SPEC-015 D-M3-58 (factura_v26 pilot, 2026-12-08): each term per agent and step, the quantity
+    # reward_terms_mean of a training episode, so the gate explains a gap term by term.
+    by_term = {str(k): float(v)/(taken*agents) for k, v in terms['totals'].items()}
     return {'reward_mean': total/(taken*agents), 'steps_taken': taken, 'agents': agents,
-            'max_reconciliation_error': terms.get('max_reconciliation_error')}
+            'max_reconciliation_error': terms.get('max_reconciliation_error'), 'reward_terms_mean': by_term}
+
+
+def run_kpis(frozen) -> Dict[str, float]:
+    """SPEC-015 D-M3-58: the scalar KPIs of the evaluated episode (citylearn.v3.objectives all_values)."""
+    values = ((getattr(frozen, 'citylearn_v3_report', None) or {}).get('all_values') or {})
+    out = {}
+    for name, value in values.items():
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number):
+            out[str(name)] = number
+    return out
 
 
 def frozen_reward(schema_path: Path, *, policy: str, scenario: str, seed: int, scenario_catalog: Path,
@@ -61,7 +78,10 @@ def frozen_reward(schema_path: Path, *, policy: str, scenario: str, seed: int, s
                  scenario_catalog=Path(scenario_catalog), record_step_trace=False)
     if policy == 'final_checkpoint' and int(getattr(frozen, 'training_updates', 0) or 0) != 0:
         raise ValueError('the evaluated policy took an optimizer step')
-    return {**reward_per_agent_step(frozen), 'split': split_dir.name, 'policy': policy,
+    contract = getattr(frozen, 'contract', None) or {}
+    return {**reward_per_agent_step(frozen), 'kpis': run_kpis(frozen),
+            'normalizer_sha256': contract.get('normalizer_sha256'), 'split_sha256': contract.get('split_sha256'),
+            'split': split_dir.name, 'policy': policy,
             'evaluated_policy': getattr(frozen, 'policy', None), 'scenario': scenario, 'seed': seed,
             'deterministic': True, **({'algorithm': algorithm} if algorithm else {})}
 

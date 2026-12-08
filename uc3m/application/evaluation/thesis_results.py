@@ -93,13 +93,22 @@ def _c1(rows: List[Mapping], alpha: float) -> Dict[str, object]:
     """C1: an algorithm improves the axis against the no-control reference (one-sample paired Wilcoxon of the seed
     gain, fresh_analysis versus_no_storage_reference): p_holm < alpha and rank_biserial > 0 (positive favours the
     algorithm against its reference, fresh_analysis module docstring)."""
+    # SPEC-015 D-M3-63: the direction is that of the test the assumptions chose (mean difference for the t test,
+    # rank-biserial for Wilcoxon); rows written before D-M3-63 carry only the rank-biserial.
+    def direction(row):
+        if row.get('favourable') is not None:
+            return 1 if row['favourable'] else -1
+        rb = row.get('rank_biserial')
+        return None if rb is None else (1 if rb > 0 else -1 if rb < 0 else 0)
+
     def significant(row):
-        return row.get('p_holm') is not None and row['p_holm'] < alpha and row.get('rank_biserial') is not None
-    favourable = sorted(r['algorithm'] for r in rows if significant(r) and r['rank_biserial'] > 0)
-    unfavourable = sorted(r['algorithm'] for r in rows if significant(r) and r['rank_biserial'] < 0)
+        return row.get('p_holm') is not None and row['p_holm'] < alpha and direction(row) is not None
+    favourable = sorted(r['algorithm'] for r in rows if significant(r) and direction(r) > 0)
+    unfavourable = sorted(r['algorithm'] for r in rows if significant(r) and direction(r) < 0)
     return {'criterion': 'C1', 'reference': 'no_storage_reference', 'met': bool(favourable),
             'algorithms': favourable, 'significant_unfavourable': unfavourable,
-            'rows': [{k: r.get(k) for k in ('algorithm', 'p_value', 'p_holm', 'rank_biserial', 'median_difference')}
+            'rows': [{k: r.get(k) for k in ('algorithm', 'test', 'p_value', 'p_holm', 'rank_biserial', 'median_difference',
+                                            'mean_difference', 'cohen_dz')}
                      for r in rows]}
 
 
@@ -174,7 +183,10 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
             specific.append(entry)
             continue
         p_holm = float(row['p_holm'])
-        c2 = {'criterion': 'C2', 'test': 'Friedman omnibus (within-block permutation), Holm over the 3 omnibus',
+        omnibus_test = ('repeated-measures ANOVA (Greenhouse-Geisser), normality checked (D-M3-63)'
+                        if row.get('test') == 'rm_anova_greenhouse_geisser' else
+                        'Friedman omnibus (within-block permutation)')
+        c2 = {'criterion': 'C2', 'test': f'{omnibus_test}, Holm over the 3 omnibus',
               'met': p_holm < alpha, 'p_value': row.get('p_value'), 'p_holm': p_holm,
               'kendall_w': row.get('kendall_w')}
         c1 = _c1(reference, alpha)
@@ -193,7 +205,7 @@ def decide_hypotheses(report: Mapping, rule: Mapping, *, algorithms=THESIS_ALGOR
             'descriptive_leader': _descriptive_leader(report, scenario, axis),
             'inferential_best': _inferential_best(families, scenario, axis, algorithms),
             'kpi_support': _kpi_support(report, item['kpi_family'], alpha)})
-        c2_text = (f"C2 {'se cumple' if c2['met'] else 'no se cumple'} (Friedman confirmatorio, p_Holm = "
+        c2_text = (f"C2 {'se cumple' if c2['met'] else 'no se cumple'} ({'ANOVA de medidas repetidas' if row.get('test') == 'rm_anova_greenhouse_geisser' else 'Friedman'} confirmatorio, p_Holm = "
                    f"{_fmt(p_holm)} {'<' if c2['met'] else '≥'} α = {_fmt(alpha)})")
         c1_text = (f"C1 se cumple ({', '.join(c1['algorithms'])} mejora el eje frente a la referencia sin control, "
                    f"p_Holm < α, dirección favorable)" if c1['met'] else

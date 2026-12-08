@@ -84,7 +84,15 @@ def select_best_model(evaluation: dict) -> dict:
     algorithms = evaluation['algorithms']
     excluded = evaluation.get('excluded_by_service_gate') or {}
     if not algorithms:
-        raise ValueError(f"no candidate passes the service gate (excluded: {sorted(excluded)})")
+        # SPEC-015 D-M3-64 (owner 2026-12-08, «sí, las tres»): when the service gate excludes every MADRL the
+        # selection is an explicit record without a winner, not an error that left no model_selection.json and
+        # chapter 5 pending.
+        return {'winner': None, 'winner_basis': 'none', 'reason': 'all_excluded_by_service_gate',
+                'superiority_claim': False, 'claim': 'ningún MADRL pasa la compuerta de servicio; no hay ganador',
+                'best_algorithm': None, 'descriptive_candidate': None, 'selection_kind': 'none',
+                'inferential_winner': None, 'inferential_status': 'not_evaluated',
+                'excluded_by_service_gate': excluded,
+                'service_gate_status': evaluation.get('service_gate_status', 'not_checked'), 'ranking': []}
     seeds = set()
     for name, stats in algorithms.items():
         if not (_finite_number(stats.get('hypervolume_of_means'))

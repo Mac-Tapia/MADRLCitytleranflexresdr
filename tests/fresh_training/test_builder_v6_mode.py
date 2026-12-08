@@ -67,10 +67,13 @@ def test_the_schema_skeleton_holds_only_the_site_buildings():
                                  'inactive_observations', 'inactive_actions', 'cooling_device', 'pv'}
     assert not any('washing_machine' in key for key in (*schema['observations'], *schema['actions']))
     weather = pd.DataFrame({'T2M': [1.0, 2.0, 3.0], 'RH2M': [4.0, 5.0, 6.0], 'DHI': [7.0, 8.0, 9.0],
-                            'DNI': [1.5, 2.5, 3.5]})
+                            'DNI': [100.0, 200.0, 300.0], 'GHI': [8.5, 10.5, 8.0]})
     frame = v6.weather_frame(weather)
     assert list(frame['outdoor_dry_bulb_temperature_predicted_2']) == [3.0, 3.0, 3.0]
-    assert list(frame['direct_solar_irradiance_predicted_1']) == [2.5, 3.5, 3.5]
+    # SPEC-016 D-V6-128: the direct component on the horizontal plane, GHI - DHI (never negative), not the DNI.
+    assert list(frame['direct_solar_irradiance']) == [1.5, 2.5, 0.0]
+    assert list(frame['diffuse_solar_irradiance'] + frame['direct_solar_irradiance']) == [8.5, 10.5, 9.0]
+    assert list(frame['direct_solar_irradiance_predicted_1']) == [2.5, 0.0, 0.0]
 
 
 def test_billed_load_of_a_building_without_washing_machines(tmp_path):

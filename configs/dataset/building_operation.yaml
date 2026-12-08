@@ -291,16 +291,9 @@ buildings:
           nmbe: 0.416421
         months: 36
         passes_criteria: false
-    dhw:
-      daily_kwh_thermal: 614.0
-      nominal_power_kw: 300.0
-      origin: assumption_pending_user_verification
-      assumption: true
-      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from the retired v2 dataset generator
-        (DHW_KWH_THERMAL_DAY; removed 2026-12-06, kept in the git history) and heater power from its SchemaBuilder
-        DHW_NOMINAL_POWER, both without a recorded source. Declared
-        for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
-        To be replaced by an inventory datum.'
+    # SPEC-016 D-V6-127 (owner 2026-12-08, «retirar ACS»): the hot-water heater and tank were withdrawn; their
+    # figures (daily thermal energy and heater power) had no source and turned about 30 % of the bill into a
+    # controllable device nobody measured. That load stays in the measured base load.
     public_source:
       found: true
       origin: cited   # public page of the building, retrieved with its date (D-V6-77)
@@ -515,16 +508,9 @@ buildings:
           nmbe: 0.458248
         months: 36
         passes_criteria: false
-    dhw:
-      daily_kwh_thermal: 780.0
-      nominal_power_kw: 200.0
-      origin: assumption_pending_user_verification
-      assumption: true
-      reason: 'D-V6-76 (4): the inventory (building.csv) has no hot-water column. Daily thermal energy carried from the retired v2 dataset generator
-        (DHW_KWH_THERMAL_DAY; removed 2026-12-06, kept in the git history) and heater power from its SchemaBuilder
-        DHW_NOMINAL_POWER, both without a recorded source. Declared
-        for this building, without a type; its hourly shape follows the building''s own schedule (1 open, floor outside).
-        To be replaced by an inventory datum.'
+    # SPEC-016 D-V6-127 (owner 2026-12-08, «retirar ACS»): the hot-water heater and tank were withdrawn; their
+    # figures (daily thermal energy and heater power) had no source and turned about 30 % of the bill into a
+    # controllable device nobody measured. That load stays in the measured base load.
     public_source:
       found: true
       origin: cited   # public page of the building, retrieved with its date (D-V6-77)

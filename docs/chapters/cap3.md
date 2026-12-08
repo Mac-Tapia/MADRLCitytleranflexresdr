@@ -89,7 +89,7 @@ Python 3.9, PyTorch, CityLearn v2 con la capa CityLearn v3, las implementaciones
 ## 3.6 Procedimiento experimental
 
 1. Construcción y validación del conjunto de datos con sus compuertas.
-2. Entrenamiento por etapas: piloto con una compuerta de aprendizaje (tendencia de la recompensa y mejora frente a la referencia sin control en evaluación determinista), cribado de hiperparámetros, ajuste completo, congelado de la configuración, confirmación y sensibilidad del peso dominante.
+2. Entrenamiento por etapas: piloto de 6 episodios por algoritmo con una compuerta de aprendizaje que decide por la tendencia de la recompensa frente al ruido entre semillas (la evaluación determinista frente a la referencia sin control se registra, término a término, pero no decide), cribado de hiperparámetros, ajuste completo, congelado de la configuración, una regla de parada que solo deja pasar a la confirmación si alguna configuración congelada supera a la referencia sin control en validación, confirmación y sensibilidad del peso dominante.
 3. Evaluación congelada determinista en validación (2024) y prueba (2025), con la referencia sin control y el control por reglas en el mismo episodio y con las mismas entradas exógenas.
 4. Análisis estadístico sobre la prueba de 2025 tras la selección en validación, en el orden del plan de análisis.
 5. Selección de un único algoritmo de mejor desempeño global.

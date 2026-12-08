@@ -92,3 +92,22 @@ def test_rows_from_kpi_report_carry_every_axis_for_the_factorial():
     rows = fa.rows_from_kpi_report(report, report_sha256=DIGEST)
     factorial = {r['endpoint']: r['value'] for r in rows if r['endpoint'].startswith(fa.FACTORIAL_PREFIX)}
     assert factorial == {'factorial_flexibility': 0.1, 'factorial_co2_emissions': 0.2, 'factorial_energy_cost': 0.3}
+
+
+def test_analyze_campaign_publishes_the_factorial():
+    """Total audit 2026-12-08 (high): analyze_campaign filtered the factorial endpoints out of ``applicable`` and then
+    looked for them there, so report.factorial was always {} and the 3x3 factorial (D-M3-49) never ran."""
+    protocol = fa.FrozenProtocol.default()
+    rng = np.random.default_rng(11)
+    rows = []
+    for i, algorithm in enumerate(protocol.algorithms):
+        for scenario, endpoint in protocol.endpoints:
+            if (scenario, endpoint) in protocol.not_applicable_endpoints:
+                continue
+            for seed in protocol.seeds:
+                rows.append({'campaign_id': 'c', 'algorithm': algorithm, 'scenario': scenario, 'seed': seed,
+                             'split': protocol.split, 'endpoint': endpoint, 'value': float(0.05*i + rng.normal(0, 0.01)),
+                             'kpi_report_sha256': DIGEST})
+    report = fa.analyze_campaign(fa.SeedTable.from_rows(rows), protocol)
+    assert report.coverage['complete'] is True
+    assert report.factorial and report.factorial['status'] == 'complete' and len(report.factorial['tests']) == 9

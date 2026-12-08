@@ -108,7 +108,11 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
     if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
         raise ValueError('workers must be a positive integer')
     _validate_stage_split(stage, split)
-    if stage == 'confirm' and split == 'test_2025':
+    if split == 'test_2025':
+        # Total audit 2026-12-08 (high, FR-005.6): only confirm is evaluated on the held-out year, and only after the
+        # selection on validation; hpo or sensitivity on test_2025 passed the freeze lock alone.
+        if stage != 'confirm':
+            raise PermissionError(f'test_2025 is evaluated for confirm only, not for {stage}')
         require_selection_before_test(manifest_path)
     manifest_path = Path(manifest_path)
     campaign_root = _campaign_root(manifest_path, Path(project_root))
@@ -213,6 +217,53 @@ def _validation_rows(manifest_path: Path, campaign_id: str, stage: str = 'hpo') 
     return rows
 
 
+# SPEC-015 D-M3-60 (owner 2026-12-08, «sí, con margen 0»): rule registered before the HPO, applied at the freeze.
+STOP_RULE_FILE = 'stop_rule_before_confirm.json'
+STOP_RULE_MARGIN = 0.0
+STOP_RULE = ('SPEC-015 D-M3-60: confirm and sensitivity train only if at least one frozen configuration beats the '
+             'no-control reference (no_storage_reference) on validation_2024: the mean over its hpo validation rows '
+             'of the mean of the three axis gains against that reference (weights 1/3, as the HPO selection score) '
+             'must exceed the margin 0')
+
+
+def stop_rule_before_confirm(manifest_path: Path, freezes) -> Dict[str, object]:
+    """SPEC-015 D-M3-60: whether any frozen configuration beats the no-control reference on validation_2024.
+
+    Reads the hpo validation reports of each algorithm's chosen candidate (``reason.chosen`` of its freeze) and
+    writes ``stages/stop_rule_before_confirm.json``. A candidate without a complete, finite set of reference gains
+    counts as not beating it, so the rule fails closed.
+    """
+    from uc3m.application.evaluation.fresh_analysis import NO_CONTROL_REFERENCE
+    from uc3m.application.evaluation.results_catalog import discover_attempts, read_evaluation_report
+    from uc3m.application.training.fresh_tuning import AXES, VALIDATION_SPLIT as SELECTION_SPLIT
+    from uc3m.application.training.persistence import write_json_atomic
+    manifest_path = Path(manifest_path)
+    chosen = {f.algorithm: json.loads(f.reason or '{}').get('chosen') for f in freezes}
+    values: Dict[str, List[Optional[float]]] = {name: [] for name in chosen}
+    for attempt in discover_attempts(manifest_path, accepted_only=True):
+        if attempt.stage != 'hpo' or attempt.algorithm not in chosen:
+            continue
+        treatment = _read(attempt.attempt_root/'resolved_treatment.json')
+        if treatment.get('candidate') != chosen[attempt.algorithm]:
+            continue
+        measurement = read_evaluation_report(attempt, SELECTION_SPLIT, require_full_split=True)
+        gains = ((measurement[0].get('axis_gains_by_reference') or {}).get(NO_CONTROL_REFERENCE) or {}
+                 if measurement is not None else {})
+        axis = [gains.get(a) for a in AXES]
+        ok = all(g is not None and np.isfinite(float(g)) for g in axis)
+        values[attempt.algorithm].append(float(np.mean([float(g) for g in axis])) if ok else None)
+    by_algorithm = {}
+    for name, rows in values.items():
+        complete = bool(rows) and None not in rows
+        mean = float(np.mean(rows)) if complete else None
+        by_algorithm[name] = {'candidate': chosen[name], 'rows': len(rows), 'mean_gain_vs_no_control': mean,
+                              'beats_no_control': bool(complete and mean > STOP_RULE_MARGIN)}
+    result = {'rule': STOP_RULE, 'margin': STOP_RULE_MARGIN, 'split': SELECTION_SPLIT,
+              'algorithms': by_algorithm, 'passed': any(v['beats_no_control'] for v in by_algorithm.values())}
+    write_json_atomic(manifest_path.parent/'stages'/STOP_RULE_FILE, result)
+    return result
+
+
 def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT) -> Dict[str, object]:
     """Select and freeze one configuration per algorithm on validation; any blocked algorithm blocks all."""
     from uc3m.application.training.fresh_campaign import (build_dag, load_campaign_config, load_hpo_promotion,
@@ -233,6 +284,15 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
         promoted = load_hpo_promotion(manifest_path.parent, manifest)
     protocol = protocol_from_dag(build_dag(config, Path(project_root)), campaign_id, promoted=promoted)
     rows = _validation_rows(manifest_path, campaign_id)
+    # Total audit 2026-12-08 (high): a trained attempt without its validation evaluation (a worker lost to memory, a
+    # cut) counted silently as infeasible and the freeze chose among the rest; the freeze now refuses until every
+    # trained attempt of the stage is evaluated.
+    unevaluated = sorted(f"{r['algorithm']}/{r['candidate']}/{r['scenario']}/seed_{r['seed']}"
+                         for algorithm_rows in rows.values() for r in algorithm_rows
+                         if r['training_complete'] and not r['evaluation_manifest_sha256'])
+    if unevaluated:
+        return {'status': 'refused', 'reason': 'hpo_evaluation_incomplete', 'unevaluated': unevaluated,
+                'action': 'evaluate the hpo stage on validation_2024 (pipeline evaluate --stage hpo), then freeze'}
     freezes, blocked = [], {}
     for algorithm in sorted(protocol.expected):
         try:
@@ -244,7 +304,9 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
     written = write_configuration_freezes(manifest_path, freezes)
     from uc3m.application.evaluation.test_access import write_test_unlock
     write_test_unlock(manifest_path)
-    return {'status': 'ok', 'frozen': {f.algorithm: f.freeze_hash() for f in freezes}, 'manifest': written}
+    stop_rule = stop_rule_before_confirm(manifest_path, freezes)     # SPEC-015 D-M3-60
+    return {'status': 'ok', 'frozen': {f.algorithm: f.freeze_hash() for f in freezes}, 'manifest': written,
+            'stop_rule': stop_rule}
 
 
 def promote_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT, *,

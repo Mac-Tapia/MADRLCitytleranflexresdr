@@ -232,3 +232,25 @@ def test_a_cleared_release_keeps_only_the_last_maac_episode_model_and_a_retainin
             assert not resume.exists()
         else:
             assert 'pruned_episode_models' not in result and len(left) == 6      # the continuation rewinds to them
+
+
+def test_a_cut_between_the_move_and_the_record_is_reconciled_on_relaunch(tmp_path):
+    """Total audit 2026-12-08 (high, D-M3-38): every checkpoint moved but retained.json still 'planned'; the relaunch
+    must see the release as pending, reconcile it and then stop treating it as pending."""
+    import json as _json
+    from uc3m.application.training import checkpoint_release as cr
+    attempt, target = tmp_path/'attempt', tmp_path/'retained'
+    planned = [{'path': 'native/E1_s901/checkpoints/resume', 'episode': 20}]
+    attempt.mkdir()
+    (attempt/cr.EVIDENCE).write_text(_json.dumps({'verified': True, cr.DEFERRED_KEY: cr.DEFERRED,
+                                                  'retained_checkpoints': planned}), encoding='utf-8')
+    moved = target/planned[0]['path']
+    moved.mkdir(parents=True)
+    (moved/cr.MANIFEST).write_text(_json.dumps({'episode': 20}), encoding='utf-8')
+    (target/cr.RETAINED_RECORD).write_text(_json.dumps({'status': cr.RETAINED_PLANNED, 'checkpoints': planned}),
+                                           encoding='utf-8')
+    assert cr.resume_manifests(attempt) == [] and cr.pending_release(attempt) is True
+    result = cr.release_checkpoints(attempt, target)
+    assert result['action'] == 'retained'
+    assert _json.loads((target/cr.RETAINED_RECORD).read_text(encoding='utf-8'))['status'] == cr.RETAINED_DONE
+    assert cr.pending_release(attempt) is False

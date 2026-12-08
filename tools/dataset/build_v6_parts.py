@@ -28,8 +28,12 @@ import distill_building_loads as dl
 # SPEC-016 D-V6-117: the schema skeleton of the site. Observations and actions are those CityLearn v3 reads; the
 # washing machines of v5 are not written (D-V6-1); each building carries only its own files, the v6 build fills
 # its devices (cooling, hot water, PV, BESS, chargers) from its own sizing.
+# SPEC-016 D-V6-128 (total audit 2026-12-08, high): direct_solar_irradiance is the direct component on the horizontal
+# plane, GHI - DHI of NASA POWER (ALLSKY_SFC_SW_DWN - ALLSKY_SFC_SW_DIFF), so diffuse + direct is the global horizontal
+# irradiance the 5R1C needs both in the calibration (distill_building_loads) and in the environment
+# (citylearn/v3/thermal.py). It held the direct NORMAL irradiance, and DHI + DNI overstated the solar gain at low sun.
 _WEATHER = (('outdoor_dry_bulb_temperature', 'T2M'), ('outdoor_relative_humidity', 'RH2M'),
-            ('diffuse_solar_irradiance', 'DHI'), ('direct_solar_irradiance', 'DNI'))
+            ('diffuse_solar_irradiance', 'DHI'), ('direct_solar_irradiance', 'DIRECT_HORIZONTAL'))
 _FORECAST = ('', '_predicted_1', '_predicted_2', '_predicted_3')
 _LOCAL_OBSERVATIONS = (('indoor_dry_bulb_temperature', True), ('average_unmet_cooling_setpoint_difference', True),
                        ('indoor_relative_humidity', True), ('non_shiftable_load', True), ('solar_generation', True),
@@ -89,6 +93,7 @@ def weather_frame(weather: pd.DataFrame) -> pd.DataFrame:
     """CityLearn weather CSV from the hourly NASA POWER frame: each variable and its 1-3 h perfect forecasts (the
     last hour repeated at the end of the series)."""
     frame = pd.DataFrame(index=range(len(weather)))
+    weather = weather.assign(DIRECT_HORIZONTAL=(weather['GHI'] - weather['DHI']).clip(lower=0.0))
     for base, column in _WEATHER:
         values = np.asarray(weather[column].values)
         frame[base] = values

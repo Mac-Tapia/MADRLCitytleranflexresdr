@@ -310,3 +310,29 @@ def test_recorder_dominance_is_hand_computable():
     assert episode["constraint_dominance_ratio"] == pytest.approx(1.0 / 1.0)
     assert episode["saturation_fraction"] == pytest.approx(0.5)
     assert recorder.close_episode() is None      # an empty episode is not recorded
+
+
+def test_the_dominance_gate_leaves_out_the_warm_up_and_the_evaluations():
+    """Total audit 2026-12-08 (high): MATD3's random warm-up and internal evaluations no longer enter the ratio the
+    supervision gate judges; the ratio over every episode stays as a diagnostic."""
+    from uc3m.reward.term_telemetry import RewardTelemetryRecorder
+
+    def breakdown(constraint):
+        return {"axis_weights": {"flex": 0.6, "carbon": 0.15, "cost": 0.25},
+                "components": [{"flex": -1.0, "carbon": -1.0, "cost": -1.0, "weighted_flex": -0.6,
+                                "weighted_carbon": -0.15, "weighted_cost": -0.25, "ev": -constraint,
+                                "bess_cycle": -constraint, "net": 1.0, "price": 0.1, "carbon_intensity": 0.5}]}
+    recorder = RewardTelemetryRecorder()
+    for _ in range(3):                                    # random warm-up, heavily dominated
+        recorder.record_step(breakdown(5.0))
+        recorder.close_episode(training_phase="warmup")
+    recorder.record_step(breakdown(5.0))                  # an internal evaluation
+    recorder.close_episode(training_phase="train", evaluation=True)
+    for _ in range(3):                                    # trained episodes below the gate
+        recorder.record_step(breakdown(0.1))
+        recorder.close_episode(training_phase="train")
+    summary = recorder.summary()
+    assert summary["episodes"] == 7 and summary["trained_episodes"] == 3
+    assert summary["constraint_dominance_ratio"] == pytest.approx(0.2/1.0)
+    assert summary["max_episode_constraint_dominance_ratio"] == pytest.approx(0.2)
+    assert summary["constraint_dominance_ratio_all_episodes"] > 5.0

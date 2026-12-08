@@ -194,3 +194,12 @@ def test_the_bill_by_role_is_read_from_the_report():
     out = te.bill_from_report(payload)
     assert out['by_role:energy_purchase_usd'] == {'control': 8.0, 'no_control_reference': 9.5}
     assert out['by_role:export_credit_usd']['control'] == 1.0 and 'by_role:buildings' not in out
+
+def test_the_district_bess_sums_only_the_buildings_that_have_one(tmp_path):
+    """Total audit 2026-12-08 (high): Building_7 and Building_12 of trial27 have no BESS; the district BESS
+    throughput summed None and C5 never had it. Here Building_1 has no electrical storage."""
+    schema = json.loads(json.dumps(SCHEMA))
+    schema['buildings']['Building_1'].pop('electrical_storage')
+    view = te.evaluation_balance(_evaluation(tmp_path/'e'), schema, _hours())['roles']['control']
+    assert view['buildings']['Building_1']['bess_throughput_kwh'] is None
+    assert view['district']['bess_throughput_kwh'] == pytest.approx(view['buildings']['Building_0']['bess_throughput_kwh'])

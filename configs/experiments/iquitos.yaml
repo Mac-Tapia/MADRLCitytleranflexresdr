@@ -14,7 +14,10 @@
 #   D-18.25 (owner 2026-12-06): campaign factura_v26, factura_v25 with MATD3 train_interval 25 (SPEC-015 D-M3-53);
 #   its pilot did not pass the gate (2026-12-07), succeeded by D-18.26
 #   D-18.26 (owner 2026-12-08): campaign factura_v27, factura_v26 with the trend-only gate (SPEC-015 D-M3-55), parallel
-#   pilot evaluations (D-M3-54) and HAPPO training 6 pilot episodes (D-M3-56); 5 stages authorized
+#   pilot evaluations (D-M3-54) and HAPPO training 6 pilot episodes (D-M3-56); 5 stages authorized; amended
+#   unlaunched on 2026-12-08 after the factura_v26 pilot analysis: 6 pilot episodes for the three (D-M3-59), the
+#   trace of the hour just simulated (D-M3-57), the evaluation terms and KPIs (D-M3-58) and a stop rule before
+#   confirm (D-M3-60)
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -127,10 +130,10 @@ stages:
   pilot:
     # Owner decision 2026-11-01: 3 full years per algorithm to measure real RAM/VRAM
     # (the replay memory of MATD3 and MAAC depends on T) and wall time before the long campaign; not confirmatory.
-    episodes: 3
-    # SPEC-015 D-M3-56 (owner 2026-12-08): HAPPO trains 6 pilot episodes (72 PPO iterations); in factura_v26 its 3
-    # episodes (36 iterations) improved 1 of 3 seeds, mean 0.0069 against a tolerance of 0.0074.
-    episodes_by_algorithm: {HAPPO: 6}
+    # SPEC-015 D-M3-59 (owner 2026-12-08, «6 para los tres»): the three algorithms train 6 pilot episodes, the same
+    # horizon, instead of HAPPO alone (D-M3-56). In factura_v26 HAPPO improved 1 of 3 seeds in 3 episodes and MAAC and
+    # MATD3 learned but were still improving; the key episodes_by_algorithm stays available and is not used.
+    episodes: 6
     episode_time_steps: 8760
     # SPEC-018 D-18.3 (owner 2026-12-04): the robust learning gate needs >= 2 seeds to estimate the episode noise;
     # the pilot trains the 3 development seeds (9 attempts).

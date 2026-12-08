@@ -105,8 +105,12 @@ def _step_traces(runs, horizon: int, full_split: bool):
     return traces
 
 
-def service_gate(control_report, baseline_report) -> Dict[str, object]:
-    """Comfort and EV service no worse than the RBC reference of the same episode (SPEC-015 D-M3-23).
+def service_gate(control_report, baseline_report, reference_name: str = NO_CONTROL_REFERENCE) -> Dict[str, object]:
+    """Comfort and EV service no worse than the reference of the same episode (SPEC-015 D-M3-23 and D-M3-64).
+
+    SPEC-015 D-M3-64 (owner 2026-12-08): the reference is the no-control run (EVs charging on arrival, no BESS,
+    the cooling as billed), not the RBC, whose EV rule discharged the pickups from 10 to 19 h and so demanded
+    almost nothing; and the share of served EV sessions of the online queue is checked too.
 
     Owner decision of 2026-12-02: with the air conditioning an action, a policy could gain CO2 and cost by leaving
     buildings hot or vehicles uncharged; the selection keeps only candidates whose hot discomfort and EV departure
@@ -116,7 +120,8 @@ def service_gate(control_report, baseline_report) -> Dict[str, object]:
     control = (control_report or {}).get('service') or {}
     baseline = (baseline_report or {}).get('service') or {}
     checks = {}
-    pairs = (('discomfort_hot_proportion', 'not_above'), ('ev_departure_success_rate', 'not_below'))
+    pairs = (('discomfort_hot_proportion', 'not_above'), ('ev_departure_success_rate', 'not_below'),
+             ('ev_served_ratio', 'not_below'))
     for name, rule in pairs:
         value, reference = control.get(name), baseline.get(name)
         if value is None and reference is None:
@@ -128,7 +133,7 @@ def service_gate(control_report, baseline_report) -> Dict[str, object]:
         passed = (float(value) <= float(reference) + SERVICE_TOLERANCE if rule == 'not_above'
                   else float(value) >= float(reference) - SERVICE_TOLERANCE)
         checks[name] = {'value': float(value), 'reference': float(reference), 'rule': rule, 'passed': passed}
-    return {'reference': 'rbc', 'checks': checks, 'passed': all(c['passed'] for c in checks.values())}
+    return {'reference': reference_name, 'checks': checks, 'passed': all(c['passed'] for c in checks.values())}
 
 
 def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, adapters,
@@ -242,7 +247,7 @@ def evaluate_frozen(attempt_root: Path, split_id: str, campaign_root: Path, *, a
                                          NO_CONTROL_REFERENCE: reference_report.baseline_trace_hash}
     payload['comparison_references'] = {'trace': 'rbc', 'trace_second_reference': NO_CONTROL_REFERENCE,
                                         'citylearn_v3': 'citylearn_native_baseline'}
-    payload['service_gate'] = service_gate(control.citylearn_v3_report, baseline.citylearn_v3_report)
+    payload['service_gate'] = service_gate(control.citylearn_v3_report, no_control.citylearn_v3_report)
     # SPEC-016 D-V6-100 (owner 2026-12-05, 'recortar y declarar'): steps each building's normalized observation was
     # clipped to the frozen train bounds, by observation name, so the shift between years is declared per run.
     payload['observation_out_of_range'] = {'control': dict(control.contract.get('observation_out_of_range') or {}),

@@ -503,7 +503,10 @@ def _quantity(trace: PhysicalTrace, quantity: str) -> float:
         return sum(values)/len(values)
     if quantity == 'co2_emissions':
         intensity = _require(trace, 'carbon_intensity', district=True)
-        return sum(p[t]*intensity[t]*dt for p in power.values() for t in range(len(intensity)))
+        grid = sum(p[t]*intensity[t]*dt for p in power.values() for t in range(len(intensity)))
+        # SPEC-015 D-M3-65: net of the direct CO2 the EVs avoid (D-V6-97), the CO2 axis the reward defines; a trace
+        # without the series (written before D-M3-65) keeps the grid emissions alone.
+        return grid - sum(trace.district_series.get('ev_direct_co2_avoided') or [])
     if quantity == 'energy_cost':
         shared_price = trace.district_series.get('price')
         cost = 0.0

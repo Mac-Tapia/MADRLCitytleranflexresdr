@@ -90,13 +90,14 @@ def test_the_configured_pilot_shape_can_decide_the_gate():
         assert mean > pg.t_quantile(dof)*sigma/math.sqrt(len(series))
 
 
-def test_happo_trains_six_pilot_episodes_and_the_others_three():
-    """SPEC-015 D-M3-56 (owner 2026-12-08): episodes_by_algorithm of the pilot reaches every pilot attempt."""
+def test_the_three_algorithms_train_six_pilot_episodes():
+    """SPEC-015 D-M3-59 (owner 2026-12-08): the same pilot horizon for the three (D-M3-56 gave 6 to HAPPO alone)."""
     config = fc.load_campaign_config(CONFIG, REPO)
+    assert 'episodes_by_algorithm' not in config['stages']['pilot']
     dag = fc.build_dag(config, REPO)
     pilot = [t for t in dag.treatments if t.stage == 'pilot']
     episodes = {(t.algorithm, t.episodes) for t in pilot}
-    assert episodes == {('HAPPO', 6), ('MATD3', 3), ('MAAC', 3)}
+    assert episodes == {('HAPPO', 6), ('MATD3', 6), ('MAAC', 6)}
     for treatment in pilot:
         arguments = list(treatment.native_arguments)
         assert arguments[arguments.index('--episodes') + 1] == str(treatment.episodes)
@@ -106,7 +107,21 @@ def test_happo_trains_six_pilot_episodes_and_the_others_three():
     for stage in ('hpo_screen', 'hpo', 'confirm', 'sensitivity'):
         assert len({t.episodes for t in dag.treatments if t.stage == stage}) == 1, stage
     budget = dag.budget()["pilot"]
-    assert budget['episodes'] == 3*6 + 3*3 + 3*3
+    assert budget['episodes'] == 9*6
+
+
+def test_episodes_by_algorithm_still_reaches_every_pilot_attempt(tmp_path):
+    """SPEC-015 D-M3-56: the pilot key keeps working for a campaign that declares it."""
+    payload = yaml.safe_load(CONFIG.read_text(encoding='utf-8'))
+    payload['stages']['pilot']['episodes_by_algorithm'] = {'HAPPO': 4}
+    path = REPO/'configs'/'experiments'/f'_tmp_d_m3_56_ok_{tmp_path.name}.yaml'
+    path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding='utf-8')
+    try:
+        dag = fc.build_dag(fc.load_campaign_config(path, REPO), REPO)
+    finally:
+        path.unlink()
+    episodes = {(t.algorithm, t.episodes) for t in dag.treatments if t.stage == 'pilot'}
+    assert episodes == {('HAPPO', 4), ('MATD3', 6), ('MAAC', 6)}
 
 
 @pytest.mark.parametrize('stage, value, message', [
@@ -436,7 +451,23 @@ def test_the_evaluations_are_computed_once_and_reused_only_for_the_same_inputs(p
 
 def _fake_value(request):
     return {'reward_mean': -2.0 if request['policy'] == 'no_control' else -1.0 - request['seed']/1e4,
-            'steps_taken': request['steps'], 'agents': 14, 'split': 'train_2023', 'deterministic': True}
+            'steps_taken': request['steps'], 'agents': 14, 'split': 'train_2023', 'deterministic': True,
+            'reward_terms_mean': {'flex': -1.5, 'comfort': -0.5}, 'kpis': {'grid_import': 1.0},
+            'normalizer_sha256': 'n', 'split_sha256': 's', 'unrecorded': 'dropped'}
+
+
+def test_the_rows_keep_the_terms_the_kpis_and_the_provenance(pilot_campaign):
+    """SPEC-015 D-M3-58: each reference and evaluation row keeps the reward per term, the KPIs and the hashes."""
+    _, artifacts = pilot_campaign
+    pg.ensure_pilot_evaluations(artifacts, REPO, run=lambda root, request: _fake_value(request), workers=4)
+    for name in (pg.NO_CONTROL_REFERENCE_FILE, pg.FINAL_EVALUATION_FILE):
+        for row in json.loads((artifacts/'stages'/name).read_text(encoding='utf-8'))['rows']:
+            assert row['reward_terms_mean'] == {'flex': -1.5, 'comfort': -0.5} and row['kpis'] == {'grid_import': 1.0}
+            assert row['normalizer_sha256'] == 'n' and row['split_sha256'] == 's' and 'unrecorded' not in row
+    manifest = json.loads((artifacts/'campaign_manifest.json').read_text(encoding='utf-8'))
+    gate = pg.pilot_learning_gate(artifacts, ALGORITHMS, warmup=WARMUP, manifest=manifest)
+    unit = gate['algorithms']['MAAC']['units']['E1/seed_901']
+    assert unit['no_control_terms'] == unit['final_evaluation_terms'] == {'flex': -1.5, 'comfort': -0.5}
 
 
 def test_the_evaluations_run_in_parallel_with_the_same_rows_as_one_at_a_time(pilot_campaign, tmp_path):
@@ -550,6 +581,18 @@ def test_the_frozen_rewards_are_per_agent_and_step(tmp_path):
                           steps=4, algorithm='MAAC', attempt_root=tmp_path, run=run, policy_factory=lambda: 'model')
     assert value['reward_mean'] == -8.0/(4*2) and value['deterministic'] is True and seen['policy'] == 'model'
     assert seen['root'] == tmp_path/'dataset' and seen['seed'] == 901 and seen['steps'] == 4
+    # SPEC-015 D-M3-58: the same reward split by term per agent and step, the KPIs and the provenance.
+    assert value['reward_terms_mean'] == {'flex': -0.5, 'cost': -0.25, 'ev': -0.25}
+    assert value['kpis'] == {} and value['normalizer_sha256'] is None
+
+    def reported(*args, **kwargs):
+        return SimpleNamespace(policy='p', training_updates=0,
+                               contract={'agents': ['a'], 'normalizer_sha256': 'n', 'split_sha256': 's'},
+                               citylearn_v3_report={'all_values': {'grid_import': 10.0, 'bad': 'x', 'nan': float('nan')}},
+                               reward_terms={'steps': 2, 'totals': {'flex': -1.0}})
+    value = frozen_reward(schema, policy='no_control', scenario='E1', seed=901, scenario_catalog='c.yaml', run=reported,
+                          policy_factory=lambda: 'model')
+    assert value['kpis'] == {'grid_import': 10.0} and value['normalizer_sha256'] == 'n' and value['split_sha256'] == 's'
 
     def updating(*args, **kwargs):
         return SimpleNamespace(policy='p', training_updates=3, contract={'agents': ['a']},

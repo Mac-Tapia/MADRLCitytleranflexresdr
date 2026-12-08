@@ -915,10 +915,11 @@ def test_tutorial_reads_the_analysis_where_the_pipeline_writes_it_and_answers_ea
     protocol = next(s for s in sources if '9.1  Protocolo estadistico' in s)
     assert "ARTIFACT_ROOT / 'analysis'" in protocol and "'reports' / 'scientific_report.json'" not in protocol
     objectives = next(s for s in sources if s.startswith('# 9.4 '))
-    for objective, axis in (('OE.1', 'flexibility'), ('OE.2', 'co2_emissions'), ('OE.3', 'energy_cost')):
-        assert f"('{objective}', '{axis}'" in objectives
-    assert 'campaign_statistical_report.json' in objectives and 'model_selection.json' in objectives
-    assert "'algorithm_difference'" in objectives
+    # Total audit 2026-12-08: 9.4 reads the scientific report of confirm in test_2025 and asks the thesis rule
+    # (D-18.17, D-M3-63) for every objective, instead of deciding with Friedman alone.
+    assert "'scientific_report.json'" in objectives and 'model_selection.json' in objectives
+    assert "project_call('hypotheses'" in objectives and "decided['specific']" in objectives
+    assert "decided['general']" in objectives and 'seed_statistics' in objectives
     from tools.eval import build_campaign_statistical_report as report
     assert report.REPORT_JSON == 'campaign_statistical_report.json' and report.DEFAULT_OUTPUT_SUBDIR == 'reports'
 
@@ -1133,7 +1134,7 @@ def test_tutorial_figure_statistics_run_with_the_project_python():
         assert f"project_call({op}" in helpers or f"op == {op}" in helpers, op
     assert 'curve_attempts(MANIFEST_PATH, CURVES_STAGE)' in _code_cell('# ── 8.2  Figura 5')
     users = {'# ── 9.1': "project_call('stage_protocol'", '# 9.2b ': 'valid_gate_report(',
-             '# Verifica la aceptacion': 'campaign_acceptance(', '# 9.4 ': "project_call('stage_protocol'",
+             '# Verifica la aceptacion': 'campaign_acceptance(', '# 9.4 ': "project_call('hypotheses'",
              '# ── 9b.1': "project_call('hv_reference')", '# ── 10.': 'campaign_acceptance(',
              '# ── INFORME TECNICO': 'campaign_acceptance('}
     for prefix, call in users.items():
@@ -1152,7 +1153,7 @@ def test_tutorial_project_cells_run_through_the_project_python(tmp_path, capsys)
         exec(compile(_code_cell(prefix), prefix, 'exec'), namespace)
     out = capsys.readouterr().out
     assert 'Campaña no preparada' in out and 'Pesos TOPSIS congelados' in out
-    assert 'Sin informe estadístico de confirm' in out
+    assert 'Sin análisis registrado de confirm' in out
     reference = namespace['project_call']('hv_reference')
     from uc3m.application.evaluation.fresh_analysis import HV_REFERENCE, FrozenProtocol
     assert tuple(reference['hv_reference']) == tuple(HV_REFERENCE)
@@ -2033,7 +2034,7 @@ def test_tutorial_text_states_the_decisions_of_2026_12_04():
     for retired in ('factura_v24', 'factura_v25', 'factura_v26'):
         assert retired not in heading.split('El historial')[0], retired
     for decision in ('D-V6-76', 'D-V6-90', 'D-V6-94', 'D-V6-95', 'D-V6-97', 'D-18.21', 'D-18.24', 'D-18.25', 'D-18.26', 'D-M3-52', 'D-M3-53',
-                     'D-M3-54', 'D-M3-55', 'D-M3-56',
+                     'D-M3-54', 'D-M3-55', 'D-M3-57', 'D-M3-58', 'D-M3-59', 'D-M3-60',
                      'D-V6-114',
                      'D-V6-115', 'D-V6-116'):
         assert decision in heading, decision
@@ -2185,3 +2186,15 @@ def test_the_tutorial_markdown_is_third_person_descriptive_prose():
                 if hit:
                     found.append((index, hit.group(0).strip(), line.strip()[:120]))
     assert not found, found
+
+def test_cell_94_takes_the_hypothesis_decisions_from_the_thesis_rule():
+    """Total audit 2026-12-08 (high, SPEC-018 D-18.17): 9.4 decided HE and H0G with Friedman alone (C2), against the
+    C1 and C2 rule of thesis_results; it now asks the rule through project_call('hypotheses')."""
+    cell = _code_cell('# 9.4  Objetivos')
+    assert "project_call('hypotheses'" in cell
+    assert 'aceptada' not in cell and "decision['omnibus']" not in cell
+    bridge = _code_cell("elif op == 'stage_protocol':") if False else next(
+        s for s in _code(_load(NOTEBOOKS[2])) if "elif op == 'hypotheses':" in s)
+    assert 'decide_hypotheses' in bridge and 'load_rule' in bridge
+    text = _markdown_cell('### 9.4 Respuesta')
+    assert 'C1' in text and 'C2' in text and 'D-18.17' in text

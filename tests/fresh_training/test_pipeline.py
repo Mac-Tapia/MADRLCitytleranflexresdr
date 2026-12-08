@@ -169,3 +169,21 @@ def test_freeze_without_hpo_results_is_blocked_not_hidden(campaign, capsys):
     assert code == 2 and report['status'] == 'refused' and 'blocked' in report
     assert set(report['blocked']) == set(ALGORITHMS) == {'HAPPO', 'MATD3', 'MAAC'}
     assert not (campaign.parent/fc.FREEZES_FILE).exists()
+
+
+def test_freeze_refuses_a_trained_attempt_without_its_validation_evaluation(campaign, capsys, monkeypatch):
+    """Total audit 2026-12-08 (high): an unevaluated trained attempt no longer counts silently as infeasible."""
+    screen = json.loads((campaign.parent/'stages/hpo_screen.json').read_text(encoding='utf-8'))['treatments']
+    planned = {a: sorted({r['candidate'] for r in screen if r['algorithm'] == a}, key=lambda c: int(c[1:]))
+               for a in ALGORITHMS}
+    fc.write_hpo_promotion(campaign, [{'algorithm': a, 'eta': 3, 'planned_candidates': planned[a],
+                                       'promoted': planned[a][:1], 'ranking': [], 'infeasible': [],
+                                       'evaluation_manifest_sha256': ['e'*64]} for a in ALGORITHMS])
+    row = {'algorithm': 'MAAC', 'candidate': planned['MAAC'][0], 'scenario': 'E1', 'seed': 901,
+           'training_complete': True, 'evaluation_manifest_sha256': ''}
+    monkeypatch.setattr(pipeline, '_validation_rows', lambda manifest, campaign_id, stage='hpo': {'MAAC': [row]})
+    code = pipeline.main(['freeze', '--manifest', str(campaign), '--config', str(CONFIG)])
+    report = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert code == 2 and report['reason'] == 'hpo_evaluation_incomplete'
+    assert report['unevaluated'] == [f"MAAC/{planned['MAAC'][0]}/E1/seed_901"]
+    assert not (campaign.parent/fc.FREEZES_FILE).exists()

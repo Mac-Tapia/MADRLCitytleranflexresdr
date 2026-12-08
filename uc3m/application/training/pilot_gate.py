@@ -17,11 +17,16 @@ the gate now requires both:
    improvement exceeds ``t*sigma`` and the algorithm's trend passes when a majority of its seeds learn and the mean
    improvement exceeds ``t*sigma/sqrt(n)``. Both thresholds are at least ``RELATIVE_SCALE_FRACTION`` x |mean
    no-control reward|; a pooled variance of 0 (identical seeds) fails closed;
-2. **control** by a deterministic evaluation of the final checkpoint of every seed (``load_native_policy`` and
-   ``run_frozen_episode`` of the frozen evaluator, ``deterministic=True``) on the same split, scenario, seed,
-   horizon and normalization as the no-control reference (``NO_CONTROL_SOURCE``): every seed must beat its own
-   reference and the mean over seeds must beat the mean reference by ``RELATIVE_SCALE_FRACTION`` x |mean
-   reference|. Without either value the gate fails closed.
+2. **control**, recorded but not decisive since SPEC-015 D-M3-55 (owner 2026-12-08, option 3): a deterministic
+   evaluation of the final checkpoint of every seed (``load_native_policy`` and ``run_frozen_episode`` of the frozen
+   evaluator, ``deterministic=True``) on the same split, scenario, seed, horizon and normalization as the no-control
+   reference (``NO_CONTROL_SOURCE``), with whether every seed beats its own reference and the mean beats the mean
+   reference by ``RELATIVE_SCALE_FRACTION`` x |mean reference|. The factura_v26 pilot showed why it cannot decide
+   after 3 episodes: MAAC and MATD3 learned on 3/3 seeds and MAAC already beat the reference on the flexibility
+   axis, but the reference never pays battery wear, round-trip losses or discomfort, which an exploring agent does.
+   Beating the no-control reference is required where the agents have trained: criterion C1 of the confirmatory
+   analysis (``thesis_results._c1``, Wilcoxon against ``no_storage_reference`` with Holm). Without the reference
+   the trend has no scale floor and the gate fails closed; without an evaluation the control is only unavailable.
 
 The result is written atomically in ``<artifacts>/stages/pilot_learning_gate.json`` bound to the campaign
 (``campaign_id``, ``spec_hash``) and to the sha256 of ``completion.json`` and ``learning_evidence.json`` of every
@@ -54,6 +59,8 @@ TREND_CONFIDENCE = 0.95          # one-sided Student-t quantile of the trend thr
 # SPEC-015 D-M3-36 (b): tolerance floor relative to |no-control reward| (declared, pending owner confirmation).
 RELATIVE_SCALE_FRACTION = 0.01
 MIN_TOLERANCE = 1e-6             # absolute floor when the reference is ~0
+# SPEC-015 D-M3-55 (owner 2026-12-08, option 3): the pilot gate is decided by the trend; the control is recorded.
+CONTROL_DECIDES_PILOT = False
 NO_CONTROL_SOURCE = ('no_storage_reference policy (uc3m.adapters.citylearn.policy_inference.NoStorageReferencePolicy: '
                      'the no-control reference of the frozen evaluator, SPEC-015 D-M3-28 I5; EV and machines as the '
                      'CityLearn RBC, battery never dispatched, cooling as billed) run by run_frozen_episode on the '
@@ -320,8 +327,7 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
                      and mean_improvement is not None and mean_improvement > mean_tolerance)
         if mean_reference is None:
             reasons.append('no_control_reference_unavailable')
-        if units and None in evaluations:
-            reasons.append('final_evaluation_unavailable')
+        control_reasons = ['final_evaluation_unavailable'] if units and None in evaluations else []
         mean_evaluation = every = majority = beats_mean = None
         if mean_reference is not None and units and None not in evaluations:
             mean_evaluation = sum(evaluations)/len(evaluations)
@@ -331,6 +337,9 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
             every, majority = beating == len(units), beating*2 > len(units)
             beats_mean = mean_evaluation - mean_reference > scale_floor
         control = bool(every and beats_mean)
+        if CONTROL_DECIDES_PILOT:
+            reasons += control_reasons
+        decided = bool(trend and (control or not CONTROL_DECIDES_PILOT) and not reasons)
         result[name] = {'units': units, 'episode_noise': sigma, 'degrees_of_freedom': dof, 't_quantile': t_value,
                         'scale_floor': scale_floor, 'seed_tolerance': seed_tolerance,
                         'mean_tolerance': mean_tolerance, 'mean_improvement': mean_improvement,
@@ -338,12 +347,16 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
                         'mean_final_evaluation_reward': mean_evaluation, 'mean_no_control_reward': mean_reference,
                         'every_unit_beats_no_control': every, 'majority_beats_no_control': majority,
                         'mean_beats_no_control_by_margin': beats_mean, 'control_passed': control,
-                        'reasons': sorted(set(reasons)), 'passed': bool(trend and control and not reasons)}
-    return {'rule': ('SPEC-015 D-M3-24(6), owner 2026-12-04: per algorithm, (1) trend on training episodes only '
-                     '(warm-up and internal evaluations excluded; episode count must match the plan): a majority of '
-                     'units improve last-first by more than max(t*sigma, scale_floor) and the mean improvement '
-                     'exceeds max(t*sigma/sqrt(n), scale_floor); (2) control: the deterministic evaluation of the '
-                     'final checkpoint beats the no-control reference on every unit and on the mean by scale_floor'),
+                        'control_decides': CONTROL_DECIDES_PILOT, 'control_reasons': control_reasons,
+                        'reasons': sorted(set(reasons)), 'passed': decided}
+    return {'rule': ('SPEC-015 D-M3-24(6), owner 2026-12-04, and D-M3-55, owner 2026-12-08: per algorithm, the '
+                     'trend on training episodes only (warm-up and internal evaluations excluded; episode count must '
+                     'match the plan) decides: a majority of units improve last-first by more than '
+                     'max(t*sigma, scale_floor) and the mean improvement exceeds max(t*sigma/sqrt(n), scale_floor). '
+                     'The control (deterministic evaluation of the final checkpoint against the no-control reference, '
+                     'on every unit and on the mean by scale_floor) is recorded, not decisive; beating the no-control '
+                     'reference is criterion C1 of the confirmatory analysis'),
+            'control_decides': CONTROL_DECIDES_PILOT,
             'trend_confidence': TREND_CONFIDENCE, 'relative_scale_fraction': RELATIVE_SCALE_FRACTION,
             'min_tolerance': MIN_TOLERANCE, 'min_pilot_seeds': MIN_PILOT_SEEDS,
             'noise_model': ('reward = trend + independent episode noise; variance of one episode difference across '
@@ -403,15 +416,32 @@ def _matches(row, request, keys=('scenario', 'seed', 'steps', 'schema_path', 'sc
 
 
 # SPEC-015 D-M3-36 (d): a stored row is reused only if scenario, seed, horizon and schema match.
-def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None, *, run) -> Tuple[dict, dict]:
+def _reference_order(row):
+    return (str(row.get('scenario', '')), int(row.get('seed', -1)))
+
+
+def _evaluation_order(row):
+    return str(row.get('path', ''))
+
+
+# SPEC-015 D-M3-54: the reference and evaluation children are independent; they run in parallel.
+def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None, *, run,
+                             workers: int = 1) -> Tuple[dict, dict]:
     """stages/pilot_no_control_reference.json and stages/pilot_final_evaluation.json for the trusted pilot.
 
-    One child process per missing value, started by ``run`` (the composition root's ``run_pilot_child``): the no-control reference of each
-    (scenario, seed), and the deterministic evaluation of the final checkpoint of each attempt. A recorded value is
-    reused only for the same scenario, seed, horizon and schema (path and sha256), and an evaluation only for the
-    same attempt and learning_evidence.json sha256. Each file is rewritten atomically after each row, so a cut keeps
-    the rows already computed.
+    One child process per missing value, started by ``run`` (the composition root's ``run_pilot_child``): the
+    no-control reference of each (scenario, seed), and the deterministic evaluation of the final checkpoint of each
+    attempt. A recorded value is reused only for the same scenario, seed, horizon and schema (path and sha256), and
+    an evaluation only for the same attempt and learning_evidence.json sha256.
+
+    SPEC-015 D-M3-54: up to ``workers`` children run at once (the factura_v26 pilot ran its 12 one after another
+    with the H100 idle). Each value is computed once, every child reads only its own inputs, and each file is
+    rewritten atomically after each row, sorted by unit (references) or attempt path (evaluations), so the files
+    equal the serial ones and a cut keeps the rows already computed. A failed child stops new launches; the
+    running ones finish and are recorded, and the first error is raised (the gate then fails closed).
     """
+    import threading
+    from concurrent.futures import FIRST_EXCEPTION, ThreadPoolExecutor, wait
     from uc3m.application.training.persistence import write_json_atomic
     artifacts = Path(artifacts)
     stages = artifacts/'stages'
@@ -423,27 +453,68 @@ def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None,
     previous = _read_json(evaluation_path) or {}
     evaluation = {'source': EVALUATION_SOURCE,
                   'rows': [r for r in previous.get('rows') or [] if isinstance(r, dict)]}
+    # The missing values, references first (one per unit, not per algorithm), in the serial order.
+    references, evaluations, units = [], [], set()
     for (algorithm, scenario, seed), entry in sorted(attempts.items()):
         request = _request(entry)
-        if not any(_matches(row, request) for row in reference['rows']):
-            value = run(Path(project_root), dict(request, policy='no_control'))
-            reference['rows'] = [r for r in reference['rows']
-                                 if unit_key(r.get('scenario', ''), r.get('seed', -1))
-                                 != unit_key(request['scenario'], request['seed'])]
-            reference['rows'].append({**request, **{k: value[k] for k in ('reward_mean', 'steps_taken', 'agents',
-                                                                           'split') if k in value}})
-            write_json_atomic(reference_path, reference)
+        unit = unit_key(request['scenario'], request['seed'])
+        if unit not in units and not any(_matches(row, request) for row in reference['rows']):
+            units.add(unit)
+            references.append(request)
         evidence_sha256 = _sha256(Path(entry['attempt'])/'learning_evidence.json')
         if not any(_matches(row, request) and row.get('path') == entry['path']
                    and row.get('learning_evidence_sha256') == evidence_sha256 for row in evaluation['rows']):
-            value = run(Path(project_root), dict(request, policy='final_checkpoint', algorithm=algorithm,
-                                                 attempt_root=str(entry['attempt'])))
+            evaluations.append((algorithm, entry, request, evidence_sha256))
+    lock = threading.Lock()
+
+    def record_reference(request, value):
+        with lock:
+            key = unit_key(request['scenario'], request['seed'])
+            reference['rows'] = [r for r in reference['rows']
+                                 if unit_key(r.get('scenario', ''), r.get('seed', -1)) != key]
+            reference['rows'].append({**request, **{k: value[k] for k in ('reward_mean', 'steps_taken', 'agents',
+                                                                           'split') if k in value}})
+            reference['rows'].sort(key=_reference_order)
+            write_json_atomic(reference_path, reference)
+
+    def record_evaluation(algorithm, entry, request, evidence_sha256, value):
+        with lock:
             evaluation['rows'] = [r for r in evaluation['rows'] if r.get('path') != entry['path']]
             evaluation['rows'].append({**request, 'algorithm': algorithm, 'path': entry['path'],
                                        'learning_evidence_sha256': evidence_sha256,
                                        **{k: value[k] for k in ('reward_mean', 'steps_taken', 'agents', 'split',
                                                                 'deterministic') if k in value}})
+            evaluation['rows'].sort(key=_evaluation_order)
             write_json_atomic(evaluation_path, evaluation)
+
+    def reference_job(request):
+        record_reference(request, run(Path(project_root), dict(request, policy='no_control')))
+
+    def evaluation_job(algorithm, entry, request, evidence_sha256):
+        value = run(Path(project_root), dict(request, policy='final_checkpoint', algorithm=algorithm,
+                                             attempt_root=str(entry['attempt'])))
+        record_evaluation(algorithm, entry, request, evidence_sha256, value)
+
+    stop = threading.Event()
+
+    def guarded(job, *args):
+        if stop.is_set():
+            return                                  # a value already failed: nothing new is launched
+        try:
+            job(*args)
+        except BaseException:
+            stop.set()
+            raise
+
+    jobs = [(reference_job, (r,)) for r in references] + [(evaluation_job, e) for e in evaluations]
+    if jobs:
+        with ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(jobs)))) as pool:
+            futures = [pool.submit(guarded, job, *args) for job, args in jobs]
+            wait(futures, return_when=FIRST_EXCEPTION)
+            wait(futures)                           # the running ones finish and are recorded
+            failed = [f.exception() for f in futures if f.exception() is not None]
+            if failed:
+                raise failed[0]
     return reference, evaluation
 
 

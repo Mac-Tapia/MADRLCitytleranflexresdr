@@ -198,15 +198,18 @@ def test_internal_evaluation_episodes_are_excluded(monkeypatch, tmp_path):
     assert row['units']['E1/seed_901']['train_rewards'] == LEARNS[901] and row['passed'] is True
 
 
-# --- M2: deterministic evaluation of the final checkpoint ---------------------------------------------------------
+# --- M2: deterministic evaluation of the final checkpoint (recorded, not decisive since D-M3-55) ------------------
 
 def test_the_control_uses_the_final_evaluation_not_the_last_training_episode(monkeypatch, tmp_path):
     attempts = synthetic_attempts(tmp_path)
     # Training ends at ~-1.1 (above -2.0), but the deterministic evaluation of the final checkpoint is worse.
     gate = gate_on(monkeypatch, tmp_path, attempts, evaluation=evaluation_for(attempts, value=-2.5))
     row = gate['algorithms']['HAPPO']
-    assert row['trend_passed'] is True and row['control_passed'] is False and gate['passed'] is False
+    assert row['trend_passed'] is True and row['control_passed'] is False
     assert row['every_unit_beats_no_control'] is False and row['majority_beats_no_control'] is False
+    # SPEC-015 D-M3-55 (owner 2026-12-08): the trend decides; the control is recorded for the reader.
+    assert pg.CONTROL_DECIDES_PILOT is False and row['control_decides'] is False and gate['control_decides'] is False
+    assert row['passed'] is True and gate['passed'] is True and 'recorded, not decisive' in gate['rule']
 
 
 def test_every_unit_must_beat_the_reference_and_both_counts_are_recorded(monkeypatch, tmp_path):
@@ -215,7 +218,8 @@ def test_every_unit_must_beat_the_reference_and_both_counts_are_recorded(monkeyp
     row = gate_on(monkeypatch, tmp_path, attempts, evaluation=evaluation_for(attempts, -1.0, worse))
     happo = row['algorithms']['HAPPO']
     assert happo['mean_beats_no_control_by_margin'] is True and happo['majority_beats_no_control'] is True
-    assert happo['every_unit_beats_no_control'] is False and happo['passed'] is False
+    assert happo['every_unit_beats_no_control'] is False and happo['control_passed'] is False
+    assert happo['passed'] is True                                     # D-M3-55: the trend decides
 
 
 def test_the_mean_must_beat_the_reference_by_the_declared_margin(monkeypatch, tmp_path):
@@ -223,15 +227,41 @@ def test_the_mean_must_beat_the_reference_by_the_declared_margin(monkeypatch, tm
     row = gate_on(monkeypatch, tmp_path, attempts,
                   evaluation=evaluation_for(attempts, -1.99))['algorithms']['HAPPO']   # +0.01 < 0.02
     assert row['every_unit_beats_no_control'] is True and row['mean_beats_no_control_by_margin'] is False
-    assert row['passed'] is False
+    assert row['control_passed'] is False and row['passed'] is True    # D-M3-55: the trend decides
 
 
-def test_missing_reference_or_evaluation_fails_closed(monkeypatch, tmp_path):
+def test_a_missing_reference_fails_closed_and_a_missing_evaluation_only_leaves_the_control_unknown(monkeypatch,
+                                                                                                   tmp_path):
     attempts = synthetic_attempts(tmp_path)
     gate = gate_on(monkeypatch, tmp_path, attempts, reference={'rows': []}, evaluation={'rows': []})
-    reasons = gate['algorithms']['HAPPO']['reasons']
-    assert gate['passed'] is False
-    assert 'no_control_reference_unavailable' in reasons and 'final_evaluation_unavailable' in reasons
+    row = gate['algorithms']['HAPPO']
+    assert gate['passed'] is False and 'no_control_reference_unavailable' in row['reasons']   # no scale floor
+    assert row['control_reasons'] == ['final_evaluation_unavailable']
+    gate = gate_on(monkeypatch, tmp_path, attempts, evaluation={'rows': []})
+    row = gate['algorithms']['HAPPO']
+    assert row['passed'] is True and row['control_passed'] is False and row['reasons'] == []
+    assert row['control_reasons'] == ['final_evaluation_unavailable']
+
+
+def test_the_factura_v26_pilot_passes_maac_and_matd3_and_stops_on_happo(monkeypatch, tmp_path):
+    """SPEC-015 D-M3-55: the recorded factura_v26 pilot under the new rule (training means per seed, 2026-12-07)."""
+    series = {('HAPPO', 901): [-0.54184, -0.52856, -0.52657], ('HAPPO', 902): [-0.54575, -0.54454, -0.54188],
+              ('HAPPO', 903): [-0.55448, -0.55728, -0.55297],
+              ('MATD3', 901): [-0.51300, -0.48631, -0.47343], ('MATD3', 902): [-0.51813, -0.48400, -0.48326],
+              ('MATD3', 903): [-0.51786, -0.49112, -0.47691],
+              ('MAAC', 901): [-0.53205, -0.48749, -0.47977], ('MAAC', 902): [-0.53939, -0.49555, -0.47718],
+              ('MAAC', 903): [-0.53211, -0.49468, -0.48356]}
+    attempts = synthetic_attempts(tmp_path, series)
+    evaluations = {('HAPPO', 'E1', 901): -0.51006, ('HAPPO', 'E1', 902): -0.51888, ('HAPPO', 'E1', 903): -0.54587,
+                   ('MATD3', 'E1', 901): -0.46336, ('MATD3', 'E1', 902): -0.48316, ('MATD3', 'E1', 903): -0.48267,
+                   ('MAAC', 'E1', 901): -0.46372, ('MAAC', 'E1', 902): -0.44886, ('MAAC', 'E1', 903): -0.46945}
+    gate = gate_on(monkeypatch, tmp_path, attempts, reference=reference_for(attempts, -0.431637),
+                   evaluation=evaluation_for(attempts, -1.0, evaluations))
+    rows = gate['algorithms']
+    assert rows['MAAC']['passed'] is True and rows['MATD3']['passed'] is True
+    assert all(rows[a]['control_passed'] is False for a in ALGORITHMS)           # none beats the reference yet
+    assert rows['HAPPO']['trend_passed'] is False and rows['HAPPO']['learning_units'] == 1
+    assert gate['passed'] is False                                               # every algorithm must learn
 
 
 # --- M3 and the CLI: a real campaign, its trusted pilot and the binding ---------------------------------------------
@@ -363,6 +393,91 @@ def test_the_evaluations_are_computed_once_and_reused_only_for_the_same_inputs(p
     path.write_text(json.dumps(record), encoding='utf-8')
     pg.ensure_pilot_evaluations(artifacts, REPO, run=run)
     assert [c[0] for c in calls] == ['no_control']
+
+
+def _fake_value(request):
+    return {'reward_mean': -2.0 if request['policy'] == 'no_control' else -1.0 - request['seed']/1e4,
+            'steps_taken': request['steps'], 'agents': 14, 'split': 'train_2023', 'deterministic': True}
+
+
+def test_the_evaluations_run_in_parallel_with_the_same_rows_as_one_at_a_time(pilot_campaign, tmp_path):
+    """SPEC-015 D-M3-54: the 3 references and 9 evaluations run at once; the files equal the serial ones."""
+    import shutil
+    import threading
+    _, artifacts = pilot_campaign
+    serial = tmp_path/'serial'
+    shutil.copytree(artifacts, serial)
+    serial_calls = []
+
+    def run_serial(root, request):
+        serial_calls.append(request['policy'])
+        return _fake_value(request)
+    pg.ensure_pilot_evaluations(serial, REPO, run=run_serial, workers=1)
+    # Every one of the 12 children must be running at the same time to cross the barrier.
+    barrier = threading.Barrier(12, timeout=30)
+    lock, live, peak, calls = threading.Lock(), [0], [0], []
+
+    def run_parallel(root, request):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+            calls.append((request['policy'], request['seed'], request.get('attempt_root')))
+        barrier.wait()
+        with lock:
+            live[0] -= 1
+        return _fake_value(request)
+    pg.ensure_pilot_evaluations(artifacts, REPO, run=run_parallel, workers=12)
+    assert peak[0] == 12 and len(calls) == 12 and len(set(calls)) == 12          # each value launched once
+    assert sorted(c[0] for c in calls) == sorted(serial_calls)
+    for name in (pg.NO_CONTROL_REFERENCE_FILE, pg.FINAL_EVALUATION_FILE):
+        parallel_rows = json.loads((artifacts/'stages'/name).read_text(encoding='utf-8'))
+        serial_rows = json.loads((serial/'stages'/name).read_text(encoding='utf-8'))
+        for rows in (parallel_rows, serial_rows):
+            for row in rows['rows']:
+                for key in ('path', 'schema_path'):
+                    row.pop(key, None)
+                row.pop('learning_evidence_sha256', None)
+        assert parallel_rows == serial_rows                                       # same rows, same order
+
+
+def test_a_failed_evaluation_keeps_the_finished_rows_and_launches_nothing_new(pilot_campaign):
+    """SPEC-015 D-M3-54: a child that fails stops new launches; the rows already computed stay on disk."""
+    import threading
+    _, artifacts = pilot_campaign
+    started, finished, lock = [], [], threading.Lock()
+
+    def run(root, request):
+        with lock:
+            started.append(request['policy'])
+            fail = request['policy'] == 'final_checkpoint' and len(started) >= 5
+        if fail:
+            raise ValueError('pilot final_checkpoint evaluation failed (exit 1)')
+        with lock:
+            finished.append(request['policy'])
+        return _fake_value(request)
+    with pytest.raises(ValueError, match='exit 1'):
+        pg.ensure_pilot_evaluations(artifacts, REPO, run=run, workers=2)
+    assert len(started) <= 6                                                     # the queue stopped
+    reference = json.loads((artifacts/'stages'/pg.NO_CONTROL_REFERENCE_FILE).read_text(encoding='utf-8'))
+    evaluation = json.loads((artifacts/'stages'/pg.FINAL_EVALUATION_FILE).read_text(encoding='utf-8'))
+    assert len(reference['rows']) == 3                                           # references were first
+    assert len(evaluation['rows']) == finished.count('final_checkpoint') >= 1    # finished ones are kept
+    calls = []
+
+    def again(root, request):
+        calls.append(request['policy'])
+        return _fake_value(request)
+    pg.ensure_pilot_evaluations(artifacts, REPO, run=again, workers=2)
+    assert 'no_control' not in calls and len(calls) == 12 - len(finished)       # only the missing ones
+
+
+def test_the_cli_gives_the_evaluations_the_promotion_workers(monkeypatch):
+    """SPEC-015 D-M3-54: the pilot evaluations use the bound of the HPO promotion (CPUs, RAM at RAM_FLOOR_GIB)."""
+    from uc3m.application.training.phases import RAM_FLOOR_GIB
+    assert cli.promotion_workers({'cpu_count': 24, 'ram_gib': 160.0}) == min(24, int(160//RAM_FLOOR_GIB))
+    source = Path(cli.__file__).read_text(encoding='utf-8')
+    assert 'ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child,' in source
+    assert 'workers=promotion_workers(measured))' in source
 
 
 def test_the_pilot_children_run_under_the_process_tree(monkeypatch, tmp_path):

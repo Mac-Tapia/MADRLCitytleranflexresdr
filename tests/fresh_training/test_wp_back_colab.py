@@ -88,6 +88,11 @@ def test_stage_result_lines_show_the_robust_pilot_gate():
     text = '\n'.join(cs.stage_result_lines({'pilot_learning_gate': gate}))
     assert 'NO superada' in text and 'tolerancia 0.4000' in text and 'E1/seed_901' in text and 'sin control' in text
     assert 'evaluación determinista' in text
+    assert 'control informativo' not in text                    # a gate without control_decides: legacy display
+    # SPEC-015 D-M3-55: the trend decides and the control is shown as recorded information.
+    row = dict(gate['algorithms']['MATD3'], passed=True, control_decides=False, control_passed=False)
+    text = '\n'.join(cs.stage_result_lines({'pilot_learning_gate': dict(gate, algorithms={'MATD3': row})}))
+    assert 'MATD3: aprende (control informativo: aún no supera a la referencia sin control)' in text
 
 
 def _zip(folder: Path, name: str, payload: bytes) -> Path:

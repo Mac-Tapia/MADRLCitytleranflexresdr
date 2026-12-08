@@ -291,7 +291,9 @@ def main(argv=None):
         try:
             from uc3m.adapters.process_tree import cancellation_scope
             with cancellation_scope():
-                ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child)
+                # SPEC-015 D-M3-54: the references and evaluations run in parallel, bounded as the promotion.
+                ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child,
+                                         workers=promotion_workers(measured))
         except KeyboardInterrupt as stopped:
             print(json.dumps({'status': 'cancelled', 'stage': args.stage, 'reason': str(stopped)}))
             return 130

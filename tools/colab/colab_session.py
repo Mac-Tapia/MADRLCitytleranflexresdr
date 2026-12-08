@@ -475,7 +475,10 @@ def stage_result_lines(report: Optional[dict], stage_result: Optional[dict] = No
                  f"({gate.get('rule')})"]
         for name, row in (gate.get('algorithms') or {}).items():
             units = row.get('units') or {}
-            lines.append(f"  {name}: {'aprende' if row.get('passed') else 'NO aprende'}; mejora media "
+            # SPEC-015 D-M3-55: the trend decides; the control against the no-control reference is only recorded.
+            control = ('supera' if row.get('control_passed') else 'aún no supera') + ' a la referencia sin control'
+            lines.append(f"  {name}: {'aprende' if row.get('passed') else 'NO aprende'}"
+                         f"{'' if row.get('control_decides', True) else f' (control informativo: {control})'}; mejora media "
                          f"{_number(row.get('mean_improvement'))} frente a tolerancia "
                          f"{_number(row.get('mean_tolerance'))} (ruido {_number(row.get('episode_noise'))}, "
                          f"t {_number(row.get('t_quantile'))}, gl {row.get('degrees_of_freedom')}); unidades que "

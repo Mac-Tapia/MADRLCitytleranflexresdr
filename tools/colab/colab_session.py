@@ -470,9 +470,10 @@ def stage_result_lines(report: Optional[dict], stage_result: Optional[dict] = No
     report = report or {}
     gate = report.get('pilot_learning_gate')
     if gate is not None:
-        # SPEC-015 D-M3-24 (robust form, owner 2026-12-04): the CLI exits 3 when a pilot algorithm does not learn.
-        lines = [f"Compuerta de aprendizaje del piloto: {'superada' if gate.get('passed') else 'NO superada'} "
-                 f"({gate.get('rule')})"]
+        # SPEC-015 D-M3-24 (robust form) computes it; SPEC-015 D-M3-67 (owner 2026-12-08): it is informative and the
+        # campaign goes on whatever its result.
+        lines = [f"Compuerta de aprendizaje del piloto (informativa, D-M3-67): "
+                 f"{'superada' if gate.get('passed') else 'no superada aún'} ({gate.get('rule')})"]
         for name, row in (gate.get('algorithms') or {}).items():
             units = row.get('units') or {}
             # SPEC-015 D-M3-55: the trend decides; the control against the no-control reference is only recorded.

@@ -86,7 +86,8 @@ def test_stage_result_lines_show_the_robust_pilot_gate():
                                   'no_control_reward': -1.2}},
         'mean_no_control_reward': -1.2, 'reasons': []}}}
     text = '\n'.join(cs.stage_result_lines({'pilot_learning_gate': gate}))
-    assert 'NO superada' in text and 'tolerancia 0.4000' in text and 'E1/seed_901' in text and 'sin control' in text
+    # SPEC-015 D-M3-67: the gate is shown as informative
+    assert 'informativa' in text and 'no superada' in text and 'tolerancia 0.4000' in text and 'E1/seed_901' in text and 'sin control' in text
     assert 'evaluación determinista' in text
     assert 'control informativo' not in text                    # a gate without control_decides: legacy display
     # SPEC-015 D-M3-55: the trend decides and the control is shown as recorded information.

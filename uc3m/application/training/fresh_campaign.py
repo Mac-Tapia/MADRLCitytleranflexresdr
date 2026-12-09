@@ -1191,7 +1191,7 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         # the sha256 of the pilot attempts it judged; the CLI checks it too, this is the guard for any other caller.
         passed, reason = verify_pilot_gate(artifacts, manifest)
         if not passed:
-            raise PermissionError(f'{stage} needs a passed pilot learning gate: {reason}')
+            raise PermissionError(f'{stage} needs a finished pilot (a decided, bound learning gate; SPEC-015 D-M3-67): {reason}')
     if not authorized:
         raise PermissionError(f'{stage} is not authorized for execution on the available resources')
     supervision = manifest.get('supervision')

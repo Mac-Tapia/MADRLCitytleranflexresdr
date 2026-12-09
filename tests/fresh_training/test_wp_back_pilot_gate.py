@@ -365,9 +365,25 @@ def test_the_gate_binds_the_campaign_and_the_trusted_attempts(pilot_campaign):
     assert passed is False and 'changed' in reason
 
 
+def test_a_decided_gate_that_did_not_pass_is_informative_d_m3_67(pilot_campaign, monkeypatch):
+    # SPEC-015 D-M3-67 (owner 2026-12-08): six pilot episodes are too early to judge learning; a decided, bound gate
+    # that did not pass still admits the tuning stages, a missing gate never does.
+    _, artifacts = pilot_campaign
+    manifest, gate = _decide(artifacts)
+    pg.write_pilot_gate(artifacts, dict(gate, passed=False))
+    assert pg.PILOT_GATE_BLOCKS is False
+    assert pg.verify_pilot_gate(artifacts, manifest) == (True, None)
+    monkeypatch.setattr(pg, 'PILOT_GATE_BLOCKS', True)                     # the former blocking rule
+    assert pg.verify_pilot_gate(artifacts, manifest)[0] is False
+    monkeypatch.setattr(pg, 'PILOT_GATE_BLOCKS', False)
+    (artifacts/'stages'/pg.PILOT_GATE_FILE).unlink()
+    passed, reason = pg.verify_pilot_gate(artifacts, manifest)
+    assert passed is False and 'missing' in reason
+
+
 def test_run_stage_refuses_the_screen_without_a_bound_gate(pilot_campaign):
     _, artifacts = pilot_campaign
-    with pytest.raises(PermissionError, match='needs a passed pilot learning gate'):
+    with pytest.raises(PermissionError, match='needs a finished pilot'):
         fc.run_stage(artifacts/'campaign_manifest.json', 'hpo_screen', _learner, REPO, authorized=True)
     # A hand-written {"passed": true} binds nothing.
     (artifacts/'stages/pilot_learning_gate.json').write_text(json.dumps({'passed': True}), encoding='utf-8')

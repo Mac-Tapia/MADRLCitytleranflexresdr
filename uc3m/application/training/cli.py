@@ -21,7 +21,8 @@ from pathlib import Path
 from uc3m.application.training import fresh_campaign as fc
 from uc3m.application.training.integrity import verify_campaign_inputs
 # Re-exported: the notebooks and tests read the pilot gate through the CLI module.
-from uc3m.application.training.pilot_gate import (GATED_STAGES, PILOT_GATE_FILE, RELATIVE_SCALE_FRACTION,  # noqa: F401
+from uc3m.application.training.pilot_gate import (GATED_STAGES, PILOT_GATE_BLOCKS, PILOT_GATE_FILE,  # noqa: F401
+                                                  RELATIVE_SCALE_FRACTION,
                                                   ensure_pilot_evaluations, pilot_learning_gate,
                                                   read_pilot_gate, verify_pilot_gate, write_pilot_gate)
 from uc3m.application.training.pilot_gate import last_json_line as _last_json_line
@@ -314,7 +315,8 @@ def main(argv=None):
         gate = pilot_learning_gate(artifacts, config['algorithms'], warmup=warmup, manifest=manifest)
         write_pilot_gate(artifacts, gate)
         print(json.dumps({'pilot_learning_gate': gate, 'stage': args.stage, 'artifacts': str(artifacts)}))
-        if not gate['passed']:
+        # SPEC-015 D-M3-67: the pilot gate is informative; the campaign goes on whatever its result
+        if not gate['passed'] and PILOT_GATE_BLOCKS:
             return 3
     # D-M3-23: a tuning stage whose remaining treatments were settled as infeasible is done; the chain goes on.
     return 0 if result['status'] in ('training_complete', 'training_settled') else 1

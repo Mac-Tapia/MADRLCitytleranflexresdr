@@ -1358,15 +1358,17 @@ def test_tutorial_a_refused_closing_step_stops_the_campaign(tmp_path, refused, l
 
 
 @pytest.mark.parametrize('run_stage', ['hpo_screen', 'hpo'])
-def test_tutorial_screen_and_hpo_require_a_passed_pilot_gate(tmp_path, run_stage):
-    # Audit 2026-12-04 (SPEC-015 D-M3-24): the standing authorization of hpo_screen/hpo used to launch them without
-    # the pilot's learning gate. Without stages/pilot_learning_gate.json saying "passed": true nothing is launched.
+def test_tutorial_screen_and_hpo_require_a_finished_pilot_not_a_passed_gate(tmp_path, run_stage):
+    # Audit 2026-12-04 (SPEC-015 D-M3-24): hpo_screen/hpo never start before the pilot finished and wrote its gate.
+    # SPEC-015 D-M3-67 (owner 2026-12-08): the gate is informative; a decided gate that did not pass lets the
+    # campaign go on.
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
-    outcomes = {'hpo_screen': 0, 'hpo': 0}
-    for gate in (None, False):
-        namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path, run_stage=run_stage, gate=gate)
-        assert launched == [] and 'no se lanza' in namespace['stopped'] and 'pilot_learning_gate.json' in namespace['stopped']
-    # A pilot that failed the gate in this kernel blocks the later stages even if the file says otherwise.
+    outcomes = {'hpo_screen': 0, 'hpo': 0, 'confirm': 1}
+    namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path/'none', run_stage=run_stage, gate=None)
+    assert launched == [] and 'no se lanza' in namespace['stopped'] and 'pilot_learning_gate.json' in namespace['stopped']
+    namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path/'false', run_stage=run_stage, gate=False)
+    assert launched and launched[0][0] == run_stage                       # informative gate: the campaign goes on
+    # A pilot that did not finish in this kernel blocks the later stages even if the file says otherwise.
     namespace, launched = _chained_stage_cell(campaign, outcomes, tmp_path, run_stage=run_stage, gate=True,
                                               preset={'PILOT_GATE_FAILED': True})
     assert launched == [] and 'PILOT_GATE_FAILED' in namespace['stopped']
@@ -1394,12 +1396,11 @@ def test_tutorial_a_stage_never_starts_after_an_incomplete_or_blocked_one(tmp_pa
     # A refused promotion (exit code 2) stops the cell with the stage summary.
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 0, 'hpo_screen': 0, 'hpo': 2}, tmp_path)
     assert [name for name, _ in launched] == ['pilot', 'hpo_screen', 'hpo'] and 'Etapa sin completar' in namespace['stopped']
-    # A pilot that fails the learning gate (exit code 3, D-M3-24) stops the campaign: explicit message, and
-    # PILOT_GATE_FAILED blocks the screening and the HPO in this kernel.
+    # Exit code 3 (the CLI found no finished pilot gate, D-M3-67: the gate itself no longer stops) stops the chain
+    # with an explicit message, and PILOT_GATE_FAILED blocks the screening and the HPO in this kernel.
     namespace, launched = _chained_stage_cell(campaign, {'pilot': 3, 'hpo_screen': 0, 'hpo': 0}, tmp_path)
     assert [name for name, _ in launched] == ['pilot'] and namespace['PILOT_GATE_FAILED'] is True
-    assert 'NO superada' in namespace['stopped'] and 'decisión del propietario' in namespace['stopped']
-    assert 'identidad nueva' in namespace['stopped']
+    assert 'pilot_learning_gate.json' in namespace['stopped'] and 'Relanza el piloto' in namespace['stopped']
     again, launched = _chained_stage_cell(campaign, {'hpo_screen': 0, 'hpo': 0}, tmp_path, run_stage='hpo_screen',
                                           gate=True, preset={'PILOT_GATE_FAILED': True})
     assert launched == [] and 'no se lanza' in again['stopped']

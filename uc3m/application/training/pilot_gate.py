@@ -61,6 +61,11 @@ RELATIVE_SCALE_FRACTION = 0.01
 MIN_TOLERANCE = 1e-6             # absolute floor when the reference is ~0
 # SPEC-015 D-M3-55 (owner 2026-12-08, option 3): the pilot gate is decided by the trend; the control is recorded.
 CONTROL_DECIDES_PILOT = False
+# SPEC-015 D-M3-67 (owner 2026-12-08: «si es piloto, ¿por qué debería detenerse? Es muy pronto»): the pilot measures
+# RAM, VRAM and time and records the learning trend of each MADRL; six episodes are too early to judge learning, so
+# the gate is informative and never stops the campaign. The result is still computed, written and bound to the pilot
+# attempts; the tuning stages still need the pilot finished (a decided, bound gate), not a passed one.
+PILOT_GATE_BLOCKS = False
 NO_CONTROL_SOURCE = ('no_storage_reference policy (uc3m.adapters.citylearn.policy_inference.NoStorageReferencePolicy: '
                      'the no-control reference of the frozen evaluator, SPEC-015 D-M3-28 I5; EV and machines as the '
                      'CityLearn RBC, battery never dispatched, cooling as billed) run by run_frozen_episode on the '
@@ -378,7 +383,10 @@ def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optiona
     """Whether the recorded gate passed AND still binds this campaign and its trusted pilot attempts."""
     artifacts = Path(artifacts)
     gate = read_pilot_gate(artifacts)
-    if gate.get('passed') is not True:
+    # SPEC-015 D-M3-67: an informative gate admits a decided result that did not pass; a missing or unreadable gate
+    # (the pilot has not finished) never admits a tuning stage
+    decided = isinstance(gate.get('attempts'), list) and bool(gate.get('campaign_id'))
+    if gate.get('passed') is not True and (PILOT_GATE_BLOCKS or not decided):
         return False, gate.get('reason') or 'the pilot learning gate did not pass'
     if gate.get('campaign_id') != manifest.get('campaign_id') or gate.get('spec_hash') != manifest.get('spec_hash'):
         return False, 'the pilot learning gate belongs to another campaign identity'

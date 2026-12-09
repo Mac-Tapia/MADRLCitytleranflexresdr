@@ -20,13 +20,14 @@ def _bundle(root, name, alias='iquitos_test', campaign_id='fresh_test'):
     return path
 
 
-def _metadata(path, rows, pending=0):
+def _metadata(path, rows, pending=0, protos=None):
     connection = sqlite3.connect(path)
     connection.execute('create table items (stable_id integer, id text, trashed integer, file_size integer, '
                        'local_title text, is_tombstone integer)')
     connection.execute('create table operations (id integer, proto blob)')
     connection.executemany('insert into items values (?, ?, ?, ?, ?, ?)', rows)
-    connection.executemany('insert into operations values (?, ?)', [(i, b'op') for i in range(pending)])
+    protos = list(protos or []) or [b'op']*pending
+    connection.executemany('insert into operations values (?, ?)', list(enumerate(protos)))
     connection.commit()
     connection.close()
     return path
@@ -68,10 +69,17 @@ def test_cloud_state_requires_a_cloud_id_with_the_size_and_no_pending_operation(
     name = 'iquitos_test_abc_colab_modular_overlay.zip'
     uploaded = _metadata(tmp_path/'a.db', [(1, '1cloudid', 0, 2048, name, 0), (2, '1old', 1, 2048, name, 0)])
     assert pub.cloud_state(uploaded, name, 2048) == {'cloud_ids': ['1cloudid'], 'pending_operations': 0,
-                                                     'uploaded': True}
+                                                     'other_pending_operations': 0, 'uploaded': True}
     assert pub.cloud_state(uploaded, name, 999)['uploaded'] is False          # another size
-    pending = _metadata(tmp_path/'b.db', [(1, '1cloudid', 0, 2048, name, 0)], pending=2)
+    # an operation that names the ZIP keeps it pending
+    pending = _metadata(tmp_path/'b.db', [(1, '1cloudid', 0, 2048, name, 0)],
+                        protos=[b'\x08\x01"\x1a' + name.encode() + b'.part'])
     assert pub.cloud_state(pending, name, 2048)['uploaded'] is False
+    # owner's sync check 2026-12-08: another file stuck in the queue does not block the ZIP
+    other = _metadata(tmp_path/'d.db', [(1, '1cloudid', 0, 2048, name, 0)],
+                      protos=[b'\x08\x02"\x16Propuesta completa.rar', b'\x08\x03Propuesta completa.rar.part'])
+    state = pub.cloud_state(other, name, 2048)
+    assert state['uploaded'] is True and state['other_pending_operations'] == 2 and state['pending_operations'] == 0
     absent = _metadata(tmp_path/'c.db', [])
     assert pub.wait_uploaded(name, 2048, databases=[absent], wait_seconds=0)['uploaded'] is False
     assert pub.wait_uploaded(name, 2048, databases=[], wait_seconds=0)['reason'] == 'drive_for_desktop_metadata_not_found'

@@ -136,18 +136,26 @@ def metadata_databases(local_appdata: Optional[Path] = None) -> List[Path]:
 
 
 def cloud_state(database: Path, name: str, size: int) -> dict:
-    """Read-only: cloud id of a non-trashed item with this name and size, and pending operations."""
+    """Read-only: cloud id of a non-trashed item with this name and size, and the pending operations of THIS file.
+
+    Owner's sync check 2026-12-08: an operation of another file stuck in the Drive for desktop queue (e.g. an
+    unfinished upload of the user's own archives) made the whole queue non-empty, so the ZIP, already in the cloud
+    with its size, was never reported uploaded. Each pending operation carries the file's local title in its proto
+    blob; only those naming the ZIP block it, the rest are reported as ``other_pending_operations``."""
     connection = sqlite3.connect(f'file:{Path(database).as_posix()}?mode=ro', uri=True)
     connection.text_factory = bytes
     try:
         rows = connection.execute(
             'select id, file_size from items where local_title = ? and trashed = 0 and is_tombstone = 0',
             (name,)).fetchall()   # local_title is TEXT: a bytes parameter would never match
-        pending = connection.execute('select count(*) from operations').fetchone()[0]
+        operations = [row[0] or b'' for row in connection.execute('select proto from operations').fetchall()]
     finally:
         connection.close()
     ids = [row[0].decode() for row in rows if row[0] and int(row[1] or 0) == size]
-    return {'cloud_ids': ids, 'pending_operations': int(pending), 'uploaded': len(ids) == 1 and pending == 0}
+    title = name.encode('utf-8')
+    own = sum(1 for proto in operations if title in bytes(proto))
+    return {'cloud_ids': ids, 'pending_operations': own, 'other_pending_operations': len(operations) - own,
+            'uploaded': len(ids) == 1 and own == 0}
 
 
 def wait_uploaded(name: str, size: int, *, databases: List[Path], wait_seconds: float, poll: float = 10.0) -> dict:

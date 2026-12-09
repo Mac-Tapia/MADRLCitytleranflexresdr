@@ -192,6 +192,12 @@ decisions:
   D-M3-64:
     code: [uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/evaluation/model_selection.py, CityLearn/citylearn/v3/objectives.py]
     evidence: [tests/fresh_training/test_tuning_protocol.py, tests/unit/test_d_m3_63_test_selection.py]
+  D-M3-69:
+    code: [uc3m/application/training/initial_weights.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/attempt_trust.py, CityLearn/scripts/episode_resume.py]
+    evidence: [tests/fresh_training/test_initial_weights_d_m3_69.py, tests/contract/test_initial_weights_d_m3_69.py]
+  D-M3-68:
+    code: [uc3m/application/training/cli.py]
+    evidence: [tests/fresh_training/test_d_m3_60_stop_rule.py]
   D-M3-67:
     code: [uc3m/application/training/pilot_gate.py, uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py]
     evidence: [tests/fresh_training/test_wp_back_pilot_gate.py]

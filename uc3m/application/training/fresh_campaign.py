@@ -901,8 +901,8 @@ def _treatment_key(treatment: Mapping[str, object], manifest: Mapping[str, objec
     return treatment_key_from_resolved(treatment, manifest)
 
 
-def _materialize(row, manifest, artifacts: Path, root: Path, algorithm_config, freezes, stage):
-    """Resolve what an attempt really runs: frozen hyperparameters and the catalog the reward reads."""
+def _materialize(row, manifest, artifacts: Path, root: Path, algorithm_config, freezes, stage, initial=None):
+    """Resolve what an attempt really runs: frozen hyperparameters, initial weights and the reward's catalog."""
     row = dict(row)
     if 'configuration_freeze' in row['requires']:
         freeze = freezes.get(row['algorithm'])
@@ -915,6 +915,12 @@ def _materialize(row, manifest, artifacts: Path, root: Path, algorithm_config, f
                    hyperparameter_source='configuration_freeze', configuration_freeze_hash=freeze.freeze_hash(),
                    native_arguments=list(row['identity_arguments']) + resolve_native_arguments(
                        row['algorithm'], effective, algorithm_config))
+        # SPEC-015 D-M3-69: the attempt starts from the retained weights of the frozen HPO configuration
+        record = (initial or {}).get(row['treatment_id'])
+        if record is not None:
+            from uc3m.application.training.initial_weights import INIT_FLAG
+            row.update(initial_weights=dict(record),
+                       native_arguments=list(row['native_arguments']) + [INIT_FLAG, str(record['argument'])])
     if 'derived_scenario_catalog' in row['requires']:
         out_dir = artifacts/'stages'/f'{stage}_catalogs'/f"{row['scenario']}_{row['candidate']}"
         try:
@@ -929,6 +935,41 @@ def _materialize(row, manifest, artifacts: Path, root: Path, algorithm_config, f
         row.update(scenario_catalog=manifest['scenario_catalog'], scenario_catalog_path=str(base),
                    scenario_catalog_sha256=catalog_sha256(base))
     return row
+
+
+# SPEC-015 D-M3-69 (owner 2026-12-08, «continuar los pesos»): confirm and sensitivity continue the HPO weights.
+CONTINUE_HPO_WEIGHTS = True
+
+
+def _initial_weights(manifest_path: Path, rows, freezes) -> Dict[str, Dict[str, object]]:
+    """treatment_id -> initial weights record of every frozen-configuration row (D-M3-69); refuses a missing one."""
+    if not CONTINUE_HPO_WEIGHTS:
+        return {}
+    from uc3m.application.training import initial_weights as iw
+    # The frozen candidate is the manifest candidate with the frozen hyperparameters (the same rule as
+    # _is_candidate); the free-text reason of a freeze is never parsed for it.
+    manifest = json.loads(Path(manifest_path).read_text(encoding='utf-8'))
+    chosen = {}
+    for algorithm, freeze in freezes.items():
+        candidates = (manifest.get('hpo_candidates_by_algorithm') or {}).get(algorithm) or {}
+        labels = sorted(label for label, hyper in candidates.items()
+                        if dict(hyper) == dict(freeze.hyperparameters))
+        chosen[algorithm] = labels[0] if labels else None
+    sources = iw.hpo_sources(manifest_path, chosen)
+    frozen = [row for row in rows if 'configuration_freeze' in row['requires']]
+    seeds: Dict[tuple, list] = {}
+    for row in frozen:
+        seeds.setdefault((row['algorithm'], row['scenario']), []).append(int(row['seed']))
+    out = {}
+    for row in frozen:
+        available = sources.get((row['algorithm'], row['scenario'])) or {}
+        if not available:
+            raise PermissionError(f"{row['treatment_id']}: no retained HPO weights of the frozen candidate "
+                                  f"{chosen.get(row['algorithm'])} in {row['scenario']} (SPEC-015 D-M3-69)")
+        source_seed = iw.assign(seeds[(row['algorithm'], row['scenario'])], list(available), int(row['seed']))
+        out[row['treatment_id']] = iw.initial_weights_record(Path(manifest_path).parent, available[source_seed],
+                                                             source_seed)
+    return out
 
 
 def _persisted_evidence(attempt_root: Path, returned) -> Optional[Mapping[str, object]]:
@@ -1201,7 +1242,8 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     if _sha256(algorithm_config_path) != manifest['identity']['algorithm_config_sha256']:
         raise PermissionError('algorithm config changed after the campaign was prepared')
     algorithm_config = load_algorithm_config(algorithm_config_path)
-    rows = [_materialize(row, manifest, artifacts, root, algorithm_config, freezes, stage) for row in rows]
+    initial = _initial_weights(manifest_path, rows, freezes) if freezes else {}
+    rows = [_materialize(row, manifest, artifacts, root, algorithm_config, freezes, stage, initial) for row in rows]
     budget_path = artifacts/'stages'/f'{stage}_budget.json'
     budget_sha256 = None
     if budget_path.is_file():

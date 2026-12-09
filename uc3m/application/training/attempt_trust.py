@@ -160,6 +160,13 @@ def _attempt_reasons(artifacts, campaign_id, name, attempt, contract):
                 return [f'configuration_freeze_mismatch:{name}']
             expected_arguments = list(planned['identity_arguments']) + resolve_native_arguments(
                 planned['algorithm'], effective, algorithms)
+            # SPEC-015 D-M3-69: the initial weights of the frozen HPO configuration, still the recorded file
+            initial = resolved.get('initial_weights')
+            if initial is not None:
+                from uc3m.application.training.initial_weights import INIT_FLAG, verify_record
+                if not isinstance(initial, dict) or not verify_record(initial):
+                    return [f'initial_weights_mismatch:{name}']
+                expected_arguments += [INIT_FLAG, str(initial['argument'])]
         else:
             expected_arguments = list(planned['native_arguments'])
             if any(resolved.get(k) != planned.get(k) for k in ('hyperparameters', 'effective_hyperparameters')):

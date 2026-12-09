@@ -225,13 +225,14 @@ def main(argv=None):
                               'action': PILOT_GATE_ACTION}))
             return 3
     if args.stage in STOP_RULE_STAGES:
-        # SPEC-015 D-M3-60 (owner 2026-12-08): confirm and sensitivity train only if a frozen configuration beats the
-        # no-control reference on validation_2024 (the rule is written at the freeze, pipeline.freeze_hpo).
+        # SPEC-015 D-M3-60 writes the rule at the freeze (pipeline.freeze_hpo); SPEC-015 D-M3-68 (owner 2026-12-08:
+        # «quiero que nada la detenga») makes it informative: confirm and sensitivity need the HPO frozen (the rule
+        # decided), not passed.
         passed, reason = stop_rule_passed(artifacts)
         if not passed:
             print(json.dumps({'status': 'stop_rule_not_passed', 'stage': args.stage, 'reason': reason,
-                              'action': 'no frozen configuration beats the no-control reference on validation_2024 '
-                                        '(SPEC-015 D-M3-60): the campaign stops before confirm; the owner decides'}))
+                              'action': 'freeze the HPO first: it writes stages/stop_rule_before_confirm.json '
+                                        '(SPEC-015 D-M3-60, informative since D-M3-68)'}))
             return 4
     decision = (args.owner_authorized or '').strip()
     authorized = bool(decision) or args.stage in config['resource_authorization'].get('authorized_stages', [])
@@ -323,10 +324,14 @@ def main(argv=None):
 
 
 STOP_RULE_STAGES = ('confirm', 'sensitivity')
+# SPEC-015 D-M3-68 (owner 2026-12-08: «sí, quiero que nada la detenga»): the rule of D-M3-60 is recorded and shown,
+# never a stop; a frozen HPO (the rule decided, passed or not) lets confirm and sensitivity train.
+STOP_RULE_BLOCKS = False
 
 
 def stop_rule_passed(artifacts: Path):
-    """SPEC-015 D-M3-60: (True, '') only if stages/stop_rule_before_confirm.json exists and says "passed": true."""
+    """SPEC-015 D-M3-60/D-M3-68: (True, '') if stages/stop_rule_before_confirm.json exists and records a decision
+    ("passed" true or, with STOP_RULE_BLOCKS False, false too); (False, reason) if missing or unreadable."""
     from uc3m.application.pipeline import STOP_RULE_FILE
     path = Path(artifacts)/'stages'/STOP_RULE_FILE
     try:
@@ -335,7 +340,9 @@ def stop_rule_passed(artifacts: Path):
         return False, f'missing {path}: freeze the HPO first (it writes the rule)'
     except (OSError, ValueError) as exc:
         return False, f'{path} unreadable ({type(exc).__name__})'
-    if not isinstance(rule, dict) or rule.get('passed') is not True:
+    if not isinstance(rule, dict) or not isinstance(rule.get('passed'), bool):
+        return False, f'{path} records no decision of the rule'
+    if STOP_RULE_BLOCKS and rule['passed'] is not True:
         return False, f'{path} does not say "passed": true'
     return True, ''
 

@@ -75,9 +75,11 @@ def test_none_above_the_reference_or_a_missing_gain_fails_closed(tmp_path, patch
     assert result['algorithms']['HAPPO']['mean_gain_vs_no_control'] is None
 
 
-@pytest.mark.parametrize('content, expected', [(None, False), ('{"passed": false}', False), ('not json', False),
-                                               ('{"passed": true}', True)])
-def test_the_cli_refuses_confirm_without_a_passed_rule(tmp_path, content, expected):
+# SPEC-015 D-M3-68 (owner 2026-12-08): the rule is informative; a decided rule that did not pass lets confirm run,
+# a missing or unreadable one (the HPO is not frozen) does not.
+@pytest.mark.parametrize('content, expected', [(None, False), ('{"passed": false}', True), ('not json', False),
+                                               ('{"passed": true}', True), ('{}', False)])
+def test_the_cli_refuses_confirm_only_without_a_decided_rule(tmp_path, content, expected):
     (tmp_path/'stages').mkdir()
     if content is not None:
         (tmp_path/'stages'/pipeline.STOP_RULE_FILE).write_text(content, encoding='utf-8')

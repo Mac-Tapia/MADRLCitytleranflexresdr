@@ -51,6 +51,23 @@ def _physical_contract_evaluate(attempt_root, split_id, campaign_root, **kwargs)
                                                   for name in ('kpi_report.json', 'frozen_runs.json')}}), encoding='utf-8')
 
 
+def _retain_synthetic_hpo_checkpoints(manifest):
+    """What the HPO retention (D-M3-19) leaves for every accepted HPO attempt: ``retained/<attempt>/resume``."""
+    from uc3m.application.evaluation import results_catalog
+    artifacts = manifest.parent
+    for attempt in results_catalog.discover_attempts(manifest, accepted_only=True):
+        if attempt.stage != 'hpo':
+            continue
+        resume = artifacts/'retained'/Path(attempt.attempt_root).relative_to(artifacts)/'native/resume'
+        resume.mkdir(parents=True, exist_ok=True)
+        state = resume/'state_ep_000001.pt'
+        state.write_bytes(b'synthetic networks')
+        (resume/'manifest.json').write_text(json.dumps({
+            'schema': 'madrl.episode_resume.v1', 'episode': 1,
+            'state': {'path': state.name, 'sha256': hashlib.sha256(state.read_bytes()).hexdigest()}}),
+            encoding='utf-8')
+
+
 def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_path, owned_scratch, monkeypatch):
     subprocess.run(['powershell', '-ExecutionPolicy', 'Bypass', '-File',
                     'scripts/verify_project_context.ps1'], cwd=REPO, check=True)
@@ -100,7 +117,16 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     for algorithm, labels in promoted['promoted'].items():
         assert json.loads(frozen[algorithm]['reason'])['chosen'] in labels      # chosen among the promoted
     assert selected['status'] == 'ok' and (manifest.parent/'test_unlock.json').is_file()
+    # SPEC-015 D-M3-69: confirm continues the weights of the frozen HPO candidate, so it refuses without them.
+    with pytest.raises(PermissionError, match='no retained HPO weights'):
+        fc.run_stage(manifest, 'confirm', learner, REPO, authorized=True)
+    _retain_synthetic_hpo_checkpoints(manifest)
     assert fc.run_stage(manifest, 'confirm', learner, REPO, authorized=True)['status'] == 'training_complete'
+    confirm_records = [json.loads(path.read_text(encoding='utf-8'))
+                       for path in manifest.parent.glob('confirm/**/resolved_treatment.json')]
+    assert confirm_records and all(record['initial_weights']['decision'] == 'D-M3-69'
+                                   and record['initial_weights']['source_stage'] == 'hpo'
+                                   for record in confirm_records)
     # The test split stays closed until the candidate is chosen on validation.
     assert pipeline.main(['evaluate', '--manifest', str(manifest), '--split', 'test_2025']) == 2
     evaluated = pipeline.evaluate_stage(manifest, stage='confirm', split='validation_2024',

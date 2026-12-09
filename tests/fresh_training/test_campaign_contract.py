@@ -292,7 +292,7 @@ def test_freeze_hash_binds_hyperparameters():
                             (_validation_hash('x'),), 'rule', 'now')
 
 
-def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path):
+def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path, monkeypatch):
     campaign = tmp_path/'campaign'
     fc.prepare_campaign(CONFIG, REPO, artifact_root=campaign)
     manifest_path = campaign/'campaign_manifest.json'
@@ -309,6 +309,12 @@ def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path
         return True
     _restrict_stage(campaign, 'confirm', first_per_algorithm)
     calls, learner = _record_calls()
+    # SPEC-015 D-M3-69: without retained HPO weights the stage is refused; this test covers the frozen
+    # hyperparameters only (the weight continuation is tested in test_initial_weights_d_m3_69.py and
+    # test_scientific_readback_chain.py), so it then starts without them.
+    with pytest.raises(PermissionError, match='no retained HPO weights'):
+        fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
+    monkeypatch.setattr(fc, '_initial_weights', lambda *args: {})
     result = fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
     assert result['completed_treatments'] == 3   # one per algorithm (D-M3-26)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
@@ -352,7 +358,7 @@ def test_freeze_must_be_an_hpo_candidate(tmp_path):
         fc.write_configuration_freezes(manifest_path, [invented])
 
 
-def test_sensitivity_writes_hashed_derived_catalog_with_treatment_weights(tmp_path):
+def test_sensitivity_writes_hashed_derived_catalog_with_treatment_weights(tmp_path, monkeypatch):
     from uc3m.application.configuration import load_scenario_catalog
     from uc3m.domain.objectives import CANONICAL_AXES
     campaign = tmp_path/'campaign'
@@ -361,6 +367,12 @@ def test_sensitivity_writes_hashed_derived_catalog_with_treatment_weights(tmp_pa
     _freeze_all(manifest_path, json.loads(manifest_path.read_text(encoding='utf-8')))
     rows = _restrict_stage(campaign, 'sensitivity', lambda r: r['algorithm'] == 'MATD3' and r['seed'] == 1001)
     calls, learner = _record_calls()
+    # SPEC-015 D-M3-69: without retained HPO weights the stage is refused; this test covers the frozen
+    # hyperparameters only (the weight continuation is tested in test_initial_weights_d_m3_69.py and
+    # test_scientific_readback_chain.py), so it then starts without them.
+    with pytest.raises(PermissionError, match='no retained HPO weights'):
+        fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
+    monkeypatch.setattr(fc, '_initial_weights', lambda *args: {})
     result = fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
     assert result['completed_treatments'] == len(rows) == 6
     for call in calls:

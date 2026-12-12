@@ -537,7 +537,9 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
                  my_drive / 'Colab Notebooks/t.ipynb']
     for path in unrelated:
         touch(path)
-    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'BUNDLE_SHA256': loaded,
+    from tools.colab import colab_session as cs   # loaded by 1.1b; 1.5b checks the prepared campaign with it
+    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'BUNDLE_SHA256': loaded, 'cs': cs,
+             'PROJECT_DIR': str(tmp_path / 'project'),
              'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}}
     # 1.5b reuses file_sha256 of 1.1b (no duplicated definition); without 1.1b it stops and asks for it.
     with pytest.raises(RuntimeError, match='Ejecuta primero la celda 1.1b'):
@@ -859,7 +861,7 @@ def test_the_monitor_shows_the_matd3_warm_up_as_such_and_measures_the_step_rate(
 
 
 def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and_retires_changed_inputs(tmp_path, capsys):
-    cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
+    cell = original = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
     # The v10 pilot has finished attempts that a relaunch reuses, so the cell ships with the restart off.
     assert re.search(r'^RESTART_CAMPAIGN = False\b', cell, re.MULTILINE)
     cell = re.sub(r'^RESTART_CAMPAIGN = False\b', 'RESTART_CAMPAIGN = True', cell, count=1, flags=re.MULTILINE)
@@ -890,10 +892,12 @@ def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and
     assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
     # SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): a campaign prepared with other inputs (here a manifest the
     # CLI refuses) is retired whole, finished attempts included: Drive is moved to evidence, the Colab copy removed.
+    # The cell retires it as shipped (RESTART_CAMPAIGN = False): running every cell needs no manual edit.
     (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
-    exec(cell, state)
+    shipped = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', original, count=1, flags=re.MULTILINE)
+    exec(shipped, state)
     out = capsys.readouterr().out
-    assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'la prepara de cero' in out
+    assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'se prepara de cero' in out
     retired = sorted((campaigns.parent / cs.EVIDENCE_FOLDER).glob(f'{campaign_id}_*'))
     assert len(retired) == 1
     assert (retired[0] / 'outputs' / 'pilot' / 'happo' / 'e1' / 'seed_901' / 'try_02' / 'completion.json').is_file()

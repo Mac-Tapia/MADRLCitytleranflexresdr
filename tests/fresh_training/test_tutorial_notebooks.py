@@ -729,11 +729,22 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert 'fin del episodio' not in after and 'fin del intento' not in after
     beat(13200)
     moving = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
-    assert ' entrenando ' in moving and 'gs 13200' in moving and moving.endswith('action_space:')
+    # SPEC-018 D-18.27, factura_v27 pilot of 2026-12-12: a training row ended in a leftover of the algorithm's output
+    # ('action_space:' for HAPPO, a PyTorch warning's source line for MAAC). With live progress it is dropped while
+    # training, kept when it reports a fault, and the training attempts' rates add up for the summary.
+    assert ' entrenando ' in moving and 'gs 13200' in moving and 'action_space:' not in moving
+    assert namespace['total_rate']() == 73.0
+    (stopped / 'child.log').write_text('action_space:\nRuntimeError: CUDA error: out of memory\n', encoding='utf-8')
+    beat(13260)
+    faulty = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
+    assert ' entrenando ' in faulty and faulty.endswith('RuntimeError: CUDA error: out of memory')
+    (stopped / 'child.log').write_text('action_space:\n', encoding='utf-8')
+    os.utime(stopped / 'child.log', (old, old))
     os.utime(live, None)   # heartbeat only: same step, fresh file
-    namespace['_STEP_SEEN'][stopped] = (13200, old)
+    namespace['_STEP_SEEN'][stopped] = (13260, old)
     frozen = namespace['stage_progress_lines'](tmp_path, 'pilot')[2]
-    assert ' sin actividad ' in frozen
+    assert ' sin actividad ' in frozen and frozen.endswith('action_space:')   # a stalled row keeps its last line
+    assert namespace['total_rate']() == 0
     live.unlink()
     namespace['_STEP_SEEN'].clear()
     # hpo_screen of factura_v18: folders are config_NN in order of arrival, the plan names candidates cN and
@@ -765,7 +776,7 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
         out += capsys.readouterr().out
     stop.set()
     assert '[avance' in out and ('1 terminados, 0 infactibles, 0 fallidos, 1 entrenando, 0 en cola, '
-                                 '1 sin actividad') in out
+                                 '1 sin actividad · ') in out and ' pasos/s en total · GPU' in out
     # Audit 2026-12-04: the monitor no longer reprints every closed attempt every 120 s; it counts them in the
     # summary and lists only the attempts that are not finished or infeasible.
     assert 'cerrado, duró' not in out and ' entrenando ' in out

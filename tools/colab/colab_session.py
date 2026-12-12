@@ -140,6 +140,63 @@ def drive_root(base: Path, alias: str, campaign_id: str) -> Path:
     return Path(base)/alias/campaign_id/'outputs'
 
 
+EVIDENCE_FOLDER = 'MADRL_evidencia_retirada'   # beside MADRL_campaigns: the Drive cleanup of 1.5b never lists it
+
+
+def campaign_inputs_changed(project_root: Path, manifest_paths: Sequence[Path]) -> Optional[List[str]]:
+    """Why a prepared campaign no longer matches this checkout; ``[]`` if it matches, ``None`` if none is prepared.
+
+    SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): the CLI refuses a manifest whose inputs changed
+    (``campaign_inputs_changed``), so the restart applies the same check (``verify_campaign_inputs``) to the local
+    manifest and to its Drive copy. Any refused copy counts: the 7.1 restores one over the other.
+    """
+    from uc3m.application.training.integrity import verify_campaign_inputs
+    found = False
+    for path in manifest_paths:
+        if not Path(path).is_file():
+            continue
+        found = True
+        try:
+            result = verify_campaign_inputs(Path(path), Path(project_root))
+        except (OSError, ValueError, TypeError, AttributeError) as exc:
+            return [f'manifest_unreadable:{type(exc).__name__}']
+        if not result.accepted:
+            return list(result.reasons)
+    return [] if found else None
+
+
+def retire_campaign(drive_campaign: Path, local_campaign: Path, evidence_root: Path, *,
+                    reasons: Sequence[str] = (), stamp: Optional[str] = None) -> Dict[str, object]:
+    """Move the Drive folder of a campaign prepared with other inputs into ``evidence_root``; drop the Colab copy.
+
+    The attempts of that campaign (finished or not) cannot be reused by the new one, but they are evidence: the
+    Drive folder is moved, never deleted, and the move is appended to ``evidence_root/retired.jsonl``. The Colab
+    copy under ``outputs/campaigns/<alias>`` is a mirror of Drive and is removed.
+    """
+    import shutil
+    stamp = stamp or datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    drive_campaign, local_campaign, evidence_root = Path(drive_campaign), Path(local_campaign), Path(evidence_root)
+    moved_to = None
+    if drive_campaign.exists() or drive_campaign.is_symlink():
+        evidence_root.mkdir(parents=True, exist_ok=True)
+        target = evidence_root/f'{drive_campaign.name}_{stamp}'
+        suffix = 1
+        while target.exists() or target.is_symlink():
+            suffix += 1
+            target = evidence_root/f'{drive_campaign.name}_{stamp}_{suffix}'
+        shutil.move(str(drive_campaign), str(target))
+        moved_to = str(target)
+        with (evidence_root/'retired.jsonl').open('a', encoding='utf-8') as log:
+            log.write(json.dumps({'retired_at': stamp, 'source': str(drive_campaign), 'target': moved_to,
+                                  'reasons': list(reasons)}) + '\n')
+    removed_local = local_campaign.exists() or local_campaign.is_symlink()
+    if local_campaign.is_dir() and not local_campaign.is_symlink():
+        shutil.rmtree(local_campaign)
+    elif removed_local:
+        local_campaign.unlink()
+    return {'moved_to': moved_to, 'removed_local': str(local_campaign) if removed_local else None}
+
+
 @dataclass(frozen=True)
 class CliResult:
     returncode: int

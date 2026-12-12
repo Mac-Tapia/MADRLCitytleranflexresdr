@@ -250,3 +250,69 @@ def test_phase_plan_lines_show_the_stage_pool_and_each_reservation():
     assert 'hasta 4 intentos a la vez' in text and 'la más liviana primero' in text
     assert 'MATD3: RAM 50.0 GiB, VRAM 74.0 GiB' in text and 'HAPPO: RAM 8.0 GiB, VRAM 4.0 GiB' in text
     assert 'Pool' not in '\n'.join(cs.phase_plan_lines(PREPARE, 'pilot'))
+
+
+def _prepared_project(root):
+    """A minimal checkout with a prepared manifest (the inputs integrity.verify_campaign_inputs recomputes)."""
+    import yaml
+    from uc3m.application.training import integrity
+    from uc3m.domain.campaigns import canonical_hash
+
+    def write(relative, text):
+        path = root/relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+        return path
+    write('configs/experiments/c.yaml', 'campaign_id: x\n')
+    write('configs/algorithms/native.yaml', 'algorithms: {}\n')
+    write('configs/scenarios.yaml', yaml.safe_dump({'objective_policies_file': 'policies.yaml'}))
+    write('configs/policies.yaml', 'E1: [0.6, 0.15, 0.25]\n')
+    write('configs/evaluation/kpis.yaml', 'kpis: []\n')
+    write('data/campaigns/x/dataset/Building_1.csv', 'a,b\n1,2\n')
+    write('data/campaigns/x/dataset_acceptance.json', '{}')
+    write('data/campaigns/x/splits/train_2023/Building_1.csv', 'x\n')
+    write('data/campaigns/x/split_manifest.json',
+          json.dumps({'splits': [{'split_id': 'train_2023', 'directory': 'train_2023'}]}))
+    write('data/campaigns/x/normalizer.json', '{}')
+    write('uc3m/module.py', 'VALUE = 1\n')
+    config = {'_path': str(root/'configs/experiments/c.yaml'), 'algorithm_config': 'configs/algorithms/native.yaml',
+              'scenario_catalog': 'configs/scenarios.yaml', 'kpi_catalog': 'configs/evaluation/kpis.yaml',
+              'dataset_root': 'data/campaigns/x', 'splits': ['train_2023']}
+    inputs = integrity.campaign_inputs(config, root)
+    return write('outputs/campaigns/x/campaign_manifest.json',
+                 json.dumps({'inputs': inputs, 'identity': {'input_manifest_sha256': canonical_hash(inputs)}}))
+
+
+def test_campaign_inputs_changed_reports_the_cli_reasons_for_a_code_change(tmp_path):
+    # SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): the restart applies the check the CLI refuses with.
+    manifest = _prepared_project(tmp_path)
+    missing = tmp_path/'drive/campaign_manifest.json'
+    assert cs.campaign_inputs_changed(tmp_path, [missing]) is None
+    assert cs.campaign_inputs_changed(tmp_path, [manifest, missing]) == []
+    (tmp_path/'uc3m/module.py').write_text('VALUE = 2\n', encoding='utf-8')
+    assert 'source_changed' in cs.campaign_inputs_changed(tmp_path, [missing, manifest])
+    broken = tmp_path/'broken.json'
+    broken.write_text('{', encoding='utf-8')
+    assert cs.campaign_inputs_changed(tmp_path, [broken]) == ['manifest_unreadable:JSONDecodeError']
+
+
+def test_retire_campaign_moves_drive_attempts_to_evidence_and_drops_the_colab_copy(tmp_path):
+    drive_campaign = tmp_path/'MyDrive/MADRL_campaigns/alias/cid'
+    finished = drive_campaign/'outputs/pilot/happo/try_01/completion.json'
+    finished.parent.mkdir(parents=True)
+    finished.write_text('{}', encoding='utf-8')
+    local = tmp_path/'project/outputs/campaigns/alias'
+    (local/'pilot').mkdir(parents=True)
+    evidence = tmp_path/'MyDrive'/cs.EVIDENCE_FOLDER
+    outcome = cs.retire_campaign(drive_campaign, local, evidence, reasons=['source_changed'], stamp='S')
+    target = evidence/'cid_S'
+    assert outcome == {'moved_to': str(target), 'removed_local': str(local)}
+    assert (target/'outputs/pilot/happo/try_01/completion.json').is_file()
+    assert not drive_campaign.exists() and not local.exists()
+    log = [json.loads(line) for line in (evidence/'retired.jsonl').read_text(encoding='utf-8').splitlines()]
+    assert log == [{'retired_at': 'S', 'source': str(drive_campaign), 'target': str(target),
+                    'reasons': ['source_changed']}]
+    # A second retirement in the same second never overwrites the first.
+    drive_campaign.mkdir(parents=True)
+    assert cs.retire_campaign(drive_campaign, local, evidence, stamp='S')['moved_to'] == str(evidence/'cid_S_2')
+    assert cs.retire_campaign(drive_campaign, local, evidence) == {'moved_to': None, 'removed_local': None}

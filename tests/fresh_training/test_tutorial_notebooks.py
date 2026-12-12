@@ -858,7 +858,7 @@ def test_the_monitor_shows_the_matd3_warm_up_as_such_and_measures_the_step_rate(
     assert '6 pasos/s' in row(750, 750, 0)
 
 
-def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attempt(tmp_path, capsys):
+def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and_retires_changed_inputs(tmp_path, capsys):
     cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
     # The v10 pilot has finished attempts that a relaunch reuses, so the cell ships with the restart off.
     assert re.search(r'^RESTART_CAMPAIGN = False\b', cell, re.MULTILINE)
@@ -874,8 +874,8 @@ def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attemp
         attempt.mkdir(parents=True)
         (attempt / 'attempt.json').write_text('{}', encoding='utf-8')
         (attempt / 'child.log').write_text('action_space:', encoding='utf-8')
-    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
-    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'PROJECT_DIR': str(project),
+    from tools.colab import colab_session as cs   # the kernel imports it in 1.1b the same way
+    state = {'IN_COLAB': True, 'DRIVE_BASE': campaigns, 'PROJECT_DIR': str(project), 'cs': cs,
              'bundle_manifest': {'alias': alias, 'campaign_id': campaign_id}, **_helpers_of_1_1b()}
     exec(cell, state)
     assert 'Arranques anteriores de esta campaña borrados' in capsys.readouterr().out
@@ -888,6 +888,16 @@ def test_tutorial_restart_removes_interrupted_starts_but_never_a_finished_attemp
     exec(cell, state)
     assert 'No se reinicia la campaña: hay 1 intentos terminados' in capsys.readouterr().out
     assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
+    # SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): a campaign prepared with other inputs (here a manifest the
+    # CLI refuses) is retired whole, finished attempts included: Drive is moved to evidence, the Colab copy removed.
+    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
+    exec(cell, state)
+    out = capsys.readouterr().out
+    assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'la prepara de cero' in out
+    retired = sorted((campaigns.parent / cs.EVIDENCE_FOLDER).glob(f'{campaign_id}_*'))
+    assert len(retired) == 1
+    assert (retired[0] / 'outputs' / 'pilot' / 'happo' / 'e1' / 'seed_901' / 'try_02' / 'completion.json').is_file()
+    assert not drive_campaign.exists() and not local_campaign.exists()
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():

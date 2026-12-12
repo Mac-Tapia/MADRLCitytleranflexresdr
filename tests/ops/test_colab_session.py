@@ -296,6 +296,21 @@ def test_campaign_inputs_changed_reports_the_cli_reasons_for_a_code_change(tmp_p
     assert cs.campaign_inputs_changed(tmp_path, [broken]) == ['manifest_unreadable:JSONDecodeError']
 
 
+def test_only_a_real_change_of_code_or_inputs_retires_a_campaign():
+    # SPEC-015 D-M3-14 (owner, 2026-12-12): a cut never loses progress. A manifest that Drive could not read yet,
+    # or an input that is missing in this session, is not a change: 1.5b stops and moves nothing.
+    assert cs.retirable(['source_changed'])
+    assert cs.retirable(['config_changed', 'dataset_missing'])
+    assert cs.retirable(['inputs_unrecorded'])
+    assert cs.retirable(['input_manifest_mismatch'])
+    assert not cs.retirable([])
+    assert not cs.retirable(['manifest_unreadable:JSONDecodeError'])
+    assert not cs.retirable(['manifest_unreadable:OSError', 'source_changed'])
+    assert not cs.retirable(['dataset_missing'])
+    assert not cs.retirable(['normalizer_changed_during_verification'])
+    assert not cs.retirable(['dataset_path_refused: escapes the project'])
+
+
 def test_retire_campaign_moves_drive_attempts_to_evidence_and_drops_the_colab_copy(tmp_path):
     drive_campaign = tmp_path/'MyDrive/MADRL_campaigns/alias/cid'
     finished = drive_campaign/'outputs/pilot/happo/try_01/completion.json'

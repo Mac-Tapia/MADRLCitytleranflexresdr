@@ -893,8 +893,15 @@ def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and
     # SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): a campaign prepared with other inputs (here a manifest the
     # CLI refuses) is retired whole, finished attempts included: Drive is moved to evidence, the Colab copy removed.
     # The cell retires it as shipped (RESTART_CAMPAIGN = False): running every cell needs no manual edit.
-    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
     shipped = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', original, count=1, flags=re.MULTILINE)
+    # Owner, 2026-12-12: a cut never loses progress. A manifest Drive cannot read yet after a reconnection is not a
+    # change of code: the cell stops and moves nothing, so the finished attempt stays where it is.
+    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{', encoding='utf-8')
+    with pytest.raises(RuntimeError, match='No se movió nada'):
+        exec(shipped, state)
+    assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
+    assert not (campaigns.parent / cs.EVIDENCE_FOLDER).exists()
+    (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
     exec(shipped, state)
     out = capsys.readouterr().out
     assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'se prepara de cero' in out

@@ -165,6 +165,22 @@ def campaign_inputs_changed(project_root: Path, manifest_paths: Sequence[Path]) 
     return [] if found else None
 
 
+def retirable(reasons: Sequence[str]) -> bool:
+    """True only when ``reasons`` show that the code or an input really changed (SPEC-015 D-M3-14).
+
+    Owner, 2026-12-12: a cut of Colab never loses progress. A manifest that Drive could not read yet
+    (``manifest_unreadable``), an input missing in this session (``*_missing``), a file rewritten while it was
+    read (``*_changed_during_verification``) or a refused path is not a change of code: the campaign stays where
+    it is and 1.5b stops without moving anything.
+    """
+    reasons = [str(reason) for reason in reasons]
+    if any(reason.startswith('manifest_unreadable') or '_path_refused' in reason
+           or reason.endswith('_changed_during_verification') for reason in reasons):
+        return False
+    return any(reason.endswith(('_changed', '_unrecorded')) or reason == 'input_manifest_mismatch'
+               for reason in reasons)
+
+
 def retire_campaign(drive_campaign: Path, local_campaign: Path, evidence_root: Path, *,
                     reasons: Sequence[str] = (), stamp: Optional[str] = None) -> Dict[str, object]:
     """Move the Drive folder of a campaign prepared with other inputs into ``evidence_root``; drop the Colab copy.

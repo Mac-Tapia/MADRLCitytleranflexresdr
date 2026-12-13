@@ -637,7 +637,7 @@ def test_tutorial_launches_one_independent_chain_per_madrl():
                     if c['cell_type'] == 'markdown' and '### 7.2 Ejecutar la etapa autorizada' in ''.join(c['source']))
     text = ''.join(markdown)
     assert 'INDEPENDENT_CHAINS = True' in text and '--stage campaign --execute' in text
-    assert 'stages/chains_status.json' in text and 'data/campaign_amendments/' in text
+    assert 'stages/chains_result.json' in text and 'data/campaign_amendments/' in text
 
 
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
@@ -1304,6 +1304,10 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert 'D-V6-125' in section and 'Σ 1093 y 1096' in section     # tuple of iquitos_v6_trial29
 
 
+# The real record names one freeze per MADRL (pipeline.freeze_hpo); the cell reuses it only when all three are there.
+FROZEN_RECORD = {'path': 'x', 'freeze_hashes': {name: 'h' for name in ('HAPPO', 'MATD3', 'MAAC')}}
+
+
 def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None,
                         chains=False):
     """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked').
@@ -1340,7 +1344,7 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
         code = outcomes.get(key, 0)
         if code == 0 and command == 'freeze':
             record = json.loads(manifest_path.read_text(encoding='utf-8'))
-            manifest_path.write_text(json.dumps({**record, 'configuration_freezes': {'path': 'x'}}), encoding='utf-8')
+            manifest_path.write_text(json.dumps({**record, 'configuration_freezes': FROZEN_RECORD}), encoding='utf-8')
         if code == 0 and command == 'analyze':
             (tmp_path / 'analysis' / f"{stage_name}_{split}{'_' + candidate if candidate else ''}").mkdir(parents=True)
         if code == 0 and command == 'select':
@@ -1442,7 +1446,7 @@ def test_tutorial_relaunch_reuses_the_freeze_the_analyses_and_the_selection(tmp_
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
     _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path)
     namespace, launched = _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path, run_stage='confirm', gate=True,
-                                              manifest={'configuration_freezes': {'path': 'x'}})
+                                              manifest={'configuration_freezes': FROZEN_RECORD})
     assert 'stopped' not in namespace, namespace.get('stopped')
     assert [name for name, _ in launched] == ['confirm', 'sensitivity']
     assert namespace['events'] == ['confirm', 'sensitivity'] + [e for e in WHOLE_CAMPAIGN[7:] if e[0] == 'evaluate']

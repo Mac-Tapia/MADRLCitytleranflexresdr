@@ -166,7 +166,7 @@ def test_a_promotion_is_published_once_with_its_hash_and_verified(tmp_path):
 
 
 @pytest.mark.parametrize('entries', [
-    [_entry(a, ['c1']) for a in ('HAPPO', 'MATD3')],                    # an algorithm missing
+    [_entry(a, ['c1']) for a in ('HAPPO', 'NOT_IN_CAMPAIGN')],   # an algorithm outside the campaign
     [_entry(a, ['c9']) for a in ('HAPPO', 'MATD3', 'MAAC')],            # not a planned candidate
     [_entry(a, []) for a in ('HAPPO', 'MATD3', 'MAAC')],                # nothing promoted
 ])

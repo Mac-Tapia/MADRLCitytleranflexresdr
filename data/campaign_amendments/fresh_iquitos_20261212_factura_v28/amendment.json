@@ -8,19 +8,19 @@
       "original": true
     },
     "uc3m/application/pipeline.py": {
-      "current_sha256": "b0aeae9665605c7a0688113161eca22a8dd891ead81a253b1d58532dd991819e",
+      "current_sha256": "b613df207c33878d94beaf719c6fa6967f9416ba4b9dac6d9884f1b48770534e",
       "original": true
     },
     "uc3m/application/training/chains.py": {
-      "current_sha256": "b45675fdcdf1283e269f3587551e62185ace64ea6f25628f237943b122466dc4",
+      "current_sha256": "99cbf940ef3a6ec669394b4b64da82916f1d5260f5d4587590f67a90a300c8b0",
       "original": false
     },
     "uc3m/application/training/cli.py": {
-      "current_sha256": "77c6afb2ed29d07f78ea8a7ecb202dc0610554615e9852cb19388184aa058b75",
+      "current_sha256": "38c1aca94c4247684ac43c4d6b2b031bb269b4b175cde16f110932b2bbbe0083",
       "original": true
     },
     "uc3m/application/training/fresh_campaign.py": {
-      "current_sha256": "6c0d1be4b888f5e8c6ad6077e86fa8cc0d19912ce5a582594778ff927c16137b",
+      "current_sha256": "2f229bef157547e63fe6e35abb128a88dd0c0d555ffdd84f588115ad2286f4c8",
       "original": true
     },
     "uc3m/application/training/gate_report.py": {
@@ -32,7 +32,7 @@
       "original": true
     },
     "uc3m/application/training/phases.py": {
-      "current_sha256": "4675d7f5bab0451cac627489194717e2115c6c5473122e1106612409df197905",
+      "current_sha256": "92c45d1d96614d117c9ffe18a9908b9baaceefea5dd7f5cde120176269b5b665",
       "original": true
     },
     "uc3m/application/training/pilot_gate.py": {

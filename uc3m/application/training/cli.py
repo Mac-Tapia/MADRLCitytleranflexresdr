@@ -508,7 +508,7 @@ def _record_owner_authorization(artifacts: Path, stage: str, decision: str) -> N
     """One line per authorized launch of a stage, outside the campaign identity (never a hashed input)."""
     path = artifacts/'stages'/'owner_authorizations.jsonl'
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, 'a', encoding='utf-8') as stream:
+    with _BUDGET_LOCK, open(path, 'a', encoding='utf-8') as stream:   # SPEC-018 D-18.29: one chain writes at a time
         stream.write(json.dumps({'stage': stage, 'authorized_at': datetime.now(timezone.utc).isoformat(),
                                  'decision': decision, 'via': '--owner-authorized'}) + '\n')
 
@@ -542,7 +542,7 @@ def _stage_budget_unlocked(manifest, artifacts: Path, config, measured, stage, *
     from uc3m.application.training.phases import (group_by_phase, phase_budget, pool_execution,
                                                   requirement_for_run, worker_limit)
     rules = _buffer_rules(config) if buffer_rules is None else dict(buffer_rules)
-    algorithms = config['_algorithm_config']['algorithms']
+    catalog = config['_algorithm_config']['algorithms']   # the parameter ``algorithms`` is the chain's scope
     rows = json.loads((artifacts/manifest['stages'][stage]['path']).read_text(encoding='utf-8'))['treatments']
     if manifest.get('hpo_promotion') and any('hpo_promotion' in row['requires'] for row in rows):
         # factura_v16: once promoted, the stage trains only the promoted candidates.
@@ -555,10 +555,10 @@ def _stage_budget_unlocked(manifest, artifacts: Path, config, measured, stage, *
     for row in rows:
         episodes[row['algorithm']] = max(episodes.get(row['algorithm'], 0), int(row['episodes']))
     requirements = {name: requirement_for_run(row.get('runtime_requirements'), episodes.get(name))
-                    for name, row in algorithms.items()}
+                    for name, row in catalog.items()}
     # SPEC-015 D-M3-21: after the pilot, each algorithm reserves at least its pilot's measured peak (whole
     # process tree) grown to this stage's episodes, x 1.10; the declared figure stays as the floor.
-    ram_floors = pilot_ram_floors(artifacts, algorithms, episodes) if stage != 'pilot' else {}
+    ram_floors = pilot_ram_floors(artifacts, catalog, episodes) if stage != 'pilot' else {}
     for name, floor in ram_floors.items():
         if name in requirements and float(requirements[name].get('min_ram_gib') or 0) < floor['ram_gib']:
             requirements[name] = dict(requirements[name], min_ram_gib=floor['ram_gib'])

@@ -541,6 +541,10 @@ class SharedPool:
                          'treatment': treatment, 'guarded': guarded, 'batch': batch, 'plain': plain,
                          'needs': {'ram_gib': plain['ram_gib'], 'vram_gib': plain['vram_gib'], 'cpu_count': 1.0},
                          'resumed': bool(priority.get(treatment.get('treatment_id')))}
+                if self._closed:
+                    self._finish(entry, {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
+                                         'error': 'not_admitted:pool_closed'}, release=False)
+                    continue
                 if self.limit < 1 or any(entry['needs'][key] > self.capacity_of(key) + 1e-9
                                          for key in ('ram_gib', 'vram_gib')):
                     self._finish(entry, {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
@@ -580,14 +584,18 @@ class SharedPool:
                 self._holders_waiting += 1
                 try:
                     while True:
-                        fits = wanted if each <= 0 else int((self.free['ram_gib'] + 1e-9)//each)
+                        if self._closed:
+                            raise RuntimeError('shared pool closed: no evaluation starts after a cancellation')
+                        # RAM not measured (inf): every worker fits, as promotion_workers sizes it without RAM.
+                        fits = (wanted if each <= 0 or self.free['ram_gib'] == float('inf')
+                                else int((self.free['ram_gib'] + 1e-9)//each))
                         if fits >= 1 or not self._running:
                             break
                         self._cond.wait(timeout=5.0)
                 finally:
                     self._holders_waiting -= 1
                 count = max(1, min(wanted, fits))
-                taken = min(count*each, max(0.0, self.free['ram_gib']))
+                taken = 0.0 if self.free['ram_gib'] == float('inf') else min(count*each, max(0.0, self.free['ram_gib']))
                 self.free['ram_gib'] -= taken
                 self.admissions.append({'chain': str(chain), 'group': 'evaluation', 'treatment_id': None,
                                         'resumed': False, 'workers': count})
@@ -709,8 +717,14 @@ class SharedPool:
                 self._cond.wait(timeout=5.0)
 
     def close(self) -> None:
+        """Stop admitting: every pending attempt ends as not admitted (its launch returns), running ones finish."""
         with self._cond:
             self._closed = True
+            for entry in list(self._pending):
+                self._pending.remove(entry)
+                self._finish(entry, {'treatment_id': entry['treatment'].get('treatment_id'),
+                                     'training_complete': False, 'error': 'not_admitted:pool_closed'},
+                             release=False)
             self._cond.notify_all()
         self._executor.shutdown(wait=False)
 

@@ -340,10 +340,12 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
     from uc3m.application.training.fresh_campaign import _PUBLICATION_LOCK
     with _PUBLICATION_LOCK:   # SPEC-018 D-18.29: the chains of one process publish freezes and the rule in turn
         written = write_configuration_freezes(manifest_path, freezes)
-        if set(written['freeze_hashes']) >= set(protocol.expected):
+        stop_rule = stop_rule_before_confirm(manifest_path, freezes)     # SPEC-015 D-M3-60
+        # SPEC-018 D-18.29: the held-out year opens only when every algorithm of the campaign is frozen, not every
+        # algorithm promoted so far (a chain may freeze while a slower one still screens).
+        if set(written['freeze_hashes']) >= set(_read(manifest_path).get('optimizer_owners') or protocol.expected):
             from uc3m.application.evaluation.test_access import write_test_unlock
             write_test_unlock(manifest_path)
-        stop_rule = stop_rule_before_confirm(manifest_path, freezes)     # SPEC-015 D-M3-60
     return {'status': 'ok', 'frozen': {f.algorithm: f.freeze_hash() for f in freezes}, 'manifest': written,
             'stop_rule': stop_rule}
 

@@ -762,16 +762,36 @@ def write_configuration_freezes(manifest_path: Path, freezes: Sequence[Configura
         return record
 
 
+def _current_manifest(artifacts: Path, manifest: Mapping[str, object], key: str) -> Mapping[str, object]:
+    """``manifest``, or the one on disk when another chain registered a newer ``key`` since it was read.
+
+    SPEC-018 D-18.29: the promotion and the freezes grow one algorithm at a time while other chains hold an older
+    copy of the manifest; the file and its digest are still verified against the registered record, now the latest
+    one of the same campaign (never a foreign or edited record: the campaign id must match).
+    """
+    record = manifest.get(key)
+    try:
+        path = Path(artifacts)/'campaign_manifest.json'
+        current = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return manifest
+    if current.get('campaign_id') != manifest.get('campaign_id') or current.get(key) == record:
+        return manifest
+    return {**dict(manifest), key: current.get(key)}
+
+
 def load_configuration_freezes(artifacts: Path, manifest: Mapping[str, object]) -> Dict[str, ConfigurationFreeze]:
     """Verified freezes by algorithm; any missing, tampered or foreign freeze is refused."""
-    record = manifest.get('configuration_freezes')
-    if not isinstance(record, Mapping) or not {'path', 'sha256', 'freeze_hashes'} <= set(record):
-        raise PermissionError('no configuration freeze recorded in the campaign manifest')
     from uc3m.application.dataset.provenance import contained_path
-    path = contained_path(Path(artifacts), record['path'])
-    if not path.is_file() or _sha256(path) != record['sha256']:
-        raise PermissionError('configuration freeze file missing or modified after it was recorded')
-    payload = json.loads(path.read_text(encoding='utf-8'))
+    with _PUBLICATION_LOCK:
+        manifest = _current_manifest(artifacts, manifest, 'configuration_freezes')
+        record = manifest.get('configuration_freezes')
+        if not isinstance(record, Mapping) or not {'path', 'sha256', 'freeze_hashes'} <= set(record):
+            raise PermissionError('no configuration freeze recorded in the campaign manifest')
+        path = contained_path(Path(artifacts), record['path'])
+        if not path.is_file() or _sha256(path) != record['sha256']:
+            raise PermissionError('configuration freeze file missing or modified after it was recorded')
+        payload = json.loads(path.read_text(encoding='utf-8'))
     out = {}
     for algorithm, row in (payload.get('freezes') or {}).items():
         try:
@@ -864,13 +884,15 @@ def write_hpo_promotion(manifest_path: Path, entries: Sequence[Mapping[str, obje
 def load_hpo_promotion(artifacts: Path, manifest: Mapping[str, object]) -> Dict[str, List[str]]:
     """Promoted candidate labels by algorithm; a missing, modified or foreign promotion is refused."""
     from uc3m.application.dataset.provenance import contained_path
-    record = manifest.get('hpo_promotion')
-    if not isinstance(record, Mapping) or set(record) != {'path', 'sha256'}:
-        raise PermissionError('no promotion of the screening stage recorded in the campaign manifest')
-    path = contained_path(Path(artifacts), record['path'])
-    if not path.is_file() or _sha256(path) != record['sha256']:
-        raise PermissionError('promotion file missing or modified after it was recorded')
-    payload = json.loads(path.read_text(encoding='utf-8'))
+    with _PUBLICATION_LOCK:
+        manifest = _current_manifest(artifacts, manifest, 'hpo_promotion')
+        record = manifest.get('hpo_promotion')
+        if not isinstance(record, Mapping) or set(record) != {'path', 'sha256'}:
+            raise PermissionError('no promotion of the screening stage recorded in the campaign manifest')
+        path = contained_path(Path(artifacts), record['path'])
+        if not path.is_file() or _sha256(path) != record['sha256']:
+            raise PermissionError('promotion file missing or modified after it was recorded')
+        payload = json.loads(path.read_text(encoding='utf-8'))
     plan = promotion_stage(manifest)
     if (plan is None or payload.get('campaign_id') != manifest['campaign_id']
             or (payload.get('stage'), payload.get('from'), payload.get('eta')) != plan):
@@ -1196,9 +1218,10 @@ def _apply_frozen_buffer(row: Mapping[str, object], buffer: Mapping[str, object]
 
 
 # SPEC-015 D-M3-36 (c): run_stage verifies the bound gate before hpo_screen and hpo.
-def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optional[str]]:
+def verify_pilot_gate(artifacts: Path, manifest: Mapping, algorithm: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    """The campaign's pilot gate, or (SPEC-018 D-18.29) one algorithm's."""
     from uc3m.application.training.pilot_gate import verify_pilot_gate as verify
-    return verify(artifacts, manifest)
+    return verify(artifacts, manifest) if algorithm is None else verify(artifacts, manifest, algorithm)
 
 
 def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, authorized: bool,
@@ -1273,7 +1296,8 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         # the sha256 of the pilot attempts it judged; the CLI checks it too, this is the guard for any other caller.
         # SPEC-018 D-18.29: a chain needs its own algorithm's gate (the combined gate is read when it has none).
         for name in (sorted(scope) if scope is not None else [None]):
-            passed, reason = verify_pilot_gate(artifacts, manifest, name)
+            passed, reason = (verify_pilot_gate(artifacts, manifest) if name is None
+                              else verify_pilot_gate(artifacts, manifest, name))
             if not passed:
                 raise PermissionError(f'{stage} needs a finished pilot (a decided, bound learning gate; '
                                       f'SPEC-015 D-M3-67): {reason}')

@@ -25,7 +25,7 @@ from typing import Callable, Dict, Mapping, Optional, Sequence
 CHAIN_STAGES = ('pilot', 'hpo_screen', 'hpo', 'confirm', 'sensitivity')
 FROZEN_STAGES = ('confirm', 'sensitivity')   # train with the algorithm's configuration_freezes entry (D-M3-12)
 VALIDATION_SPLIT = 'validation_2024'
-CHAINS_FILE = 'chains_status.json'   # stages/chains_status.json: where each chain is, for the monitor
+CHAINS_FILE = 'chains_result.json'   # stages/chains_result.json: where each chain is, for the monitor
 
 
 def owner_decisions(owner_authorized: Optional[str]) -> Dict[str, str]:
@@ -46,7 +46,7 @@ def owner_decisions(owner_authorized: Optional[str]) -> Dict[str, str]:
 
 
 class ChainBoard:
-    """Where each chain is; written to stages/chains_status.json after every change (outside the identity)."""
+    """Where each chain is; written to stages/chains_result.json after every change (outside the identity)."""
 
     def __init__(self, artifacts: Path, algorithms: Sequence[str]):
         self.path = Path(artifacts)/'stages'/CHAINS_FILE
@@ -84,10 +84,27 @@ def _evaluate(context, stage: str, algorithm: str, shared, measured) -> Dict[str
                                        split=VALIDATION_SPLIT, workers=workers, algorithms=[algorithm])
 
 
+def _stop_rule_algorithms(artifacts: Path) -> set:
+    from uc3m.application.pipeline import STOP_RULE_FILE
+    try:
+        rule = json.loads((Path(artifacts)/'stages'/STOP_RULE_FILE).read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return set()
+    return {str(name).lower() for name in ((rule.get('algorithms') or {}) if isinstance(rule, dict) else {})}
+
+
 def ensure_frozen(context, algorithm: str, shared) -> Optional[str]:
-    """None once ``algorithm`` has its configuration frozen on validation_2024; otherwise the refusal."""
+    """None once ``algorithm`` has its configuration frozen on validation_2024 and its stop rule decided."""
     from uc3m.application import pipeline
+    from uc3m.application.training import fresh_campaign as fc
     if algorithm.lower() in _frozen_algorithms(context['artifacts'], context['manifest_path']):
+        if algorithm.lower() not in _stop_rule_algorithms(context['artifacts']):
+            # A freeze published without its rule (a cut between the two) gets the rule from the same freeze.
+            with fc._PUBLICATION_LOCK:
+                manifest = json.loads(Path(context['manifest_path']).read_text(encoding='utf-8'))
+                freezes = fc.load_configuration_freezes(context['artifacts'], manifest)
+                chosen = [f for name, f in freezes.items() if name.lower() == algorithm.lower()]
+                pipeline.stop_rule_before_confirm(context['manifest_path'], chosen)
         return None
     evaluated = _evaluate(context, 'hpo', algorithm, shared, context['measured'])
     if evaluated.get('failed'):
@@ -112,6 +129,9 @@ def run_chain(context, algorithm: str, decisions: Mapping[str, str], shared, boa
         board.update(algorithm, state='running', stage=stage)
         if stage in FROZEN_STAGES:
             refused = ensure_frozen(context, algorithm, shared)
+            if cancelled is not None and cancelled.is_set():
+                board.update(algorithm, state='cancelled', stage=stage)
+                return 130
             if refused:
                 board.update(algorithm, state='stopped', code=2, reason=refused)
                 return 2
@@ -125,6 +145,9 @@ def run_chain(context, algorithm: str, decisions: Mapping[str, str], shared, boa
     # The model of this algorithm is complete: evaluate it now, the comparison waits for the others.
     board.update(algorithm, state='evaluating', stage='validation')
     for stage in FROZEN_STAGES:
+        if cancelled is not None and cancelled.is_set():
+            board.update(algorithm, state='cancelled', stage='validation')
+            return 130
         evaluated = _evaluate(context, stage, algorithm, shared, context['measured'])
         if evaluated.get('failed'):
             board.update(algorithm, state='stopped', code=1,
@@ -190,6 +213,9 @@ def run_campaign(context, owner_authorized: Optional[str] = None, *, algorithms:
                     thread.join(timeout=1.0)
     except KeyboardInterrupt as stopped:
         cancelled.set()
+        close = getattr(shared, 'close', None)
+        if close is not None:
+            close()   # nothing pending is admitted, no evaluation takes RAM after the interrupt
         for thread in threads:
             thread.join(timeout=30.0)
         print(json.dumps({'status': 'cancelled', 'stage': 'campaign', 'reason': str(stopped),
@@ -198,9 +224,9 @@ def run_campaign(context, owner_authorized: Optional[str] = None, *, algorithms:
                                     '(verified attempts reused, a cut attempt continues, SPEC-015 D-M3-14)'}))
         return 130
     finally:
-        close = getattr(shared, 'close', None)
-        if close is not None and pool is None:
-            close()
+        closing = getattr(shared, 'close', None)
+        if closing is not None and pool is None:
+            closing()
     complete = all(codes.get(name) == 0 for name in names)
     status = 'campaign_chains_complete' if complete else 'campaign_chains_incomplete'
     print(json.dumps({'status': status, 'stage': 'campaign', 'chains': board.snapshot(),

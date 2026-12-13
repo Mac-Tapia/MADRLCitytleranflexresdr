@@ -562,8 +562,12 @@ def test_the_cli_gives_the_evaluations_the_promotion_workers(monkeypatch):
     from uc3m.application.training.phases import RAM_FLOOR_GIB
     assert cli.promotion_workers({'cpu_count': 24, 'ram_gib': 160.0}) == min(24, int(160//RAM_FLOOR_GIB))
     source = Path(cli.__file__).read_text(encoding='utf-8')
-    assert 'ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child,' in source
-    assert 'workers=promotion_workers(measured))' in source
+    assert 'ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child, workers=workers,' in source
+    # SPEC-018 D-18.29: the workers come from _evaluation_slots; alone it gives the promotion bound, inside the
+    # shared pool it holds that many slots (and their RAM) of the pool.
+    measured = {'cpu_count': 24, 'ram_gib': 160.0}
+    with cli._evaluation_slots(None, ['HAPPO'], measured) as workers:
+        assert workers == cli.promotion_workers(measured)
 
 
 def test_the_pilot_children_run_under_the_process_tree(monkeypatch, tmp_path):

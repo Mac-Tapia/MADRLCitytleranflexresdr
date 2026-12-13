@@ -188,6 +188,14 @@ def test_an_evaluation_holds_ram_of_the_same_ledger():
     shared.close()
 
 
+def test_an_evaluation_without_a_ram_measurement_keeps_its_workers():
+    shared = SharedPool({'ram_gib': None, 'vram_gib': None, 'cpu_count': 8}, limit=4)
+    with shared.held('MAAC', slots=3, ram_gib_each=4.0) as workers:
+        assert workers == 3
+    assert shared.free['ram_gib'] == float('inf')
+    shared.close()
+
+
 def test_a_reservation_larger_than_the_device_fails_alone():
     shared = SharedPool({'ram_gib': 0.5, 'vram_gib': None, 'cpu_count': 8}, limit=2)
     thread, report = _launch(shared, 'MATD3', _treatments('MATD3', 1),
@@ -318,3 +326,125 @@ def test_a_chain_does_not_wait_for_a_slower_one(tmp_path, monkeypatch):
 def test_an_unknown_algorithm_is_refused(tmp_path, capsys):
     assert chains.run_campaign(_context(tmp_path), 'owner', algorithms=['MASAC'], pool=object()) == 2
     assert 'unknown_algorithm' in capsys.readouterr().out
+
+
+# -- corrections of the independent audit of ddf73b26 (2026-12-13) ------------------------------------------------
+def test_the_stage_guard_checks_one_algorithms_pilot_gate(monkeypatch):
+    """Audit finding 1: run_stage called the local two-argument wrapper with the algorithm (TypeError in every chain)."""
+    from uc3m.application.training import pilot_gate
+    seen = []
+    monkeypatch.setattr(pilot_gate, 'verify_pilot_gate', lambda *args: seen.append(args) or (True, None))
+    assert fc.verify_pilot_gate('a', {'m': 1}, 'MAAC') == (True, None)
+    assert fc.verify_pilot_gate('a', {'m': 1}) == (True, None)
+    assert seen == [('a', {'m': 1}, 'MAAC'), ('a', {'m': 1})]
+
+
+def test_a_reader_with_an_older_manifest_sees_the_latest_promotion(tmp_path):
+    """Audit finding 3: a chain holding the manifest read before another chain published was refused."""
+    manifest_path = _promotion_manifest(tmp_path)
+    fc.write_hpo_promotion(manifest_path, [_entry('MAAC')])
+    stale = json.loads(manifest_path.read_text(encoding='utf-8'))
+    fc.write_hpo_promotion(manifest_path, [_entry('HAPPO', ('c2',))])
+    assert fc.load_hpo_promotion(tmp_path, stale) == {'HAPPO': ['c2'], 'MAAC': ['c1']}
+    (tmp_path/fc.PROMOTION_FILE).write_text('{}', encoding='utf-8')   # an edited file is still refused
+    with pytest.raises(PermissionError):
+        fc.load_hpo_promotion(tmp_path, stale)
+
+
+def test_freezing_one_algorithm_keeps_the_test_year_locked_and_writes_its_rule(tmp_path, monkeypatch):
+    """Audit finding 2: one chain's freeze tried to open test_2025 with the others unpromoted and lost its rule."""
+    from types import SimpleNamespace
+    from uc3m.application import pipeline
+    from uc3m.application.evaluation import test_access
+    from uc3m.application.training import fresh_tuning
+    manifest_path = tmp_path/'campaign_manifest.json'
+    manifest_path.write_text(json.dumps({'campaign_id': CID, 'optimizer_owners': {'HAPPO': {}, 'MATD3': {}, 'MAAC': {}},
+                                         'promotion': {'stage': 'hpo', 'from': 'hpo_screen', 'eta': 3},
+                                         'hpo_promotion': {'path': 'p', 'sha256': 's'}}), encoding='utf-8')
+    freeze = SimpleNamespace(algorithm='MAAC', freeze_hash=lambda: 'h')
+    calls = []
+    monkeypatch.setattr(fc, 'load_campaign_config', lambda *a: {'campaign_id': CID})
+    monkeypatch.setattr(fc, 'build_dag', lambda *a: None)
+    monkeypatch.setattr(fc, 'load_hpo_promotion', lambda *a: {'MAAC': ['c1']})
+    monkeypatch.setattr(fresh_tuning, 'protocol_from_dag', lambda *a, **k: SimpleNamespace(expected={'MAAC'}))
+    monkeypatch.setattr(fresh_tuning, 'select_hyperparameters', lambda rows, protocol: freeze)
+    monkeypatch.setattr(pipeline, '_validation_rows', lambda *a: {'MAAC': []})
+    monkeypatch.setattr(fc, 'write_configuration_freezes', lambda path, freezes: {'freeze_hashes': {'MAAC': 'h'}})
+    monkeypatch.setattr(pipeline, 'stop_rule_before_confirm', lambda path, freezes: calls.append('rule') or {})
+    monkeypatch.setattr(test_access, 'write_test_unlock', lambda path: calls.append('unlock'))
+    result = pipeline.freeze_hpo(manifest_path, tmp_path/'c.yaml', tmp_path, algorithms=['MAAC'])
+    assert result['status'] == 'ok'
+    assert calls == ['rule']   # the rule of MAAC is written and test_2025 stays locked until the three are frozen
+
+
+def test_a_freeze_left_without_its_rule_gets_it_on_the_next_launch(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from uc3m.application import pipeline
+    (tmp_path/'campaign_manifest.json').write_text('{}', encoding='utf-8')
+    freeze = SimpleNamespace(algorithm='MAAC')
+    written = []
+    monkeypatch.setattr(chains, '_frozen_algorithms', lambda *a: {'maac'})
+    monkeypatch.setattr(fc, 'load_configuration_freezes', lambda *a: {'MAAC': freeze, 'HAPPO': object()})
+    monkeypatch.setattr(pipeline, 'stop_rule_before_confirm', lambda path, freezes: written.append(freezes))
+    assert chains.ensure_frozen(_context(tmp_path), 'MAAC', None) is None
+    assert written == [[freeze]]
+    (tmp_path/'stages').mkdir()
+    (tmp_path/'stages'/pipeline.STOP_RULE_FILE).write_text(json.dumps({'algorithms': {'MAAC': {}}}), encoding='utf-8')
+    assert chains.ensure_frozen(_context(tmp_path), 'MAAC', None) is None
+    assert len(written) == 1   # decided: not rewritten
+
+
+def test_a_closed_pool_admits_nothing_and_releases_its_launches():
+    """Audit finding 4: after an interrupt nothing pending starts and no evaluation takes RAM."""
+    shared = SharedPool(CAPACITY, limit=1)
+    gate = threading.Event()
+
+    def guarded(treatment):
+        gate.wait(10)
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+
+    thread, report = _launch(shared, 'HAPPO', _treatments('HAPPO', 3), guarded)
+    assert _wait(lambda: len(shared.admissions) == 1)
+    shared.close()
+    gate.set()
+    thread.join(10)
+    assert not thread.is_alive()
+    errors = [r.get('error') for r in report['phases'][0]['results']]
+    assert errors.count('not_admitted:pool_closed') == 2 and len(shared.admissions) == 1
+    with pytest.raises(RuntimeError):
+        with shared.held('MAAC', slots=1, ram_gib_each=1.0):
+            pass
+    late, late_report = _launch(shared, 'MAAC', _treatments('MAAC', 1), guarded)
+    late.join(10)
+    assert late_report['phases'][0]['results'][0]['error'] == 'not_admitted:pool_closed'
+
+
+def test_a_cancelled_chain_starts_no_evaluation(tmp_path, monkeypatch):
+    evaluated = []
+    monkeypatch.setattr(chains, 'ensure_frozen', lambda *a: None)
+    monkeypatch.setattr(chains, '_evaluate', lambda *a: evaluated.append(a) or {})
+    cancelled = threading.Event()
+
+    def execute(context, stage, decision, *, algorithms, shared, in_scope):
+        if stage == 'sensitivity':
+            cancelled.set()
+        return 0
+
+    board = chains.ChainBoard(tmp_path, ['MAAC'])
+    assert chains.run_chain(_context(tmp_path), 'MAAC', {}, None, board, execute=execute, cancelled=cancelled) == 130
+    assert evaluated == [] and board.snapshot()['MAAC']['state'] == 'cancelled'
+
+
+def test_the_notebook_freeze_fallback_names_the_campaign_algorithms():
+    """Audit finding 7: the stage-by-stage fallback froze nothing more once any chain had frozen."""
+    import ast
+    import yaml
+    root = Path(__file__).resolve().parents[2]
+    notebook = json.loads((root/'examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb').read_text(encoding='utf-8'))
+    cell = next(''.join(c['source']) for c in notebook['cells']
+                if c['cell_type'] == 'code' and 'EXECUTE_STAGE = False' in ''.join(c['source']))
+    node = next(n for n in ast.parse(cell).body if isinstance(n, ast.Assign)
+                and getattr(n.targets[0], 'id', '') == 'ALGORITHMS_OF_CAMPAIGN')
+    config = yaml.safe_load((root/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
+    assert set(ast.literal_eval(node.value)) == set(config['algorithms'])
+    assert "set(record.get('freeze_hashes') or {}) >= set(ALGORITHMS_OF_CAMPAIGN)" in cell

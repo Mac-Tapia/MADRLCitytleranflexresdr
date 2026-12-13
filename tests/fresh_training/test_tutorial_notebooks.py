@@ -588,6 +588,8 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
 
 
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
+    # SPEC-018 D-18.28 (owner 2026-12-12, «las cinco»): the five stages of factura_v28 are authorized, as were those of
+    # factura_v27; the configured campaign_id is the one the map must cover.
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     head = stage[:stage.index('stage_command =')]
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']

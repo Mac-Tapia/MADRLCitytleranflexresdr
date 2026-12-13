@@ -952,6 +952,11 @@ decisions:
   D-18.22:
     code: [uc3m/application/training/drive_sync.py, tools/thesis/campaign_results.py]
     evidence: [tests/unit/test_drive_mirror_readonly.py]
+  D-18.27:
+    no_code:
+      kind: process
+      reason: "monitor of the Colab training tutorial (cell 7.2: clean row, total steps/s) and the rejected GPU bound measured on hpo_screen; the notebook is outside the code roots and the fingerprinted training code stays untouched (D-M3-14)"
+    evidence: [tests/fresh_training/test_tutorial_notebooks.py]
   D-18.28:
     code: [configs/experiments/iquitos.yaml]
     evidence: [tests/fresh_training/test_tutorial_notebooks.py]

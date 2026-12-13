@@ -587,6 +587,31 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert 'confirm: sin medida de todos sus algoritmos' in out
 
 
+def test_tutorial_pins_the_training_cli_to_bound_concurrent_gpu_attempts():
+    # SPEC-018 D-18.27, corrected by the factura_v28 screen (owner 2026-12-13): 25 attempts at once gave 64 steps/s with
+    # the GPU at 97 % and half the CPUs idle, 9 gave 176. The CLI counts CPUs by affinity and admits one attempt per CPU,
+    # so cell 7.2 launches it pinned to GPU_CONCURRENT_ATTEMPTS cores; uc3m/ and configs/ (the identity) stay untouched.
+    stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
+    assert 'GPU_CONCURRENT_ATTEMPTS = 12' in stage
+    pinned = stage.index('stage_command = pinned_command(stage_command')
+    assert stage.index('stage_command = [PYTHON') < pinned < stage.index('plan = cs.run_cli(stage_command')
+    assert pinned < stage.index("stage_command + ['--execute'")
+    tree = ast.parse(stage)
+    function = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'pinned_command')
+    namespace = {}
+    exec(ast.get_source_segment(stage, function), namespace)
+    pin = namespace['pinned_command']
+    command = ['python', '-m', 'uc3m.application.training.cli', '--stage', 'hpo_screen']
+    assert pin(command, 12, range(48)) == ['taskset', '-c', '0,1,2,3,4,5,6,7,8,9,10,11'] + command
+    assert pin(command, 12, {5, 3, 40, 7}) == command        # fewer cores than the bound: unchanged
+    assert pin(command, 0, range(48)) == command              # bound off
+    chained = pin(command, 12, range(48))
+    assert chained[:-1] + ['hpo'] == chained[:-1] + ['hpo'] and chained[-1] == 'hpo_screen'   # [:-1] keeps the stage last
+    import inspect
+    from uc3m.application.training import cli
+    assert 'sched_getaffinity' in inspect.getsource(cli._measured_resources)
+
+
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
     # SPEC-018 D-18.28 (owner 2026-12-12, «las cinco»): the five stages of factura_v28 are authorized, as were those of
     # factura_v27; the configured campaign_id is the one the map must cover.

@@ -17,7 +17,9 @@
 #   pilot evaluations (D-M3-54) and HAPPO training 6 pilot episodes (D-M3-56); 5 stages authorized; amended
 #   unlaunched on 2026-12-08 after the factura_v26 pilot analysis: 6 pilot episodes for the three (D-M3-59), the
 #   trace of the hour just simulated (D-M3-57), the evaluation terms and KPIs (D-M3-58) and a stop rule before
-#   confirm (D-M3-60)
+#   confirm (D-M3-60); stopped in its hpo_screen on 2026-12-12 by D-18.28
+#   D-18.28 (owner 2026-12-12): campaign factura_v28, factura_v27 with the trace of every finished attempt compressed
+#   in data/trace.csv.gz, whole and verified (SPEC-015 D-M3-70); 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -25,6 +27,10 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v28 (propietario, 2026-12-12: «comprime trace.csv y conserva todo» y «las cinco»): el cribado de factura_v27
+# perdía 0,44 GiB de disco local por minuto en la H100 de Colab; las trazas de entrenamiento de la campaña sumaban unos
+# 550 GiB frente a 224 GiB de disco. Cada intento terminado guarda su traza entera en data/trace.csv.gz (gzip nivel 6,
+# 7,1:1 medido) verificada byte a byte (SPEC-015 D-M3-70); el resto del diseño es el de factura_v27 (SPEC-018 D-18.28).
 # factura_v27 (propietario, 2026-12-08: «has la opción 3», «piloto más largo» para HAPPO y «sí, las cinco»): el piloto
 # de factura_v26 no superó la compuerta; MAAC y MATD3 aprendían en 3/3 semillas y HAPPO en 1/3. La compuerta la decide
 # la tendencia (SPEC-015 D-M3-55), sus 12 evaluaciones corren en paralelo (D-M3-54) y HAPPO entrena 6 episodios en el
@@ -103,8 +109,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261208_factura_v27
-storage_alias: iquitos_factura_v27
+campaign_id: fresh_iquitos_20261212_factura_v28
+storage_alias: iquitos_factura_v28
 # SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the

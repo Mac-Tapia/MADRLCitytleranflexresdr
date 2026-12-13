@@ -1,0 +1,320 @@
+"""SPEC-018 D-18.29: each MADRL runs the whole campaign on its own chain, sharing the device fairly.
+
+Owner, 13 December 2026: «el entrenamiento de toda la campaña de cada MADRL ... no debe esperar ninguno» and «prepara
+la v29 sin perder lo de la v28». These tests pin the parts that make that safe: the verified source amendment that
+keeps factura_v28's identity, the fair shared pool, the per-algorithm publications and the independent chains.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from uc3m.application.training import chains
+from uc3m.application.training import fresh_campaign as fc
+from uc3m.application.training.integrity import (AMENDABLE_SOURCE_FILES, AMENDMENT_FILE, amended_source_reasons,
+                                                 amendment_folder)
+from uc3m.application.training.phases import SharedPool
+from uc3m.application.training.preflight import source_snapshot
+
+CID = 'fresh_test_campaign'
+ORCHESTRATOR = 'uc3m/application/training/cli.py'
+
+
+# -- the source amendment ------------------------------------------------------------------------------------------
+def _project(tmp_path: Path) -> Path:
+    root = tmp_path/'project'
+    for name, text in {ORCHESTRATOR: 'STAGE = 1\n', 'uc3m/domain/rules.py': 'RULE = 1\n',
+                       'configs/run.yaml': 'a: 1\n'}.items():
+        path = root/name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding='utf-8')
+    return root
+
+
+def _amend(root: Path, recorded: str, files: dict, originals: dict) -> None:
+    folder = amendment_folder(root, CID)
+    for name, payload in originals.items():
+        target = folder/'original'/name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(payload)
+    entries = {name: {'original': name in originals,
+                      'current_sha256': hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()}
+               for name in files}
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder/AMENDMENT_FILE).write_text(json.dumps({'schema_version': 1, 'campaign_id': CID,
+                                                   'from_source_sha256': recorded, 'files': entries}),
+                                       encoding='utf-8')
+
+
+def test_an_amended_orchestrator_rebuilds_the_recorded_source(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    original = (root/ORCHESTRATOR).read_bytes()
+    (root/ORCHESTRATOR).write_text('STAGE = 2\n', encoding='utf-8')
+    added = 'uc3m/application/training/chains.py'
+    (root/added).write_text('CHAINS = 3\n', encoding='utf-8')
+    assert source_snapshot(root, scope='fresh') != recorded
+    _amend(root, recorded, [ORCHESTRATOR, added], {ORCHESTRATOR: original})
+    assert amended_source_reasons(root, CID, recorded) == []
+
+
+def test_without_an_amendment_a_changed_source_stays_refused(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    (root/ORCHESTRATOR).write_text('STAGE = 2\n', encoding='utf-8')
+    assert amended_source_reasons(root, CID, recorded) == ['source_changed']
+
+
+def test_a_file_outside_the_orchestrator_list_is_refused(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    original = (root/'uc3m/domain/rules.py').read_bytes()
+    (root/'uc3m/domain/rules.py').write_text('RULE = 2\n', encoding='utf-8')
+    assert 'uc3m/domain/rules.py' not in AMENDABLE_SOURCE_FILES
+    _amend(root, recorded, ['uc3m/domain/rules.py'], {'uc3m/domain/rules.py': original})
+    assert amended_source_reasons(root, CID, recorded) == [
+        'source_amendment_outside_orchestrator:uc3m/domain/rules.py']
+
+
+def test_an_unlisted_change_beside_the_amendment_is_refused(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    original = (root/ORCHESTRATOR).read_bytes()
+    (root/ORCHESTRATOR).write_text('STAGE = 2\n', encoding='utf-8')
+    _amend(root, recorded, [ORCHESTRATOR], {ORCHESTRATOR: original})
+    (root/'configs/run.yaml').write_text('a: 2\n', encoding='utf-8')   # the campaign's own input changed too
+    assert amended_source_reasons(root, CID, recorded) == ['source_amendment_does_not_rebuild_recorded_source']
+
+
+def test_an_orchestrator_edited_after_its_amendment_is_refused(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    original = (root/ORCHESTRATOR).read_bytes()
+    (root/ORCHESTRATOR).write_text('STAGE = 2\n', encoding='utf-8')
+    _amend(root, recorded, [ORCHESTRATOR], {ORCHESTRATOR: original})
+    (root/ORCHESTRATOR).write_text('STAGE = 3\n', encoding='utf-8')
+    assert amended_source_reasons(root, CID, recorded) == [f'source_amendment_file_changed:{ORCHESTRATOR}']
+
+
+def test_an_amendment_of_another_source_is_refused(tmp_path):
+    root = _project(tmp_path)
+    recorded = source_snapshot(root, scope='fresh')
+    _amend(root, '0'*64, [], {})
+    assert amended_source_reasons(root, CID, recorded) == ['source_amendment_of_another_source']
+
+
+# -- the shared pool -----------------------------------------------------------------------------------------------
+CAPACITY = {'ram_gib': 100.0, 'vram_gib': None, 'cpu_count': 8}
+
+
+def _treatments(algorithm, count, stage='hpo_screen'):
+    return [{'algorithm': algorithm, 'treatment_id': f'{stage}/{algorithm.lower()}/E1/c{k}/seed_0'}
+            for k in range(count)]
+
+
+def _launch(shared, chain, treatments, guarded, *, priority=None):
+    pool = {'chain': chain, 'stage': 'hpo_screen', 'priority': priority or {},
+            'reservations': {treatments[0]['algorithm']: {'ram_gib': 1.0}}}
+    report = {'phases': [], 'stopped_at_phase': None, 'status': 'training_complete'}
+    phases = [{'algorithms': [treatments[0]['algorithm']], 'treatments': treatments}]
+    thread = threading.Thread(target=shared.run, args=(phases, guarded, pool, report), daemon=True)
+    thread.start()
+    return thread, report
+
+
+def _wait(predicate, seconds=10.0):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if predicate():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_a_chain_with_fewer_attempts_running_enters_first():
+    """factura_v28 gave every slot to MATD3 (largest VRAM first) and HAPPO never entered (D-18.27)."""
+    shared = SharedPool(CAPACITY, limit=2)
+    release = {}
+
+    def guarded(treatment):
+        event = release.setdefault(treatment['treatment_id'], threading.Event())
+        event.wait(10)
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+
+    for k in range(4):
+        release[f'hpo_screen/matd3/E1/c{k}/seed_0'] = threading.Event()
+    first, _ = _launch(shared, 'MATD3', _treatments('MATD3', 4), guarded)
+    assert _wait(lambda: len(shared.admissions) == 2)
+    second, report = _launch(shared, 'HAPPO', _treatments('HAPPO', 2), guarded)
+    time.sleep(0.2)
+    release['hpo_screen/matd3/E1/c0/seed_0'].set()
+    assert _wait(lambda: len(shared.admissions) == 3)
+    assert shared.admissions[2]['chain'] == 'HAPPO'
+    for event in list(release.values()):
+        event.set()
+    for name in [f'hpo_screen/happo/E1/c{k}/seed_0' for k in range(2)]:
+        release.setdefault(name, threading.Event()).set()
+    first.join(10)
+    second.join(10)
+    assert report['status'] == 'training_complete'
+    assert sorted(a['chain'] for a in shared.admissions) == ['HAPPO']*2 + ['MATD3']*4
+    shared.close()
+
+
+def test_an_attempt_cut_by_a_disconnect_resumes_before_a_new_one():
+    shared = SharedPool(CAPACITY, limit=1)
+    treatments = _treatments('MAAC', 3)
+    resumed = treatments[2]['treatment_id']
+    thread, report = _launch(shared, 'MAAC', treatments,
+                             lambda t: {'treatment_id': t['treatment_id'], 'training_complete': True},
+                             priority={resumed: True})
+    thread.join(10)
+    assert shared.admissions[0]['treatment_id'] == resumed
+    assert report['status'] == 'training_complete'
+    shared.close()
+
+
+def test_an_evaluation_holds_ram_of_the_same_ledger():
+    shared = SharedPool({'ram_gib': 10.0, 'vram_gib': None, 'cpu_count': 8}, limit=4)
+    with shared.held('MAAC', slots=4, ram_gib_each=4.0) as workers:
+        assert workers == 2
+        assert shared.free['ram_gib'] == pytest.approx(2.0)
+    assert shared.free['ram_gib'] == pytest.approx(10.0)
+    shared.close()
+
+
+def test_a_reservation_larger_than_the_device_fails_alone():
+    shared = SharedPool({'ram_gib': 0.5, 'vram_gib': None, 'cpu_count': 8}, limit=2)
+    thread, report = _launch(shared, 'MATD3', _treatments('MATD3', 1),
+                             lambda t: {'treatment_id': t['treatment_id'], 'training_complete': True})
+    thread.join(10)
+    assert report['status'] == 'incomplete'
+    assert 'insufficient_resources' in report['phases'][0]['results'][0]['error']
+    shared.close()
+
+
+# -- per-algorithm publications ------------------------------------------------------------------------------------
+def _promotion_manifest(tmp_path: Path) -> Path:
+    path = tmp_path/'campaign_manifest.json'
+    path.write_text(json.dumps({'campaign_id': CID, 'promotion': {'stage': 'hpo', 'from': 'hpo_screen', 'eta': 3},
+                                'optimizer_owners': {'HAPPO': {}, 'MAAC': {}, 'MATD3': {}}}), encoding='utf-8')
+    return path
+
+
+def _entry(algorithm, promoted=('c1',)):
+    return {'algorithm': algorithm, 'eta': 3, 'planned_candidates': ['c0', 'c1', 'c2'], 'promoted': list(promoted),
+            'ranking': [], 'infeasible': [], 'evaluation_manifest_sha256': 'x'}
+
+
+def test_each_algorithm_publishes_its_own_promotion_and_none_is_rewritten(tmp_path):
+    manifest_path = _promotion_manifest(tmp_path)
+    fc.write_hpo_promotion(manifest_path, [_entry('MAAC')])
+    fc.write_hpo_promotion(manifest_path, [_entry('HAPPO', ('c2',))])
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    assert fc.load_hpo_promotion(tmp_path, manifest) == {'HAPPO': ['c2'], 'MAAC': ['c1']}
+    with pytest.raises(FileExistsError):
+        fc.write_hpo_promotion(manifest_path, [_entry('MAAC', ('c0',))])
+    fc.write_hpo_promotion(manifest_path, [_entry('MAAC')])   # the same entry again changes nothing
+
+
+def test_a_promotion_edited_after_its_registration_is_refused(tmp_path):
+    manifest_path = _promotion_manifest(tmp_path)
+    fc.write_hpo_promotion(manifest_path, [_entry('MAAC')])
+    (tmp_path/fc.PROMOTION_FILE).write_text('{}', encoding='utf-8')
+    with pytest.raises(PermissionError):
+        fc.write_hpo_promotion(manifest_path, [_entry('HAPPO')])
+
+
+def _result(treatments, status):
+    return {'stage': 'hpo_screen', 'treatments': treatments, 'planned_treatments': len(treatments),
+            'completed_treatments': sum(1 for t in treatments if t['training_complete']), 'settled_treatments': 0,
+            'failed_attempts': 0, 'status': status, 'finished_at': 'now', 'budget_sha256': 'b'}
+
+
+def test_a_chain_records_its_treatments_and_keeps_the_others():
+    rows = [{'algorithm': 'MAAC'}, {'algorithm': 'HAPPO'}]
+    maac = [{'treatment_id': 'hpo_screen/maac/E1/c0/seed_0', 'training_complete': True}]
+    happo = [{'treatment_id': 'hpo_screen/happo/E1/c0/seed_0', 'training_complete': False}]
+    first = fc.merged_stage_result({}, _result(maac, 'training_complete'), rows, ['MAAC'])
+    assert first['status'] == 'incomplete'   # HAPPO has not finished its own screening
+    both = fc.merged_stage_result(first, _result(happo, 'incomplete'), rows, ['HAPPO'])
+    assert {t['treatment_id'] for t in both['treatments']} == {maac[0]['treatment_id'], happo[0]['treatment_id']}
+    assert both['by_algorithm']['MAAC']['status'] == 'training_complete'
+    done = [dict(happo[0], training_complete=True)]
+    final = fc.merged_stage_result(both, _result(done, 'training_complete'), rows, ['HAPPO'])
+    assert final['status'] == 'training_complete'
+    assert final['completed_treatments'] == 2
+
+
+# -- the chains ----------------------------------------------------------------------------------------------------
+def test_owner_decisions_by_stage_or_one_for_all():
+    assert chains.owner_decisions('') == {}
+    assert chains.owner_decisions('chat 13-12') == {stage: 'chat 13-12' for stage in chains.CHAIN_STAGES}
+    assert chains.owner_decisions(json.dumps({'hpo': 'x'})) == {'hpo': 'x'}
+    with pytest.raises(ValueError):
+        chains.owner_decisions(json.dumps({'test': 'x'}))
+
+
+def _context(tmp_path):
+    return {'root': tmp_path, 'config': {'algorithms': ['HAPPO', 'MATD3', 'MAAC']}, 'config_path': None,
+            'artifacts': tmp_path, 'manifest_path': tmp_path/'campaign_manifest.json',
+            'measured': {'ram_gib': 100.0, 'cpu_count': 8}}
+
+
+def test_one_chain_stopping_never_stops_the_others(tmp_path, monkeypatch):
+    calls, frozen, evaluated = [], [], []
+    monkeypatch.setattr(chains, 'ensure_frozen', lambda context, name, shared: frozen.append(name))
+    monkeypatch.setattr(chains, '_evaluate',
+                        lambda context, stage, name, shared, measured: evaluated.append((name, stage)) or {})
+
+    def execute(context, stage, decision, *, algorithms, shared, in_scope):
+        assert in_scope is False and decision == 'owner'
+        calls.append((algorithms[0], stage))
+        return 1 if (algorithms[0], stage) == ('HAPPO', 'hpo_screen') else 0
+
+    shared = SharedPool(CAPACITY, limit=2)
+    code = chains.run_campaign(_context(tmp_path), 'owner', execute=execute, pool=shared)
+    shared.close()
+    assert code == 1
+    for name in ('MAAC', 'MATD3'):
+        assert [stage for alg, stage in calls if alg == name] == list(chains.CHAIN_STAGES)
+        assert [stage for alg, stage in evaluated if alg == name] == list(chains.FROZEN_STAGES)
+    assert [stage for alg, stage in calls if alg == 'HAPPO'] == ['pilot', 'hpo_screen']
+    board = json.loads((tmp_path/'stages'/chains.CHAINS_FILE).read_text(encoding='utf-8'))['chains']
+    assert board['MAAC']['state'] == board['MATD3']['state'] == 'complete'
+    assert board['HAPPO']['state'] == 'stopped' and board['HAPPO']['code'] == 1
+    assert sorted(frozen) == ['MAAC', 'MAAC', 'MATD3', 'MATD3']   # before confirm and before sensitivity
+
+
+def test_a_chain_does_not_wait_for_a_slower_one(tmp_path, monkeypatch):
+    """MAAC reaches confirm while MATD3 is still in its screening (the factura_v28 wait, D-18.29)."""
+    monkeypatch.setattr(chains, 'ensure_frozen', lambda context, name, shared: None)
+    monkeypatch.setattr(chains, '_evaluate', lambda *args: {})
+    slow = threading.Event()
+    reached = threading.Event()
+
+    def execute(context, stage, decision, *, algorithms, shared, in_scope):
+        if (algorithms[0], stage) == ('MATD3', 'hpo_screen'):
+            assert slow.wait(10)
+        if (algorithms[0], stage) == ('MAAC', 'confirm'):
+            reached.set()
+        return 0
+
+    shared = SharedPool(CAPACITY, limit=2)
+    runner = threading.Thread(target=lambda: chains.run_campaign(_context(tmp_path), 'owner', execute=execute,
+                                                                 algorithms=['maac', 'MATD3'], pool=shared))
+    runner.start()
+    assert reached.wait(10)
+    slow.set()
+    runner.join(10)
+    shared.close()
+
+
+def test_an_unknown_algorithm_is_refused(tmp_path, capsys):
+    assert chains.run_campaign(_context(tmp_path), 'owner', algorithms=['MASAC'], pool=object()) == 2
+    assert 'unknown_algorithm' in capsys.readouterr().out

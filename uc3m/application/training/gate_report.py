@@ -303,6 +303,28 @@ def _test_files_without_cases(root: Path, scope: str, nodeids) -> list:
     return sorted(on_disk - collected)
 
 
+_BINDING = (('git_head', 'source_git_head'), ('source_sha256', 'source_sha256'),
+            ('test_source_sha256', 'test_source_sha256'))
+
+
+def campaign_bound(context: Mapping, manifest: Mapping, project_root) -> bool:
+    """Whether a gate run's source context is the campaign's: equal to its identity or amended (SPEC-018 D-18.29).
+
+    Under a valid source amendment of the campaign (integrity.amended_source_reasons: only the orchestrator files of
+    its allow-list changed and their originals rebuild the recorded source) the run tests the amended tree, so its
+    source, test source and commit differ from the identity by construction; any other difference unbinds it.
+    """
+    identity = manifest.get('identity') or {}
+    if all(isinstance(identity.get(key), str) and identity.get(key) and context.get(name) == identity.get(key)
+           for name, key in _BINDING):
+        return True
+    from uc3m.application.training.integrity import amended_source_reasons
+    recorded = identity.get('source_sha256')
+    if not isinstance(recorded, str) or not recorded or context.get('source_sha256') == recorded:
+        return False
+    return not amended_source_reasons(Path(project_root), str(manifest.get('campaign_id')), recorded)
+
+
 def verify_gate_report(path: Path, manifest: Mapping) -> bool:
     try:
         path = Path(path)
@@ -321,12 +343,8 @@ def verify_gate_report(path: Path, manifest: Mapping) -> bool:
                 or gate.get('campaign_id') != manifest.get('campaign_id')
                 or gate.get('spec_hash') != manifest.get('spec_hash')):
             return False
-        for report_key, identity_key in [('source_sha256', 'source_sha256'),
-                                         ('test_source_sha256', 'test_source_sha256'),
-                                         ('git_head', 'source_git_head')]:
-            expected = identity.get(identity_key)
-            if not isinstance(expected, str) or not expected or gate.get(report_key) != expected:
-                return False
+        if not campaign_bound(gate, manifest, gate.get('project_root')):
+            return False
         junit = contained_path(path.parent, gate['junit'])
         if hashlib.sha256(junit.read_bytes()).hexdigest() != gate.get('junit_sha256'):
             return False
@@ -362,10 +380,7 @@ def build_gate_report(root: Path, junit: Path, exit_code: int, before: Mapping, 
         counters, junit_hash = {key: 0 for key in COUNTERS}, None
         reasons.append('junit_unavailable')
     stable = dict(before) == after
-    identity = (manifest or {}).get('identity', {})
-    bound = manifest is None or all(after[key] == identity.get(identity_key) for key, identity_key in
-                                   [('git_head', 'source_git_head'), ('source_sha256', 'source_sha256'),
-                                    ('test_source_sha256', 'test_source_sha256')])
+    bound = manifest is None or campaign_bound(after, manifest, root)
     inventory_record, execution_record = None, None
     coverage = {'complete': False, 'scope': None, 'nodeids': [], 'fresh_nodeids': []}
     if collection is None:

@@ -1,0 +1,45 @@
+{
+  "base_revision": "559768d8",
+  "campaign_id": "fresh_iquitos_20261212_factura_v28",
+  "decision": "SPEC-018 D-18.29",
+  "files": {
+    "governance/decision_traceability.yaml": {
+      "current_sha256": "73b84da1d4d1fa84dfc2fe6d47bbf09d30c13b8f43a7c8ee17c9cc50eaef75f8",
+      "original": true
+    },
+    "uc3m/application/pipeline.py": {
+      "current_sha256": "b0aeae9665605c7a0688113161eca22a8dd891ead81a253b1d58532dd991819e",
+      "original": true
+    },
+    "uc3m/application/training/chains.py": {
+      "current_sha256": "b45675fdcdf1283e269f3587551e62185ace64ea6f25628f237943b122466dc4",
+      "original": false
+    },
+    "uc3m/application/training/cli.py": {
+      "current_sha256": "77c6afb2ed29d07f78ea8a7ecb202dc0610554615e9852cb19388184aa058b75",
+      "original": true
+    },
+    "uc3m/application/training/fresh_campaign.py": {
+      "current_sha256": "6c0d1be4b888f5e8c6ad6077e86fa8cc0d19912ce5a582594778ff927c16137b",
+      "original": true
+    },
+    "uc3m/application/training/gate_report.py": {
+      "current_sha256": "e635eaf898b67289cb9a56c4dcc0f80023af33ea5242da9598eecd6e3d677731",
+      "original": true
+    },
+    "uc3m/application/training/integrity.py": {
+      "current_sha256": "6f7d19432e3ca74f8c67f9bc40960ff94882779c5ec19d632a96f94a706675dc",
+      "original": true
+    },
+    "uc3m/application/training/phases.py": {
+      "current_sha256": "4675d7f5bab0451cac627489194717e2115c6c5473122e1106612409df197905",
+      "original": true
+    },
+    "uc3m/application/training/pilot_gate.py": {
+      "current_sha256": "77875389eb9ca7f5499649c246ba3b0ea6a9a0ec2ae683bbe90bdfb28c6f5749",
+      "original": true
+    }
+  },
+  "from_source_sha256": "6625312d934c2fc149a5775ae6d3086e8817f7f18cc78dff04d030e2970df79f",
+  "schema_version": 1
+}

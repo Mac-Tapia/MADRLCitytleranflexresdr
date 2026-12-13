@@ -22,7 +22,7 @@ from uc3m.application.training import fresh_campaign as fc
 from uc3m.application.training.integrity import verify_campaign_inputs
 # Re-exported: the notebooks and tests read the pilot gate through the CLI module.
 from uc3m.application.training.pilot_gate import (GATED_STAGES, PILOT_GATE_BLOCKS, PILOT_GATE_FILE,  # noqa: F401
-                                                  RELATIVE_SCALE_FRACTION,
+                                                  RELATIVE_SCALE_FRACTION, gate_file,
                                                   ensure_pilot_evaluations, pilot_learning_gate,
                                                   read_pilot_gate, verify_pilot_gate, write_pilot_gate)
 from uc3m.application.training.pilot_gate import last_json_line as _last_json_line
@@ -177,7 +177,11 @@ def native_learner(project_root: Path, campaign_id: str, dataset_root: Path, *, 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--config', type=Path, required=True)
-    parser.add_argument('--stage', choices=STAGES, required=True)
+    parser.add_argument('--stage', choices=STAGES + ('campaign',), required=True,
+                        help="'campaign' (SPEC-018 D-18.29): every algorithm runs its own chain of stages, sharing "
+                             'the device; the final comparison is left to the pipeline')
+    parser.add_argument('--algorithm', action='append', default=None,
+                        help='SPEC-018 D-18.29: run only this algorithm (repeatable)')
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--owner-authorized', metavar='DECISION', default=None,
                         help='reference to the written decision of the owner that authorizes this stage (date and '
@@ -214,32 +218,67 @@ def main(argv=None):
                           'buffer_plan': {name: {'buffers': entry['buffers'], 'adjustments': entry['adjustments']}
                                           for name, entry in plan.items()}}))
         return 0
-    if args.stage in GATED_STAGES:
+    context = {'root': root, 'config': config, 'config_path': args.config, 'artifacts': artifacts,
+               'manifest_path': manifest_path, 'measured': measured}
+    if args.stage == 'campaign':
+        from uc3m.adapters.process_tree import cancellation_scope
+        from uc3m.application.training.chains import run_campaign
+        return run_campaign(context, args.owner_authorized, algorithms=args.algorithm,
+                            cancellation=cancellation_scope)
+    return execute_stage(context, args.stage, args.owner_authorized, algorithms=args.algorithm)
+
+
+def execute_stage(context, stage, owner_authorized=None, *, algorithms=None, shared=None, in_scope=True):
+    """Launch ``stage`` (all of it, or SPEC-018 D-18.29 one chain's ``algorithms``); the CLI exit code.
+
+    ``context`` holds root, config, config_path, artifacts, manifest_path and measured. ``shared`` is the
+    phases.SharedPool every chain of the campaign uses; ``in_scope`` False when the caller (the chains of
+    ``chains.run_campaign``) already holds the cancellation scope of the main thread.
+    """
+    import contextlib
+    root, config, config_path = context['root'], context['config'], context['config_path']
+    artifacts, manifest_path, measured = context['artifacts'], context['manifest_path'], context['measured']
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+    known = {str(name).lower(): str(name) for name in config['algorithms']}
+    unknown = [str(a) for a in (algorithms or []) if str(a).lower() not in known]
+    if unknown:
+        print(json.dumps({'status': 'unknown_algorithm', 'stage': stage, 'algorithms': unknown,
+                          'known': sorted(known.values())}))
+        return 2
+    # SPEC-018 D-18.29: the chain's algorithms spelled as the campaign declares them.
+    scope = None if algorithms is None else sorted({known[str(a).lower()] for a in algorithms})
+    if stage in GATED_STAGES:
         # Owner 2026-12-04 (SPEC-015 D-M3-24): no tuning stage trains until the pilot's learning gate passed.
         # M3 (audit 2026-12-04): the gate must still bind this campaign and the trusted pilot attempts it judged.
         # SPEC-015 D-M3-36 (c): the CLI verifies the bound gate before the tuning stages.
-        passed, reason = verify_pilot_gate(artifacts, manifest)
-        if not passed:
-            print(json.dumps({'status': 'pilot_gate_not_passed', 'stage': args.stage,
-                              'gate': str(artifacts/'stages'/PILOT_GATE_FILE), 'reason': reason,
-                              'action': PILOT_GATE_ACTION}))
-            return 3
-    if args.stage in STOP_RULE_STAGES:
+        # SPEC-018 D-18.29: a chain checks only its own algorithm's gate.
+        for name in (scope or [None]):
+            passed, reason = verify_pilot_gate(artifacts, manifest, name)
+            if not passed:
+                print(json.dumps({'status': 'pilot_gate_not_passed', 'stage': stage, 'algorithm': name,
+                                  'gate': str(artifacts/'stages'/gate_file(name)), 'reason': reason,
+                                  'action': PILOT_GATE_ACTION}))
+                return 3
+    if stage in STOP_RULE_STAGES:
         # SPEC-015 D-M3-60 writes the rule at the freeze (pipeline.freeze_hpo); SPEC-015 D-M3-68 (owner 2026-12-08:
         # «quiero que nada la detenga») makes it informative: confirm and sensitivity need the HPO frozen (the rule
         # decided), not passed.
-        passed, reason = stop_rule_passed(artifacts)
+        passed, reason = stop_rule_passed(artifacts, algorithms=scope)
         if not passed:
-            print(json.dumps({'status': 'stop_rule_not_passed', 'stage': args.stage, 'reason': reason,
+            print(json.dumps({'status': 'stop_rule_not_passed', 'stage': stage, 'reason': reason,
                               'action': 'freeze the HPO first: it writes stages/stop_rule_before_confirm.json '
                                         '(SPEC-015 D-M3-60, informative since D-M3-68)'}))
             return 4
-    decision = (args.owner_authorized or '').strip()
-    authorized = bool(decision) or args.stage in config['resource_authorization'].get('authorized_stages', [])
+    decision = (owner_authorized or '').strip()
+    authorized = bool(decision) or stage in config['resource_authorization'].get('authorized_stages', [])
     if decision:
-        _record_owner_authorization(artifacts, args.stage, decision)
+        _record_owner_authorization(artifacts, stage, decision)
     plan = fc.promotion_stage(manifest)
-    if authorized and plan is not None and plan[0] == args.stage and not manifest.get('hpo_promotion'):
+    promoted = (fc.load_hpo_promotion(artifacts, manifest) if manifest.get('hpo_promotion') else {})
+    unpromoted = (sorted(name for name in scope if name.lower() not in {str(k).lower() for k in promoted})
+                  if scope is not None
+                  else ([] if manifest.get('hpo_promotion') else None))
+    if authorized and plan is not None and plan[0] == stage and unpromoted != []:
         # factura_v16: the screening stage is evaluated on validation and its best candidates promoted
         # before the promoted stage trains (successive halving); a refusal stops here with its reason.
         # WP-BACK hallazgo 4: inside the cancellation scope, with workers bounded by the declared RAM, and any
@@ -248,44 +287,46 @@ def main(argv=None):
         from uc3m.adapters.process_tree import cancellation_scope as promotion_scope
         from uc3m.application import pipeline
         try:
-            with promotion_scope():
-                promotion = pipeline.promote_hpo(manifest_path, args.config, root,
-                                                 workers=promotion_workers(measured))
+            with (promotion_scope() if in_scope else contextlib.nullcontext()), \
+                    _evaluation_slots(shared, scope, measured) as workers:
+                promotion = pipeline.promote_hpo(manifest_path, config_path, root, workers=workers,
+                                                 algorithms=unpromoted)
         except KeyboardInterrupt as stopped:
-            print(json.dumps({'status': 'cancelled', 'stage': args.stage, 'reason': str(stopped),
+            print(json.dumps({'status': 'cancelled', 'stage': stage, 'reason': str(stopped),
                               'action': 'relaunch the stage: the promotion is evaluated again'}))
             return 130
         except (BrokenProcessPool, OSError, ValueError, KeyError, PermissionError) as exc:
-            print(json.dumps({'status': 'promotion_refused', 'stage': args.stage,
+            print(json.dumps({'status': 'promotion_refused', 'stage': stage,
                               'reason': f'{type(exc).__name__}: {exc}'}, default=str))
             return 2
         print(json.dumps({'promotion': promotion}, default=str))
         if promotion.get('status') != 'ok':
-            print(json.dumps({'status': 'promotion_refused', 'stage': args.stage, 'promotion': promotion,
+            print(json.dumps({'status': 'promotion_refused', 'stage': stage, 'promotion': promotion,
                               'reason': promotion.get('reason')}, default=str))
             return 2
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     # Buffers are frozen only for a launch the campaign authorizes on these resources.
-    budget = _stage_budget(manifest, artifacts, config, measured, args.stage, freeze=authorized)
+    budget = _stage_budget(manifest, artifacts, config, measured, stage, freeze=authorized, algorithms=scope)
+    pool = budget['pool'] if shared is None else dict(budget['pool'], shared=shared, chain='+'.join(scope or ['all']))
     learner = native_learner(root, config['campaign_id'], root/config['dataset_root'], artifacts=artifacts,
-                             retaining_stages=[name for name, stage in config['stages'].items()
-                                               if stage.get('retain_final_checkpoint')])
+                             retaining_stages=[name for name, entry in config['stages'].items()
+                                               if entry.get('retain_final_checkpoint')])
     from uc3m.adapters.process_tree import cancellation_scope
     try:
         # An interrupt or termination ends every training child first, so the stage stops at once
         # instead of waiting on workers blocked on children; no replacement attempt starts.
-        with cancellation_scope():
+        with (cancellation_scope() if in_scope else contextlib.nullcontext()):
             # D-M3-23: a failed attempt gets one fresh retry in the same launch, so a transient failure
             # does not stop the chained stages until someone relaunches by hand.
-            result = fc.run_stage(manifest_path, args.stage, learner, root, authorized=authorized,
+            result = fc.run_stage(manifest_path, stage, learner, root, authorized=authorized,
                                   max_attempts=LAUNCH_ATTEMPTS,
                                   workers=[phase['workers'] for phase in budget['phases']],
-                                  execution=budget['execution'], pool=budget['pool'])
+                                  execution=budget['execution'], pool=pool, algorithms=scope)
     except PermissionError as refused:
-        print(json.dumps({'status': 'not_authorized', 'stage': args.stage, 'reason': str(refused)}))
+        print(json.dumps({'status': 'not_authorized', 'stage': stage, 'reason': str(refused)}))
         return 2
     except KeyboardInterrupt as stopped:
-        print(json.dumps({'status': 'cancelled', 'stage': args.stage, 'reason': str(stopped),
+        print(json.dumps({'status': 'cancelled', 'stage': stage, 'reason': str(stopped),
                           'action': 'relaunch the stage: verified attempts are reused, a cut attempt continues '
                                     'from its last verified episode checkpoint (SPEC-015 D-M3-14), the rest start '
                                     'from zero'}))
@@ -295,27 +336,34 @@ def main(argv=None):
                                                        'stopped_at_phase', 'status', 'budget_sha256')},
                       'artifacts': str(artifacts),
                       'phase_plan': budget['phases'], 'adjustments': budget['adjustments']}))
-    if args.stage == 'pilot' and result['status'] == 'training_complete':
+    if stage == 'pilot' and result['status'] == 'training_complete':
         # SPEC-015 D-M3-24 (factura_v21): the factura_v20 screen ran 7 years per attempt that did not learn. The
         # chain goes on only when every algorithm's pilot improves its mean reward from the first episode.
         # SPEC-015 D-M3-24, robust gate of the owner (2026-12-04): uc3m.application.training.pilot_gate.
         try:
             from uc3m.adapters.process_tree import cancellation_scope
-            with cancellation_scope():
+            with (cancellation_scope() if in_scope else contextlib.nullcontext()), \
+                    _evaluation_slots(shared, scope, measured) as workers:
                 # SPEC-015 D-M3-54: the references and evaluations run in parallel, bounded as the promotion.
-                ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child,
-                                         workers=promotion_workers(measured))
+                ensure_pilot_evaluations(artifacts, root, manifest, run=run_pilot_child, workers=workers,
+                                         algorithms=scope)
         except KeyboardInterrupt as stopped:
-            print(json.dumps({'status': 'cancelled', 'stage': args.stage, 'reason': str(stopped)}))
+            print(json.dumps({'status': 'cancelled', 'stage': stage, 'reason': str(stopped)}))
             return 130
         except (OSError, ValueError, KeyError, PermissionError, RuntimeError) as exc:
             # The gate then fails closed (no_control_reference_unavailable / final_evaluation_unavailable).
             print(json.dumps({'pilot_evaluation_error': f'{type(exc).__name__}: {exc}'}))
         warmup = {name: int(row.get('uncounted_warmup_episodes') or 0)
                   for name, row in config['_algorithm_config']['algorithms'].items()}
-        gate = pilot_learning_gate(artifacts, config['algorithms'], warmup=warmup, manifest=manifest)
-        write_pilot_gate(artifacts, gate)
-        print(json.dumps({'pilot_learning_gate': gate, 'stage': args.stage, 'artifacts': str(artifacts)}))
+        if scope is None:
+            gate = pilot_learning_gate(artifacts, config['algorithms'], warmup=warmup, manifest=manifest)
+            write_pilot_gate(artifacts, gate)
+        else:
+            # SPEC-018 D-18.29: each chain decides its own gate, bound to its own attempts.
+            for name in scope:
+                gate = pilot_learning_gate(artifacts, [name], warmup=warmup, manifest=manifest)
+                write_pilot_gate(artifacts, gate, name)
+        print(json.dumps({'pilot_learning_gate': gate, 'stage': stage, 'artifacts': str(artifacts)}))
         # SPEC-015 D-M3-67: the pilot gate is informative; the campaign goes on whatever its result
         if not gate['passed'] and PILOT_GATE_BLOCKS:
             return 3
@@ -329,7 +377,7 @@ STOP_RULE_STAGES = ('confirm', 'sensitivity')
 STOP_RULE_BLOCKS = False
 
 
-def stop_rule_passed(artifacts: Path):
+def stop_rule_passed(artifacts: Path, algorithms=None):
     """SPEC-015 D-M3-60/D-M3-68: (True, '') if stages/stop_rule_before_confirm.json exists and records a decision
     ("passed" true or, with STOP_RULE_BLOCKS False, false too); (False, reason) if missing or unreadable."""
     from uc3m.application.pipeline import STOP_RULE_FILE
@@ -344,7 +392,22 @@ def stop_rule_passed(artifacts: Path):
         return False, f'{path} records no decision of the rule'
     if STOP_RULE_BLOCKS and rule['passed'] is not True:
         return False, f'{path} does not say "passed": true'
+    # SPEC-018 D-18.29: a chain needs its own algorithm's decision, written when its own freeze is published.
+    decided = {str(name).lower() for name in (rule.get('algorithms') or {})}
+    missing = [name for name in (algorithms or []) if str(name).lower() not in decided]
+    if missing:
+        return False, f'{path} records no decision of {missing}: freeze their HPO first'
     return True, ''
+
+
+def _evaluation_slots(shared, scope, measured):
+    """Evaluation workers of a promotion or pilot evaluation; inside the shared pool they hold its RAM and CPUs."""
+    import contextlib
+    wanted = promotion_workers(measured)
+    if shared is None:
+        return contextlib.nullcontext(wanted)
+    from uc3m.application.training.phases import RAM_FLOOR_GIB
+    return shared.held('+'.join(scope or ['all']), slots=wanted, ram_gib_each=float(RAM_FLOOR_GIB))
 
 
 PILOT_GATE_ACTION = (
@@ -450,8 +513,23 @@ def _record_owner_authorization(artifacts: Path, stage: str, decision: str) -> N
                                  'decision': decision, 'via': '--owner-authorized'}) + '\n')
 
 
-def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_rules=None, freeze=True):
+_BUDGET_LOCK = __import__('threading').RLock()   # SPEC-018 D-18.29: the chains freeze one stage budget in turn
+
+
+def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_rules=None, freeze=True,
+                  algorithms=None):
+    """The budget of ``stage`` (``_stage_budget_unlocked``), computed and frozen by one chain at a time."""
+    with _BUDGET_LOCK:
+        return _stage_budget_unlocked(manifest, artifacts, config, measured, stage, buffer_rules=buffer_rules,
+                                      freeze=freeze, algorithms=algorithms)
+
+
+def _stage_budget_unlocked(manifest, artifacts: Path, config, measured, stage, *, buffer_rules=None, freeze=True,
+                           algorithms=None):
     """Workers, shares, buffers, the stage pool and execution parameters of ``stage``.
+
+    SPEC-018 D-18.29: with ``algorithms`` (one chain) only their treatments size the budget and only their buffers
+    are frozen, the first time each of them launches the stage; the buffers already frozen are kept.
 
     Buffers are sized to the parallel share once and frozen in stages/<stage>_budget.json
     (never changed afterwards, per algorithm the first time its phase gets a worker); a
@@ -469,6 +547,9 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
     if manifest.get('hpo_promotion') and any('hpo_promotion' in row['requires'] for row in rows):
         # factura_v16: once promoted, the stage trains only the promoted candidates.
         rows = fc.promoted_rows(rows, fc.load_hpo_promotion(artifacts, manifest))
+    scope = None if algorithms is None else {str(a) for a in algorithms}
+    if scope is not None:
+        rows = [row for row in rows if row['algorithm'] in scope]
     # factura_v16: each algorithm reserves what an attempt of this stage needs (its longest attempt).
     episodes = {}
     for row in rows:
@@ -488,10 +569,13 @@ def _stage_budget(manifest, artifacts: Path, config, measured, stage, *, buffer_
     steps = max((int(row['episode_time_steps']) for row in rows), default=0)
     phases, buffers, execution = [], dict(frozen), {}
     for group in group_by_phase(rows, manifest['training_phases']):
+        names = tuple(a for a in group['algorithms'] if scope is None or a in scope)
+        if not names:
+            continue
         treatments = len(group['treatments'])
-        budget = phase_budget(group['algorithms'], measured, requirements, effective_rules,
+        budget = phase_budget(names, measured, requirements, effective_rules,
                               episode_time_steps=steps, treatments=treatments)
-        phases.append({'algorithms': list(group['algorithms']), 'treatments': treatments,
+        phases.append({'algorithms': list(names), 'treatments': treatments,
                        'episode_time_steps': steps, 'workers': budget['workers'] if treatments else 0,
                        'reasons': budget['reasons'], 'bounds': budget['bounds'], 'share': budget['share'],
                        'reservations': budget['reservations'], 'capacity': budget['capacity']})

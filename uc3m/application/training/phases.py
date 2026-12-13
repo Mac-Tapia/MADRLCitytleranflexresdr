@@ -487,6 +487,234 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
     return report
 
 
+class SharedPool:
+    """One device shared by the independent chains of a campaign (SPEC-018 D-18.29).
+
+    Owner 2026-12-13: «el entrenamiento de toda la campaña de cada MADRL ... no debe esperar ninguno». Each algorithm
+    runs its own chain of stages in its own thread and every stage it launches submits its attempts here. The
+    measured capacity is one ledger for all of them, the same packing as ``_run_pool``: an attempt enters when its
+    reservation fits what the running ones hold, with its RAM/VRAM ceiling and torch threads computed against the
+    attempts still waiting (of every chain), and the pool holds that grant until it ends. Who enters is fair: the
+    chain with the fewest attempts running goes first (``factura_v28`` admitted the largest VRAM first and left HAPPO
+    without a turn, D-18.27), and inside a chain an attempt cut by a disconnect resumes before a new one starts. When
+    a chain ends its share passes to the others. Three failures in a row of one launch stop that launch's new
+    admissions (SPEC-015 D-M3-22), never another chain's.
+    """
+
+    def __init__(self, capacity: Mapping[str, Any], *, limit: int,
+                 executor_factory: Callable[..., Any] = ThreadPoolExecutor):
+        import threading
+        self.capacity = dict(capacity)
+        self.limit = max(0, int(limit))
+        self.free = {key: (float('inf') if self.capacity.get(key) is None else float(self.capacity[key]))
+                     for key in _PACKED}
+        self._cond = threading.Condition()
+        self._pending: List[Dict[str, Any]] = []
+        self._running: Dict[int, Dict[str, Any]] = {}
+        self._admitted_at: Dict[str, int] = {}
+        self._sequence = 0
+        self._executor = executor_factory(max_workers=max(1, self.limit))
+        self._dispatcher = None
+        self._closed = False
+        self._holders_waiting = 0
+        self.admissions: List[Dict[str, Any]] = []   # (chain, group, treatment) in order, for the record and tests
+
+    # -- what a launch submits ------------------------------------------------------------------------------------
+    def run(self, phases, guarded, pool: Mapping[str, Any], report: Dict[str, Any]) -> Dict[str, Any]:
+        """Run every treatment of ``phases`` through the shared ledger; same report shape as ``_run_pool``."""
+        import threading
+        chain = str(pool.get('chain') or 'campaign')
+        stage = str(pool.get('stage') or '')
+        reservations = pool.get('reservations') or {}
+        priority = pool.get('priority') or {}
+        treatments = [t for phase in phases for t in phase['treatments']]
+        batch = {'left': len(treatments), 'results': {}, 'done': threading.Event(), 'failures': 0, 'halted': False}
+        if not treatments:
+            batch['done'].set()
+        with self._cond:
+            for order, treatment in enumerate(treatments):
+                name = treatment['algorithm']
+                reserved = reservations.get(name) or {}
+                plain = {'ram_gib': float(reserved.get('ram_gib') or 0),
+                         'vram_gib': device_vram(reserved.get('vram_gib') or 0)}
+                entry = {'chain': chain, 'group': f'{stage}:{name}', 'algorithm': name, 'order': order,
+                         'treatment': treatment, 'guarded': guarded, 'batch': batch, 'plain': plain,
+                         'needs': {'ram_gib': plain['ram_gib'], 'vram_gib': plain['vram_gib'], 'cpu_count': 1.0},
+                         'resumed': bool(priority.get(treatment.get('treatment_id')))}
+                if self.limit < 1 or any(entry['needs'][key] > self.capacity_of(key) + 1e-9
+                                         for key in ('ram_gib', 'vram_gib')):
+                    self._finish(entry, {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
+                                         'error': f'insufficient_resources:{name}:reservation'}, release=False)
+                    continue
+                self._pending.append(entry)
+            self._start()
+            self._cond.notify_all()
+        batch['done'].wait()
+        results = [batch['results'][k] for k in range(len(treatments))]
+        entry = {'algorithms': [a for phase in phases for a in phase['algorithms']], 'workers': self.limit,
+                 'results': results, 'failed': [r.get('treatment_id') for r in results if not treatment_done(r)]}
+        report['phases'].append(entry)
+        if entry['failed']:
+            report.update(stopped_at_phase=0, status='incomplete')
+        return report
+
+    def capacity_of(self, key: str) -> float:
+        value = self.capacity.get(key)
+        return float('inf') if value is None else float(value)
+
+    def held(self, chain: str, *, slots: int, ram_gib_each: float):
+        """Hold RAM for ``slots`` evaluation workers of ``chain`` (promotion, pilot evaluations); yields the count.
+
+        An evaluation of one chain runs while the other chains train: it takes what fits now (at least one worker)
+        from the same ledger, so evaluations and training never oversubscribe the RAM. While it waits, no new
+        training attempt enters, so the RAM freed by an ending attempt reaches it. CPUs are not held: the torch
+        threads of the running attempts already share them (SPEC-018 D-18.29).
+        """
+        import contextlib
+
+        @contextlib.contextmanager
+        def holding():
+            each = max(0.0, float(ram_gib_each))
+            wanted = max(1, int(slots))
+            with self._cond:
+                self._holders_waiting += 1
+                try:
+                    while True:
+                        fits = wanted if each <= 0 else int((self.free['ram_gib'] + 1e-9)//each)
+                        if fits >= 1 or not self._running:
+                            break
+                        self._cond.wait(timeout=5.0)
+                finally:
+                    self._holders_waiting -= 1
+                count = max(1, min(wanted, fits))
+                taken = min(count*each, max(0.0, self.free['ram_gib']))
+                self.free['ram_gib'] -= taken
+                self.admissions.append({'chain': str(chain), 'group': 'evaluation', 'treatment_id': None,
+                                        'resumed': False, 'workers': count})
+                self._cond.notify_all()
+            try:
+                yield count
+            finally:
+                with self._cond:
+                    self.free['ram_gib'] += taken
+                    self._cond.notify_all()
+
+        return holding()
+
+    # -- the dispatcher -------------------------------------------------------------------------------------------
+    def _start(self) -> None:
+        import threading
+        if self._dispatcher is None:
+            self._dispatcher = threading.Thread(target=self._dispatch, name='uc3m-shared-pool', daemon=True)
+            self._dispatcher.start()
+
+    def _running_by_chain(self) -> Dict[str, int]:
+        counts: Dict[str, int] = {}
+        for entry in self._running.values():
+            counts[entry['chain']] = counts.get(entry['chain'], 0) + 1
+        return counts
+
+    def _turn_order(self) -> List[Dict[str, Any]]:
+        running = self._running_by_chain()
+        return sorted(self._pending, key=lambda e: (running.get(e['chain'], 0), 0 if e['resumed'] else 1,
+                                                    self._admitted_at.get(e['chain'], -1), e['chain'], e['order']))
+
+    def _grant(self, entry) -> Tuple[Dict[str, float], Dict[str, Any]]:
+        """Ceiling and threads of ``entry`` entering now, so every waiting attempt keeps its reservation."""
+        waiting: Dict[str, int] = {}
+        plain: Dict[str, Dict[str, float]] = {}
+        for other in self._pending:
+            waiting[other['group']] = waiting.get(other['group'], 0) + 1
+            plain[other['group']] = {'ram_gib': other['plain']['ram_gib'], 'vram_gib': other['plain']['vram_gib']}
+        group = entry['group']
+        waiting[group] = waiting.get(group, 0) + 1
+        plain[group] = dict(entry['plain'])
+        others = _co_runners(group, plain, {key: self.free[key] for key in ('ram_gib', 'vram_gib')},
+                             slots=self.limit - len(self._running) - 1, counts=waiting)
+        cpus = self.free['cpu_count']
+        threads = None if cpus == float('inf') else max(1, int(cpus)//(1 + others['count']))
+        grant = {'cpu_count': float(threads or 1), 'ram_gib': self.free['ram_gib'] - others['ram_gib'],
+                 'vram_gib': self.free['vram_gib'] - others['vram_gib']}
+        execution = dict(entry['treatment'].get('execution') or {})
+        if threads is not None:
+            execution['torch_threads'] = threads
+        if self.capacity.get('ram_gib') is not None and entry['plain']['ram_gib'] > 0:
+            execution['worker_ram_gib'] = grant['ram_gib']
+        if self.capacity.get('vram_gib') is not None and entry['plain']['vram_gib'] > 0:
+            allocator = grant['vram_gib'] - CUDA_CONTEXT_GIB
+            execution['worker_vram_gib'] = allocator
+            execution['cuda_memory_fraction'] = 1.0 if self.limit <= 1 else cuda_fraction(allocator, self.capacity)
+        held = {key: (max(entry['needs'][key], grant[key])
+                      if self.capacity.get(key) is not None and entry['plain'][key] > 0 else entry['needs'][key])
+                for key in ('ram_gib', 'vram_gib')}
+        held['cpu_count'] = grant['cpu_count']
+        return held, dict(entry['treatment'], execution=execution)
+
+    def _admit_what_fits(self) -> None:
+        while self._pending and len(self._running) < self.limit and not self._holders_waiting:
+            chosen = next((e for e in self._turn_order() if not e['batch']['halted']
+                           and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)), None)
+            if chosen is None:
+                return
+            self._pending.remove(chosen)
+            held, treatment = self._grant(chosen)
+            chosen['held'] = held
+            for key in _PACKED:
+                self.free[key] -= held[key]
+            self._sequence += 1
+            self._admitted_at[chosen['chain']] = self._sequence
+            self._running[id(chosen)] = chosen
+            self.admissions.append({'chain': chosen['chain'], 'group': chosen['group'],
+                                    'treatment_id': treatment.get('treatment_id'), 'resumed': chosen['resumed']})
+            future = self._executor.submit(chosen['guarded'], treatment)
+            future.add_done_callback(lambda done, entry=chosen: self._ended(entry, done))
+
+    def _ended(self, entry, future) -> None:
+        try:
+            result = future.result()
+        except BaseException as exc:  # noqa: BLE001 - guarded already records failures; this is a last resort
+            result = {'treatment_id': entry['treatment'].get('treatment_id'), 'training_complete': False,
+                      'error': f'{type(exc).__name__}: {exc}'}
+        with self._cond:
+            self._finish(entry, result, release=True)
+            self._cond.notify_all()
+
+    def _finish(self, entry, result, *, release: bool) -> None:
+        if release:
+            self._running.pop(id(entry), None)
+            for key in _PACKED:
+                self.free[key] += entry['held'][key]
+        batch = entry['batch']
+        batch['results'][entry['order']] = result
+        if treatment_done(result):
+            batch['failures'], batch['halted'] = 0, False
+        elif 'insufficient_resources' not in str(result.get('error') or ''):
+            batch['failures'] += 1
+            if batch['failures'] >= STOP_AFTER_CONSECUTIVE_FAILURES and not batch['halted']:
+                batch['halted'] = True
+                for other in [e for e in self._pending if e['batch'] is batch]:
+                    self._pending.remove(other)
+                    batch['results'][other['order']] = {
+                        'treatment_id': other['treatment'].get('treatment_id'), 'training_complete': False,
+                        'error': f'not_admitted:{STOP_AFTER_CONSECUTIVE_FAILURES}_consecutive_failures'}
+                    batch['left'] -= 1
+        batch['left'] -= 1
+        if batch['left'] <= 0:
+            batch['done'].set()
+
+    def _dispatch(self) -> None:
+        with self._cond:
+            while not self._closed:
+                self._admit_what_fits()
+                self._cond.wait(timeout=5.0)
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._cond.notify_all()
+        self._executor.shutdown(wait=False)
+
+
 def run_phases(phases: Sequence[Mapping[str, Any]], run_treatment: Callable[[Mapping[str, Any]], Mapping[str, Any]],
                *, workers: Union[int, Sequence[int]],
                executor_factory: Callable[..., Any] = ThreadPoolExecutor,
@@ -512,6 +740,9 @@ def run_phases(phases: Sequence[Mapping[str, Any]], run_treatment: Callable[[Map
                     'error': f'{type(exc).__name__}: {exc}'}
 
     report: Dict[str, Any] = {'phases': [], 'stopped_at_phase': None, 'status': 'training_complete'}
+    if pool is not None and pool.get('shared') is not None:
+        # SPEC-018 D-18.29: the launch of one chain, inside the pool every chain of the campaign shares.
+        return pool['shared'].run(phases, guarded, pool, report)
     if pool is not None:
         return _run_pool(phases, guarded, limits, pool, executor_factory, report)
     for index, (phase, limit) in enumerate(zip(phases, limits)):

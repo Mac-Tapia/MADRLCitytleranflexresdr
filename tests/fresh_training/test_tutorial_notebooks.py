@@ -614,6 +614,32 @@ def test_tutorial_pins_the_training_cli_to_bound_concurrent_gpu_attempts():
     assert 'sched_getaffinity' in inspect.getsource(cli._measured_resources)
 
 
+def test_tutorial_launches_one_independent_chain_per_madrl():
+    # SPEC-018 D-18.29 (owner 2026-12-13, «prepara la v29 sin perder lo de la v28»): cell 7.2 runs the whole campaign
+    # in one CLI call, each MADRL on its own chain; only the comparison (close_campaign) waits for the three.
+    cells = _code(_load(NOTEBOOKS[2]))
+    stage = next(s for s in cells if 'EXECUTE_STAGE = False' in s)
+    assert 'INDEPENDENT_CHAINS = True' in stage
+    launch = stage.index("['campaign', '--execute', '--owner-authorized'")
+    assert stage.index('stage_command = [PYTHON') < launch < stage.index('_follow = tuple(CONTINUE_AFTER_PILOT')
+    assert "STAGE_TRAINING_COMPLETE, RUN_STAGE = True, 'sensitivity'" in stage
+    assert stage.index("chain = []   # las cadenas ya corrieron arriba") < stage.index('for position, RUN_STAGE in')
+    assert stage.rindex('close_campaign()') > launch
+    tree = ast.parse(stage)
+    chain_stages = next(node for node in tree.body if isinstance(node, ast.Assign)
+                        and getattr(node.targets[0], 'id', '') == 'CHAIN_STAGES')
+    from uc3m.application.training import chains
+    assert ast.literal_eval(chain_stages.value) == chains.CHAIN_STAGES
+    import inspect
+    from uc3m.application.training import cli
+    assert "'campaign'" in inspect.getsource(cli.main) and 'run_campaign' in inspect.getsource(cli.main)
+    markdown = next(c['source'] for c in _load(NOTEBOOKS[2])['cells']
+                    if c['cell_type'] == 'markdown' and '### 7.2 Ejecutar la etapa autorizada' in ''.join(c['source']))
+    text = ''.join(markdown)
+    assert 'INDEPENDENT_CHAINS = True' in text and '--stage campaign --execute' in text
+    assert 'stages/chains_status.json' in text and 'data/campaign_amendments/' in text
+
+
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
     # SPEC-018 D-18.28 (owner 2026-12-12, «las cinco»): the five stages of factura_v28 are authorized, as were those of
     # factura_v27; the configured campaign_id is the one the map must cover.
@@ -1278,7 +1304,8 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert 'D-V6-125' in section and 'Σ 1093 y 1096' in section     # tuple of iquitos_v6_trial29
 
 
-def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None):
+def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=None, preset=None, manifest=None,
+                        chains=False):
     """Run cell 7.2 with a fake CLI; ``outcomes`` maps a stage to its exit code (or 'blocked').
 
     ``gate`` mounts stages/pilot_learning_gate.json before the run (None: no file). As the real CLI does, a pilot
@@ -1286,10 +1313,13 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
     SPEC-018 D-18.16: the commands of ``uc3m.application.pipeline`` and the statistical report answer 0 unless
     ``outcomes`` names them (``('evaluate', stage, split)``, ``'freeze'``, ``('analyze', stage, split)``,
     ``'select'``); a freeze, analysis or selection that succeeds leaves the file the real command writes. Every call
-    is appended to ``namespace['events']`` in order. ``manifest`` is the initial campaign_manifest.json."""
+    is appended to ``namespace['events']`` in order. ``manifest`` is the initial campaign_manifest.json. ``chains``
+    keeps SPEC-018 D-18.29 (one ``--stage campaign`` call); False runs the stage-by-stage chain of D-18.16."""
     from types import SimpleNamespace
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     stage = stage.replace("RUN_STAGE = 'pilot'", f"RUN_STAGE = '{run_stage}'", 1)
+    if not chains:
+        stage = stage.replace('INDEPENDENT_CHAINS = True', 'INDEPENDENT_CHAINS = False', 1)
     launched, events = [], []
     gate_path = tmp_path / 'stages' / 'pilot_learning_gate.json'
     gate_path.parent.mkdir(parents=True, exist_ok=True)
@@ -1340,6 +1370,8 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
         name = argv[argv.index('--stage') + 1]
         launched.append((name, argv[argv.index('--owner-authorized') + 1]))
         events.append(name)
+        if name == 'campaign':
+            return SimpleNamespace(returncode=outcomes.get(name, 0), report={'stage': name}, final_sync_failed=False)
         if name == 'pilot' and outcomes[name] in (0, 3):
             gate_path.write_text(json.dumps({'passed': outcomes[name] == 0}), encoding='utf-8')
         return SimpleNamespace(returncode=outcomes[name], report={'stage': name}, final_sync_failed=False)
@@ -1384,6 +1416,23 @@ def test_tutorial_runs_the_whole_campaign_in_one_execution(tmp_path):
     # A relaunch from the screening continues with the rest of the campaign.
     _, launched = _chained_stage_cell(campaign, ALL_STAGES_PASS, tmp_path / 'screen', run_stage='hpo_screen', gate=True)
     assert [name for name, _ in launched] == ['hpo_screen', 'hpo', 'confirm', 'sensitivity']
+
+
+def test_tutorial_independent_chains_then_the_comparison(tmp_path):
+    # SPEC-018 D-18.29 (owner 2026-12-13): one CLI call trains and evaluates each MADRL on its own chain; the cell then
+    # runs only the comparison of the three (analysis, selection on validation_2024, then test_2025, FR-005.6).
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    namespace, launched = _chained_stage_cell(campaign, {'campaign': 0}, tmp_path, chains=True)
+    assert 'stopped' not in namespace, namespace.get('stopped')
+    assert [name for name, _ in launched] == ['campaign']
+    decisions = json.loads(launched[0][1])
+    assert list(decisions) == ['pilot', 'hpo_screen', 'hpo', 'confirm', 'sensitivity']
+    assert all('D-18.29' in decision for decision in decisions.values())
+    assert namespace['events'] == ['campaign'] + WHOLE_CAMPAIGN[WHOLE_CAMPAIGN.index('sensitivity') + 1:]
+    # A chain that stops stops the cell before the comparison; the complete chains keep their models.
+    namespace, _ = _chained_stage_cell(campaign, {'campaign': 1}, tmp_path / 'stopped', chains=True)
+    assert 'Cadenas sin completar (código 1)' in namespace['stopped']
+    assert namespace['events'] == ['campaign']
 
 
 def test_tutorial_relaunch_reuses_the_freeze_the_analyses_and_the_selection(tmp_path):

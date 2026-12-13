@@ -109,8 +109,108 @@ def campaign_inputs(config: Mapping[str, object], project_root: Path) -> Dict[st
     return records
 
 
+# SPEC-018 D-18.29 (owner 2026-12-13: «sí, prepara la v29 sin perder lo de la v28»): a campaign may run a newer
+# orchestrator over its recorded source when a source amendment proves that only these files changed. The amendment
+# (data/campaign_amendments/<campaign_id>/amendment.json, outside the identity folders) keeps the original bytes of
+# each changed file and the digest of its new content; the recorded tree is rebuilt from those originals and must
+# hash to the recorded source_sha256. Any other changed file, or a listed file with another content, refuses the
+# campaign as before (D-M3-14). None of these files is in the exact-resume code fingerprint
+# (CityLearn/scripts/episode_resume.py CODE_GROUPS): they choose, schedule and record attempts, never train them.
+AMENDABLE_SOURCE_FILES = (
+    'governance/decision_traceability.yaml',
+    'uc3m/application/pipeline.py',
+    'uc3m/application/training/chains.py',
+    'uc3m/application/training/cli.py',
+    'uc3m/application/training/fresh_campaign.py',
+    'uc3m/application/training/gate_report.py',
+    'uc3m/application/training/integrity.py',
+    'uc3m/application/training/phases.py',
+    'uc3m/application/training/pilot_gate.py',
+)
+AMENDMENT_ROOT = 'data/campaign_amendments'
+AMENDMENT_FILE = 'amendment.json'
+
+
+def _text_bytes(payload: bytes) -> bytes:
+    return payload.replace(b'\r\n', b'\n')
+
+
+def amendment_folder(project_root: Path, campaign_id: str) -> Path:
+    return contained_path(Path(project_root), f'{AMENDMENT_ROOT}/{campaign_id}')
+
+
+def read_source_amendment(project_root: Path, campaign_id: str):
+    """The amendment payload of ``campaign_id``, or None when the campaign has none."""
+    try:
+        path = amendment_folder(project_root, campaign_id)/AMENDMENT_FILE
+    except ValueError:
+        return None
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
+def amended_source_reasons(project_root: Path, campaign_id: str, recorded_source: str) -> List[str]:
+    """Why the current source is not the recorded one under a valid amendment ([] when it is).
+
+    The current files of the amendment must have the digests it lists; every other source file is read as is and the
+    listed ones are replaced by their original bytes (a file the amendment added is left out). The rebuilt tree,
+    hashed exactly as source_snapshot hashes it, must equal ``recorded_source``.
+    """
+    from uc3m.application.training.preflight import fresh_source_paths
+    root = Path(project_root).resolve()
+    try:
+        payload = read_source_amendment(root, campaign_id)
+    except (OSError, ValueError):
+        return ['source_amendment_unreadable']
+    if payload is None:
+        return ['source_changed']
+    if (not isinstance(payload, Mapping) or payload.get('schema_version') != 1
+            or payload.get('campaign_id') != campaign_id or not isinstance(payload.get('files'), Mapping)):
+        return ['source_amendment_invalid']
+    if payload.get('from_source_sha256') != recorded_source:
+        return ['source_amendment_of_another_source']
+    files = payload['files']
+    outside = sorted(set(files) - set(AMENDABLE_SOURCE_FILES))
+    if outside:
+        return [f'source_amendment_outside_orchestrator:{name}' for name in outside]
+    folder = amendment_folder(root, campaign_id)
+    current = {path.relative_to(root).as_posix(): path for path in fresh_source_paths(root)}
+    overrides: Dict[str, bytes] = {}
+    reasons: List[str] = []
+    for name, entry in sorted(files.items()):
+        expected = entry.get('current_sha256') if isinstance(entry, Mapping) else None
+        found = current.get(name)
+        digest = None if found is None else hashlib.sha256(_text_bytes(found.read_bytes())).hexdigest()
+        if digest != expected:
+            reasons.append(f'source_amendment_file_changed:{name}')
+            continue
+        if entry.get('original'):
+            original = contained_path(folder, f'original/{name}')
+            if not original.is_file():
+                reasons.append(f'source_amendment_original_missing:{name}')
+                continue
+            overrides[name] = original.read_bytes()
+    if reasons:
+        return reasons
+    paths = [path for name, path in current.items() if name not in files or name in overrides]
+    paths += [root/name for name in overrides if name not in current]
+    digest = hashlib.sha256()
+    for path in sorted(set(paths)):
+        name = path.relative_to(root).as_posix()
+        digest.update(name.encode('utf-8') + b'\0')
+        digest.update(_text_bytes(overrides[name] if name in overrides else path.read_bytes()))
+        digest.update(b'\0')
+    if digest.hexdigest() != recorded_source:
+        return ['source_amendment_does_not_rebuild_recorded_source']
+    return []
+
+
 def verify_campaign_inputs(manifest_path: Path, project_root: Path) -> IntegrityResult:
-    """Recompute every recorded input; any difference, absence or escape refuses the campaign."""
+    """Recompute every recorded input; any difference, absence or escape refuses the campaign.
+
+    The source alone may differ under a valid source amendment of the campaign (SPEC-018 D-18.29).
+    """
     root = Path(project_root)
     manifest = json.loads(Path(manifest_path).read_text(encoding='utf-8'))
     inputs = manifest.get('inputs')
@@ -134,7 +234,14 @@ def verify_campaign_inputs(manifest_path: Path, project_root: Path) -> Integrity
         except OSError:
             reasons.append(f'{name}_missing')
             continue
-        if digest != record.get('sha256'):
+        if digest != record.get('sha256') and record.get('kind') == 'source':
+            amended = amended_source_reasons(root, str(manifest.get('campaign_id')), str(record.get('sha256')))
+            if amended:
+                reasons.extend(['source_changed'] + [r for r in amended if r != 'source_changed'])
+            else:
+                checks.append('source_amendment')
+                verified[name] = digest
+        elif digest != record.get('sha256'):
             reasons.append(f'{name}_changed')
         else:
             verified[name] = digest

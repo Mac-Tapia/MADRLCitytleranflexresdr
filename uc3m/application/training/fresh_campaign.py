@@ -717,7 +717,7 @@ def write_configuration_freezes(manifest_path: Path, freezes: Sequence[Configura
     manifest_path = contained_path(manifest_path.parent, manifest_path.name)
     target = contained_path(manifest_path.parent, FREEZES_FILE)
     lock_path = contained_path(manifest_path.parent, '.configuration_freezes.lock')
-    with run_lock(lock_path):
+    with _PUBLICATION_LOCK, run_lock(lock_path):
         # Read after acquiring the lock so no stale manifest replaces a peer's update.
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         requested = _freeze_publication_rows(manifest, freezes)
@@ -737,20 +737,28 @@ def write_configuration_freezes(manifest_path: Path, freezes: Sequence[Configura
                     raise ValueError('stored content or freeze_hash does not verify')
             except (OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
                 raise PermissionError(f'configuration freeze is invalid; preserved: {exc}') from exc
-            if _freeze_selection(stored) != _freeze_selection(requested):
+            if registered and manifest['configuration_freezes'] != {
+                    'path': FREEZES_FILE, 'sha256': _sha256(target),
+                    'freeze_hashes': {name: row['freeze_hash'] for name, row in stored.items()}}:
+                raise PermissionError('registered configuration freeze content or digest changed; preserved')
+            # SPEC-018 D-18.29: each algorithm is frozen when its own HPO ends; a frozen one is never rewritten.
+            shared = set(stored) & set(requested)
+            if _freeze_selection({n: stored[n] for n in shared}) != _freeze_selection({n: requested[n] for n in shared}):
                 raise FileExistsError('configuration freeze already holds different selection or evidence')
+            added = {name: row for name, row in requested.items() if name not in stored}
+            if added:
+                stored = dict(sorted({**stored, **added}.items()))
+                write_json_atomic(target, {'schema_version': 1, 'campaign_id': manifest['campaign_id'],
+                                           'freezes': stored})
         else:
             payload = {'schema_version': 1, 'campaign_id': manifest['campaign_id'], 'freezes': requested}
             write_json_atomic(target, payload)
             stored = requested
         record = {'path': FREEZES_FILE, 'sha256': _sha256(target),
                   'freeze_hashes': {name: row['freeze_hash'] for name, row in stored.items()}}
-        if registered:
-            if manifest['configuration_freezes'] != record:
-                raise PermissionError('registered configuration freeze content or digest changed; preserved')
-            return record
-        manifest['configuration_freezes'] = record
-        write_json_atomic(manifest_path, manifest)
+        if manifest.get('configuration_freezes') != record:
+            manifest['configuration_freezes'] = record
+            write_json_atomic(manifest_path, manifest)
         return record
 
 
@@ -794,14 +802,22 @@ def promotion_stage(manifest: Mapping[str, object]):
     return promotion['stage'], promotion['from'], int(promotion['eta'])
 
 
+_PUBLICATION_LOCK = threading.RLock()   # SPEC-018 D-18.29: the chains of one process publish in turn
+
+
 def write_hpo_promotion(manifest_path: Path, entries: Sequence[Mapping[str, object]]) -> Dict[str, object]:
-    """Publish the promoted candidates once; a retry must carry the identical promotion."""
+    """Publish the promoted candidates of the given algorithms; a published algorithm is never rewritten.
+
+    SPEC-018 D-18.29: each algorithm is promoted when its own screening ends, so the file grows one algorithm at a
+    time; an entry for an algorithm already published must be identical, and the manifest records the new digest
+    only after it verified the previous one.
+    """
     from uc3m.application.dataset.provenance import contained_path
     from uc3m.application.training.lock import run_lock
     from uc3m.application.training.persistence import write_json_atomic
     manifest_path = Path(manifest_path)
     target = contained_path(manifest_path.parent, PROMOTION_FILE)
-    with run_lock(contained_path(manifest_path.parent, '.hpo_promotion.lock')):
+    with _PUBLICATION_LOCK, run_lock(contained_path(manifest_path.parent, '.hpo_promotion.lock')):
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
         plan = promotion_stage(manifest)
         if plan is None:
@@ -815,23 +831,33 @@ def write_hpo_promotion(manifest_path: Path, entries: Sequence[Mapping[str, obje
             if not entry['promoted'] or set(entry['promoted']) - set(entry['planned_candidates']):
                 raise ValueError(f"{entry['algorithm']}: promoted candidates must be planned and nonempty")
             by_algorithm[entry['algorithm']] = entry
-        if set(by_algorithm) != set(manifest.get('optimizer_owners') or ()):   # the campaign's algorithms
-            raise ValueError('a promotion covers every algorithm of the campaign')
-        payload = {'schema_version': 1, 'campaign_id': manifest['campaign_id'], 'stage': stage, 'from': source,
-                   'eta': eta, 'promotions': by_algorithm}
+        if not by_algorithm or set(by_algorithm) - set(manifest.get('optimizer_owners') or ()):
+            raise ValueError('a promotion names algorithms of the campaign')
+        registered = manifest.get('hpo_promotion')
+        published = {}
         if target.exists():
+            if registered is not None and registered != {'path': PROMOTION_FILE, 'sha256': _sha256(target)}:
+                raise PermissionError('registered promotion content or digest changed; preserved')
             stored = json.loads(target.read_text(encoding='utf-8'))
-            if stored != payload:
-                raise FileExistsError('the promotion is already published with a different content')
-        else:
+            if ({k: v for k, v in stored.items() if k != 'promotions'}
+                    != {'schema_version': 1, 'campaign_id': manifest['campaign_id'], 'stage': stage, 'from': source,
+                        'eta': eta}):
+                raise FileExistsError('the promotion is already published for another plan')
+            published = dict(stored.get('promotions') or {})
+        elif registered is not None:
+            raise PermissionError('registered promotion is missing; not recreated')
+        for name, entry in by_algorithm.items():
+            if name in published and published[name] != entry:
+                raise FileExistsError(f'the promotion of {name} is already published with a different content')
+        merged = {**published, **by_algorithm}
+        payload = {'schema_version': 1, 'campaign_id': manifest['campaign_id'], 'stage': stage, 'from': source,
+                   'eta': eta, 'promotions': dict(sorted(merged.items()))}
+        if merged != published or not target.exists():
             write_json_atomic(target, payload)
         record = {'path': PROMOTION_FILE, 'sha256': _sha256(target)}
-        if 'hpo_promotion' in manifest:
-            if manifest['hpo_promotion'] != record:
-                raise PermissionError('registered promotion content or digest changed; preserved')
-            return record
-        manifest['hpo_promotion'] = record
-        write_json_atomic(manifest_path, manifest)
+        if registered != record:
+            manifest['hpo_promotion'] = record
+            write_json_atomic(manifest_path, manifest)
         return record
 
 
@@ -1177,8 +1203,11 @@ def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optiona
 
 def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, authorized: bool,
               max_attempts: int = 1, workers=1, execution: Optional[Mapping[str, Mapping]] = None,
-              pool=None) -> Dict[str, object]:
+              pool=None, algorithms: Optional[Sequence[str]] = None) -> Dict[str, object]:
     """Run every treatment of a stage through the injected learner (SPEC-015 D-M3-14).
+
+    SPEC-018 D-18.29: with ``algorithms`` only their treatments run (one chain of the campaign); the stage result
+    keeps the treatments of the other algorithms already recorded, and the promotion or freeze each needs is its own.
 
     A new attempt starts at episode 0; an attempt cut before its completion resumes from its last complete
     episode checkpoint; a failed attempt is repeated as a new attempt from episode 0.
@@ -1217,22 +1246,37 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     if _sha256(stage_path) != manifest['stages'][stage]['sha256']:
         raise PermissionError(f'{stage} manifest was modified after preparation')
     rows = json.loads(stage_path.read_text(encoding='utf-8'))['treatments']
+    plan_rows = list(rows)
+    scope = None if algorithms is None else {str(a) for a in algorithms}
+    if scope is not None:
+        rows = [row for row in rows if row['algorithm'] in scope]
     if any('hpo_promotion' in row['requires'] for row in rows):
         # factura_v16: only the candidates the screening stage promoted train this stage.
-        rows = promoted_rows(rows, load_hpo_promotion(artifacts, manifest))
+        promotion = load_hpo_promotion(artifacts, manifest)
+        missing = sorted({row['algorithm'] for row in rows} - set(promotion))
+        if missing:
+            raise PermissionError(f'{stage} needs the promotion of {missing} (SPEC-018 D-18.29: each algorithm '
+                                  'is promoted when its own screening ends)')
+        rows = promoted_rows(rows, promotion)
     freezes = {}
     if any('configuration_freeze' in row['requires'] for row in rows):
         try:
             freezes = load_configuration_freezes(artifacts, manifest)
         except PermissionError as refused:
             raise PermissionError(f'{stage} needs the configuration freeze selected on validation: {refused}')
+        missing = sorted({row['algorithm'] for row in rows} - set(freezes))
+        if missing:
+            raise PermissionError(f'{stage} needs the configuration freeze of {missing} selected on validation')
     from uc3m.application.training.pilot_gate import GATED_STAGES
     if stage in GATED_STAGES:
         # Audit M3 (2026-12-04): no tuning stage trains without a passed pilot gate bound to this campaign and to
         # the sha256 of the pilot attempts it judged; the CLI checks it too, this is the guard for any other caller.
-        passed, reason = verify_pilot_gate(artifacts, manifest)
-        if not passed:
-            raise PermissionError(f'{stage} needs a finished pilot (a decided, bound learning gate; SPEC-015 D-M3-67): {reason}')
+        # SPEC-018 D-18.29: a chain needs its own algorithm's gate (the combined gate is read when it has none).
+        for name in (sorted(scope) if scope is not None else [None]):
+            passed, reason = verify_pilot_gate(artifacts, manifest, name)
+            if not passed:
+                raise PermissionError(f'{stage} needs a finished pilot (a decided, bound learning gate; '
+                                      f'SPEC-015 D-M3-67): {reason}')
     if not authorized:
         raise PermissionError(f'{stage} is not authorized for execution on the available resources')
     supervision = manifest.get('supervision')
@@ -1362,6 +1406,15 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
         raise ValueError('one worker limit per training phase is required')
     # Phases without treatments in this stage are skipped, not run with a zero limit.
     kept = [(group, limit) for group, limit in zip(groups, limits) if group['treatments']]
+    if pool is not None and pool.get('shared') is not None:
+        # SPEC-018 D-18.29: an attempt cut by a disconnect resumes before a new attempt of its chain starts.
+        priority = {}
+        for row in rows:
+            with _ATTEMPT_LOCK:
+                prior = _prior_attempts(roots, _treatment_key(row, manifest), artifacts)
+            priority[row['treatment_id']] = (not any(a['training_complete'] for a in prior)
+                                             and resumable_attempt(prior, artifacts) is not None)
+        pool = dict(pool, stage=stage, priority=priority)
     report = run_phases([group for group, _ in kept], run_treatment, workers=[limit for _, limit in kept],
                         pool=pool)
     ran = {entry['treatment_id']: entry for phase in report['phases'] for entry in phase['results']}
@@ -1394,11 +1447,53 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
     # Buffers are frozen per stage; parallelism and execution parameters are refit per runtime,
     # so every launch is kept in the result to show how they varied between sessions.
     result_path = artifacts/'stages'/f'{stage}_result.json'
-    previous = json.loads(result_path.read_text(encoding='utf-8')) if result_path.is_file() else {}
-    result['execution_may_vary_between_launches'] = True
-    result['launch_history'] = list(previous.get('launch_history') or []) + [{
-        'finished_at': result['finished_at'], 'workers': [phase['workers'] for phase in result['phases']],
-        'execution': {name: dict(values) for name, values in (execution or {}).items()},
-        'budget_sha256': budget_sha256, 'status': status}]
-    fresh_policy.write_json_atomic(result_path, result)
+    from uc3m.application.training.lock import run_lock
+    with _RESULT_LOCK, run_lock(artifacts/'stages'/f'.{stage}_result.lock'):
+        previous = json.loads(result_path.read_text(encoding='utf-8')) if result_path.is_file() else {}
+        result['execution_may_vary_between_launches'] = True
+        launch = {'finished_at': result['finished_at'], 'workers': [phase['workers'] for phase in result['phases']],
+                  'execution': {name: dict(values) for name, values in (execution or {}).items()},
+                  'budget_sha256': budget_sha256, 'status': status}
+        if scope is not None:
+            launch['algorithms'] = sorted(scope)
+        result['launch_history'] = list(previous.get('launch_history') or []) + [launch]
+        written = result if scope is None else merged_stage_result(previous, result, plan_rows, scope)
+        fresh_policy.write_json_atomic(result_path, written)
     return result
+
+
+_RESULT_LOCK = threading.Lock()
+
+
+def merged_stage_result(previous: Mapping[str, object], result: Mapping[str, object], plan_rows, scope) -> dict:
+    """The stage result of every algorithm: ``result`` for the algorithms in ``scope``, the rest as recorded.
+
+    SPEC-018 D-18.29: each chain records its own treatments; the status of the stage is complete only when every
+    planned algorithm is (a promoted stage counts the recorded treatments of each algorithm).
+    """
+    ids = {t['treatment_id'] for t in result['treatments']}
+    lowered = {str(name).lower() for name in scope}
+
+    def algorithm_of(treatment) -> str:
+        parts = str(treatment.get('treatment_id') or '').split('/')
+        return parts[1] if len(parts) > 1 else ''
+
+    kept = [t for t in (previous.get('treatments') or [])
+            if t.get('treatment_id') not in ids and algorithm_of(t) not in lowered]
+    treatments = kept + list(result['treatments'])
+    by_algorithm = dict(previous.get('by_algorithm') or {})
+    for name in scope:
+        by_algorithm[name] = {key: result[key] for key in ('planned_treatments', 'completed_treatments',
+                                                           'settled_treatments', 'failed_attempts', 'status',
+                                                           'finished_at', 'budget_sha256')}
+    planned = sorted({row['algorithm'] for row in plan_rows})
+    statuses = [by_algorithm.get(name, {}).get('status') for name in planned]
+    status = ('training_complete' if all(s == 'training_complete' for s in statuses)
+              else 'training_settled' if all(s in ('training_complete', 'training_settled') for s in statuses)
+              else 'incomplete')
+    return {**dict(result), 'treatments': treatments, 'by_algorithm': by_algorithm, 'status': status,
+            'planned_treatments': sum(int(by_algorithm.get(n, {}).get('planned_treatments') or 0) for n in planned),
+            'completed_treatments': sum(1 for t in treatments if t.get('training_complete')),
+            'settled_treatments': sum(1 for t in treatments if t.get('settled_by_criterion')),
+            'failed_attempts': sum(1 for t in treatments for a in t.get('attempts') or []
+                                   if not a.get('training_complete'))}

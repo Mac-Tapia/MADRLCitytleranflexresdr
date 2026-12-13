@@ -115,18 +115,33 @@ def last_json_line(text: str) -> Optional[dict]:
     return None
 
 
-def write_pilot_gate(artifacts: Path, gate: dict) -> Path:
-    """stages/pilot_learning_gate.json, written atomically (a torn gate never reads as passed)."""
+def gate_file(algorithm: Optional[str] = None) -> str:
+    """The gate of the campaign, or (SPEC-018 D-18.29) the gate of one algorithm's chain."""
+    return PILOT_GATE_FILE if algorithm is None else f'pilot_learning_gate_{str(algorithm).lower()}.json'
+
+
+def write_pilot_gate(artifacts: Path, gate: dict, algorithm: Optional[str] = None) -> Path:
+    """stages/pilot_learning_gate.json (or one algorithm's), written atomically (a torn gate never reads as passed)."""
     from uc3m.application.training.persistence import write_json_atomic
-    path = Path(artifacts)/'stages'/PILOT_GATE_FILE
+    path = Path(artifacts)/'stages'/gate_file(algorithm)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_json_atomic(path, gate)
     return path
 
 
-def read_pilot_gate(artifacts: Path) -> dict:
-    """The recorded gate, or ``{'passed': False, 'reason': ...}`` when it is missing, unreadable or not passed."""
-    path = Path(artifacts)/'stages'/PILOT_GATE_FILE
+def read_pilot_gate(artifacts: Path, algorithm: Optional[str] = None) -> dict:
+    """The recorded gate, or ``{'passed': False, 'reason': ...}`` when it is missing, unreadable or not passed.
+
+    SPEC-018 D-18.29: for one algorithm, its own gate when its chain wrote one, else the campaign gate (factura_v28
+    decided the three together).
+    """
+    if algorithm is not None and (Path(artifacts)/'stages'/gate_file(algorithm)).is_file():
+        return _read_gate(Path(artifacts)/'stages'/gate_file(algorithm), gate_file(algorithm))
+    return _read_gate(Path(artifacts)/'stages'/PILOT_GATE_FILE, PILOT_GATE_FILE)
+
+
+def _read_gate(path: Path, name: str) -> dict:
+    PILOT_GATE_FILE = name   # noqa: N806 - the messages name the file that was read
     try:
         gate = json.loads(path.read_text(encoding='utf-8'))
     except FileNotFoundError:
@@ -280,7 +295,11 @@ def _value(row, key='reward_mean'):
 
 def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=None, reference=_READ,
                         evaluation=_READ) -> dict:
-    """The gate of the module docstring for ``algorithms``; ``reference``/``evaluation`` default to the recorded."""
+    """The gate of the module docstring for ``algorithms``; ``reference``/``evaluation`` default to the recorded.
+
+    The gate binds the attempts of ``algorithms`` only (SPEC-018 D-18.29: a chain's gate never names the attempts of
+    another chain, which may still be training).
+    """
     artifacts = Path(artifacts)
     manifest = manifest if manifest is not None else (_read_json(artifacts/'campaign_manifest.json') or {})
     if reference is _READ:
@@ -371,7 +390,8 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
                             'units at each transition, pooled over transitions, (T-1)(n-1) degrees of freedom'),
             'no_control_source': NO_CONTROL_SOURCE, 'evaluation_source': EVALUATION_SOURCE,
             'campaign_id': manifest.get('campaign_id'), 'spec_hash': manifest.get('spec_hash'),
-            'attempts': attempt_binding(artifacts, attempts),
+            'attempts': [row for row in attempt_binding(artifacts, attempts)
+                         if row['algorithm'] in {str(name).upper() for name in algorithms}],
             'no_control_reference_sha256': _sha256(artifacts/'stages'/NO_CONTROL_REFERENCE_FILE),
             'final_evaluation_sha256': _sha256(artifacts/'stages'/FINAL_EVALUATION_FILE),
             'passed': bool(algorithms) and all(result[name]['passed'] for name in algorithms),
@@ -379,10 +399,14 @@ def pilot_learning_gate(artifacts: Path, algorithms, *, warmup=None, manifest=No
 
 
 # SPEC-015 D-M3-36 (c): recompute the trusted selection and compare it with the recorded binding.
-def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optional[str]]:
-    """Whether the recorded gate passed AND still binds this campaign and its trusted pilot attempts."""
+def verify_pilot_gate(artifacts: Path, manifest: Mapping, algorithm: Optional[str] = None) -> Tuple[bool, Optional[str]]:
+    """Whether the recorded gate passed AND still binds this campaign and its trusted pilot attempts.
+
+    SPEC-018 D-18.29: with ``algorithm``, only that algorithm's binding and attempts are compared, so a chain enters
+    its screening when its own pilot is decided, whatever the other chains are doing.
+    """
     artifacts = Path(artifacts)
-    gate = read_pilot_gate(artifacts)
+    gate = read_pilot_gate(artifacts, algorithm)
     # SPEC-015 D-M3-67: an informative gate admits a decided result that did not pass; a missing or unreadable gate
     # (the pilot has not finished) never admits a tuning stage
     decided = isinstance(gate.get('attempts'), list) and bool(gate.get('campaign_id'))
@@ -394,6 +418,13 @@ def verify_pilot_gate(artifacts: Path, manifest: Mapping) -> Tuple[bool, Optiona
     if not isinstance(recorded, list) or not recorded:
         return False, 'the pilot learning gate names no attempt'
     attempts, refused = pilot_attempts(artifacts, manifest)
+    if algorithm is not None:
+        name = str(algorithm).upper()
+        refused = [r for r in refused if f'/{name.lower()}/' in r or 'pilot_result' in r]
+        attempts = {key: entry for key, entry in attempts.items() if key[0] == name}
+        recorded = [row for row in recorded if isinstance(row, dict) and row.get('algorithm') == name]
+        if not recorded:
+            return False, f'the pilot learning gate names no attempt of {name}'
     if refused:
         return False, 'pilot attempts no longer trusted: ' + '; '.join(refused)
     if attempt_binding(artifacts, attempts) != recorded:
@@ -441,8 +472,19 @@ def _evaluation_order(row):
 
 
 # SPEC-015 D-M3-54: the reference and evaluation children are independent; they run in parallel.
+_EVALUATIONS_LOCK = __import__('threading').Lock()   # SPEC-018 D-18.29: chains share the two pilot files
+
+
 def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None, *, run,
-                             workers: int = 1) -> Tuple[dict, dict]:
+                             workers: int = 1, algorithms=None) -> Tuple[dict, dict]:
+    """The pilot references and evaluations; with ``algorithms`` (SPEC-018 D-18.29) only those attempts."""
+    with _EVALUATIONS_LOCK:
+        return _ensure_pilot_evaluations(artifacts, project_root, manifest, run=run, workers=workers,
+                                         algorithms=algorithms)
+
+
+def _ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None, *, run,
+                              workers: int = 1, algorithms=None) -> Tuple[dict, dict]:
     """stages/pilot_no_control_reference.json and stages/pilot_final_evaluation.json for the trusted pilot.
 
     One child process per missing value, started by ``run`` (the composition root's ``run_pilot_child``): the
@@ -462,6 +504,9 @@ def ensure_pilot_evaluations(artifacts: Path, project_root: Path, manifest=None,
     artifacts = Path(artifacts)
     stages = artifacts/'stages'
     attempts, _ = pilot_attempts(artifacts, manifest)
+    if algorithms is not None:
+        wanted = {str(name).upper() for name in algorithms}
+        attempts = {key: entry for key, entry in attempts.items() if key[0] in wanted}
     reference_path, evaluation_path = stages/NO_CONTROL_REFERENCE_FILE, stages/FINAL_EVALUATION_FILE
     previous = _read_json(reference_path) or {}
     reference = {'policy': 'no_storage_reference', 'source': NO_CONTROL_SOURCE,

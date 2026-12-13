@@ -101,8 +101,11 @@ def require_selection_before_test(manifest_path: Path) -> None:
 
 def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, stage: str = 'confirm',
                    split: str = VALIDATION_SPLIT, evaluate: Callable = default_evaluate,
-                   workers: int = 1) -> Dict[str, object]:
-    """Frozen evaluation of every accepted attempt of ``stage`` on ``split``; existing ones are kept."""
+                   workers: int = 1, algorithms: Optional[Sequence[str]] = None) -> Dict[str, object]:
+    """Frozen evaluation of every accepted attempt of ``stage`` on ``split``; existing ones are kept.
+
+    SPEC-018 D-18.29: with ``algorithms`` only their attempts (one chain of the campaign).
+    """
     from uc3m.application.evaluation.results_catalog import discover_attempts, read_evaluation_report
     from uc3m.application.training.attempt_trust import load_trust_contract
     if isinstance(workers, bool) or not isinstance(workers, int) or workers < 1:
@@ -126,6 +129,8 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
     if promoted is not None:
         # factura_v16: only the promoted candidates of a promoted stage are trained, so only they are planned.
         planned = [treatment_id for treatment_id in planned if treatment_id in promoted]
+    if algorithms is not None:
+        planned = [treatment_id for treatment_id in planned if _algorithm_of(treatment_id) in _lowered(algorithms)]
     attempts = {a.planned_treatment_id: a for a in discover_attempts(manifest_path, accepted_only=False)
                 if a.stage == stage}
     pending, existing, failed, infeasible = [], [], [], []
@@ -171,6 +176,16 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
             failed.append({'attempt': str(attempt.attempt_root), 'treatment_id': attempt.treatment_id, 'reason': error})
     return {'stage': stage, 'split': split, 'planned': len(planned),
             'evaluated': evaluated, 'existing': existing, 'infeasible': infeasible, 'failed': failed}
+
+
+def _lowered(algorithms) -> set:
+    return {str(name).lower() for name in algorithms}
+
+
+def _algorithm_of(treatment_id: str) -> str:
+    """The algorithm segment of a planned treatment id (``stage/alg/scenario[/candidate]/seed_k``)."""
+    parts = str(treatment_id).split('/')
+    return parts[1] if len(parts) > 1 else ''
 
 
 def _settled(attempt, stage: str) -> bool:
@@ -258,14 +273,27 @@ def stop_rule_before_confirm(manifest_path: Path, freezes) -> Dict[str, object]:
         mean = float(np.mean(rows)) if complete else None
         by_algorithm[name] = {'candidate': chosen[name], 'rows': len(rows), 'mean_gain_vs_no_control': mean,
                               'beats_no_control': bool(complete and mean > STOP_RULE_MARGIN)}
+    # SPEC-018 D-18.29: each algorithm decides its rule when its own freeze is published; the others stay as recorded.
+    path = manifest_path.parent/'stages'/STOP_RULE_FILE
+    try:
+        recorded = json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+    except (OSError, ValueError):
+        recorded = {}
+    merged = {**dict(recorded.get('algorithms') or {}), **by_algorithm} if isinstance(recorded, dict) else by_algorithm
     result = {'rule': STOP_RULE, 'margin': STOP_RULE_MARGIN, 'split': SELECTION_SPLIT,
-              'algorithms': by_algorithm, 'passed': any(v['beats_no_control'] for v in by_algorithm.values())}
-    write_json_atomic(manifest_path.parent/'stages'/STOP_RULE_FILE, result)
+              'algorithms': dict(sorted(merged.items())),
+              'passed': any(v['beats_no_control'] for v in merged.values())}
+    write_json_atomic(path, result)
     return result
 
 
-def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT) -> Dict[str, object]:
-    """Select and freeze one configuration per algorithm on validation; any blocked algorithm blocks all."""
+def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT, *,
+               algorithms: Optional[Sequence[str]] = None) -> Dict[str, object]:
+    """Select and freeze one configuration per algorithm on validation; any blocked algorithm blocks all.
+
+    SPEC-018 D-18.29: with ``algorithms`` only those are selected and frozen (one chain); the test split opens when
+    every algorithm of the campaign is frozen.
+    """
     from uc3m.application.training.fresh_campaign import (build_dag, load_campaign_config, load_hpo_promotion,
                                                           promotion_stage, write_configuration_freezes)
     from uc3m.application.training.fresh_tuning import SelectionBlocked, protocol_from_dag, select_hyperparameters
@@ -282,8 +310,14 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
             return {'status': 'refused', 'reason': 'hpo_promotion_missing',
                     'action': 'train hpo_screen and hpo (the hpo launch promotes first), then freeze'}
         promoted = load_hpo_promotion(manifest_path.parent, manifest)
+    scope = None if algorithms is None else {str(a) for a in algorithms}
+    if scope is not None and promoted is not None and scope - set(promoted):
+        return {'status': 'refused', 'reason': 'hpo_promotion_missing', 'algorithms': sorted(scope - set(promoted)),
+                'action': 'train hpo_screen and hpo of these algorithms (the hpo launch promotes first), then freeze'}
     protocol = protocol_from_dag(build_dag(config, Path(project_root)), campaign_id, promoted=promoted)
     rows = _validation_rows(manifest_path, campaign_id)
+    if scope is not None:
+        rows = {name: value for name, value in rows.items() if name in scope}
     # Total audit 2026-12-08 (high): a trained attempt without its validation evaluation (a worker lost to memory, a
     # cut) counted silently as infeasible and the freeze chose among the rest; the freeze now refuses until every
     # trained attempt of the stage is evaluated.
@@ -295,22 +329,28 @@ def freeze_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJ
                 'action': 'evaluate the hpo stage on validation_2024 (pipeline evaluate --stage hpo), then freeze'}
     freezes, blocked = [], {}
     for algorithm in sorted(protocol.expected):
+        if scope is not None and algorithm not in scope:
+            continue
         try:
             freezes.append(select_hyperparameters(rows.get(algorithm, []), protocol))
         except (SelectionBlocked, ValueError) as refused:
             blocked[algorithm] = str(refused)
     if blocked:
         return {'status': 'refused', 'reason': 'hpo_selection_blocked', 'blocked': blocked}
-    written = write_configuration_freezes(manifest_path, freezes)
-    from uc3m.application.evaluation.test_access import write_test_unlock
-    write_test_unlock(manifest_path)
-    stop_rule = stop_rule_before_confirm(manifest_path, freezes)     # SPEC-015 D-M3-60
+    from uc3m.application.training.fresh_campaign import _PUBLICATION_LOCK
+    with _PUBLICATION_LOCK:   # SPEC-018 D-18.29: the chains of one process publish freezes and the rule in turn
+        written = write_configuration_freezes(manifest_path, freezes)
+        if set(written['freeze_hashes']) >= set(protocol.expected):
+            from uc3m.application.evaluation.test_access import write_test_unlock
+            write_test_unlock(manifest_path)
+        stop_rule = stop_rule_before_confirm(manifest_path, freezes)     # SPEC-015 D-M3-60
     return {'status': 'ok', 'frozen': {f.algorithm: f.freeze_hash() for f in freezes}, 'manifest': written,
             'stop_rule': stop_rule}
 
 
 def promote_hpo(manifest_path: Path, config_path: Path, project_root: Path = PROJECT_ROOT, *,
-                workers: int = 1, evaluate: Callable = default_evaluate) -> Dict[str, object]:
+                workers: int = 1, evaluate: Callable = default_evaluate,
+                algorithms: Optional[Sequence[str]] = None) -> Dict[str, object]:
     """Evaluate the screening stage on validation and publish the promoted candidates (SPEC-015 D-M3-12).
 
     Successive halving with one rung (Jamieson and Talwalkar 2016; Li et al. 2018; Li et al. 2020): the
@@ -328,20 +368,27 @@ def promote_hpo(manifest_path: Path, config_path: Path, project_root: Path = PRO
     if plan is None:
         raise PermissionError('this campaign declares no promotion')
     stage, source, eta = plan
+    scope = None if algorithms is None else {str(a) for a in algorithms}
     if manifest.get('hpo_promotion'):
-        return {'status': 'ok', 'stage': stage, 'from': source, 'eta': eta, 'reused': True,
-                'promoted': load_hpo_promotion(manifest_path.parent, manifest)}
+        published = load_hpo_promotion(manifest_path.parent, manifest)
+        # SPEC-018 D-18.29: an algorithm already promoted is reused; another one is promoted now.
+        if scope is None or scope <= set(published):
+            return {'status': 'ok', 'stage': stage, 'from': source, 'eta': eta, 'reused': True,
+                    'promoted': published if scope is None else {n: published[n] for n in sorted(scope)}}
+        scope = scope - set(published)
     config = load_campaign_config(Path(config_path), Path(project_root))
     if config['campaign_id'] != manifest['campaign_id']:
         raise PermissionError(f"config {config['campaign_id']} is not the campaign {manifest['campaign_id']}")
     evaluated = evaluate_stage(manifest_path, project_root=project_root, stage=source, split=SELECTION_SPLIT,
-                               evaluate=evaluate, workers=workers)
+                               evaluate=evaluate, workers=workers, algorithms=scope)
     if evaluated['failed']:
         return {'status': 'refused', 'reason': f'{source}_evaluation_incomplete', 'evaluation': evaluated}
     protocol = protocol_from_dag(build_dag(config, Path(project_root)), manifest['campaign_id'], stage=source)
     rows = _validation_rows(manifest_path, manifest['campaign_id'], stage=source)
     entries, blocked = [], {}
     for algorithm in sorted(protocol.expected):
+        if scope is not None and algorithm not in scope:
+            continue
         try:
             entries.append(promote_candidates(rows.get(algorithm, []), protocol, eta))
         except (SelectionBlocked, ValueError) as refused:
@@ -713,6 +760,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument('--publish-incomplete', action='store_true',
                         help='publish an incomplete analysis; it can never be replaced by a complete one')
     parser.add_argument('--project-root', type=Path, default=PROJECT_ROOT)
+    parser.add_argument('--algorithm', action='append', default=None,
+                        help='SPEC-018 D-18.29: promote, freeze or evaluate only this algorithm (repeatable)')
     return parser
 
 
@@ -724,14 +773,15 @@ def _run(args) -> Dict[str, object]:
     if args.command == 'promote':
         if args.config is None:
             raise ValueError('promote needs --config')
-        return promote_hpo(args.manifest, args.config, args.project_root, workers=args.workers)
+        return promote_hpo(args.manifest, args.config, args.project_root, workers=args.workers,
+                           algorithms=args.algorithm)
     if args.command == 'freeze':
         if args.config is None:
             raise ValueError('freeze needs --config')
-        return freeze_hpo(args.manifest, args.config, args.project_root)
+        return freeze_hpo(args.manifest, args.config, args.project_root, algorithms=args.algorithm)
     if args.command == 'evaluate':
         result = evaluate_stage(args.manifest, project_root=args.project_root, stage=args.stage,
-                                split=args.split, workers=args.workers)
+                                split=args.split, workers=args.workers, algorithms=args.algorithm)
         return {'status': 'ok' if not result['failed'] else 'incomplete', **result}
     if args.command == 'analyze':
         folder = analyze_stage(args.manifest, stage=args.stage, split=args.split, candidate=args.candidate,

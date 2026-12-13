@@ -592,7 +592,9 @@ def test_tutorial_pins_the_training_cli_to_bound_concurrent_gpu_attempts():
     # the GPU at 97 % and half the CPUs idle, 9 gave 176. The CLI counts CPUs by affinity and admits one attempt per CPU,
     # so cell 7.2 launches it pinned to GPU_CONCURRENT_ATTEMPTS cores; uc3m/ and configs/ (the identity) stay untouched.
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
-    assert 'GPU_CONCURRENT_ATTEMPTS = 12' in stage
+    # Same day: 12 at once still gave 62 steps/s and the pool, admitting the largest VRAM reservation first, gave every
+    # slot to MATD3 and left HAPPO without a turn, so the bound ships disabled (0) and the helper stays available.
+    assert 'GPU_CONCURRENT_ATTEMPTS = 0' in stage
     pinned = stage.index('stage_command = pinned_command(stage_command')
     assert stage.index('stage_command = [PYTHON') < pinned < stage.index('plan = cs.run_cli(stage_command')
     assert pinned < stage.index("stage_command + ['--execute'")

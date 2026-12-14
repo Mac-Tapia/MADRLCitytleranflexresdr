@@ -118,6 +118,9 @@ def test_launch_tutorial_reports_a_blocked_stage_without_dispatching(capsys, tmp
     source = next(_source(cell) for cell in tutorial['cells'] if _source(cell).startswith('# 7.2 '))
     source = source.replace('EXECUTE_STAGE = False', 'EXECUTE_STAGE = True').replace(
         "OWNER_DECISION = ''", "OWNER_DECISION = 'decision registrada'")
+    # SPEC-018 D-18.29: this checks the per-stage path; the default launches the independent chains instead.
+    assert 'INDEPENDENT_CHAINS = True' in source
+    source = source.replace('INDEPENDENT_CHAINS = True', 'INDEPENDENT_CHAINS = False')
     phase = {'algorithms': ['HAPPO', 'MATD3', 'MAAC'], 'workers': 0,           # SPEC-015 D-M3-27: one phase
              'reasons': ['insufficient_resources:MAAC:vram']}
 

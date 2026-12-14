@@ -448,3 +448,20 @@ def test_the_notebook_freeze_fallback_names_the_campaign_algorithms():
     config = yaml.safe_load((root/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
     assert set(ast.literal_eval(node.value)) == set(config['algorithms'])
     assert "set(record.get('freeze_hashes') or {}) >= set(ALGORITHMS_OF_CAMPAIGN)" in cell
+
+
+def test_the_v28_amendment_declares_the_source_recorded_on_colab():
+    """SPEC-018 D-18.29: the amendment names the source_sha256 of the campaign manifest written on Colab, not this
+    checkout's hash of the same revision (the 2026-12-14 ZIP declared the local one and 1.5b retired the campaign).
+    """
+    import importlib.util
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location('build_source_amendment',
+                                                  root/'tools/colab/build_source_amendment.py')
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    defaults = builder.DEFAULTS
+    payload = json.loads((root/'data/campaign_amendments'/defaults['campaign_id']/'amendment.json')
+                         .read_text(encoding='utf-8'))
+    assert payload['from_source_sha256'] == defaults['from_source'] != defaults['local_source']
+    assert payload['base_revision'] == defaults['base']

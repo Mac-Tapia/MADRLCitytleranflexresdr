@@ -309,6 +309,10 @@ def test_only_a_real_change_of_code_or_inputs_retires_a_campaign():
     assert not cs.retirable(['dataset_missing'])
     assert not cs.retirable(['normalizer_changed_during_verification'])
     assert not cs.retirable(['dataset_path_refused: escapes the project'])
+    # SPEC-018 D-18.29: a refused source amendment stops 1.5b; the campaign it was written for is never retired.
+    assert not cs.retirable(['source_changed', 'source_amendment_of_another_source'])
+    assert not cs.retirable(['source_changed', 'source_amendment_does_not_rebuild_recorded_source'])
+    assert not cs.retirable(['source_changed', 'source_amendment_file_changed:uc3m/application/pipeline.py'])
 
 
 def test_retire_campaign_moves_drive_attempts_to_evidence_and_drops_the_colab_copy(tmp_path):

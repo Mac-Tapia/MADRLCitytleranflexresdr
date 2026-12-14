@@ -172,9 +172,14 @@ def retirable(reasons: Sequence[str]) -> bool:
     (``manifest_unreadable``), an input missing in this session (``*_missing``), a file rewritten while it was
     read (``*_changed_during_verification``) or a refused path is not a change of code: the campaign stays where
     it is and 1.5b stops without moving anything.
+
+    SPEC-018 D-18.29: a campaign that carries a source amendment the check refuses (``source_amendment_*``) is not
+    retired either. The amendment was written to keep that campaign; a wrong amendment is a defect of the
+    delivery, so 1.5b stops and the campaign stays in place until a corrected ZIP is loaded (factura_v28,
+    2026-12-14: an amendment declared another source and the campaign was retired with its attempts).
     """
     reasons = [str(reason) for reason in reasons]
-    if any(reason.startswith('manifest_unreadable') or '_path_refused' in reason
+    if any(reason.startswith(('manifest_unreadable', 'source_amendment_')) or '_path_refused' in reason
            or reason.endswith('_changed_during_verification') for reason in reasons):
         return False
     return any(reason.endswith(('_changed', '_unrecorded')) or reason == 'input_manifest_mismatch'

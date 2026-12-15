@@ -261,7 +261,11 @@ def test_the_trace_holds_every_requested_quantity_per_building(evaluations):
             for building in trace.buildings:
                 assert np.all(trace.series(building, 'action_requested', 'electrical_storage') == 0)
                 assert np.all(trace.series(building, 'action_applied', 'electrical_storage') == 0)
-                assert np.all(trace.series(building, 'bess_soc') == trace.series(building, 'bess_soc')[0])
+                # Undispatched, the SOC moves only by the datasheet standby loss from its initial value (SPEC-016
+                # D-V6-138: it starts at the floor 1 - DoD, so the loss is visible; at SOC 0 it was a constant 0).
+                attributes = schema['buildings'][building]['electrical_storage']['attributes']
+                expected = attributes['initial_soc']*(1.0 - attributes['loss_coefficient'])**np.arange(1, STEPS + 1)
+                np.testing.assert_allclose(trace.series(building, 'bess_soc'), expected, rtol=1e-5, atol=1e-7)
         # The per-step reward terms add up to the evaluated episode totals (FR-002.5 ledger).
         for term, total in run.reward_terms['totals'].items():
             summed = sum(float(np.sum(trace.series(b, 'reward_term', term), dtype=np.float64))

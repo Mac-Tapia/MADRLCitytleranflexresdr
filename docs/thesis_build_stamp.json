@@ -1,11 +1,11 @@
 {
   "builder": "tools/thesis/build_thesis_docx.py",
   "markdown_sha256": {
-    "tesis": "adfaea9c1b14ec12beb34ee92130159508d3716ed7197f1fb64c143858cee6b3",
-    "articulo": "e9d52f9c4067000924f0a0f544521506250797ac403f19cbc85dfc964e597f74"
+    "tesis": "e801968b9a565aeee2a289aa56446687a9793e12feeb3167fdc3479a29b11005",
+    "articulo": "d3f3ca3122a344df26a93b22134e81bf5bbcb7416dba7a6fc2eb71821684afa2"
   },
   "docx_sha256": {
-    "docs/tesis.docx": "cf5faa602b3ba83ea685637cd9006a132e24dc1627a973f4c8da98b2e888d7a5",
-    "docs/articulo.docx": "5b91fb7cc5c3b4a18ff18a6e6bbff1c2709ecd687aee3dc7cd0dc835979f65bc"
+    "docs/tesis.docx": "6b185107f2e439ee5a87491b3895782166f69540dbcfc969027fb83fce6a20c9",
+    "docs/articulo.docx": "3c659080d30c6bce6d439a45ec0c839189a82a4c4e904c5e9cf8354b2bf664d2"
   }
 }

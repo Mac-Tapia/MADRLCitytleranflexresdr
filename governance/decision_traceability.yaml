@@ -240,6 +240,9 @@ decisions:
   D-V6-138:
     code: [configs/dataset/der_economics.yaml, uc3m/application/dataset/bess_sizing.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py]
     evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py, tests/fresh_training/test_dispatch_rule_gate_20261215.py, CityLearn/data/misc/battery_choices.yaml]
+  D-V6-139:
+    code: [configs/evaluation/kpis.yaml]
+    evidence: [tests/fresh_training/test_kpi_catalog_complete.py]
   D-V6-137:
     code: [CityLearn/citylearn/internal/kpi.py, configs/evaluation/kpis.yaml, CityLearn/citylearn/madrl_kpis.py, CityLearn/citylearn/v3/objectives.py]
     evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py]

@@ -277,3 +277,16 @@ def test_d_v6_97_the_direct_co2_indicator_is_read_from_citylearn_and_never_dropp
     assert (value['value'], value['baseline'], value['available']) == (39.0, 75.0, True)
     missing = kc.thesis_indicator_values({}, [row])[0]
     assert missing['name'] == 'ev_co2_avoided_direct' and missing['available'] is False
+
+
+def test_d_v6_139_the_owner_fixed_the_senses_of_the_battery_health_kpis():
+    # SPEC-016 D-V6-137/D-V6-139 (owner 2026-12-15): EV cycles are wear of the vehicle's battery (minimize); the BESS
+    # cycles measure the flexibility it gives (maximize); departure SOC is margin over the floor (maximize).
+    import yaml
+    from pathlib import Path
+    rows = yaml.safe_load((Path(__file__).resolve().parents[2]/'configs/evaluation/kpis.yaml').read_text(encoding='utf-8'))
+    sense = {row['name']: row['sense'] for row in rows['citylearn_v3_kpis']}
+    assert sense['ev_v2b_equivalent_full_cycles'] == sense['ev_v2g_equivalent_full_cycles'] == 'minimize'
+    assert sense['ev_capacity_fade_ratio'] == sense['ev_hours_below_recommended_minimum'] == 'minimize'
+    assert sense['battery_hours_below_recommended_minimum'] == 'minimize'
+    assert sense['battery_equivalent_full_cycles'] == sense['ev_departure_soc_mean'] == 'maximize'

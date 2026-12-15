@@ -132,6 +132,8 @@ citylearn_v3_kpis:
   - {name: battery_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_equivalent_full_cycles_count]}
   - {name: battery_capacity_fade_ratio, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_capacity_fade_ratio]}
   # SPEC-016 D-V6-137: salud de bateria del BESS y de los VE (horas bajo el minimo recomendado: meta 0)
+  # SPEC-016 D-V6-139 (propietario, 2026-12-15): ciclos V2B y V2G de los VE en minimize (desgaste de la bateria del
+  # vehiculo; el servicio a la red lo mide ev_v2g_export_total)
   - {name: battery_hours_below_recommended_minimum, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_below_recommended_minimum_h]}
   - {name: ev_v2b_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_v2b_equivalent_full_cycles_count]}
   - {name: ev_v2g_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_v2g_equivalent_full_cycles_count]}

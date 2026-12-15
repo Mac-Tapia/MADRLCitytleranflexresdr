@@ -1,5 +1,11 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-15 — Campaña `factura_v30`: V2G en punta, piso de salida, salud de batería (SPEC-016 D-V6-133 a D-V6-138)
+
+- **Decisión.** Propietario, 2026-12-15: de día la camioneta descarga solo por V2B; en el bloque punta 18-23 h puede exportar (V2G) sin bajar de la energía de su próximo viaje (D-V6-133, D-V6-134); la exportación no se penaliza y el punto de conexión limita solo la importación (D-V6-135); KPI de salud de batería del BESS y de los VE (D-V6-137); profundidad de descarga del BESS 0,8 de la ficha PowerPlus LiFe (D-V6-138).
+- **Cambio.** `citylearn/v3/dispatch.py` (regla `pv_first_bess_balance_v2b_peak_v2g` y hora punta), `citylearn/internal/building_ops.py` y `ev_queue.py` (piso por toma 1 − DoD + próximo viaje), `citylearn/v3/reward.py` (`dso_excess` = máx(0, P − L_imp), sin término de exportación), `citylearn/dec_pomdp.py` (solo `grid_import_headroom`), `citylearn/v3/kpi.py`, `citylearn/madrl_kpis.py` y `citylearn/v3/objectives.py` (seis KPI de salud), `data/misc/battery_choices.yaml` (DoD 0,8, con el enlace de la ficha). El constructor del dataset arranca cada BESS en su piso 1 − DoD y su compuerta rechaza un SOC inicial por debajo (auditoría del 2026-12-15).
+- **Pruebas:** `tests/test_dispatch_v2g_peak_20261215.py`, `tests/test_wp_env_d_v6_103_20261205.py`, `tests/test_ev_type_codes_20261215.py` (fork); `tests/fresh_training/test_dispatch_rule_gate_20261215.py`, `test_bess_sizing_v6.py`, `test_kpi_physical_contract.py`, `test_export_busbar_price.py` (padre).
+
 ## 2026-12-06 — Un solo constructor del simulador v3 (SPEC-016 D-V6-115)
 
 - **Decisión.** Propietario, 2026-12-06: todas las simulaciones del proyecto se hacen en CityLearn v3, nunca en el simulador v2 desnudo, como regla de la v3 con su arnés.

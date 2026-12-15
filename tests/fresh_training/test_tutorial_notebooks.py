@@ -1324,6 +1324,9 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '1 del crédito pendiente del CO₂ directo' in section and '`ev_direct_co2_credit`' in section
     assert 'D-V6-125' in section and 'Σ 1103 y 1106' in section     # tuple of iquitos_v6_trial30 (D-V6-135, D-V6-136)
     assert 'grid_export_headroom' not in section and 'D-V6-135' in section
+    # Audit 2026-12-15: the reward table states the import-only excess of the code (citylearn/v3/reward.py)
+    reward = _markdown_cell('## Sección 5: Función de recompensa multiobjetivo')
+    assert 'máx(0, P_distrito − L_imp), lineal' in reward and 'L_exp' not in reward and 'D-V6-135' in reward
 
 
 # The real record names one freeze per MADRL (pipeline.freeze_hpo); the cell reuses it only when all three are there.
@@ -1989,6 +1992,8 @@ def test_tutorial_cell_1_4_needs_cell_1_3_and_keeps_no_copy_of_its_helpers():
 def test_tutorial_ev_discharge_is_v2b_only_under_d_v6_131():
     # Audit M5: only the pickups discharge (D-18.4; D-V6-45 is superseded); SPEC-016 D-V6-131 (owner 2026-12-08): the
     # discharge is V2B only, to the building or its BESS, never exported (replaces the V2G export of D-V6-63).
+    # SPEC-016 D-V6-133 (owner 2026-12-15) adds V2G to the grid only in the peak block, above the next trip's energy;
+    # the text must name both rules and never the superseded "never to the grid" (audit 2026-12-15).
     glossary = _markdown_cell('### 0.A Glosario y versión de CityLearn')
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     control = _markdown_cell('### 4.2 Control, acciones y observaciones')
@@ -1999,6 +2004,8 @@ def test_tutorial_ev_discharge_is_v2b_only_under_d_v6_131():
             assert 'sustituye a D-V6-45' in text[max(0, mention.start() - 20):mention.end()], text[mention.start() - 80:]
     for text in (glossary, section):
         assert 'V2B' in text and 'D-V6-131' in text and 'V2G con exportación' not in text
+        assert 'D-V6-133' in text and 'nunca a la red' not in text and 'nunca hacia la red' not in text
+    assert 'D-V6-133' in code and 'nunca a la red' not in code
     assert 'V2L' not in section
     assert '-1, -0.25, 0, 0.25, 1' in section and '-0.5' not in section       # D-V6-66 BESS levels
 

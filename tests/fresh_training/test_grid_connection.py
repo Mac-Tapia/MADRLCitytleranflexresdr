@@ -2,7 +2,7 @@
 
 Import limit = sum over the site's buildings of max_month E / (LF x hours) over the measured 2023 bills the dataset
 builder uses (load factor in (0, 1], no partial or implausible month); export limit = the same value (declared
-assumption). The campaign's normalizer carries the limits fitted on train, so every split uses them.
+assumption, kept in the fit but never read by the reward or the KPI since SPEC-016 D-V6-135). The campaign's normalizer carries the limits fitted on train, so every split uses them.
 """
 import json
 from pathlib import Path

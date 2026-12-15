@@ -1,5 +1,6 @@
 """SPEC-016 D-V6-133 (owner 2026-12-15): the builder writes the peak block into the root dispatch rule, and its
-gate refuses an old rule, a missing or different peak block and a valley hour inside the peak block."""
+gate refuses an old rule, a missing or different peak block, a valley hour inside the peak block and a BESS that
+starts below its recommended floor 1 - DoD (D-V6-138)."""
 import copy
 import sys
 from pathlib import Path
@@ -35,6 +36,11 @@ def test_the_gate_passes_the_decided_rule_and_refuses_every_departure():
     inside = _schema(); inside['buildings']['Building_3']['dispatch_rule']['valley_hours'] = [0, 1, 2, 3, 4, 5, 6, 18]
     short = _schema(); short['buildings']['Building_9']['dispatch_rule']['valley_hours'] = [0, 1, 2]
     none = copy.deepcopy(_schema()); none['buildings']['Building_0'].pop('dispatch_rule')
-    for schema in (old, missing, other, inside, short, none):
+    # D-V6-138 (audit 2026-12-15): a BESS that starts below 1 - DoD is refused; at the floor it passes
+    at_floor = _schema(); at_floor['buildings']['Building_5']['electrical_storage'] = {
+        'attributes': {'depth_of_discharge': 0.8, 'initial_soc': 0.2}}
+    assert bf.dispatch_rule_gate(at_floor)['passed'] is True
+    below = copy.deepcopy(at_floor); below['buildings']['Building_5']['electrical_storage']['attributes']['initial_soc'] = 0.0
+    for schema in (old, missing, other, inside, short, none, below):
         assert bf.dispatch_rule_gate(schema)['passed'] is False
     assert bf.dispatch_rule_gate(inside)['buildings']['Building_3']['passed'] is False

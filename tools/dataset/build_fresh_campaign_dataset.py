@@ -2036,15 +2036,20 @@ def dispatch_rule_gate(schema: dict, peak_hours=PEAK_BLOCK_HOURS) -> dict:
     """SPEC-016 D-V6-131/D-V6-133 (gate): the dispatch flow the environment reads is the one decided.
 
     The root ``dispatch_rule`` names the current rule (``citylearn.v3.dispatch.RULE``) and the bills' peak block;
-    every building carries 8 valley hours outside that block. Returns the checks and ``passed``."""
+    every building carries 8 valley hours outside that block, and every BESS starts its episode at or above its
+    recommended floor 1 - DoD (D-V6-138). Returns the checks and ``passed``."""
     from citylearn.v3 import dispatch as dispatch_rule
     root = schema.get('dispatch_rule') or {}
     peak = sorted(int(h) for h in peak_hours)
     buildings = {}
     for name, config in schema['buildings'].items():
         valley = [int(h) for h in ((config.get('dispatch_rule') or {}).get('valley_hours') or ())]
-        buildings[name] = {'valley_hours': valley,
-                           'passed': len(valley) == 8 and not set(valley) & set(peak)}
+        storage = (config.get('electrical_storage') or {}).get('attributes') or {}
+        floor = None if not storage else 1.0 - float(storage.get('depth_of_discharge', 1.0))
+        initial = None if not storage else float(storage.get('initial_soc') or 0.0)
+        buildings[name] = {'valley_hours': valley, 'bess_initial_soc': initial, 'bess_floor_soc': floor,
+                           'passed': len(valley) == 8 and not set(valley) & set(peak)
+                           and (floor is None or initial >= floor - 1e-9)}
     checks = {'mode': root.get('mode'), 'expected_mode': dispatch_rule.RULE,
               'peak_hours': root.get('peak_hours'), 'expected_peak_hours': peak, 'buildings': buildings}
     checks['passed'] = bool(root.get('mode') == dispatch_rule.RULE
@@ -2086,7 +2091,10 @@ def thermal_bounds_gate(calibration: dict, audit_dir: Path, decisions_path: Path
 # SPEC-016 D-V6-129 (total audit 2026-12-08, high): trial27's generator_hash matched no commit, so the published code
 # could not be shown to have built the dataset. The build refuses uncommitted changes in the paths it hashes and
 # records the revision (with its submodules) in the build manifest.
-PROVENANCE_PATHS = ('tools/dataset', 'uc3m/application/dataset', 'configs/dataset', 'external/MicroGrids')
+# Audit 2026-12-15 (D-V6-138): the build also reads CityLearn (the battery catalog's depth of discharge and the dispatch
+# rule of citylearn.v3.dispatch), so the CityLearn submodule must be at its committed revision and is recorded too.
+PROVENANCE_PATHS = ('tools/dataset', 'uc3m/application/dataset', 'configs/dataset', 'external/MicroGrids', 'CityLearn')
+PROVENANCE_SUBMODULES = ('external/MicroGrids', 'CityLearn')
 
 
 def committed_revision(root=None, paths=PROVENANCE_PATHS, *, allow_dirty=False) -> dict:
@@ -2100,7 +2108,7 @@ def committed_revision(root=None, paths=PROVENANCE_PATHS, *, allow_dirty=False) 
         raise RuntimeError('the dataset build needs a committed tree; uncommitted changes in '
                            f'{list(paths)}: {dirty[:10]}')
     return {'git_head': git('rev-parse', 'HEAD').strip(), 'dirty_paths': dirty,
-            'submodules': git('submodule', 'status', '--', 'external/MicroGrids', check=False).strip()}
+            'submodules': git('submodule', 'status', '--', *PROVENANCE_SUBMODULES, check=False).strip()}
 
 
 def main(argv=None):

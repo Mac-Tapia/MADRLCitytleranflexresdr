@@ -30,3 +30,12 @@ def test_a_dirty_tree_is_refused_and_a_clean_one_recorded(tmp_path):
     with pytest.raises(RuntimeError, match='committed tree'):
         builder.committed_revision(tmp_path, ('tools/dataset',))
     assert builder.committed_revision(tmp_path, ('tools/dataset',), allow_dirty=True)['dirty_paths']
+
+
+def test_the_citylearn_submodule_the_build_reads_is_under_the_provenance():
+    # Audit 2026-12-15: the build reads CityLearn's battery catalog (D-V6-138) and dispatch rule (D-V6-133); an
+    # uncommitted change or an unrecorded submodule revision there would build a dataset no commit reproduces.
+    assert 'CityLearn' in builder.PROVENANCE_PATHS
+    assert set(builder.PROVENANCE_SUBMODULES) == {'external/MicroGrids', 'CityLearn'}
+    revision = builder.committed_revision(REPO, allow_dirty=True)
+    assert 'CityLearn' in revision['submodules'] and 'external/MicroGrids' in revision['submodules']

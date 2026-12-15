@@ -546,15 +546,13 @@ def _quantity(trace: PhysicalTrace, quantity: str) -> float:
         intensity = _require(trace, 'carbon_intensity', district=True)
         return sum(max(p[t], 0.0)*intensity[t]*dt for p in power.values() for t in range(len(intensity)))
     if quantity == 'dso_excess':
-        # SPEC-016 D-V6-103: kWh of district net power over the connection-point import limit plus kWh of export over
-        # the export limit (district series import_limit / export_limit of the trace); a site without limits has none.
-        limits = [trace.district_series.get(n) for n in ('import_limit', 'export_limit')]
-        if all(series is None for series in limits):
+        # SPEC-016 D-V6-103: kWh of district net power over the connection-point import limit (district series
+        # import_limit of the trace); a site without a limit has none. SPEC-016 D-V6-135 (owner 2026-12-15): export is
+        # never an excess, as in the reward (citylearn/v3/reward.py _excess), so an export_limit series is not read.
+        imp = trace.district_series.get('import_limit')
+        if imp is None:
             raise _Unavailable('no_connection_limits')
-        district = _district_power(trace)
-        imp, exp = limits
-        return sum((max(0.0, p - imp[t]) if imp is not None else 0.0)
-                   + (max(0.0, -p - exp[t]) if exp is not None else 0.0) for t, p in enumerate(district))*dt
+        return sum(max(0.0, p - imp[t]) for t, p in enumerate(_district_power(trace)))*dt
     if quantity == 'price_signal_deviation':   # CityLearn v3 formula: injected as an extra measure
         raise _Unavailable('requires_injected_citylearn_rule')
     if quantity in ('bill_cost', 'bill_energy_cost', 'bill_demand_charge'):   # bill_cost.bill_measures

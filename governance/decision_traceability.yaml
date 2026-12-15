@@ -238,17 +238,17 @@ decisions:
     code: [CityLearn/citylearn/v3/ev_queue.py, tools/dataset/write_ev_v6.py, configs/dataset/ev_v6.yaml]
     evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py]
   D-V6-138:
-    code: [configs/dataset/der_economics.yaml, uc3m/application/dataset/bess_sizing.py]
-    evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py]
+    code: [configs/dataset/der_economics.yaml, uc3m/application/dataset/bess_sizing.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py]
+    evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py, tests/fresh_training/test_dispatch_rule_gate_20261215.py, CityLearn/data/misc/battery_choices.yaml]
   D-V6-137:
-    code: [CityLearn/citylearn/internal/kpi.py, configs/evaluation/kpis.yaml]
+    code: [CityLearn/citylearn/internal/kpi.py, configs/evaluation/kpis.yaml, CityLearn/citylearn/madrl_kpis.py, CityLearn/citylearn/v3/objectives.py]
     evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py]
   D-V6-136:
     code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py]
     evidence: [tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py]
   D-V6-135:
-    code: [uc3m/application/dataset/grid_connection.py, CityLearn/citylearn/v3/reward.py, tools/thesis/dec_pomdp_tuple.py]
-    evidence: [tests/fresh_training/test_grid_connection.py, CityLearn/tests/test_wp_env_d_v6_103_20261205.py, tests/fresh_training/test_dec_pomdp_tuple.py]
+    code: [uc3m/application/dataset/grid_connection.py, CityLearn/citylearn/v3/reward.py, tools/thesis/dec_pomdp_tuple.py, CityLearn/citylearn/dec_pomdp.py, uc3m/application/evaluation/kpi_contract.py, uc3m/application/evaluation/tuple_contract.py]
+    evidence: [tests/fresh_training/test_grid_connection.py, CityLearn/tests/test_wp_env_d_v6_103_20261205.py, tests/fresh_training/test_dec_pomdp_tuple.py, tests/fresh_training/test_kpi_physical_contract.py, CityLearn/tests/test_wp_env_d_v6_99_20261205.py]
   D-V6-127:
     code: [configs/dataset/building_operation.yaml]
   D-V6-128:

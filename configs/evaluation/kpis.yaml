@@ -207,7 +207,7 @@ thesis_indicators:
   - {name: DPR, axis: flexibility, dimension: null, source: 'cap2.md:351 (cited only)', formula: null, definition_status: pending_owner, pending: "no formula in the thesis"}
   # SPEC-016 D-V6-103 (owner 2026-12-05): limits from the 2023 bills, export equal to import (declared assumption);
   # linear like the ramp (D-V6-64), not the squared form of cap2.md:345-349
-  - {name: dso_excess, axis: flexibility, dimension: null, source: 'cap2.md:345-349; SPEC-016 D-V6-103', formula: "sum_t [max(0, P_com(t) - L_imp) + max(0, -P_com(t) - L_exp)] dt", value_from: trace:dso_excess_energy, reward_term: dso_excess, definition_status: defined}
+  - {name: dso_excess, axis: flexibility, dimension: null, source: 'cap2.md:345-349; SPEC-016 D-V6-103; D-V6-135 import only', formula: "sum_t max(0, P_com(t) - L_imp) dt", value_from: trace:dso_excess_energy, reward_term: dso_excess, definition_status: defined}
 
 # Scenario formulated for each CityLearn v3 objective (objectives.OBJECTIVE_AXES[...].scenario);
 # tests/fresh_training/test_kpi_catalog_complete.py fixes it against CityLearn.

@@ -72,3 +72,13 @@ def test_the_lp_optimum_becomes_whole_catalog_modules():
     assert bs.size_bess_lp(2.0, model).units == 1          # an optimum of less than one module still installs one
     assert bs.size_bess_lp(0.4, model).units == 0          # below 1 kWh the LP installs no battery
     assert bs.size_bess_lp(-0.0, model).capacity_kwh == 0.0
+
+
+def test_the_bess_starts_every_episode_at_its_recommended_floor():
+    # SPEC-016 D-V6-138 (audit 2026-12-15): with DoD 0.8 an initial SOC of 0.0 started every episode below the
+    # floor 1 - DoD, so the battery-health KPI counted hours the agent never caused.
+    import build_v6_parts as parts
+    model = bs.select_catalog_model(bs.load_battery_catalog(CATALOG))
+    attributes = parts.bess_attributes(bs.size_bess_lp(23.1, model))
+    assert attributes['depth_of_discharge'] == 0.8
+    assert attributes['initial_soc'] == pytest.approx(1.0 - attributes['depth_of_discharge']) == pytest.approx(0.2)

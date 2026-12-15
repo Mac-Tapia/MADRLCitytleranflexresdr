@@ -443,7 +443,10 @@ def bess_attributes(size) -> dict:
     from citylearn.v3.battery import flat_curves
     return {'capacity': float(size.capacity_kwh), 'nominal_power': float(size.nominal_power_kw),
             'efficiency': float(size.model.efficiency), 'depth_of_discharge': float(size.model.depth_of_discharge),
-            'loss_coefficient': float(size.model.loss_coefficient), 'initial_soc': 0.0,
+            'loss_coefficient': float(size.model.loss_coefficient),
+            # SPEC-016 D-V6-138: the episode starts at the recommended floor 1 - DoD (CityLearn's own default,
+            # Battery.initial_soc in citylearn/energy_model.py), never below it.
+            'initial_soc': round(1.0 - float(size.model.depth_of_discharge), 6),
             'capacity_loss_coefficient': 1e-5, **flat_curves(size.model.efficiency)}
 
 

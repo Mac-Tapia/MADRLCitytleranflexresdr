@@ -187,15 +187,25 @@ def test_flexibility_primaries_and_axis_gain(catalog):
 
 
 def test_dso_excess_is_the_energy_over_the_connection_point_limits():
-    """SPEC-016 D-V6-103: kWh over the import limit plus kWh of export over the export limit; without limits the
-    KPI is unavailable with its cause, never 0."""
+    """SPEC-016 D-V6-103: kWh over the import limit; without a limit the KPI is unavailable with its cause, never 0.
+    SPEC-016 D-V6-135 (owner 2026-12-15): export is never an excess, as in the reward, even if a trace carries an
+    export limit."""
     base = _trace({'Building_0': (150.0, -40.0), 'Building_1': (30.0, -300.0)})
     n = len(base.timestamps)
     limited = kc.PhysicalTrace(base.timestamps, 3600, base.building_ids, base.series_by_building,
                                {**base.district_series, 'import_limit': (100.0,)*n, 'export_limit': (200.0,)*n},
                                base.units, 'USD', 'tariff:synthetic', '0'*64)
-    # district 180 kW (80 over 100) then -340 kW (140 of export over 200): 220 kWh
-    assert kc._quantity(limited, 'dso_excess') == pytest.approx(220.0)
+    # district 180 kW (80 over 100) then -340 kW of export, which is no excess (D-V6-135): 80 kWh
+    assert kc._quantity(limited, 'dso_excess') == pytest.approx(80.0)
+    import_only = kc.PhysicalTrace(base.timestamps, 3600, base.building_ids, base.series_by_building,
+                                   {**base.district_series, 'import_limit': (100.0,)*n},
+                                   base.units, 'USD', 'tariff:synthetic', '0'*64)
+    assert kc._quantity(import_only, 'dso_excess') == pytest.approx(80.0)
+    export_only = kc.PhysicalTrace(base.timestamps, 3600, base.building_ids, base.series_by_building,
+                                   {**base.district_series, 'export_limit': (200.0,)*n},
+                                   base.units, 'USD', 'tariff:synthetic', '0'*64)
+    with pytest.raises(kc._Unavailable, match='no_connection_limits'):
+        kc._quantity(export_only, 'dso_excess')
     with pytest.raises(kc._Unavailable, match='no_connection_limits'):
         kc._quantity(base, 'dso_excess')
 

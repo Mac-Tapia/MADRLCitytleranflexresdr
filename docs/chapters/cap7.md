@@ -29,5 +29,9 @@ Cada recomendación se deriva de una conclusión del capítulo 6, en el mismo or
 - Evaluar un algoritmo de factorización de valor con un mezclador no monótono. Un algoritmo de esa familia se evaluó en una etapa preliminar del proyecto y se retiró del diseño.
 - Sustituir los supuestos de diseño declarados (penetración de motos y mototaxis eléctricas, valoración de la exportación) por datos medidos o normas vigentes cuando estén disponibles.
 
+## 7.7 Recomendación para la puesta en funcionamiento
+
+Se recomienda poner en funcionamiento la política que eligió la selección en validación según la guía `docs/architecture/despliegue_peru.md`: inferencia descentralizada con un actor por edificio, capa de seguridad que vuelve al controlador por reglas ante un dato faltante, una observación fuera del rango de entrenamiento o una violación de confort o de servicio de VE, y coordinación con la distribuidora y el operador del sistema en cada punto de conexión. El comisionamiento avanza en tres etapas (sombra, operación con supervisión y operación) con monitoreo de los KPI de los tres ejes contra la referencia sin control. Para una concesión con muchos edificios, la recomendación es un equipo MADRL por punto de conexión, con su tamaño máximo y su costo de cómputo derivados del costo por agente medido en el piloto H100, no de un número fijo. Quedan como trabajo futuro la asignación real de cada edificio de Iquitos a su punto de conexión, que depende del suministro de cada factura y de la distribuidora, el protocolo de comunicación con los operadores y la habilitación de la concesionaria ante el regulador.
+
 <!-- campana:resultados:inicio -->
 <!-- campana:resultados:fin -->

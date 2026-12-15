@@ -1,0 +1,138 @@
+# Decisions implemented here (governance/decision_traceability.yaml):
+#   D-19.1: every value that changes between places of Peru, each with its origin and source
+#   FR-019.1: template of a Peruvian site; A_COMPLETAR marks data the site must provide and the validator rejects it
+#   FR-019.7: connection with the public grid (distribution company, electrical system, connection point, limits)
+#   FR-019.10: connection point of each building (one MADRL team per point, D-19.6(d))
+#   D-19.2: where the minimum data of each building live (checked by tools/deployment/check_building_data.py)
+#
+# SPEC-019: copy this file to configs/sites/<site>.yaml and replace every A_COMPLETAR with the site's value, its
+# origin (measured, cited, design_rule, assumption, assumption_pending_user_verification, implementation_rule) and
+# its source with a link or a repository path, then delete the to_provide line. Check it with
+#   python tools/deployment/validate_site_config.py configs/sites/<site>.yaml
+# This file is not a site: no dataset, campaign or result is built from it (SPEC-019 D-19.3). The only applied site
+# of the thesis is configs/sites/iquitos.yaml (14 buildings). A value is filled here only when it is the same for
+# every place of Peru and has a public source; everything else is A_COMPLETAR.
+schema_version: 1
+template: true
+name: A_COMPLETAR
+
+location:
+  latitude: A_COMPLETAR
+  longitude: A_COMPLETAR
+  time_zone_name: America/Lima
+  to_provide: >-
+    Latitude and longitude of the site (decimal degrees, WGS84), with their source (for example the NASA POWER point
+    used for the weather, https://power.larc.nasa.gov/). America/Lima is the IANA zone of every place of Peru
+    (https://www.iana.org/time-zones).
+
+time_zone:
+  utc_offset_hours: -5
+  origin: cited
+  source: "IANA time zone database, zone America/Lima: UTC-5 without daylight saving (https://www.iana.org/time-zones)"
+
+elevation_m:
+  value: A_COMPLETAR
+  to_provide: >-
+    Elevation of the site in metres, measured or from the weather source (NASA POWER returns it in
+    geometry.coordinates, https://power.larc.nasa.gov/).
+
+campaign_years:
+  years: A_COMPLETAR
+  to_provide: >-
+    Calendar years of the site's training, validation and test splits; they must be years with measured bills of
+    every building (D-19.2).
+
+peak_block:
+  hours: A_COMPLETAR
+  to_provide: >-
+    Local hours of the peak block of the distribution company's tariff (Osinergmin tariff resolution of the
+    distribution company, https://www.osinergmin.gob.pe/). Declare origin cited with the resolution, or assumption
+    with a note when the sheet does not print it.
+
+electrical_system:
+  system: A_COMPLETAR
+  operator: A_COMPLETAR
+  to_provide: >-
+    SEIN or aislado. Operator: COES in the SEIN; in an isolated system, its coordinator (SPEC-019 D-19.6(g)). Source:
+    MINEM Anuario Estadistico de Electricidad, which marks each system (SEIN or SA, NO COES), for example
+    https://www.gob.pe/institucion/minem/informes-publicaciones/7324144-anuario-estadistico-de-electricidad-2024
+
+grid_emission_factor:
+  file: A_COMPLETAR
+  to_provide: >-
+    Configuration file of the grid carbon intensity of the site's system, with its own origin per value (format of
+    configs/dataset/grid_emissions.yaml, measured fuel over production from the MINEM Anuario, Anexos 7 and 9), or
+    kg_co2_per_kwh with its source.
+
+distribution_company:
+  name: A_COMPLETAR
+  to_provide: >-
+    Distribution concessionaire that supplies the buildings, as printed on their bills; source: the bills and the
+    Osinergmin tariff sheets of that company (https://www.osinergmin.gob.pe/).
+
+tariff_sheet:
+  file: A_COMPLETAR
+  to_provide: >-
+    Bill tariffs of each building and month (format of data/tariffs/osinergmin/bill_tariffs.csv), built from the
+    Osinergmin tariff sheets of the distribution company in force in each month.
+
+export_price:
+  file: A_COMPLETAR
+  to_provide: >-
+    Effective busbar price of the distribution company (generation component of the tariff, SPEC-016 D-V6-69 and
+    D-V6-121) for every hour of the campaign, from the Osinergmin monthly busbar sheets (format of
+    data/tariffs/osinergmin/busbar_electro_oriente.csv). Export remains a design assumption without a legal basis
+    in force (SPEC-019 D-19.6(h)).
+
+climate:
+  series: A_COMPLETAR
+  to_provide: >-
+    Hourly weather series of the site: NASA POWER point (https://power.larc.nasa.gov/) and, where one exists, a
+    measured station (NOAA Global Hourly, https://noaa-global-hourly-pds.s3.amazonaws.com/) with its correction
+    (format of configs/dataset/weather_station_correction.yaml).
+
+bioclimatic_zone:
+  zone: A_COMPLETAR
+  envelope_bounds_file: A_COMPLETAR
+  to_provide: >-
+    Bioclimatic zone of the province in Norma EM.110 (DS 006-2014-VIVIENDA, Annex 1A), and the envelope bounds
+    derived from that zone (SPEC-016 D-V6-65), as a file with one source per bound. Norma EM.110:
+    https://cdn.www.gob.pe/uploads/document/file/2366726/72%20EM.110%20CONFORT%20T%C3%89RMICO%20Y%20LUM%C3%8DNICO%20CON%20EFICIENCIA%20ENERG%C3%89TICA.pdf
+
+holidays:
+  national_file: configs/dataset/peru_holidays.yaml
+  regional: A_COMPLETAR
+  to_provide: >-
+    National holidays: configs/dataset/peru_holidays.yaml (Decreto Legislativo 713 art. 6 and its amendments, the
+    same for every place of Peru). Regional holidays: list of {month, day, source} of the region, or an empty list
+    with its source when the region declares none.
+
+grid_connection:
+  points:
+    - id: A_COMPLETAR
+      distribution_company: A_COMPLETAR
+      electrical_system: A_COMPLETAR
+      import_limit_kw: A_COMPLETAR
+      export_limit_kw: A_COMPLETAR
+  to_provide: >-
+    One entry per connection point to the distribution network (distribution substation or feeder, SPEC-019
+    D-19.6(d)): its id, the distribution company, SEIN or aislado, and the contracted import and export limits in kW
+    with origin and source (the supply contract or the distribution company's letter). export_limit_kw: null is
+    accepted only with export_limit_rule and its source (as SPEC-016 D-V6-135 for Iquitos).
+
+building_connection_points:
+  assignment: A_COMPLETAR
+  to_provide: >-
+    Mapping Building_k -> connection point id, from the supply number of each building's bill and the distribution
+    company. While it is not known, every building belongs to one point and the assignment stays pending
+    (SPEC-019 FR-019.10); it is never invented.
+
+building_data:
+  inventory: A_COMPLETAR
+  bills_dir: A_COMPLETAR
+  to_provide: >-
+    Inventory of the buildings (format of building.csv: roofed area, parking area and air-conditioning equipment)
+    and one file of measured monthly bills per building (peak and off-peak energy, load factor; SPEC-019 D-19.2).
+    Check them before building with tools/deployment/check_building_data.py.
+
+files: {}

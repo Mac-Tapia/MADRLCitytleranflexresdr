@@ -759,39 +759,35 @@ decisions:
     code: [uc3m/application/dataset/operation.py, uc3m/application/dataset/ev_queue.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/fit_building_operation.py]
     evidence: [tests/fresh_training/test_dataset_no_building_type_schedule_fit.py]
   D-19.1:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+    code: [configs/sites/_plantilla_peru.yaml, uc3m/application/deployment/site_template.py, tools/deployment/validate_site_config.py]
+    evidence: [tests/deployment/test_site_template.py]
   D-19.2:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+    code: [uc3m/application/deployment/data_checklist.py, tools/deployment/check_building_data.py, configs/sites/_plantilla_peru.yaml]
+    evidence: [tests/deployment/test_data_checklist.py]
   D-19.3:
     code: [uc3m/application/evaluation/sample_description.py]
-    evidence: [tests/unit/test_sample_description.py]
+    evidence: [tests/unit/test_sample_description.py, tests/deployment/test_universality.py, tests/deployment/conftest.py]
   D-19.4:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): Peru-wide deployment, implemented after the trial16 rebuild"
+    code: [uc3m/application/deployment/safety_layer.py]
+    evidence: [tests/deployment/test_universality.py]
   FR-019.1:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+    code: [configs/sites/_plantilla_peru.yaml, uc3m/application/deployment/site_template.py, tools/deployment/validate_site_config.py]
+    evidence: [tests/deployment/test_site_template.py]
   FR-019.2:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+    code: [uc3m/application/deployment/data_checklist.py, tools/deployment/check_building_data.py]
+    evidence: [tests/deployment/test_data_checklist.py]
   FR-019.3:
     no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+      kind: process
+      reason: "SPEC-019 D-19.3(b): universality is checked by automatic tests with data internal to each test; no site or dataset is created"
+    evidence: [tests/deployment/test_universality.py, tests/deployment/conftest.py]
   FR-019.4:
     code: [uc3m/application/deployment/safety_layer.py]
     evidence: [tests/unit/test_deployment_safety_and_grid.py]
   FR-019.5:
     no_code:
-      kind: pending
-      reason: "SPEC-019 draft (owner 2026-12-05): implemented after the trial16 rebuild"
+      kind: process
+      reason: "SPEC-019 D-19.4: operating guide docs/architecture/despliegue_peru.md and its summary in docs/chapters/cap6.md (6.8) and cap7.md (7.7); documentation, no code"
   D-19.5:
     code: [uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml]
     evidence: [tests/unit/test_hypotheses_rule.py]
@@ -799,12 +795,11 @@ decisions:
     code: [uc3m/application/evaluation/thesis_results.py, configs/thesis/hypotheses.yaml]
     evidence: [tests/unit/test_hypotheses_rule.py, tests/unit/test_no_fixed_building_count.py]
   FR-019.7:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 D-19.5b (owner 2026-12-05): grid connection fields of the site template, with FR-019.1"
+    code: [configs/sites/_plantilla_peru.yaml, uc3m/application/deployment/site_template.py, tools/deployment/validate_site_config.py]
+    evidence: [tests/deployment/test_site_template.py]
   D-19.6:
-    code: [uc3m/application/deployment/grid_coordination.py]
-    evidence: [tests/unit/test_deployment_safety_and_grid.py]
+    code: [uc3m/application/deployment/grid_coordination.py, uc3m/application/deployment/partition.py, uc3m/application/deployment/compute_plan.py, tools/deployment/partition_schema.py, tools/deployment/compute_plan.py]
+    evidence: [tests/unit/test_deployment_safety_and_grid.py, tests/deployment/test_partition.py, tests/deployment/test_compute_plan.py]
   FR-019.8:
     code: [uc3m/application/deployment/grid_coordination.py]
     evidence: [tests/unit/test_deployment_safety_and_grid.py]
@@ -812,13 +807,11 @@ decisions:
     code: [uc3m/application/deployment/grid_coordination.py, uc3m/application/deployment/safety_layer.py]
     evidence: [tests/unit/test_deployment_safety_and_grid.py]
   FR-019.10:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 D-19.6d (owner 2026-12-05): one MADRL team per connection point, with FR-019.1 and FR-019.3"
+    code: [uc3m/application/deployment/partition.py, uc3m/application/deployment/site_template.py, tools/deployment/partition_schema.py, configs/sites/_plantilla_peru.yaml]
+    evidence: [tests/deployment/test_partition.py]
   FR-019.11:
-    no_code:
-      kind: pending
-      reason: "SPEC-019 D-19.6e (owner 2026-12-05): concession compute plan from the per-agent cost of the H100 pilot"
+    code: [uc3m/application/deployment/compute_plan.py, tools/deployment/compute_plan.py]
+    evidence: [tests/deployment/test_compute_plan.py]
   D-V6-70:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_wp_env_audit_20261204.py, CityLearn/tests/test_wp_env_owner_20261204.py]

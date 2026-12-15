@@ -233,7 +233,7 @@ decisions:
     evidence: [tests/fresh_training/test_ev_sizing_v6.py]
   D-V6-133:
     code: [CityLearn/citylearn/v3/dispatch.py, CityLearn/citylearn/internal/building_ops.py, configs/dataset/ev_v6.yaml, tools/dataset/build_fresh_campaign_dataset.py]
-    evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py, tests/fresh_training/test_dispatch_rule_gate_20261215.py]
+    evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py, tests/fresh_training/test_dispatch_rule_gate_20261215.py, tests/fresh_training/test_export_busbar_price.py]
   D-V6-134:
     code: [CityLearn/citylearn/v3/ev_queue.py, tools/dataset/write_ev_v6.py, configs/dataset/ev_v6.yaml]
     evidence: [CityLearn/tests/test_dispatch_v2g_peak_20261215.py]
@@ -247,8 +247,8 @@ decisions:
     code: [configs/dataset/ev_v6.yaml, uc3m/application/dataset/ev_sizing.py]
     evidence: [tests/fresh_training/test_ev_sizing_v6.py, tests/fresh_training/test_dataset_site_provenance.py]
   D-V6-135:
-    code: [uc3m/application/dataset/grid_connection.py, CityLearn/citylearn/v3/reward.py]
-    evidence: [tests/fresh_training/test_grid_connection.py, CityLearn/tests/test_wp_env_d_v6_103_20261205.py]
+    code: [uc3m/application/dataset/grid_connection.py, CityLearn/citylearn/v3/reward.py, tools/thesis/dec_pomdp_tuple.py]
+    evidence: [tests/fresh_training/test_grid_connection.py, CityLearn/tests/test_wp_env_d_v6_103_20261205.py, tests/fresh_training/test_dec_pomdp_tuple.py]
   D-V6-127:
     code: [configs/dataset/building_operation.yaml]
   D-V6-128:
@@ -973,6 +973,9 @@ decisions:
   D-18.22:
     code: [uc3m/application/training/drive_sync.py, tools/thesis/campaign_results.py]
     evidence: [tests/unit/test_drive_mirror_readonly.py]
+  D-18.30:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb, tests/fresh_training/test_tutorial_notebooks.py, tests/fresh_training/test_campaign_contract.py]
   D-18.29:
     code: [uc3m/application/training/chains.py, uc3m/application/training/phases.py, uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/pilot_gate.py, uc3m/application/pipeline.py, uc3m/application/training/integrity.py, uc3m/application/training/gate_report.py, tools/colab/build_source_amendment.py]
     evidence: [tests/contract/test_independent_chains.py, tests/fresh_training/test_tutorial_notebooks.py]

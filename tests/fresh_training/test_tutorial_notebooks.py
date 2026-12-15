@@ -649,8 +649,8 @@ def test_tutorial_launches_one_independent_chain_per_madrl():
 
 
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
-    # SPEC-018 D-18.28 (owner 2026-12-12, «las cinco»): the five stages of factura_v28 are authorized, as were those of
-    # factura_v27; the configured campaign_id is the one the map must cover.
+    # SPEC-018 D-18.30 (owner 2026-12-15, «sí, las cinco»): the five stages of factura_v30 are authorized, as were those
+    # of factura_v27 and factura_v28 (D-18.28); the configured campaign_id is the one the map must cover.
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     head = stage[:stage.index('stage_command =')]
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
@@ -1311,8 +1311,9 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
         tank = 'dhw_storage' in row['actions']                    # D-V6-108; no building since D-V6-127 (trial29)
         assert tank == ('dhw_storage_soc' in row['observations'])
         # SPEC-016 D-V6-91: 5 per class plus the online queue (queue_count, queue_pending_kwh)
-        # grid 5, bill 4 + debt 1, the direct CO2 credit 1 (D-V6-125) and the remaining fraction 1
-        assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 5 + 5 + 1 + 1
+        # grid 4 (import headroom only since SPEC-016 D-V6-135), bill 4 + debt 1, the direct CO2 credit 1 (D-V6-125)
+        # and the remaining fraction 1
+        assert len(row['observations']) == 20 + bess + tank + 7*len(classes) + 4*len(sockets) + 4 + 5 + 1 + 1
     assert sum('dhw_storage' in row['actions'] for row in rows) == 0        # SPEC-016 D-V6-127: DHW retired
     section = _markdown_cell('## Sección 4: Entorno Dec-POMDP')
     assert '20 valores propios' in section and '7 valores por clase' in section and 'D-V6-120' in section
@@ -1321,7 +1322,8 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '4 por toma de VE' in section and 'D-V6-111' in section and 'D-V6-110' in section
     assert '`episode_remaining_fraction`' in section and 'D-V6-112' in section and 'D-V6-108' in section
     assert '1 del crédito pendiente del CO₂ directo' in section and '`ev_direct_co2_credit`' in section
-    assert 'D-V6-125' in section and 'Σ 1093 y 1096' in section     # tuple of iquitos_v6_trial29
+    assert 'D-V6-125' in section and 'Σ 1103 y 1106' in section     # tuple of iquitos_v6_trial30 (D-V6-135, D-V6-136)
+    assert 'grid_export_headroom' not in section and 'D-V6-135' in section
 
 
 # The real record names one freeze per MADRL (pipeline.freeze_hpo); the cell reuses it only when all three are there.

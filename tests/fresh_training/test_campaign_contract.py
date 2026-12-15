@@ -313,7 +313,7 @@ def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path
     monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', True)
     with pytest.raises(PermissionError, match='no retained HPO weights'):
         fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
-    # SPEC-015 D-M3-71 (factura_v30): the default trains from scratch, with no initial weights.
+    # SPEC-015 D-M3-71 (SPEC-018 D-18.30, factura_v30): the default trains from scratch, with no initial weights.
     monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', False)
     result = fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
     assert all('initial_weights' not in call for call in calls)
@@ -372,7 +372,7 @@ def test_sensitivity_writes_hashed_derived_catalog_with_treatment_weights(tmp_pa
     monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', True)
     with pytest.raises(PermissionError, match='no retained HPO weights'):
         fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
-    # SPEC-015 D-M3-71 (factura_v30): the default trains from scratch, with no initial weights.
+    # SPEC-015 D-M3-71 (SPEC-018 D-18.30, factura_v30): the default trains from scratch, with no initial weights.
     monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', False)
     result = fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
     assert all('initial_weights' not in call for call in calls)

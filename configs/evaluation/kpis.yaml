@@ -127,8 +127,9 @@ citylearn_v3_kpis:
   - {name: battery_charge_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_charge_kwh]}
   - {name: battery_discharge_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_discharge_kwh]}
   - {name: battery_throughput_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_throughput_kwh]}
-  # SPEC-016 D-V6-137 (propietario, 2026-12-15): mas ciclos equivalentes = mas desgaste; el sentido pasa a minimize
-  - {name: battery_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_equivalent_full_cycles_count]}
+  # SPEC-016 D-V6-137: los ciclos equivalentes del BESS miden el uso de su flexibilidad (maximize, como en CityLearn v3);
+  # el desgaste lo miden las horas bajo el minimo recomendado y la perdida de capacidad
+  - {name: battery_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_equivalent_full_cycles_count]}
   - {name: battery_capacity_fade_ratio, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_capacity_fade_ratio]}
   # SPEC-016 D-V6-137: salud de bateria del BESS y de los VE (horas bajo el minimo recomendado: meta 0)
   - {name: battery_hours_below_recommended_minimum, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_below_recommended_minimum_h]}

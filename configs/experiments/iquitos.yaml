@@ -19,7 +19,10 @@
 #   trace of the hour just simulated (D-M3-57), the evaluation terms and KPIs (D-M3-58) and a stop rule before
 #   confirm (D-M3-60); stopped in its hpo_screen on 2026-12-12 by D-18.28
 #   D-18.28 (owner 2026-12-12): campaign factura_v28, factura_v27 with the trace of every finished attempt compressed
-#   in data/trace.csv.gz, whole and verified (SPEC-015 D-M3-70); 5 stages authorized
+#   in data/trace.csv.gz, whole and verified (SPEC-015 D-M3-70); 5 stages authorized; retired evidence by D-18.30
+#   D-18.30 (owner 2026-12-15): campaign factura_v30 on dataset iquitos_v6_trial30 (SPEC-016 D-V6-133..138: peak-only
+#   V2G, pickup departure floor, import-only connection limit, one city-wide fleet, battery health KPIs, BESS DoD 0.8),
+#   independent chains (D-18.29), confirm and sensitivity from scratch (SPEC-015 D-M3-71); 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -27,6 +30,12 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v30 (propietario, 2026-12-15: «sí, las cinco»): dataset nuevo iquitos_v6_trial30 con la camioneta en V2B de
+# día sin exportar y V2G solo en el bloque punta 18-23 h (SPEC-016 D-V6-133), su piso de salida = mínimo recomendado +
+# ida y vuelta (D-V6-134), solo el límite de importación del punto de conexión (D-V6-135), una composición de flota de
+# toda la ciudad (D-V6-136), KPI de salud de batería (D-V6-137) y el BESS con la profundidad de descarga de su ficha,
+# 0,8 (D-V6-138). Cada MADRL recorre su cadena entera (SPEC-018 D-18.29) y confirm y sensitivity parten de cero
+# (SPEC-015 D-M3-71). factura_v28 queda como evidencia retirada; nada se borra (SPEC-018 D-18.30).
 # factura_v28 (propietario, 2026-12-12: «comprime trace.csv y conserva todo» y «las cinco»): el cribado de factura_v27
 # perdía 0,44 GiB de disco local por minuto en la H100 de Colab; las trazas de entrenamiento de la campaña sumaban unos
 # 550 GiB frente a 224 GiB de disco. Cada intento terminado guarda su traza entera en data/trace.csv.gz (gzip nivel 6,
@@ -109,8 +118,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261212_factura_v28
-storage_alias: iquitos_factura_v28
+campaign_id: fresh_iquitos_20261215_factura_v30
+storage_alias: iquitos_factura_v30
 # SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the
@@ -119,7 +128,10 @@ storage_alias: iquitos_factura_v28
 # 4783ac03: no DHW in Building_3/Building_8, GHI-consistent direct irradiance, low envelope bound declared for
 # Building_0/Building_9, BESS for the design night, the dispatch flow every MADRL learns inside (V2B, valley grid
 # charge, PV export without cap) and 5 % EV penetration of motos and mototaxis (21/21 gates, hash 70fb7806...).
-dataset_root: data/campaigns/iquitos_v6_trial29
+# Owner 2026-12-15 (SPEC-016 D-V6-133..138, SPEC-018 D-18.30): factura_v30 runs on iquitos_v6_trial30, built from
+# commit 63548b62: 22/22 gates (dispatch_rule_peak_v2g included), hash 0c02d3b3..., 14 BESS with DoD 0.8, 363 EVs
+# (212 motos, 76 mototaxis, 75 pickups); data/campaigns/iquitos_v6_trial30/dataset_acceptance.json.
+dataset_root: data/campaigns/iquitos_v6_trial30
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml

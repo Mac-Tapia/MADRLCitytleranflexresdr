@@ -104,25 +104,33 @@ def test_the_pv_capex_is_the_cited_iquitos_plant_budget():
 
 
 @pytest.mark.skipif(not (SPLIT/'schema.json').is_file(), reason='configured dataset not built')
-def test_a_kwh_a_van_discharges_to_the_grid_is_paid_the_same_export_price():
+def test_an_exported_kwh_is_paid_the_export_price_and_the_van_never_exports_by_day():
+    """One settlement of the building net at the effective busbar price (D-V6-69, D-V6-121), whatever exports.
+
+    SPEC-016 D-V6-133 (owner 2026-12-15): outside the 18:00-23:00 peak block the pickup does V2B only, so it never
+    discharges in an hour its building exports; in the peak block it may export above its floor. The agent here asks
+    every pickup to discharge at every hour (the strongest request), for 60 days."""
     from citylearn.dec_pomdp import make_citylearn_v3_simulator
     env = make_citylearn_v3_simulator(str(SPLIT/'schema.json'), random_seed=0)
     env.reset()
-    found = None
-    for _ in range(24*14):
-        actions = [[-1.0 if 'electric_vehicle' in name else 0.0 for name in names] for names in env.action_names]
+    rule = env.schema['dispatch_rule']
+    peak = set(int(h) for h in rule['peak_hours'])
+    exported, day_discharge = None, 0.0
+    for _ in range(24*60):
+        hour = int(env.buildings[0].energy_simulation.hour[env.time_step])
+        actions = [[(-1.0 if 'pickup' in name else 0.0) if 'electric_vehicle' in name else 0.0 for name in names]
+                   for names in env.action_names]
         env.step(actions)
         t = env.time_step - 1
         for b in env.buildings:
-            v2g = sum(float(c.electricity_consumption[t]) for c in (b.electric_vehicle_chargers or []))
+            v2g = sum(min(float(c.electricity_consumption[t]), 0.0) for c in (b.electric_vehicle_chargers or []))
             net = float(b.net_electricity_consumption[t])
-            if v2g < 0 and net < 0:
-                found = (b, t, net)
-                break
-        if found:
-            break
-    assert found, 'no hour with a van discharging while the building exports'
-    b, t, net = found
-    # one settlement of the building net: the V2G kWh share the PV surplus price, the effective busbar price
+            if net < 0:
+                exported = exported or (b, t, net)
+                if hour not in peak:
+                    day_discharge += -v2g
+    assert exported, 'no hour with the building exporting'
+    assert day_discharge == pytest.approx(0.0, abs=1e-6)           # D-V6-133: by day the pickup never exports
+    b, t, net = exported
     assert b.net_electricity_consumption_cost[t] == pytest.approx(net*float(b.electricity_export_pricing[t]))
     assert float(b.electricity_export_pricing[t]) < float(b.pricing.electricity_pricing[t])

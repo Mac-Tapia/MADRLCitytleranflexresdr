@@ -27,6 +27,12 @@ def test_the_written_tuple_is_the_one_the_code_builds(measured):
     assert json.loads(module.OUT_JSON.read_text(encoding='utf-8')) == json.loads(json.dumps(tuple_))
 
 
+def test_the_connection_point_limits_import_only(measured):
+    # SPEC-016 D-V6-135 (owner 2026-12-15): the export limit is None, kept as None (the build crashed on it once)
+    _, t = measured
+    assert t['grid_connection']['export_kw'] is None and t['grid_connection']['import_kw'] > 0
+
+
 def test_every_agent_satisfies_the_universal_dimensions(measured):
     from citylearn.dec_pomdp import CityLearnDecPOMDPEnv
     from citylearn.v3.bill import FIELDS

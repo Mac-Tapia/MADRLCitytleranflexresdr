@@ -1,10 +1,10 @@
 {
   "schema_version": 3,
-  "updated_at": "2026-12-12",
-  "campaign_id": "fresh_iquitos_20261212_factura_v28",
-  "purpose": "Current factura_v28 (SPEC-018 D-18.21, D-18.25, D-18.26, D-18.28, SPEC-015 D-M3-70, SPEC-016 D-V6-62, D-V6-117): dataset -> explicit campaign -> native training -> frozen evaluation -> analysis -> delivery; the agent count comes from the configured dataset",
+  "updated_at": "2026-12-15",
+  "campaign_id": "fresh_iquitos_20261215_factura_v30",
+  "purpose": "Current factura_v30 (SPEC-018 D-18.29, D-18.30, SPEC-015 D-M3-71, SPEC-016 D-V6-62, D-V6-117, D-V6-133..138): dataset -> explicit campaign -> native training -> frozen evaluation -> analysis -> delivery; the agent count comes from the configured dataset",
   "config": "configs/experiments/iquitos.yaml",
-  "dataset_root": "data/campaigns/iquitos_v6_trial29",
+  "dataset_root": "data/campaigns/iquitos_v6_trial30",
   "methodology": "docs/decisions/contrato_v1_pt.md",
   "entrypoints": {
     "prepare_train": "uc3m/application/training/cli.py",

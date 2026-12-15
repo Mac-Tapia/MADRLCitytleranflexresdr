@@ -130,7 +130,9 @@ def measure() -> dict:
         'reward_terms': terms, 'penalties': penalties, 'term_bound': float(p['term_bound']),
         'peak_billing_spread_c': float(p['peak_billing_spread_c']),
         # SPEC-016 D-V6-103: connection-point limits fitted from the design-year bills, frozen in normalizer.json
-        'grid_connection': {k: round(float(v), 1) for k, v in (spec.v3_references.get('grid_connection') or {}).items()},
+        # SPEC-016 D-V6-135: the export limit is None (no limit, the site exports all its surplus); it stays None
+        'grid_connection': {k: None if v is None else round(float(v), 1)
+                            for k, v in (spec.v3_references.get('grid_connection') or {}).items()},
         'uncontrolled_mean_excess_kw': round(float((spec.v3_references.get('flex_terms') or {}).get('dso_excess') or 0.0), 1),
         'scenarios': rewards, 'gamma_grid': gamma_grid, 'horizon_steps': horizon,
     }

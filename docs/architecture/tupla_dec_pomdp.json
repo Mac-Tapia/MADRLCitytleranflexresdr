@@ -1,7 +1,7 @@
 {
- "dataset_root": "data/campaigns/iquitos_v6_trial30",
+ "dataset_root": "data/campaigns/iquitos_v6_trial31",
  "split": "train_2023",
- "schema_sha256": "2a9822657ce77807c168162c31d51cec2571f581ddcd3e510ba7cfeb3fb4a7a3",
+ "schema_sha256": "e108a95951944026489ae9435a14930631b0201a8775a18e8e5008d5c9e13a9a",
  "normalized_observations": true,
  "reward_profile": "thesis_indicators_v9",
  "reward_aggregation": "team_mean",

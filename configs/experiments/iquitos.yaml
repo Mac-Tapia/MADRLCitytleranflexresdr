@@ -20,7 +20,7 @@
 #   confirm (D-M3-60); stopped in its hpo_screen on 2026-12-12 by D-18.28
 #   D-18.28 (owner 2026-12-12): campaign factura_v28, factura_v27 with the trace of every finished attempt compressed
 #   in data/trace.csv.gz, whole and verified (SPEC-015 D-M3-70); 5 stages authorized; retired evidence by D-18.30
-#   D-18.30 (owner 2026-12-15): campaign factura_v30 on dataset iquitos_v6_trial30 (SPEC-016 D-V6-133..138: peak-only
+#   D-18.30 (owner 2026-12-15): campaign factura_v30 on dataset iquitos_v6_trial31 (SPEC-016 D-V6-133..138: peak-only
 #   V2G, pickup departure floor, import-only connection limit, one city-wide fleet, battery health KPIs, BESS DoD 0.8),
 #   independent chains (D-18.29), confirm and sensitivity from scratch (SPEC-015 D-M3-71); 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
@@ -30,7 +30,7 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
-# factura_v30 (propietario, 2026-12-15: «sí, las cinco»): dataset nuevo iquitos_v6_trial30 con la camioneta en V2B de
+# factura_v30 (propietario, 2026-12-15: «sí, las cinco»): dataset nuevo iquitos_v6_trial31 con la camioneta en V2B de
 # día sin exportar y V2G solo en el bloque punta 18-23 h (SPEC-016 D-V6-133), su piso de salida = mínimo recomendado +
 # ida y vuelta (D-V6-134), solo el límite de importación del punto de conexión (D-V6-135), una composición de flota de
 # toda la ciudad (D-V6-136), KPI de salud de batería (D-V6-137) y el BESS con la profundidad de descarga de su ficha,
@@ -128,10 +128,12 @@ storage_alias: iquitos_factura_v30
 # 4783ac03: no DHW in Building_3/Building_8, GHI-consistent direct irradiance, low envelope bound declared for
 # Building_0/Building_9, BESS for the design night, the dispatch flow every MADRL learns inside (V2B, valley grid
 # charge, PV export without cap) and 5 % EV penetration of motos and mototaxis (21/21 gates, hash 70fb7806...).
-# Owner 2026-12-15 (SPEC-016 D-V6-133..138, SPEC-018 D-18.30): factura_v30 runs on iquitos_v6_trial30, built from
-# commit 63548b62: 22/22 gates (dispatch_rule_peak_v2g included), hash 0c02d3b3..., 14 BESS with DoD 0.8, 363 EVs
-# (212 motos, 76 mototaxis, 75 pickups); data/campaigns/iquitos_v6_trial30/dataset_acceptance.json.
-dataset_root: data/campaigns/iquitos_v6_trial30
+# Owner 2026-12-15 (SPEC-016 D-V6-133..138, SPEC-018 D-18.30): factura_v30 runs on iquitos_v6_trial31, built from
+# commit 2ae71768: 22/22 gates (dispatch_rule_peak_v2g included), hash 47430227..., 14 BESS with DoD 0.8 starting at
+# their floor 0.2, 363 EVs (212 motos, 76 mototaxis, 75 pickups); data/campaigns/iquitos_v6_trial31/dataset_acceptance.json.
+# iquitos_v6_trial30 (commit 63548b62, hash 0c02d3b3...) started the 14 BESS at SOC 0, below their floor; the audit of
+# 2026-12-15 kept it as unused evidence (SPEC-016 D-V6-138); trial31 differs from it only in that initial SOC.
+dataset_root: data/campaigns/iquitos_v6_trial31
 scenario_catalog: configs/scenarios_recorded.yaml
 algorithm_config: configs/algorithms/native.yaml
 kpi_catalog: configs/evaluation/kpis.yaml

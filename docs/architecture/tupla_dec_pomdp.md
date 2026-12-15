@@ -1,6 +1,6 @@
 # Tupla Dec-POMDP de CityLearn v3: modelo universal e instancia de la campaña
 
-> Generado por `tools/thesis/dec_pomdp_tuple.py` (SPEC-016 D-V6-102); no editar a mano. Dataset `data/campaigns/iquitos_v6_trial30`, split `train_2023`, sha256 del schema `2a9822657ce7…`, observaciones normalizadas, tarifa registrada y cotas de train (la ruta del entrenamiento).
+> Generado por `tools/thesis/dec_pomdp_tuple.py` (SPEC-016 D-V6-102); no editar a mano. Dataset `data/campaigns/iquitos_v6_trial31`, split `train_2023`, sha256 del schema `e108a9595194…`, observaciones normalizadas, tarifa registrada y cotas de train (la ruta del entrenamiento).
 
 ## 1. Modelo universal
 

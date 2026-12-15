@@ -1,7 +1,7 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
 Campaña `fresh_iquitos_20261215_factura_v30`, alias de almacenamiento `iquitos_factura_v30`, sobre el dataset
-`data/campaigns/iquitos_v6_trial30` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74, D-V6-109 y D-V6-133..138; SPEC-018 D-18.30) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+`data/campaigns/iquitos_v6_trial31` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74, D-V6-109 y D-V6-133..138; SPEC-018 D-18.30) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
 Preparada el 2026-12-15; el commit y el ZIP `iquitos_factura_v30_<commit>_colab_modular_overlay.zip` se registran al publicarlo en `MyDrive/MADRL_campaigns/`.
 Pasos en Colab hasta el piloto: este runbook, sección 4; el [plan del módulo 8](../plans/modulo8_campana.md) es el registro histórico de las campañas v15–v20.
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/plans/entrenamiento_diseno.md`.
@@ -39,14 +39,14 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 ## 1. Dataset nuevo (T2)
 
 El dataset activo ya está construido y no hay que rehacerlo:
-`data/campaigns/iquitos_v6_trial30/dataset_acceptance.json` tiene
-`dataset_verified=true`, 22 de 22 puertas y hash `0c02d3b3…`.
+`data/campaigns/iquitos_v6_trial31/dataset_acceptance.json` tiene
+`dataset_verified=true`, 22 de 22 puertas y hash `47430227…`.
 
-Un dataset nuevo lleva otro alias y otra campaña. trial30 se construyó con esta orden (desde el commit `63548b62`):
+Un dataset nuevo lleva otro alias y otra campaña. trial31 se construyó con esta orden (desde el commit `2ae71768`; trial30, del commit `63548b62`, arrancaba los BESS bajo su mínimo y queda como evidencia sin usar, SPEC-016 D-V6-138):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
-.\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id fresh_iquitos_20261215_v6_trial30 --storage-alias iquitos_v6_trial30 --dataset-version v6 --fx-from data/campaigns/iquitos_v6_trial29/raw/fx/bcrp_pn01210pm.json --tariffs-from data/tariffs/osinergmin/pliegos
+.\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id fresh_iquitos_20261215_v6_trial31 --storage-alias iquitos_v6_trial31 --dataset-version v6 --fx-from data/campaigns/iquitos_v6_trial29/raw/fx/bcrp_pn01210pm.json --tariffs-from data/tariffs/osinergmin/pliegos
 ```
 
 `--fx-from` copia byte a byte una respuesta oficial de la API del BCRP (serie PN01210PM, 2023-01 a 2025-12) y

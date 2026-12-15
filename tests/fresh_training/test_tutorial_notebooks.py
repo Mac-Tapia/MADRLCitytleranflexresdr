@@ -1322,7 +1322,7 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
     assert '4 por toma de VE' in section and 'D-V6-111' in section and 'D-V6-110' in section
     assert '`episode_remaining_fraction`' in section and 'D-V6-112' in section and 'D-V6-108' in section
     assert '1 del crédito pendiente del CO₂ directo' in section and '`ev_direct_co2_credit`' in section
-    assert 'D-V6-125' in section and 'Σ 1103 y 1106' in section     # tuple of iquitos_v6_trial30 (D-V6-135, D-V6-136)
+    assert 'D-V6-125' in section and 'Σ 1103 y 1106' in section     # tuple of iquitos_v6_trial31 (D-V6-135, D-V6-136)
     assert 'grid_export_headroom' not in section and 'D-V6-135' in section
     # Audit 2026-12-15: the reward table states the import-only excess of the code (citylearn/v3/reward.py)
     reward = _markdown_cell('## Sección 5: Función de recompensa multiobjetivo')

@@ -37,10 +37,10 @@ Campos y su equivalente en Iquitos. Para Iquitos solo se citan valores que ya es
 | `bioclimatic_zone` | Zona EM.110 y límites de envolvente | Maynas, zona 9 tropical húmedo (EM.110, Anexo 1A), límites en `tools/dataset/thermal_envelope_bounds.yaml` (SPEC-016 D-V6-65) |
 | `holidays` | Feriados nacionales y regionales | Nacionales: `configs/dataset/peru_holidays.yaml` (DL 713, art. 6). Regionales: no modelados (declarado en ese archivo) |
 | `grid_connection` | Puntos de conexión, distribuidora, sistema y límites | Un punto. Importación 2 655,5 kW = suma de la máxima demanda facturada de 2023 (SPEC-016 D-V6-103, `uc3m/application/dataset/grid_connection.py`). Sin límite de exportación (SPEC-016 D-V6-135) |
-| `building_connection_points` | Punto de cada edificio | Pendiente: los 14 edificios forman un solo punto hasta conocer el suministro de cada factura (FR-019.10) |
+| `building_connection_points` | Punto de cada edificio | Los 14 edificios en el punto `iquitos_district`, el mismo equipo que entrena la campaña; las facturas no traen número de suministro (D-19.7, FR-019.10) |
 | `building_data` | Inventario y facturas | `CityLearn/data/buildingcsv/building.csv` y `Building_<k>.csv` |
 
-`configs/sites/iquitos.yaml` es anterior a la plantilla (SPEC-017) y no se modifica: pertenece a la campaña congelada `factura_v30`. El validador lo comprueba sin editarlo, resuelve por sus archivos declarados el factor de emisión, los feriados y el pliego, y lista lo que aún no declara en ese archivo: `time_zone` y `elevation_m` (fuente sin enlace), `electrical_system`, `distribution_company`, `export_price`, `climate`, `bioclimatic_zone`, `grid_connection`, `building_connection_points` y `building_data`. Esos datos existen en el repositorio (tabla anterior) y se trasladarían al sitio en una versión nueva del dataset, nunca dentro de `factura_v30` (prueba: `tests/deployment/test_site_template.py`).
+`configs/sites/iquitos.yaml` es anterior a la plantilla (SPEC-017) y no se modifica: entra en la huella de construcción de `iquitos_v6_trial31` y en la campaña congelada `factura_v30`. La declaración de despliegue `configs/sites/iquitos_despliegue.yaml` lo extiende (`extends`) con todos los campos de la tabla anterior, cada uno con su fuente; la distribuidora es Electro Oriente S.A.A. (propietario, 2026-12-15) y el límite de importación es el que calcula `uc3m/application/dataset/grid_connection.py` sobre trial31. `python tools/deployment/validate_site_config.py configs/sites/iquitos_despliegue.yaml` la da por válida (SPEC-019 D-19.7; prueba: `tests/deployment/test_iquitos_deployment.py`). El constructor del dataset no lee ese archivo.
 
 ## 2. Datos mínimos de cada edificio (FR-019.2, D-19.2)
 
@@ -69,7 +69,7 @@ Cada mensaje nombra el edificio y el dato (`uc3m/application/deployment/data_che
 python tools/deployment/partition_schema.py <schema.json> --out <carpeta fuera de data/ y outputs/> --site configs/sites/<sitio>.yaml
 ```
 
-Cada schema de equipo conserva la configuración de simulación, sus edificios y los vehículos que llegan a ellos, y lee los CSV de la carpeta original. Sin asignación declarada, todos los edificios quedan en un punto pendiente; para Iquitos es el mismo equipo de 14 agentes que entrena la campaña. Un edificio nuevo reentrena solo el equipo de su punto (`uc3m/application/deployment/partition.py`).
+Cada schema de equipo conserva la configuración de simulación, sus edificios y los vehículos que llegan a ellos, y lee los CSV de la carpeta original. Sin asignación declarada, todos los edificios quedan en un punto pendiente. Con `--site configs/sites/iquitos_despliegue.yaml`, Iquitos sale con su asignación declarada: 1 equipo de 14 agentes y 363 vehículos, el mismo que entrena la campaña. Un vehículo pertenece al punto del edificio cuya tabla de llegadas lo nombra, y uno que llega a dos puntos se rechaza (P-19-5). Un edificio nuevo reentrena solo el equipo de su punto (`uc3m/application/deployment/partition.py`).
 
 **Cómputo.** El tamaño máximo de un equipo y el costo de la concesión salen del costo por agente medido en el piloto H100, nunca de un número fijo:
 
@@ -78,7 +78,7 @@ python tools/deployment/compute_plan.py --records <carpeta de intentos del pilot
     --memory-budget-gib <memoria del dispositivo> --memory-budget-source "<fuente>"
 ```
 
-Lee `train_wall_clock_s`, `ram_peak_gib`, `cuda_peak` y `completed_episodes` de cada `learning_evidence.json` (SPEC-015 D-M3-50). Horas del equipo = segundos por agente y episodio × agentes × episodios; memoria = memoria por agente × agentes; equipo máximo = presupuesto de memoria / memoria por agente; costo de la concesión = suma de sus equipos. El escalado lineal por agente es un supuesto declarado (P-19-4). Aún no hay piloto de `factura_v30`: sin registros, la orden falla y lo dice (`uc3m/application/deployment/compute_plan.py`).
+Lee `train_wall_clock_s`, `ram_peak_gib`, `cuda_peak` y `completed_episodes` de cada `learning_evidence.json` (SPEC-015 D-M3-50). Horas del equipo = segundos por agente y episodio × agentes × episodios; memoria = memoria por agente × agentes; equipo máximo = presupuesto de memoria / memoria por agente; costo de la concesión = suma de sus equipos. El escalado lineal por agente es la regla P-19-4, confirmada por el propietario. Sin registros, la orden falla y lo dice (`uc3m/application/deployment/compute_plan.py`). El plan de Iquitos está en `docs/audits/plan_computo_concesion_iquitos.json`: 9 registros del piloto H100 de `factura_v26` con su sha256, 1 806 episodios por algoritmo y 94,97 GiB de la H100 de Colab dan, para el equipo de 14 agentes, MAAC 217,9 h, HAPPO 385,7 h y MATD3 621,4 h, y el equipo cabe en una H100 con los tres. Con el piloto de `factura_v30` se recalcula con la misma orden.
 
 ## 4. Política congelada e inferencia por edificio (D-19.4a)
 
@@ -101,7 +101,7 @@ La observación de cada edificio sigue el orden de `CityLearnDecPOMDPEnv.observa
 | Red pública | `grid_district_net_power`, `grid_day_max_abs_power`, `grid_day_mean_abs_power`, `grid_import_headroom` | Un medidor en el punto de conexión; máximos y medias del día acumulados por el controlador del punto; holgura = límite de importación del punto − potencia neta |
 | Factura | `bill_month_block_peak_kw`, `bill_in_peak_block`, `bill_demand_usd_kw_month`, `bill_export_usd_kwh` | Máxima demanda del mes en el bloque de punta del medidor del edificio; bloque de punta del sitio; cargo de potencia del pliego; precio en barra de exportación del sitio |
 | Deuda y crédito | `bill_demand_charge_debt`, `ev_direct_co2_credit` | Calculados por el controlador con la misma fórmula del entrenamiento (`CityLearn/citylearn/v3/reward.py`) a partir del medidor del edificio y de los viajes servidos |
-| Tiempo | `episode_remaining_fraction` | Fracción restante del horizonte anual de entrenamiento (8 760 pasos), calculada del calendario. Su definición en campo se confirma en la etapa de sombra |
+| Tiempo | `episode_remaining_fraction` | Fracción restante del año calendario, igual que en el entrenamiento: (T − 1 − t)/(T − 1), con t las horas transcurridas desde el 1 de enero a las 00:00 hora local (UTC−5) y T las horas del año (8 760, u 8 784 en un año bisiesto), según `citylearn/dec_pomdp.py` (SPEC-016 D-V6-112); se calcula del reloj del controlador |
 
 Si un dato falta, no es finito o sale del rango del normalizador, la capa de seguridad pasa el edificio al RBC (sección 6).
 
@@ -129,7 +129,7 @@ Además se registra la proporción de pasos en RBC por motivo, el residuo report
 | 2. Operación con supervisión | Actúa con la capa de seguridad y la coordinación de red; un operador puede volver al RBC en cualquier momento | Ventanas de operación acordadas con la distribuidora; revisión diaria de KPI, confort, servicio de VE y residuo reportado | Sin violaciones de confort ni de servicio atribuibles a la política; KPI no peores que la referencia en el periodo acordado |
 | 3. Operación | Actúa de forma continua, con monitoreo | Monitoreo de KPI (sección 7) y reentrenamiento del equipo del punto cuando cambian sus edificios | Regresa a la etapa 2 ante degradación sostenida o cambio del sitio |
 
-Los umbrales numéricos de cada criterio se acuerdan con el operador del sitio; esta guía no los fija.
+Umbrales de cada criterio (SPEC-019 D-19.7): para avanzar, el 100 % de las observaciones presentes y dentro del rango del normalizador (o de la `range_tolerance` que declare el sitio, P-19-3), 0 violaciones de confort o de servicio de VE atribuibles a la política y los KPI de los tres ejes no peores que la referencia sin control, durante al menos un mes de facturación completo por etapa, la unidad en que se mide el costo. El operador del sitio puede exigir más, nunca menos.
 
 ## 9. Pruebas que respaldan la guía
 

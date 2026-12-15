@@ -811,7 +811,10 @@ decisions:
     evidence: [tests/deployment/test_partition.py]
   FR-019.11:
     code: [uc3m/application/deployment/compute_plan.py, tools/deployment/compute_plan.py]
-    evidence: [tests/deployment/test_compute_plan.py]
+    evidence: [tests/deployment/test_compute_plan.py, tests/deployment/test_iquitos_deployment.py]
+  D-19.7:
+    code: [configs/sites/iquitos_despliegue.yaml]
+    evidence: [tests/deployment/test_iquitos_deployment.py]
   D-V6-70:
     code: [CityLearn/citylearn/building.py, CityLearn/citylearn/citylearn.py, CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/baseline.py]
     evidence: [CityLearn/tests/test_wp_env_audit_20261204.py, CityLearn/tests/test_wp_env_owner_20261204.py]

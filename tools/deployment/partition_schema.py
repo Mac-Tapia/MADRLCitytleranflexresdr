@@ -16,7 +16,6 @@ import json
 import sys
 from pathlib import Path
 
-import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
@@ -39,7 +38,7 @@ def main(argv=None) -> int:
     schema = json.loads(args.schema.read_text(encoding='utf-8'))
     assignment = pt.single_point(schema)
     if args.site is not None:
-        raw = yaml.safe_load(args.site.read_text(encoding='utf-8')) or {}
+        raw = st.load_declaration(args.site)[0] or {}
         entry = (raw.get('building_connection_points') or {}).get('assignment')
         if entry and not st.is_marker(entry):
             assignment = pt.declared(st.building_assignment(raw))

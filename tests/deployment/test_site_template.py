@@ -91,7 +91,8 @@ def test_iquitos_is_checked_without_being_modified():
                                        'holidays': 'configs/dataset/peru_holidays.yaml',
                                        'tariff_sheet': 'data/tariffs/osinergmin/bill_tariffs.csv'}
     # The SPEC-017 site predates the template: these D-19.1 / FR-019.7 / FR-019.10 / D-19.2 fields are not declared
-    # in it yet (to fill them configs/sites/iquitos.yaml must be edited, which the frozen factura_v30 forbids).
+    # in it (editing it would change the build hash of trial31 and the frozen factura_v30); the deployment
+    # declaration configs/sites/iquitos_despliegue.yaml extends it with them (tests/deployment/test_iquitos_deployment.py).
     assert set(report.gaps()) == {'time_zone', 'elevation_m', 'electrical_system', 'distribution_company',
                                   'export_price', 'climate', 'bioclimatic_zone', 'grid_connection',
                                   'building_connection_points', 'building_data'}

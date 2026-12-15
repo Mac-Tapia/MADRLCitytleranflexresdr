@@ -19,6 +19,10 @@ Two checks:
 Sites written before the template (``configs/sites/iquitos.yaml``, SPEC-017) are checked without being modified:
 a field the site resolves through one of its declared ``files`` (each file carries its own origin, FR-017.5) is
 reported as resolved by file; everything else is reported as a gap with the field and what is missing.
+
+A deployment declaration may ``extends`` such a site (``configs/sites/iquitos_despliegue.yaml``): it adds the
+template fields the base does not declare, the base file is read and never modified, and the SPEC-017 contract is
+checked on the base. One level only, and both files must name the same site.
 No value of any site lives in this module.
 """
 from __future__ import annotations
@@ -267,6 +271,28 @@ def building_assignment(raw: Mapping, repo: Path = REPO) -> Mapping[str, str]:
     return {str(b): str(p) for b, p in assignment.items()}
 
 
+def load_declaration(path: Path, *, repo: Path = REPO) -> Tuple[Mapping, Path]:
+    """The site as declared, with ``extends`` resolved; returns it and the SPEC-017 file to load (the base)."""
+    path = Path(path)
+    raw = yaml.safe_load(path.read_text(encoding='utf-8'))
+    if not isinstance(raw, dict) or 'extends' not in raw:
+        return raw, path
+    base_path = repo/str(raw['extends'])
+    if not base_path.is_file():
+        raise ValueError(f'{path}: extends {raw["extends"]!r} does not exist in the repository')
+    base = yaml.safe_load(base_path.read_text(encoding='utf-8'))
+    if not isinstance(base, dict):
+        raise ValueError(f'{base_path}: the extended site is not a mapping')
+    if 'extends' in base:
+        raise ValueError(f'{path}: {base_path} extends another site; one level only')
+    if raw.get('name') != base.get('name'):
+        raise ValueError(f'{path}: name {raw.get("name")!r} differs from the extended site {base.get("name")!r}')
+    merged = dict(base)
+    merged.update({k: v for k, v in raw.items() if k != 'extends'})
+    merged['files'] = {**(base.get('files') or {}), **(raw.get('files') or {})}
+    return merged, base_path
+
+
 def _check(raw: Mapping, *, template: bool, repo: Path, require_links: bool,
            legacy_files: bool) -> Tuple[List[Issue], dict]:
     issues, resolved = [], {}
@@ -326,11 +352,14 @@ def check_template(raw: Mapping, *, repo: Path = REPO) -> Tuple[Issue, ...]:
 def check_site(path: Path, *, repo: Path = REPO, require_links: bool = True) -> SiteReport:
     """FR-019.1/FR-019.7: a filled site, every marker rejected; pre-template sites resolved through their files."""
     path = Path(path)
-    raw = yaml.safe_load(path.read_text(encoding='utf-8'))
+    try:
+        raw, spec017_path = load_declaration(path, repo=repo)
+    except ValueError as exc:
+        return SiteReport(str(path), (Issue('extends', str(exc)),), {}, False, str(exc))
     issues, resolved = _check(raw, template=False, repo=repo, require_links=require_links, legacy_files=True)
     loadable, error = True, ''
     try:
-        site_config.load_site(path)
+        site_config.load_site(spec017_path)
     except (KeyError, TypeError, ValueError) as exc:
         loadable, error = False, f'{type(exc).__name__}: {exc}'
     return SiteReport(str(path), tuple(issues), resolved, loadable, error)

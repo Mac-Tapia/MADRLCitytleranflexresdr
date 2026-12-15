@@ -1,0 +1,94 @@
+# Decisions implemented here (governance/decision_traceability.yaml):
+#   D-19.1: Iquitos filled from the Peruvian site template, every value with its origin and source
+#   FR-019.7: the connection of the Iquitos district with the public grid (Electro Oriente S.A.A., isolated system)
+#   FR-019.10: connection point of each of the 14 buildings
+#   D-19.7: owner 2026-12-15, Iquitos completes the template without editing iquitos.yaml; Electro Oriente S.A.A.
+#
+# SPEC-019 deployment declaration of Iquitos. It extends configs/sites/iquitos.yaml (SPEC-017, read by the dataset
+# builder and part of the build hash of iquitos_v6_trial31) without modifying it: the dataset and the frozen
+# campaign factura_v30 (SPEC-018 D-18.31) keep reading that file, and this one adds only the fields of the template
+# configs/sites/_plantilla_peru.yaml that it does not declare. Every value comes from a file already in the
+# repository or from a public source. The dataset builder does not read this file.
+# Check: python tools/deployment/validate_site_config.py configs/sites/iquitos_despliegue.yaml
+schema_version: 1
+name: iquitos
+extends: configs/sites/iquitos.yaml
+
+time_zone:
+  utc_offset_hours: -5
+  origin: cited
+  source: "IANA time zone database, zone America/Lima: UTC-5 without daylight saving (https://www.iana.org/time-zones); NASA POWER files are in UTC and are shifted by this offset (configs/sites/iquitos.yaml)"
+
+elevation_m:
+  value: 115.02
+  origin: measured
+  source: "NASA POWER point elevation (geometry.coordinates) of the Iquitos weather requests at -3.7491, -73.2538 (https://power.larc.nasa.gov/); the same value as configs/sites/iquitos.yaml, P-017-6"
+
+electrical_system:
+  system: aislado
+  operator: "Electro Oriente S.A.A. (isolated system of Iquitos, outside the COES)"
+  origin: cited
+  source: "MINEM Anuario Estadistico de Electricidad 2023 and 2024, Anexos 7 and 9: Iquitos is marked 'SA' and 'NO COES'; its plants are Genrent C.T. R.F. IQUITOS NUEVA and Electro Oriente C.T. IQUITOS DIESEL WARTSILA (configs/dataset/grid_emissions.yaml, SPEC-016 D-V6-106); https://www.gob.pe/institucion/minem/informes-publicaciones/7324144-anuario-estadistico-de-electricidad-2024"
+
+distribution_company:
+  name: Electro Oriente S.A.A.
+  origin: cited
+  source: "Distribution concessionaire of Iquitos (owner, 2026-12-15: 'la empresa concesionaria es Electro Oriente S.A.A.'); its Osinergmin busbar and tariff sheets are data/tariffs/osinergmin/busbar_electro_oriente.csv and data/tariffs/osinergmin/pliegos/ (Osinergmin, Informe N. 216-2026-GRT)"
+
+export_price:
+  file: data/tariffs/osinergmin/busbar_electro_oriente.csv
+  origin: cited
+  source: "Effective busbar price of Electro Oriente MT, monthly PBA sheet in force (tools/dataset/export_tariff_periods.yaml, SPEC-016 D-V6-69 and D-V6-121). Export stays a design assumption without a legal basis in force (SPEC-019 D-19.6(h))"
+
+climate:
+  series: "NASA POWER hourly point at -3.7491, -73.2538 corrected with the NOAA Global Hourly station 84377099999"
+  origin: measured
+  source: "https://power.larc.nasa.gov/ and https://noaa-global-hourly-pds.s3.amazonaws.com/ ; correction in configs/dataset/weather_station_correction.yaml"
+
+bioclimatic_zone:
+  zone: "9, tropical humid (province of Maynas)"
+  envelope_bounds_file: tools/dataset/thermal_envelope_bounds.yaml
+  origin: cited
+  source: "Norma EM.110 (DS 006-2014-VIVIENDA), Annex 1A p. 26: Maynas is zone 9 tropical humid; envelope bounds with their sources in tools/dataset/thermal_envelope_bounds.yaml (SPEC-016 D-V6-65); https://cdn.www.gob.pe/uploads/document/file/2366726/72%20EM.110%20CONFORT%20T%C3%89RMICO%20Y%20LUM%C3%8DNICO%20CON%20EFICIENCIA%20ENERG%C3%89TICA.pdf"
+
+holidays:
+  national_file: configs/dataset/peru_holidays.yaml
+  regional: []
+  origin: design_rule
+  source: "National holidays of Decreto Legislativo 713 art. 6 and its amendments in configs/dataset/peru_holidays.yaml (SPEC-016 D-V6-60), the calendar the dataset of factura_v30 uses; that file declares that regional calendars are not modeled, so the Iquitos campaign carries no regional holiday"
+
+grid_connection:
+  points:
+    - id: iquitos_district
+      distribution_company: Electro Oriente S.A.A.
+      electrical_system: aislado
+      import_limit_kw: 2655.5
+      export_limit_kw: null
+      export_limit_rule: "No export cap: the site is part of the distributor and exports without a cap (owner 2026-12-15, SPEC-016 D-V6-135)"
+      origin: design_rule
+      source: "SPEC-016 D-V6-103: import limit = sum of the maximum demand E/(LF x hours) of the measured 2023 bills of the 14 buildings, computed by uc3m/application/dataset/grid_connection.py over data/campaigns/iquitos_v6_trial31 (2655.517 kW, rounded to 0.1 kW); the same point and limit the reward and the dso_excess KPI of factura_v30 use"
+
+building_connection_points:
+  assignment:
+    Building_0: iquitos_district
+    Building_1: iquitos_district
+    Building_2: iquitos_district
+    Building_3: iquitos_district
+    Building_4: iquitos_district
+    Building_5: iquitos_district
+    Building_6: iquitos_district
+    Building_7: iquitos_district
+    Building_8: iquitos_district
+    Building_9: iquitos_district
+    Building_10: iquitos_district
+    Building_11: iquitos_district
+    Building_12: iquitos_district
+    Building_13: iquitos_district
+  origin: design_rule
+  source: "SPEC-016 D-V6-103: the 14 buildings share the one district connection point the campaign trains (one MADRL team, SPEC-019 D-19.6(d)); the bills carry no supply number (CityLearn/data/buildingcsv/building.csv), so no finer split is declared"
+
+building_data:
+  inventory: CityLearn/data/buildingcsv/building.csv
+  bills_dir: CityLearn/data/buildingcsv
+  origin: measured
+  source: "Inventory and measured monthly bills of the 14 buildings, CityLearn/data/buildingcsv/building.csv and Building_<k>.csv; checked by tools/deployment/check_building_data.py (14 buildings, 0 errors, 0 warnings)"

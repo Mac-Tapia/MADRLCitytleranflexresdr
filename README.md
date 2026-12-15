@@ -19,7 +19,7 @@ La lectura mecánica del árbol no equivale a revisión semántica de cada archi
 
 ## Contrato experimental
 
-La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v27` sobre `data/campaigns/iquitos_v6_trial29` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 21/21 puertas, hash `70fb7806…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
+La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v30` sobre `data/campaigns/iquitos_v6_trial31` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 22/22 puertas, hash `47430227…`). Antes, `factura_v27` sobre `iquitos_v6_trial29` (21/21 puertas, hash `70fb7806…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
 
 - **BESS:** se dimensiona por el balance de energía del bloque de punta (D-V6-104) y se simula con las curvas de la ficha del catálogo, no con las curvas genéricas de CityLearn (D-V6-114, `CityLearn/citylearn/v3/battery.py`).
 - **Pico horario:** nunca supera la máxima demanda facturada (D-V6-105, Osinergmin Res. 206-2013-OS/CD).
@@ -62,7 +62,7 @@ Lo que ya traía trial15 y se conserva:
 
 ### Capa de vehículos eléctricos del dataset (SPEC-016, decisiones del 2026-12-05)
 
-La capa de VE de `iquitos_v6_trial29` es un **piloto**, porque Iquitos no tiene VE hoy. La metodología completa, con sus fuentes, está en [cap3.md §3.4.7](docs/chapters/cap3.md). La tabla de decisión → código → GitHub → prueba está en [SPEC-016](specs/016-iquitos-v6/spec.md) («Nueva construcción del dataset»).
+La capa de VE de `iquitos_v6_trial31` es un **piloto**, porque Iquitos no tiene VE hoy. La metodología completa, con sus fuentes, está en [cap3.md §3.4.7](docs/chapters/cap3.md). La tabla de decisión → código → GitHub → prueba está en [SPEC-016](specs/016-iquitos-v6/spec.md) («Nueva construcción del dataset»).
 
 - **Penetración (PE) por clase, igual en todo edificio (D-V6-94):**
   - camioneta: 5 %, de la meta oficial de la NDC (medida ECM30: 171 359 vehículos livianos eléctricos a 2030) y MINEM/GIZ 2023;
@@ -78,7 +78,7 @@ La capa de VE de `iquitos_v6_trial29` es un **piloto**, porque Iquitos no tiene 
   - Todo edificio tiene al menos 1 VE y 2 tomas (D-V6-89).
 - **Cálculo previo** (14 edificios, antes de construir), con la composición corregida:
   - antes de añadir las camionetas bidireccionales de D-V6-63: 19 motos, 4 mototaxis y 10 camionetas con la composición terrestre de CONAM (las versiones anteriores, con embarcaciones o con los porcentajes impresos, daban 18/6/10 y 18/5/10);
-  - en el dataset `iquitos_v6_trial24` (construido el 2026-12-05, retirado y borrado el 2026-12-06; el vigente es `iquitos_v6_trial29`): 19 motos, 4 mototaxis y 16 camionetas (las 6 de D-V6-63 incluidas), 64 tomas en 32 equipos y 1,2 % de sesiones sin atender en la estimación sin control del constructor (cap3, tabla 3.4.7).
+  - en el dataset `iquitos_v6_trial24` (construido el 2026-12-05, retirado y borrado el 2026-12-06; el vigente es `iquitos_v6_trial31`): 19 motos, 4 mototaxis y 16 camionetas (las 6 de D-V6-63 incluidas), 64 tomas en 32 equipos y 1,2 % de sesiones sin atender en la estimación sin control del constructor (cap3, tabla 3.4.7).
 - **Lo que decide cada MADRL (en implementación, D-V6-90 a D-V6-93, D-V6-96):**
   - una cola en línea en CityLearn v3 asigna los VE en espera;
   - el agente decide cuánto carga cada toma y cuándo opera una toma bidireccional;

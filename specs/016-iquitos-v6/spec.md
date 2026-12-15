@@ -1,6 +1,6 @@
 # SPEC-016 — Dataset `iquitos_v6`: realista, por edificio y con datos reales
 
-**Estado:** `draft`, todas las decisiones del propietario cerradas; dataset activo `iquitos_v6_trial15` con 14 edificios (D-V6-62; D-V6-63 a D-V6-75), verificado el 2026-12-04 con 15/15 puertas, hash `c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f` (`data/campaigns/iquitos_v6_trial15/dataset_acceptance.json`); `iquitos_v6_trial14` es el anterior
+**Estado:** `implemented`, todas las decisiones del propietario cerradas (D-V6-139 y SPEC-018 D-18.31, 2026-12-15); dataset activo `iquitos_v6_trial31` con 14 edificios (D-V6-62 a D-V6-139), verificado el 2026-12-15 con 22/22 puertas, hash `474302271745655e74df3838fab198879059b503c13ffbbd29429339cbc8cc6f` (`data/campaigns/iquitos_v6_trial31/dataset_acceptance.json`), de la campaña definitiva `factura_v30`. Antes: dataset `iquitos_v6_trial15` con 14 edificios (D-V6-62; D-V6-63 a D-V6-75), verificado el 2026-12-04 con 15/15 puertas, hash `c427cd73744ffed6a50aa191e5f485ef76352ad2b447ed970dd805876625e87f` (`data/campaigns/iquitos_v6_trial15/dataset_acceptance.json`); `iquitos_v6_trial14` es el anterior
 **Ámbito:** `D:\MADRLCitytleranflexresdr` · **Exclusión:** `D:\madrl_lima`
 **Estado conciliado:** [STATUS](../STATUS.md) · **Hoja de ruta:** [hoja_ruta_modulos.md](../../docs/plans/hoja_ruta_modulos.md) (módulo 3b)
 **Revisión:** 2026-12-03 (D-V6-62; antes 2026-11-07, D-V6-14 y D-V6-15)

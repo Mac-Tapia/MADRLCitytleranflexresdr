@@ -82,7 +82,8 @@ def test_every_measured_block_is_closed_exactly(distilled, building):
     bills = dl._DEFAULT_MEASUREMENTS.query('building_id == @building and year == 2023')
     for m in bills.itertuples():
         month = frame['month'] == m.month
-        # the CSV is written with 6 decimals (%.6f): at most ~1e-3 kWh of rounding per block
+        # the CSV is written with 6 decimals (%.6f): at most ~1e-3 kWh of rounding per block (SPEC-016 P-V6-13;
+        # with the positive base load below, the FR-016.1 and FR-016.2 checks that FR-016.9 keeps)
         assert total[month & peak].sum() == pytest.approx(m.energia_punta_kwh, abs=1e-3)
         assert total[month & ~peak].sum() == pytest.approx(m.energia_fuera_punta_kwh, abs=1e-3)
     assert len(results[building].report) == len(bills)

@@ -2369,3 +2369,15 @@ def test_the_four_notebooks_form_one_route_with_the_current_campaign():
     assert f'{episodes} x 8760' in cli and 'cs.chain_lines(ARTIFACT_ROOT)' in cli
     quickstart = '\n'.join(_source(c) for c in _load(NOTEBOOKS[1])['cells'])
     assert f'{episodes} episodios' in quickstart and "'--stage', 'campaign'" in quickstart
+
+
+def test_the_tutorial_states_the_closing_of_the_definitive_campaign():
+    # SPEC-018 D-18.31 and SPEC-016 D-V6-139 (owner 2026-12-15): the markdown names the frozen ZIP, the KPI senses of
+    # the battery health and the declared limitations, as the specs and configs/evaluation/kpis.yaml state them.
+    header = _markdown_cell('# MADRL CityLearn v3 — Tutorial de entrenamiento')
+    assert 'D-18.31' in header and 'D-V6-139' in header and '`iquitos_factura_v30_42f43589`' in header
+    for limitation in ('presupuesto igual de pasos', 'intensidad de carbono constante', 'sin cota LP/MPC', 'EM.030',
+                       'rejilla de 5 niveles', 'pesos a priori'):
+        assert limitation in header, limitation
+    section = _markdown_cell('## Sección 8: KPIs de la campaña')
+    assert 'se minimizan los ciclos V2B y V2G de los VE' in section and 'D-V6-139' in section

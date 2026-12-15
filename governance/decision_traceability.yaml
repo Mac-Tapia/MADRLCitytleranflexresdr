@@ -15,8 +15,7 @@ specs:
   - specs/018-campana-factura-v22/spec.md
   - specs/019-despliegue-peru/spec.md
 
-implemented_without_tag:
-  - P-V6-13
+implemented_without_tag: []
 
 decisions:
   # ---------------- SPEC-015 ----------------
@@ -362,8 +361,8 @@ decisions:
     code: [CityLearn/citylearn/dec_pomdp.py]
   D-V6-13:
     no_code:
-      kind: pending
-      reason: "BESS and each charger socket are own actions (write_ev_v6.py, D-V6-38); the air-conditioning action is missing (D-V6-2); native-interface clause replaced by D-M3-7"
+      kind: process
+      reason: "implemented: each building acts on its BESS, its air conditioning (cooling_device) and each charger socket (tests/fresh_training/test_step_trace.py checks the action names); the files are a frozen input of factura_v30 (SPEC-018 D-18.31): closed without adding the tag"
   D-V6-14:
     code: [uc3m/application/dataset/cooling_calibration.py, uc3m/application/dataset/hvac_capacity.py,
            tools/dataset/build_v6_parts.py, tools/dataset/distill_building_loads.py]
@@ -511,9 +510,9 @@ decisions:
     code: [configs/dataset/ev_v6.yaml]
   P-V6-13:
     no_code:
-      kind: pending
-      reason: "implemented as the abs=1e-3 tolerance of tests/fresh_training/test_distill_physical.py (a test, outside the code roots) but untagged"
-      implemented_in: [tests/fresh_training/test_distill_physical.py]
+      kind: rationale
+      reason: "a test rule, not code: the 1e-3 kWh per block closure tolerance of tests/fresh_training/test_distill_physical.py (CSV written with 6 decimals)"
+    evidence: [tests/fresh_training/test_distill_physical.py]
   P-V6-14:
     no_code:
       kind: superseded
@@ -575,14 +574,14 @@ decisions:
     code: [uc3m/application/dataset/peak_contrast.py, tools/dataset/build_fresh_campaign_dataset.py, tools/dataset/build_v6_parts.py]
   FR-016.9:
     no_code:
-      kind: pending
-      reason: "build_fresh_campaign_dataset.py keeps the v5 gates for v6 (ev_pilot_only replaced by ev_fleet_written) but untagged, and FR-016.1, 2 and 6 have no gate of their own"
+      kind: process
+      reason: "the v5 gates stay in the v6 build (22/22 in trial31); FR-016.1 and FR-016.2 are checked by tests/fresh_training/test_distill_physical.py and FR-016.6 by test_fr_016_9_bess_energy_conservation.py on the built dataset; the builder is a frozen input of factura_v30 (SPEC-018 D-18.31): closed without adding the tag"
+    evidence: [tests/fresh_training/test_fr_016_9_bess_energy_conservation.py, tests/fresh_training/test_distill_physical.py]
   FR-016.10:
     code: [CityLearn/citylearn/dec_pomdp.py, CityLearn/citylearn/v3/bill.py]   # 4-backend smoke on iquitos_v6 pending
   FR-016.11:
-    no_code:
-      kind: pending
-      reason: "tuple contract in progress in uncommitted uc3m/application/evaluation/tuple_contract.py (another session); not traced until committed"
+    code: [uc3m/application/evaluation/tuple_contract.py]
+    evidence: [tests/fresh_training/test_v3_tuple_contract.py]
 
   D-V6-63:
     code: [tools/dataset/write_ev_v6.py, tools/dataset/build_fresh_campaign_dataset.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py]
@@ -872,12 +871,11 @@ decisions:
       reason: "owner scope 2026-12-04: fix all confirmed findings, rebuild trial15, new campaign factura_v22; v21 retired. Tracked in specs/018 tasks.md"
   D-18.2:
     no_code:
-      kind: pending
-      reason: "external/ deviations are declared in configs/algorithms/native.yaml declared_limitations (WP-ALG, uncommitted); tag on integration"
+      kind: process
+      reason: "implemented: every external/ deviation is declared in configs/algorithms/native.yaml declared_limitations (HAPPO, MATD3, MAAC; verified 2026-12-15); that file is a frozen input of factura_v30 (SPEC-018 D-18.31): closed without adding the tag"
   D-18.3:
-    no_code:
-      kind: pending
-      reason: "robust pilot gate (uc3m/application/training/pilot_gate.py, WP-BACK, uncommitted) and 3 seeds in configs/experiments/iquitos.yaml; tag on integration"
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_attempt_acceptance.py, tests/fresh_training/test_budget_cut_recovery.py]
   D-18.4:
     no_code:
       kind: process
@@ -902,9 +900,8 @@ decisions:
       kind: process
       reason: "export paid the generation component (Osinergmin 048-2025 and 070-2026); implemented and traced under D-V6-69 (CityLearn export_tariff, reward, building cost, KPIs; uc3m kpi_contract and bill_cost settle with the trace's export_price)"
   D-18.10:
-    no_code:
-      kind: pending
-      reason: "no-control reference with unmanaged EV charging; WP-ENV and uc3m no_storage_reference in progress; tag on integration"
+    code: [uc3m/adapters/citylearn/policy_inference.py]
+    evidence: [tests/fresh_training/test_no_control_reference_ev.py]
   D-18.11:
     no_code:
       kind: process
@@ -915,20 +912,23 @@ decisions:
       reason: "every fix carries a failing-then-passing behavioural test; verified per work package at integration"
   FR-018.2:
     no_code:
-      kind: pending
-      reason: "same as D-18.2; tag on integration"
+      kind: process
+      reason: "implemented as D-18.2: deviations declared in configs/algorithms/native.yaml declared_limitations and SPEC-015 (verified 2026-12-15); frozen input of factura_v30 (SPEC-018 D-18.31): closed without adding the tag"
   FR-018.3:
     no_code:
-      kind: pending
-      reason: "trial15 rebuild with every gate green (WP-ENV in progress)"
+      kind: superseded
+      reason: "trial15 was replaced; the campaign dataset is iquitos_v6_trial31 with 22/22 gates (SPEC-018 D-18.30)"
+      superseded_by: D-18.30
   FR-018.4:
     no_code:
-      kind: pending
-      reason: "configs/experiments/iquitos.yaml switched to factura_v22, trial15 and 3 seeds at integration"
+      kind: superseded
+      reason: "factura_v22 was retired without launching; the campaign is factura_v30 (SPEC-018 D-18.30)"
+      superseded_by: D-18.30
   FR-018.5:
     no_code:
-      kind: pending
-      reason: "export pricing coherent in reward, bill, CityLearn KPIs, kpis.yaml and uc3m evaluation; in progress"
+      kind: superseded
+      reason: "the coherent export price in reward, bill, CityLearn KPIs, kpis.yaml and uc3m evaluation is implemented and traced under SPEC-016 D-V6-121"
+      superseded_by: D-V6-121
   FR-018.6:
     no_code:
       kind: process
@@ -948,8 +948,8 @@ decisions:
     evidence: [examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb, tests/fresh_training/test_tutorial_notebooks.py]
   D-18.13:
     no_code:
-      kind: pending
-      reason: "two-step publication: verified code first; factura_v22 prepare, ZIP and Drive in a second commit after trial15 is verified"
+      kind: process
+      reason: "two-step publication applied to every campaign since: code and forks pushed first, then prepare, ZIP and Drive (tools/colab/build_colab_bundle.py refuses unpublished code; factura_v30: push 42f43589, then ZIP 0ecab939)"
   D-18.14:
     no_code:
       kind: process
@@ -976,6 +976,11 @@ decisions:
   D-18.22:
     code: [uc3m/application/training/drive_sync.py, tools/thesis/campaign_results.py]
     evidence: [tests/unit/test_drive_mirror_readonly.py]
+  D-18.31:
+    no_code:
+      kind: process
+      reason: "closing rule of factura_v30 (owner 2026-12-15): its inputs are frozen at the published ZIP 42f43589 and the design choices kept are declared limitations of the thesis; SPEC-019 and the FR-016.9 checks are implemented without touching the campaign"
+    evidence: [tests/fresh_training/test_fr_016_9_bess_energy_conservation.py]
   D-18.30:
     code: [configs/experiments/iquitos.yaml]
     evidence: [examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb, tests/fresh_training/test_tutorial_notebooks.py, tests/fresh_training/test_campaign_contract.py]

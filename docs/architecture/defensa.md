@@ -1,6 +1,8 @@
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-06).** La campaña vigente es `factura_v24` (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`, SPEC-018 D-18.21; cinco etapas autorizadas, **sin entrenamiento**, `scientific_acceptance` falso), sobre el dataset `data/campaigns/iquitos_v6_trial27` (construido, hash `ea3ee5ef…`). `factura_v22` (`iquitos_v6_trial15`) y `factura_v23` (`iquitos_v6_trial24`) se retiraron sin lanzarse, como antes `factura_v21` (`iquitos_v6_trial14`). Todo entorno se crea con el constructor único v3 `citylearn.dec_pomdp.make_citylearn_v3_simulator` (SPEC-016 D-V6-115); la batería usa las curvas de su ficha en `citylearn/v3/battery.py` (D-V6-114) y el BESS de cada edificio es el óptimo del LP de MicroGrids con la batería del catálogo PowerPlus LiFe2433P, sin regla de diseño (D-V6-116, que sustituye a D-V6-104). Recompensa `thesis_indicators_v9`; 26 KPI. Sitio: 14 edificios y 14 agentes (`Building_0..13` = Building_0, Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13); los tres edificios con datos modelados salen del sitio (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
+> **Situación vigente (2026-12-15).** La campaña vigente y definitiva (decisión del propietario) es `factura_v30` (`fresh_iquitos_20261215_factura_v30`, alias `iquitos_factura_v30`, SPEC-018 D-18.30; cadenas independientes por MADRL, D-18.29; cinco etapas autorizadas, **todavía sin entrenar**) sobre el dataset `data/campaigns/iquitos_v6_trial31` (construido, hash `47430227…`, 22/22 puertas). Las entradas de la campaña quedan congeladas desde `42f43589` (D-18.31). Los VE hacen V2B de día y V2G solo en la punta 18–23 h (SPEC-016 D-V6-133); el término de red de la recompensa y `dso_excess` son solo de importación (D-V6-135); seis KPI de salud de la batería con su sentido declarado (D-V6-137, D-V6-139); cada BESS arranca en su mínimo, 1 − DoD (D-V6-138).
+
+> **Registro del 2026-12-06 (superado).** La campaña vigente era `factura_v24` (`fresh_iquitos_20261206_factura_v24`, alias `iquitos_factura_v24`, SPEC-018 D-18.21; cinco etapas autorizadas, **sin entrenamiento**, `scientific_acceptance` falso), sobre el dataset `data/campaigns/iquitos_v6_trial27` (construido, hash `ea3ee5ef…`). `factura_v22` (`iquitos_v6_trial15`) y `factura_v23` (`iquitos_v6_trial24`) se retiraron sin lanzarse, como antes `factura_v21` (`iquitos_v6_trial14`). Todo entorno se crea con el constructor único v3 `citylearn.dec_pomdp.make_citylearn_v3_simulator` (SPEC-016 D-V6-115); la batería usa las curvas de su ficha en `citylearn/v3/battery.py` (D-V6-114) y el BESS de cada edificio es el óptimo del LP de MicroGrids con la batería del catálogo PowerPlus LiFe2433P, sin regla de diseño (D-V6-116, que sustituye a D-V6-104). Recompensa `thesis_indicators_v9`; 26 KPI. Sitio: 14 edificios y 14 agentes (`Building_0..13` = Building_0, Building_1, Building_2, Building_3, Building_4, Building_5, Building_6, Building_7, Building_8, Building_9, Building_10, Building_11, Building_12, Building_13); los tres edificios con datos modelados salen del sitio (SPEC-016 D-V6-62). Compiten tres MADRL: HAPPO (*on-policy*), MATD3 (*off-policy* determinista) y MAAC (*off-policy* estocástico de entropía máxima). MASAC se evaluó hasta `factura_v20` y se retiró (SPEC-015 D-M3-26, `docs/audits/retiro_masac_literatura_20261203.md`); queda como trabajo futuro. La campaña termina con un solo ganador (D-M3-24). Los diagramas 1, 3 y 4 y los bloques de pago y perfil del diagrama 6 muestran el estado vigente; el resto del diagrama 6, los diagramas 2, 5, 7, 8 y 9 y la tabla final conservan el diseño y la corrida v4, retirada el 2026-11-01. El flujo vigente está en `docs/architecture/runbook.md`.
 
 # Arquitectura y Flujo de Trabajo — MADRL CityLearn v3
 ## Sustentacion de Tesis
@@ -8,9 +10,9 @@
 **Proyecto:** Multi-agente de aprendizaje por refuerzo profundo para gestion coordinada de
 flexibilidad energetica, emisiones de carbono y eficiencia economica en comunidades inteligentes.
 
-**Caso de estudio:** 14 edificios institucionales/comerciales reales de Iquitos, Peru (2023-2025), con facturas medidas en todo el periodo (dataset `iquitos_v6_trial27`, construido el 2026-12-06).
+**Caso de estudio:** 14 edificios reales de Iquitos, Peru (`Building_0..13`, 2023-2025), cada uno con su propio horario y sus facturas medidas en todo el periodo (dataset `iquitos_v6_trial31`, construido el 2026-12-15).
 
-**Resultado principal:** pendiente; `factura_v24` aún no se ha entrenado. La corrida v4 (MATD3 primero,
+**Resultado principal:** pendiente; `factura_v30` aún no se ha entrenado. La corrida v4 (MATD3 primero,
 Kruskal-Wallis p = 0.0459) se retiró el 2026-11-01 y no es evidencia vigente.
 
 ---
@@ -33,7 +35,7 @@ flowchart LR
         direction TB
         RAW["Facturas electricas medidas\n14 edificios (sin los tres con datos modelados)\nD-V6-62"]
         PIPE["Pipeline destilacion\nNSL residual + EV + BESS\ntools/dataset/build_fresh_campaign_dataset.py"]
-        DS[("data/campaigns/iquitos_v6_trial27\nsplits/*/schema.json\nconstruido")]
+        DS[("data/campaigns/iquitos_v6_trial31\nsplits/*/schema.json\nconstruido")]
         RAW --> PIPE --> DS
     end
 
@@ -46,7 +48,7 @@ flowchart LR
 
     subgraph MADRL_BLOQUE["④ Entrenamiento MADRL"]
         direction TB
-        ALGS["3 algoritmos (factura_v24)\nHAPPO · MATD3 · MAAC"]
+        ALGS["3 algoritmos (factura_v30)\nHAPPO · MATD3 · MAAC"]
         EJES["3 escenarios\nE1 Flex · E2 CO2 · E3 Costo"]
         GPU["Colab · CLI unica · tutorial\npiloto + compuerta de aprendizaje\ncribado E1 semilla 901 · HPO\nconfirmacion · sensibilidad\nuna fase: HAPPO+MATD3+MAAC (D-M3-27)"]
         ALGS --> EJES --> GPU
@@ -92,7 +94,7 @@ flowchart LR
 
 ## Diagrama 2 — Pipeline del Dataset Iquitos 2023-2025
 
-> Vigente (2026-12-06): dataset `data/campaigns/iquitos_v6_trial27` de `factura_v24` (construido), con los 14 edificios del sitio (`Building_0..13`; los tres edificios con datos modelados salieron, SPEC-016 D-V6-62). Las cifras del dataset (kWp, kWh, tomas, VE, dimensiones) se leen de su `dataset_build_manifest.json` y de su `schema.json`; este diagrama no fija ninguna.
+> Vigente (2026-12-15): dataset `data/campaigns/iquitos_v6_trial31` de `factura_v30` (construido, 22/22 puertas), con los 14 edificios del sitio (`Building_0..13`; los tres edificios con datos modelados salieron, SPEC-016 D-V6-62). Las cifras del dataset (kWp, kWh, tomas, VE, dimensiones) se leen de su `dataset_build_manifest.json` y de su `schema.json`; este diagrama no fija ninguna.
 
 ```mermaid
 flowchart TD
@@ -107,7 +109,7 @@ flowchart TD
         BUILD["build_fresh_campaign_dataset.py\nconfigs/dataset/*.yaml\nun bloque de operacion por edificio, sin tipo (D-V6-76)"]
     end
 
-    subgraph DATASET["data/campaigns/iquitos_v6_trial27"]
+    subgraph DATASET["data/campaigns/iquitos_v6_trial31"]
         direction LR
         SPLITS["train_2023 / validation_2024 / test_2025\nschema.json + Building_0..13"]
         PROV["provenance.json\ndataset_acceptance.json"]
@@ -248,7 +250,7 @@ flowchart LR
 
 ## Diagrama 5 — Flujo de Entrenamiento: 12 Corridas (two_phase_happo_masac_v3)
 
-> Histórico: protocolo de la corrida v4, retirada el 2026-11-01. El flujo vigente de `factura_v24` (una fase, `[[HAPPO, MATD3, MAAC]]`, D-M3-27) está en `docs/architecture/runbook.md`.
+> Histórico: protocolo de la corrida v4, retirada el 2026-11-01. El flujo vigente de `factura_v30` (una fase, `[[HAPPO, MATD3, MAAC]]`, D-M3-27; cada MADRL recorre su cadena de etapas por su cuenta, SPEC-018 D-18.29) está en `docs/architecture/runbook.md`.
 
 ```mermaid
 flowchart TD
@@ -367,7 +369,7 @@ flowchart LR
 
 ## Diagrama 7 — Pipeline de Evaluacion y Seleccion del Mejor MADRL
 
-> Histórico: evaluación de la corrida v4, retirada el 2026-11-01. En `factura_v24` la selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado.
+> Histórico: evaluación de la corrida v4, retirada el 2026-11-01. En `factura_v30` la selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado.
 
 ```mermaid
 flowchart TD

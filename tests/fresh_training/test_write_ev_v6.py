@@ -101,7 +101,10 @@ def test_the_online_queue_contract_is_written(written):
                           'kwh_per_km': RULES['classes'][kind]['kwh_per_km']['value'],
                           # D-V6-123: times the fossil volume share of the class fuel (Diesel B5 0.95)
                           'tailpipe_co2_kg_per_km': RULES['classes'][kind]['tailpipe_co2_kg_per_km']['value']
-                          * RULES['fuel_fossil_share'][RULES['class_fuel'][kind]]['value']}
+                          * RULES['fuel_fossil_share'][RULES['class_fuel'][kind]]['value'],
+                          # D-V6-134: the pickup leaves at its recommended minimum plus its round trip
+                          **({'departure_soc': 1.0 - RULES['battery_and_charger']['battery_depth_of_discharge']['value']
+                              + spec.session_kwh/spec.battery_kwh} if kind == 'pickup' else {})}
     assert schema['electric_vehicle_classes']['pickup']['tailpipe_co2_kg_per_km'] == pytest.approx(0.249*0.95)
     assert schema['electric_vehicle_classes']['moto']['tailpipe_co2_kg_per_km'] == pytest.approx(0.0481)
     for b in (1, 13):

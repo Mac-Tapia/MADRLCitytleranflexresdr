@@ -36,7 +36,7 @@ def test_the_site_limit_is_the_sum_of_the_2023_maximum_demand():
     limits = connection_limits(ROOT)
     assert len(limits['buildings']) == 14
     assert limits['import_kw'] == pytest.approx(sum(r['max_demand_kw'] for r in limits['buildings'].values()))
-    assert limits['export_kw'] == limits['import_kw']
+    assert limits['export_kw'] is None and 'D-V6-135' in limits['export_rule']   # no export limit (2026-12-15)
     assert limits['import_kw'] == pytest.approx(2655.5, abs=0.05)               # owner decision of 2026-12-05
     assert limits['buildings']['Building_10']['months'] == 11                    # Building_10: one partial month excluded
 
@@ -47,6 +47,6 @@ def test_the_campaign_normalizer_carries_the_train_limits():
         pytest.skip('the configured campaign normalizer is not in this checkout')
     refs = json.loads(normalizer.read_text(encoding='utf-8'))['v3_references']
     assert refs['grid_connection']['import_kw'] == pytest.approx(2655.5, abs=0.05)
-    assert refs['grid_connection']['export_kw'] == refs['grid_connection']['import_kw']
+    assert refs['grid_connection'].get('export_kw') is None                      # D-V6-135: import limit only
     assert refs['flex_terms']['dso_excess'] > 0.0                                 # the uncontrolled run exceeds it
     assert refs['grid_connection_source']['decision'] == 'SPEC-016 D-V6-103'

@@ -1,5 +1,6 @@
 """SPEC-015 D-M3-69 (owner 2026-12-08, «continuar los pesos»): confirm and sensitivity start from the retained
-weights of the frozen HPO configuration, with a fixed seed assignment, a recorded sha256 and a trust check."""
+weights of the frozen HPO configuration, with a fixed seed assignment, a recorded sha256 and a trust check.
+SPEC-015 D-M3-71 (owner 2026-12-15, factura_v30): the default is off, so confirm and sensitivity train from scratch."""
 import hashlib
 import json
 from pathlib import Path
@@ -55,13 +56,16 @@ def test_the_stage_rows_get_their_weights_and_a_missing_source_refuses(tmp_path,
     (tmp_path/'campaign_manifest.json').write_text(json.dumps({'hpo_candidates_by_algorithm': {'MAAC': {
         'c00': {**hyper, 'gamma': 0.9999}, 'c01': hyper}}}), encoding='utf-8')
     freezes = {'MAAC': SimpleNamespace(reason='free text, not JSON', hyperparameters=hyper)}
+    # D-M3-71: off by default, so no frozen row takes HPO weights even when they are retained.
+    assert fc.CONTINUE_HPO_WEIGHTS is False
+    assert fc._initial_weights(tmp_path/'campaign_manifest.json', rows, freezes) == {}
+    monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', True)        # the D-M3-69 path, on an explicit owner choice
     out = fc._initial_weights(tmp_path/'campaign_manifest.json', rows, freezes)
     assert [out[r['treatment_id']]['source_seed'] for r in rows] == [901, 902, 903]*4
     rows.append({'treatment_id': 'confirm/maac/e2/seed_1001', 'algorithm': 'MAAC', 'scenario': 'E2', 'seed': 1001,
                  'requires': ['configuration_freeze']})
     with pytest.raises(PermissionError, match='no retained HPO weights'):
         fc._initial_weights(tmp_path/'campaign_manifest.json', rows, freezes)
-    assert fc.CONTINUE_HPO_WEIGHTS is True
 
 
 def test_the_retained_weights_are_read_from_drive_when_drive_sync_freed_them(tmp_path):

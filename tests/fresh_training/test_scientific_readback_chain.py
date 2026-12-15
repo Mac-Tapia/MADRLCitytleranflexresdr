@@ -117,16 +117,13 @@ def test_hpo_candidates_remain_distinct_then_complete_test_analysis_reloads(tmp_
     for algorithm, labels in promoted['promoted'].items():
         assert json.loads(frozen[algorithm]['reason'])['chosen'] in labels      # chosen among the promoted
     assert selected['status'] == 'ok' and (manifest.parent/'test_unlock.json').is_file()
-    # SPEC-015 D-M3-69: confirm continues the weights of the frozen HPO candidate, so it refuses without them.
-    with pytest.raises(PermissionError, match='no retained HPO weights'):
-        fc.run_stage(manifest, 'confirm', learner, REPO, authorized=True)
+    # SPEC-015 D-M3-71 (factura_v30): confirm trains from scratch even when the HPO checkpoints are retained.
     _retain_synthetic_hpo_checkpoints(manifest)
+    assert fc.CONTINUE_HPO_WEIGHTS is False
     assert fc.run_stage(manifest, 'confirm', learner, REPO, authorized=True)['status'] == 'training_complete'
     confirm_records = [json.loads(path.read_text(encoding='utf-8'))
                        for path in manifest.parent.glob('confirm/**/resolved_treatment.json')]
-    assert confirm_records and all(record['initial_weights']['decision'] == 'D-M3-69'
-                                   and record['initial_weights']['source_stage'] == 'hpo'
-                                   for record in confirm_records)
+    assert len(confirm_records) == n*3*12 and all('initial_weights' not in record for record in confirm_records)
     # The test split stays closed until the candidate is chosen on validation.
     assert pipeline.main(['evaluate', '--manifest', str(manifest), '--split', 'test_2025']) == 2
     evaluated = pipeline.evaluate_stage(manifest, stage='confirm', split='validation_2024',

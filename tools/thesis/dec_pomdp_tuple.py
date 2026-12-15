@@ -244,12 +244,13 @@ def render(t: dict) -> str:
         lines.append(f'| {name} | {w:g} |')
     g = t['grid_connection']
     lines += ['', '## 4. Punto de conexión con la red pública', '',
-              (f'Límite de importación {g.get("import_kw")} kW y de exportación {g.get("export_kw")} kW (suma de la máxima '
-               'demanda facturada de 2023 de los 14 edificios; la exportación igual a la importación es un supuesto '
-               'declarado, SPEC-016 D-V6-103). Sin control, el exceso medio sobre los límites es '
-               f'{t["uncontrolled_mean_excess_kw"]} kW. El límite es una señal de la recompensa (`dso_excess`) y una '
-               'observación (`grid_import_headroom`, `grid_export_headroom`); no recorta nada: el excedente FV se '
-               'guarda en el BESS, carga los VE y el resto se exporta completo a la red pública.') if g else
+              (f'Límite de importación {g.get("import_kw")} kW (suma de la máxima demanda facturada de 2023 de los '
+               '14 edificios, SPEC-016 D-V6-103). La exportación no tiene límite: el sitio forma parte de la '
+               'distribuidora y exporta todo el excedente (SPEC-016 D-V6-135, propietario 2026-12-15). Sin control, '
+               f'el exceso medio sobre el límite de importación es {t["uncontrolled_mean_excess_kw"]} kW. El límite es '
+               'una señal de la recompensa (`dso_excess`) y una observación (`grid_import_headroom`); no recorta '
+               'nada: el excedente FV se guarda en el BESS, carga los VE y el resto se exporta completo a la red '
+               'pública.') if g else
               'Sin límites del punto de conexión: `dso_excess` no aplica y sus márgenes quedan en la cota.', '']
     return '\n'.join(lines)
 

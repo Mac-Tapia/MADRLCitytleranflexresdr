@@ -1437,7 +1437,12 @@ def size_der(out: Path, audit_dir: Path, weather_frames, inventory, measured, fx
                 'valley_hours': valley, 'valley_hours_convention': "values of the building CSV 'hour' column",
                 'valley_source': f'8 hours of lowest mean demand of Building_{building} in {DESIGN_YEAR} (billed '
                                  'loads by hour of day), outside the 18:00-23:00 peak block (D-V6-131)'}
-            schema['dispatch_rule'] = {'mode': dispatch_rule.RULE, 'source': dispatch_rule.SOURCE}
+            # SPEC-016 D-V6-133 (owner 2026-12-15): the pickup may export above its floor only in the bills' peak
+            # block, in the same 'hour' convention as the valley hours; outside it, V2B never exports
+            schema['dispatch_rule'] = {'mode': dispatch_rule.RULE, 'source': dispatch_rule.SOURCE,
+                                       'peak_hours': list(PEAK_BLOCK_HOURS),
+                                       'peak_hours_convention': "values of the building CSV 'hour' column",
+                                       'peak_source': "the bills' 18:00-23:00 peak block (PEAK_BLOCK_HOURS, D-V6-133)"}
         bess_cfg = economics['bess']
         if bess > 0:
             config['electrical_storage'] = {'type': 'citylearn.energy_model.Battery', 'autosize': False, 'attributes': {
@@ -2027,6 +2032,27 @@ def declared_side_matches(entry: dict, name: str, side) -> bool:
     return side is None or record.get('bound') == side
 
 
+def dispatch_rule_gate(schema: dict, peak_hours=PEAK_BLOCK_HOURS) -> dict:
+    """SPEC-016 D-V6-131/D-V6-133 (gate): the dispatch flow the environment reads is the one decided.
+
+    The root ``dispatch_rule`` names the current rule (``citylearn.v3.dispatch.RULE``) and the bills' peak block;
+    every building carries 8 valley hours outside that block. Returns the checks and ``passed``."""
+    from citylearn.v3 import dispatch as dispatch_rule
+    root = schema.get('dispatch_rule') or {}
+    peak = sorted(int(h) for h in peak_hours)
+    buildings = {}
+    for name, config in schema['buildings'].items():
+        valley = [int(h) for h in ((config.get('dispatch_rule') or {}).get('valley_hours') or ())]
+        buildings[name] = {'valley_hours': valley,
+                           'passed': len(valley) == 8 and not set(valley) & set(peak)}
+    checks = {'mode': root.get('mode'), 'expected_mode': dispatch_rule.RULE,
+              'peak_hours': root.get('peak_hours'), 'expected_peak_hours': peak, 'buildings': buildings}
+    checks['passed'] = bool(root.get('mode') == dispatch_rule.RULE
+                            and sorted(int(h) for h in (root.get('peak_hours') or ())) == peak
+                            and all(row['passed'] for row in buildings.values()))
+    return checks
+
+
 def thermal_bounds_gate(calibration: dict, audit_dir: Path, decisions_path: Path = None) -> bool:
     """SPEC-016 D-V6-65: True when every 5R1C parameter at a calibration bound is a physical limit or declared.
 
@@ -2313,6 +2339,10 @@ def main(argv=None):
                                'them; they are the best bill fit, their error is in audit/schedule_gate.json and '
                                'their generated peak passes the peak contrast.')
         pending_decisions.update(pending_owner_decisions(design['registry']))
+        # SPEC-016 D-V6-133: the written dispatch rule allows V2G only in the peak block, with valleys outside it
+        dispatch_gate = dispatch_rule_gate(schema)
+        _write_json(audit_dir/'dispatch_rule_gate.json', dispatch_gate)
+        gates['dispatch_rule_peak_v2g'] = dispatch_gate['passed']
         gates['every_building_g2v_and_v2g'] = all(
             any(c['hardware'].get('direction') == 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())
             and any(c['hardware'].get('direction') != 'unidirectional' for c in schema['buildings'][name].get('chargers', {}).values())

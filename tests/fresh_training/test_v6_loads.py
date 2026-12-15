@@ -151,6 +151,7 @@ def test_the_v6_bess_schema_attributes_are_the_catalog_module_of_the_lp_optimum(
     assert attributes['capacity'] == size.capacity_kwh == 30*3.3
     assert attributes['nominal_power'] == size.nominal_power_kw == pytest.approx(30*1.61)
     assert attributes['efficiency'] == model.efficiency and attributes['depth_of_discharge'] == model.depth_of_discharge
+    assert attributes['depth_of_discharge'] == 0.8          # SPEC-016 D-V6-138: the datasheet's shut-down SoC of 20 %
     assert attributes['capacity_power_curve'] == [[0.0, 1.0], [1.0, 1.0]]
     assert attributes['power_efficiency_curve'] == [[0.0, model.efficiency], [1.0, model.efficiency]]
     assert not hasattr(v6, 'size_v6_bess')                    # the D-V6-104 energy-balance rule is retired

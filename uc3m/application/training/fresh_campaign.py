@@ -985,8 +985,10 @@ def _materialize(row, manifest, artifacts: Path, root: Path, algorithm_config, f
     return row
 
 
-# SPEC-015 D-M3-69 (owner 2026-12-08, «continuar los pesos»): confirm and sensitivity continue the HPO weights.
-CONTINUE_HPO_WEIGHTS = True
+# SPEC-015 D-M3-69 (owner 2026-12-08, «continuar los pesos») let confirm and sensitivity continue the HPO weights.
+# SPEC-015 D-M3-71 (owner 2026-12-15, campaign factura_v30) ends it: every confirm and sensitivity seed trains from
+# scratch, so the 12 confirm seeds are independent replicas. The D-M3-69 path stays for an explicit owner choice.
+CONTINUE_HPO_WEIGHTS = False
 
 
 def _initial_weights(manifest_path: Path, rows, freezes) -> Dict[str, Dict[str, object]]:

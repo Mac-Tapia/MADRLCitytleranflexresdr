@@ -111,7 +111,7 @@ def test_v6_ev_quantities_come_from_the_v6_fleet_and_its_config():
     assert by[('ev_pickup_penetration', 'district')]['value'] == 0.05 and by[('ev_pickup_penetration', 'district')]['origin'] == 'cited'
     moto = by[('ev_moto_penetration', 'district')]                     # owner assumption, declared with its reason
     assert moto['origin'] == 'assumption' and moto['assumption'] is True and 'extrapolates' in moto['reason']
-    assert by[('ev_fleet_composition', 'district')]['value'] == {'moto': 0.6305, 'mototaxi': 0.2746, 'pickup': 0.0949}
+    assert by[('ev_fleet_composition', 'district')]['value'] == {'moto': 0.773, 'mototaxi': 0.126, 'pickup': 0.101}   # D-V6-136
     assert not any(n.startswith('ev_pilot_penetration_') for n in names)
     # D-V6-97: direct CO2 factors per class and per fuel, cited (RAGEI 2019, UPME, Enfoque UTE 2024, Toyota WLTP)
     assert by[('ev_pickup_tailpipe_co2_kg_per_km', 'district')]['value'] == 0.249

@@ -52,14 +52,15 @@ def test_named_classes_follow_the_predominant_type(rules):
 
 
 @pytest.mark.parametrize('vehicle_type, n, expected', [
-    ('Motos_Motokars_Massive', 52, {'moto': 33, 'mototaxi': 14, 'pickup': 5}),
-    ('Emergency_Ambulances', 11, {'moto': 7, 'mototaxi': 3, 'pickup': 1}),
-    ('Motos_Students', 7, {'moto': 4, 'mototaxi': 2, 'pickup': 1}),
+    ('Motos_Motokars_Massive', 52, {'moto': 40, 'mototaxi': 7, 'pickup': 5}),
+    ('Emergency_Ambulances', 11, {'moto': 9, 'mototaxi': 1, 'pickup': 1}),
+    ('Motos_Students', 7, {'moto': 5, 'mototaxi': 1, 'pickup': 1}),
     ('Motos_Cars', 1, {'moto': 1, 'mototaxi': 0, 'pickup': 0}),
-    ('Motos_Taxis_Buses', 32, {'moto': 20, 'mototaxi': 9, 'pickup': 3}),
+    ('Motos_Taxis_Buses', 32, {'moto': 25, 'mototaxi': 4, 'pickup': 3}),
 ])
 def test_fleet_split_follows_the_iquitos_class_shares(rules, vehicle_type, n, expected):
-    # D-V6-95 (owner 2026-12-05, replaces the 80/20 split of D-V6-26): CONAM 2006 shares, largest remainder
+    # D-V6-95 (owner 2026-12-05, replaces the 80/20 split of D-V6-26): Iquitos shares, largest remainder; D-V6-136
+    # (owner 2026-12-15): MTC 2023 registry of the PDM Iquitos 2025-2045 (52 x 0.773 = 40.2, x 0.126 = 6.6, x 0.101 = 5.3)
     fleet = es.fleet_split(vehicle_type, n, rules)
     assert fleet == expected and sum(fleet.values()) == n
 
@@ -95,8 +96,10 @@ def test_every_building_of_the_site_has_evs_and_sockets_even_with_a_low_pe(rules
 def test_the_evs_are_the_iquitos_shares_times_the_official_pe_of_each_class(rules):
     # D-V6-94 and D-V6-95 (owner 2026-12-05): spaces x 0.85 (D-V6-83) x sum(class share x class PE)
     plan = es.ev_plan(parking_m2=9000.0, vehicle_type='Motos_Motokars_Massive', use='Commercial_Mall', rules=rules)
-    share = 0.6305*0.05 + 0.2746*0.05 + 0.0949*0.05   # D-V6-132   # CONAM 2006 table 6, land counts
-    assert rules['fleet_split']['composition'] == {'moto': 0.6305, 'mototaxi': 0.2746, 'pickup': 0.0949}
+    share = 0.773*0.05 + 0.126*0.05 + 0.101*0.05   # D-V6-132   # D-V6-136: MTC 2023 via PDM Iquitos 2025-2045 p. 356
+    assert rules['fleet_split']['composition'] == {'moto': 0.773, 'mototaxi': 0.126, 'pickup': 0.101}
+    assert sum(rules['fleet_split']['composition'].values()) == pytest.approx(1.0)
+    assert 'TOMO_I_DIAGNOSTICO_PDM_IQUITOS_2045.pdf' in rules['fleet_split']['source']
     assert plan.vehicles == round(0.85*plan.spaces*share) and plan.space_class == 'moto'
     assert plan.vehicles <= plan.chargers and plan.penetration == {'moto': 0.05, 'mototaxi': 0.05, 'pickup': 0.05}  # D-V6-132
     assert plan.fleet['moto'] > plan.fleet['pickup'] > 0 and plan.penetration_group == ''
@@ -141,7 +144,8 @@ def test_every_inventory_building_gets_a_plan_and_heavy_fleets_are_declared(rule
     totals = {c: sum(p.fleet[c] for b, p in plans.items() if b in site) for c in ('moto', 'mototaxi', 'pickup')}
     # D-V6-76: smallest A.010 space; D-V6-83: x 0.85 peak occupancy; D-V6-94/95: official PE x Iquitos class shares;
     # before the V2G pickups of D-V6-63 that the build adds
-    assert totals == {'moto': 74, 'mototaxi': 32, 'pickup': 11}               # CONAM 2006 land counts (audit 2026-12-05)
+    # D-V6-136: MTC 2023 shares of the PDM Iquitos 2025-2045 (CONAM 2006 gave 74, 32, 11: the same 117 vehicles)
+    assert totals == {'moto': 91, 'mototaxi': 17, 'pickup': 9}
     assert all(min(p.fleet.values()) >= 0 for p in plans.values())
     assert sum(p.chargers for p in plans.values()) > 2                      # replaces the 2-motorcycle pilot
 
@@ -294,3 +298,24 @@ def test_direct_co2_factors_follow_their_cited_fuel_and_consumption(rules):
     assert share['gasoline']['value'] == 1.0 and share['gasoline']['reason']
     grid = yaml.safe_load((REPO/'configs/dataset/grid_emissions.yaml').read_text(encoding='utf-8'))
     assert 1 - grid['fuels']['diesel_2']['biogenic_volume_fraction']['value'] == share['diesel']['value']
+
+
+def test_one_city_wide_composition_and_the_located_buildings(rules):
+    # D-V6-136 (owner 2026-12-15): the city is uniform, every building takes the MTC 2023 registry of the PDM Iquitos
+    # 2025-2045 (p. 356); the PDLC San Juan Bautista estimate (MPM 2018, p. 174) is a cited contrast, never used
+    split = rules['fleet_split']
+    contrast = split['contrast']
+    assert contrast['used'] is False and 'pdlc-mdsjb-jun-2024.pdf' in contrast['source'] and 'p. 174' in contrast['source']
+    counts = {'moto': 70500, 'mototaxi': 61000 + 1058, 'pickup': 361 + 95 + 202}
+    for kind, value in counts.items():
+        assert contrast['composition'][kind] == pytest.approx(value/sum(counts.values()), abs=1e-6)
+    assert 'by_district' not in split
+    assert es.class_weights('Motos_Motokars', rules) == pytest.approx(split['composition'])
+    located = split['building_district']['buildings']
+    assert set(located) == {f'Building_{i}' for i in range(14)}               # only the 14 buildings of the site
+    for building, row in located.items():
+        if row['district'] is None:                                            # no published address: declared
+            assert 'no published address' in row['source'] and 'lat' not in row, building
+            continue
+        assert 'http' in row['source'], building                               # every location carries its link
+        assert -4.0 < row['lat'] < -3.6 and -73.4 < row['lon'] < -73.2, building   # inside the city of Iquitos

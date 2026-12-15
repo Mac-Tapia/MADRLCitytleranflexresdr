@@ -127,8 +127,16 @@ citylearn_v3_kpis:
   - {name: battery_charge_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_charge_kwh]}
   - {name: battery_discharge_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_discharge_kwh]}
   - {name: battery_throughput_total, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_total_throughput_kwh]}
-  - {name: battery_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_equivalent_full_cycles_count]}
+  # SPEC-016 D-V6-137 (propietario, 2026-12-15): mas ciclos equivalentes = mas desgaste; el sentido pasa a minimize
+  - {name: battery_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_equivalent_full_cycles_count]}
   - {name: battery_capacity_fade_ratio, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_capacity_fade_ratio]}
+  # SPEC-016 D-V6-137: salud de bateria del BESS y de los VE (horas bajo el minimo recomendado: meta 0)
+  - {name: battery_hours_below_recommended_minimum, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_battery_health_below_recommended_minimum_h]}
+  - {name: ev_v2b_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_v2b_equivalent_full_cycles_count]}
+  - {name: ev_v2g_equivalent_full_cycles, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_v2g_equivalent_full_cycles_count]}
+  - {name: ev_capacity_fade_ratio, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_capacity_fade_ratio]}
+  - {name: ev_hours_below_recommended_minimum, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_health_below_recommended_minimum_h]}
+  - {name: ev_departure_soc_mean, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_performance_departure_soc_mean_ratio]}
   - {name: ev_departure_count, axis: flexibility, objective: OE1, sense: minimize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_events_departure_count]}
   - {name: ev_departure_met_count, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_events_departure_met_count]}
   - {name: ev_departure_within_tolerance_count, axis: flexibility, objective: OE1, sense: maximize, ratio_to_baseline: false, source: citylearn_v2.evaluate_v2, citylearn_v2_names: [district_ev_events_departure_within_tolerance_count]}

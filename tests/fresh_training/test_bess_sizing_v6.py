@@ -23,7 +23,7 @@ def test_the_catalog_model_is_the_first_with_every_parameter_declared():
     model = bs.select_catalog_model(bs.load_battery_catalog(CATALOG))
     assert model.name == 'PowerPlus LiFe2433P'
     assert (model.capacity_kwh, model.nominal_power_kw, model.efficiency, model.depth_of_discharge) == \
-        (3.3, 1.61, 0.96, 1.0)
+        (3.3, 1.61, 0.96, 0.8)       # SPEC-016 D-V6-138: the datasheet's recommended shut-down SoC is 20 %
     # 14 %/year of the datasheet per hour, 0.14/8760 (audit 2026-12-04: the former 0.00159817 was 100 x that)
     assert model.loss_coefficient == pytest.approx(0.14/8760, rel=1e-3)
 
@@ -50,7 +50,7 @@ def test_the_lp_optimizes_the_catalog_battery_and_not_the_microgrids_example():
     params = bs.lp_battery_parameters(model)
     assert params['charge_efficiency'] == pytest.approx(math.sqrt(0.96))
     assert params['discharge_efficiency'] == pytest.approx(math.sqrt(0.96))
-    assert params['minimum_soc_fraction'] == pytest.approx(0.0)
+    assert params['minimum_soc_fraction'] == pytest.approx(0.2)      # 1 - DoD (D-V6-138)
     assert params['max_discharge_time_h'] == pytest.approx(3.3/1.61)
     economics = sd.catalog_bess_economics(sd.load_economics(), model)
     bess = economics['bess']

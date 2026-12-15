@@ -27,9 +27,10 @@ REWARD_OBSERVATIONS = ('hour', 'net_electricity_consumption', 'electricity_prici
 BILL_OBSERVATIONS = ('bill_month_block_peak_kw', 'bill_in_peak_block', 'bill_demand_usd_kw_month',
                      'bill_export_usd_kwh', 'bill_demand_charge_debt')
 # D-V6-99: the public grid connection point the shared flexibility terms read (CityLearnDecPOMDPEnv.GRID_FIELDS).
-# D-V6-103: and the headroom to the connection-point limits that the dso_excess term reads.
+# D-V6-103: and the headroom to the connection-point import limit that the dso_excess term reads (D-V6-135: no
+# export limit, so no export headroom).
 GRID_OBSERVATIONS = ('grid_district_net_power', 'grid_day_max_abs_power', 'grid_day_mean_abs_power',
-                     'grid_import_headroom', 'grid_export_headroom')
+                     'grid_import_headroom')
 CHARGER_PREFIX = 'electric_vehicle_storage_'
 # SPEC-016 D-V6-108: the action of the controllable DHW tank (CityLearn StorageTank) of a building with a DHW heater.
 DHW_STORAGE_ACTION = 'dhw_storage'

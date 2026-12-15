@@ -2,6 +2,8 @@
 #   P-V6-4: BESS model PowerPlus LiFe2433P in parallel units
 #   D-V6-116: the v6 BESS is the MicroGrids LP optimum with the catalog battery (size_bess_lp, lp_battery_parameters)
 #   D-V6-130: the BESS is at least the battery that covers the design night (size_bess_night)
+#   D-V6-138: the catalog depth of discharge is the datasheet's 0.8 (shut-down SoC 20 %); the LP minimum SOC and the
+#             night sizing use it
 """BESS of iquitos_v6 (FR-016.6): the economic optimum of the MicroGrids LP with the catalog battery (SPEC-016 D-V6-116).
 
 The MicroGrids LP, run at build time by tools/dataset/size_der_microgrids.solve_microgrids (a reference-only build tool, governance/dependency_roles.yaml), minimizes the net present cost of

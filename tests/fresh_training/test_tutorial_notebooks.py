@@ -1294,11 +1294,12 @@ def test_tutorial_building_control_cell_checks_the_real_environment(capsys):
         assert bess is (row['bess_kwh'] > 0) and bess is ('electrical_storage_soc' in row['observations'])
         # SPEC-016 D-V6-99: the public grid connection point; D-V6-75: the bill state plus the pending demand charge
         # of the spread reward; D-V6-98: the export price of the public grid; D-V6-103: the headroom to the import
-        # and export limits of the connection point; D-V6-125: the pending direct CO2 credit after the debt;
-        # D-V6-112: the remaining episode fraction, always last.
-        assert row['observations'][-12:] == ['grid_district_net_power', 'grid_day_max_abs_power',
+        # limit of the connection point (D-V6-135: no export limit, no export headroom); D-V6-125: the pending direct
+        # CO2 credit after the debt; D-V6-112: the remaining episode fraction, always last.
+        assert 'grid_export_headroom' not in row['observations']
+        assert row['observations'][-11:] == ['grid_district_net_power', 'grid_day_max_abs_power',
                                              'grid_day_mean_abs_power', 'grid_import_headroom',
-                                             'grid_export_headroom', 'bill_month_block_peak_kw',
+                                             'bill_month_block_peak_kw',
                                              'bill_in_peak_block', 'bill_demand_usd_kw_month', 'bill_export_usd_kwh',
                                              'bill_demand_charge_debt', 'ev_direct_co2_credit',
                                              'episode_remaining_fraction']

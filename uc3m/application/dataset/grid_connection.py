@@ -3,7 +3,8 @@
 Owner decisions of 2026-12-05: «aprender los límites» (the agents observe their headroom to the connection-point limits
 and the reward's dso_excess term is active), «máxima demanda de 2023» (import limit = sum over the site's buildings of
 the maximum demand measured in the design-year bills) and export limit equal to the import limit, declared as an
-assumption. Nothing is curtailed (owner: «nada se debe perder; se almacena, se cargan los VE y lo restante se exporta
+assumption; SPEC-016 D-V6-135 (owner 2026-12-15) withdrew that export limit: the site is part of the distributor and
+exports without a cap (D-V6-131), so only the import limit is returned. Nothing is curtailed (owner: «nada se debe perder; se almacena, se cargan los VE y lo restante se exporta
 a la red pública»): the limit is a learning signal of the reward, the simulator exports every surplus kWh.
 
 Universal: any site whose bills carry monthly energy and load factor. The maximum demand of a month is
@@ -38,7 +39,8 @@ def building_max_demand_kw(records, year: int = DESIGN_YEAR) -> Mapping[str, obj
 
 
 def connection_limits(campaign_root: Path, year: int = DESIGN_YEAR) -> Mapping[str, object]:
-    """Import and export limit of the connection point (kW) with the per-building maximum demand that sums to it."""
+    """Import limit of the connection point (kW) with the per-building maximum demand that sums to it; no export limit
+    (SPEC-016 D-V6-135)."""
     root = Path(campaign_root)
     id_map = json.loads((root/'audit/building_id_map.json').read_text(encoding='utf-8'))['map']
     buildings = {}
@@ -53,7 +55,12 @@ def connection_limits(campaign_root: Path, year: int = DESIGN_YEAR) -> Mapping[s
     if missing:
         raise ValueError(f'no measured {year} bill with a load factor for {missing}')
     total = float(sum(row['max_demand_kw'] for row in buildings.values()))
-    return {'import_kw': total, 'export_kw': total, 'year': year,
+    # SPEC-016 D-V6-135 (owner 2026-12-15): no export limit. The site is part of the distributor and exports every
+    # surplus kWh without a cap (D-V6-131, DS 031-2026-EM art. 7 does not apply); the 2026-12-05 export limit equal
+    # to the import one was a declared assumption without a source and is withdrawn from the reward and the
+    # observation. The import limit stays (the billed maximum demand).
+    return {'import_kw': total, 'export_kw': None, 'year': year,
             'rule': 'sum of the maximum demand E/(LF x hours) of the measured bills of the design year',
-            'export_rule': 'equal to the import limit (owner 2026-12-05, declared assumption)',
+            'export_rule': ('no export limit: the site is part of the distributor and exports without a cap '
+                            '(owner 2026-12-15, SPEC-016 D-V6-135; replaces the 2026-12-05 assumption)'),
             'decision': 'SPEC-016 D-V6-103', 'buildings': buildings}

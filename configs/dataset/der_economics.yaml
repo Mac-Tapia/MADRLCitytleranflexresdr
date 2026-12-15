@@ -81,7 +81,8 @@ pv:
 bess:
   # SPEC-016 D-V6-116 (owner 2026-12-06): the LP optimizes the catalog battery the schema installs. Round trip, depth
   # of discharge and charge/discharge time come from the catalog model (CityLearn/data/misc/battery_choices.yaml,
-  # first model with every parameter: PowerPlus LiFe2433P, 3.3 kWh, 1.61 kW, 0.96, DoD 1.0) through
+  # first model with every parameter: PowerPlus LiFe2433P, 3.3 kWh, 1.61 kW, 0.96, DoD 0.8 from the
+  # datasheet's recommended shut-down SoC of 20 %, SPEC-016 D-V6-138) through
   # size_der_microgrids.catalog_bess_economics; the upstream MicroGrids example values (0.40 USD/Wh, 0.95 x 0.95,
   # minimum SOC 0.2, 5 h) are no longer used. Investment per kWh = pack + PCS x kW/kWh of the module.
   pack_usd_per_kwh:

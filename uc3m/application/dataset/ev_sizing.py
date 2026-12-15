@@ -7,7 +7,8 @@ Decisions implemented here (governance/decision_traceability.yaml):
   D-V6-89: every building of the site has at least one EV and one dual-socket charger (pilot minimum)
   D-V6-94: PE per class, the same in every building (pickup 5 % cited, NDC ECM30; moto and mototaxi 1 %, owner
            assumption); the use sets the PC only
-  D-V6-95: class shares of the Iquitos fleet (CONAM 2006) replace the 80/20 split by predominant type
+  D-V6-95: class shares of the Iquitos fleet replace the 80/20 split by predominant type
+  D-V6-136: one city-wide composition, the MTC 2023 registry quoted by the PDM Iquitos 2025-2045
 
 Spaces = parking area / area per space (RNE A.010 dimensions with half the aisle); charging points (PC) by the
 declared use (D-V6-85, configs/dataset/ev_pilot_by_use.yaml); EVs = concurrent vehicles x class share x class PE
@@ -92,7 +93,8 @@ def space_class(vehicle_type: str, rules: Mapping) -> str:
 
 def class_weights(vehicle_type: str, rules: Mapping) -> dict[str, float]:
     """D-V6-95 (owner 2026-12-05, replaces the 80/20 split by predominant type of D-V6-26): the share of each class in
-    the land vehicle fleet of Iquitos (CONAM 2006, table 6 counts), the same in every building; ``vehicle_type`` no longer weighs."""
+    the land vehicle fleet of Iquitos, the same in every building (D-V6-136: the city is uniform, MTC 2023 registry of
+    the PDM Iquitos 2025-2045); ``vehicle_type`` no longer weighs."""
     composition = {c: float(rules['fleet_split']['composition'][c]) for c in CLASSES}
     total = sum(composition.values())
     if total <= 0:

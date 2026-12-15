@@ -309,13 +309,14 @@ def test_confirm_runs_frozen_hyperparameters_and_identity_includes_them(tmp_path
         return True
     _restrict_stage(campaign, 'confirm', first_per_algorithm)
     calls, learner = _record_calls()
-    # SPEC-015 D-M3-69: without retained HPO weights the stage is refused; this test covers the frozen
-    # hyperparameters only (the weight continuation is tested in test_initial_weights_d_m3_69.py and
-    # test_scientific_readback_chain.py), so it then starts without them.
+    # SPEC-015 D-M3-69: with the weight continuation on, the stage is refused without retained HPO weights.
+    monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', True)
     with pytest.raises(PermissionError, match='no retained HPO weights'):
         fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
-    monkeypatch.setattr(fc, '_initial_weights', lambda *args: {})
+    # SPEC-015 D-M3-71 (factura_v30): the default trains from scratch, with no initial weights.
+    monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', False)
     result = fc.run_stage(manifest_path, 'confirm', learner, REPO, authorized=True)
+    assert all('initial_weights' not in call for call in calls)
     assert result['completed_treatments'] == 3   # one per algorithm (D-M3-26)
     algorithm_config = fc.load_algorithm_config(REPO/'configs/algorithms/native.yaml')
     for call in calls:
@@ -367,13 +368,14 @@ def test_sensitivity_writes_hashed_derived_catalog_with_treatment_weights(tmp_pa
     _freeze_all(manifest_path, json.loads(manifest_path.read_text(encoding='utf-8')))
     rows = _restrict_stage(campaign, 'sensitivity', lambda r: r['algorithm'] == 'MATD3' and r['seed'] == 1001)
     calls, learner = _record_calls()
-    # SPEC-015 D-M3-69: without retained HPO weights the stage is refused; this test covers the frozen
-    # hyperparameters only (the weight continuation is tested in test_initial_weights_d_m3_69.py and
-    # test_scientific_readback_chain.py), so it then starts without them.
+    # SPEC-015 D-M3-69: with the weight continuation on, the stage is refused without retained HPO weights.
+    monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', True)
     with pytest.raises(PermissionError, match='no retained HPO weights'):
         fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
-    monkeypatch.setattr(fc, '_initial_weights', lambda *args: {})
+    # SPEC-015 D-M3-71 (factura_v30): the default trains from scratch, with no initial weights.
+    monkeypatch.setattr(fc, 'CONTINUE_HPO_WEIGHTS', False)
     result = fc.run_stage(manifest_path, 'sensitivity', learner, REPO, authorized=True)
+    assert all('initial_weights' not in call for call in calls)
     assert result['completed_treatments'] == len(rows) == 6
     for call in calls:
         catalog_path = campaign/call['scenario_catalog']

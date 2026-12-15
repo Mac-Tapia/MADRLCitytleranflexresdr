@@ -6,6 +6,7 @@
 #   D-V6-85: EV pilot by declared use; the installed sockets must fit in its charging points (PC)
 #   D-V6-90: online queue in CityLearn: arrivals table, drivers' thresholds, class parameters, sockets all AWAY
 #   D-V6-97: kwh_per_km and tailpipe_co2_kg_per_km of each class in the schema (direct CO2 avoided KPI)
+#   D-V6-134: departure_soc of a class with a declared rule (pickup: recommended minimum + round trip)
 #   D-V6-123: the schema tailpipe factor counts only the fossil volume of the class fuel (Diesel B5 95 %)
 """Chargers and EVs of the FIFO queue into a CityLearn schema (SPEC-016 T1, docs/plans/modulo3b_iquitos_v6.md).
 
@@ -208,9 +209,26 @@ def write_ev_fleet(dataset_dir: Path, schema: dict, *, plans: Mapping, operation
         kind: {'battery_kwh': spec.battery_kwh, 'session_kwh': spec.session_kwh,
                'stays_connected': spec.stays_connected,
                'kwh_per_km': float(_value(rules['classes'][kind]['kwh_per_km'])),
-               'tailpipe_co2_kg_per_km': fossil_tailpipe_co2_kg_per_km(rules, kind)}
+               'tailpipe_co2_kg_per_km': fossil_tailpipe_co2_kg_per_km(rules, kind),
+               **departure_soc(rules, kind, spec)}
         for kind in rules['classes'] for spec in (q.vehicle_class(kind, rules),)}
     return report
+
+
+def departure_soc(rules: dict, kind: str, spec) -> dict:
+    """D-V6-134 (owner 2026-12-15): the class required SOC at departure when ev_v6.yaml declares its rule, the
+    recommended minimum (1 - battery_depth_of_discharge) plus the energy of the daily round trip (session energy of
+    the class), read by citylearn.v3.ev_queue (``departure_soc``); {} for a class without it (full, D-V6-90)."""
+    declared = rules['classes'][kind].get('departure_soc')
+    if not declared:
+        return {}
+    if declared.get('rule') != 'recommended_minimum_plus_round_trip':
+        raise ValueError(f"{kind}: unknown departure_soc rule {declared.get('rule')!r} (SPEC-016 D-V6-134)")
+    minimum = 1.0 - float(_value(rules['battery_and_charger']['battery_depth_of_discharge']))
+    value = minimum + float(spec.session_kwh)/float(spec.battery_kwh)
+    if not 0.0 < value <= 1.0:
+        raise ValueError(f'{kind}: departure SOC {value} outside (0, 1] (SPEC-016 D-V6-134)')
+    return {'departure_soc': value}
 
 
 def fossil_tailpipe_co2_kg_per_km(rules: dict, kind: str) -> float:

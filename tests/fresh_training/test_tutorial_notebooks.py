@@ -226,6 +226,10 @@ def test_tutorial_first_drive_restore_creates_the_campaign_folder(tmp_path):
     client = Mock()
     client.project_python.return_value = 'remote-python'
     client.drive_root.side_effect = drive_root
+    # the restore summaries of 2.1 are the real helpers (D-18.29(8)), not mock attributes
+    from tools.colab import colab_session as real_cs
+    client.restore_summary_lines.side_effect = real_cs.restore_summary_lines
+    client.rejected_inprogress.side_effect = real_cs.rejected_inprogress
 
     seen = {}
 
@@ -493,9 +497,9 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     index = next(i for i, s in enumerate(sources) if s.startswith('# 1.5b '))
     assert sources[index - 1].startswith('# 1.5 ') and sources[index + 1].startswith('# 2.1 ')
     cell = sources[index]
-    # Owner request 2026-11-28: the cell cleans Drive without edits; it keeps the current campaign.
-    assert re.search(r'^CLEAN_DRIVE = True\b', cell, re.MULTILINE)
-    cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
+    # Owner, 2026-12-15 (SPEC-018 D-18.29(8)): the cell ships listing only; deleting needs CLEAN_DRIVE = True.
+    assert re.search(r'^CLEAN_DRIVE = False\b', cell, re.MULTILINE)
+    assert re.search(r'^MEASURE_DRIVE_USAGE = False\b', cell, re.MULTILINE)
     # The restart of the current campaign is tested apart; here its results must stay.
     cell = re.sub(r'^RESTART_CAMPAIGN = True\b', 'RESTART_CAMPAIGN = False', cell, count=1, flags=re.MULTILINE)
     exec(cell, {'IN_COLAB': False})
@@ -558,10 +562,14 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     assert sorted(p.name for p in campaigns.iterdir()) == [alias, f'{alias}_9b10130e_colab_modular_overlay.zip']
     assert [p.name for p in (campaigns / alias).iterdir()] == [campaign_id]
     assert not any(p.exists() for p in old)
-    # A second run finds nothing left to clean; without finished attempts there is no projection yet.
+    # A second run finds nothing left to clean and, as shipped, skips the slow per-attempt measure of Drive.
     exec(cell, state)
     out = capsys.readouterr().out
-    assert 'ya está limpio' in out and 'GiB libres' in out and 'tras el piloto' in out
+    assert 'ya está limpio' in out and 'GiB libres' in out and 'MEASURE_DRIVE_USAGE = False' in out
+    # Asked for, the measure runs; without finished attempts there is no projection yet.
+    cell = re.sub(r'^MEASURE_DRIVE_USAGE = False\b', 'MEASURE_DRIVE_USAGE = True', cell, count=1, flags=re.MULTILINE)
+    exec(cell, state)
+    assert 'tras el piloto' in capsys.readouterr().out
     # Finished pilot attempts in Drive give the per-algorithm size and the projection per stage.
     pilot = campaigns / alias / campaign_id / 'outputs/pilot'
     # A drive_sync staging copy (.restoring_/.partial_/.old_) is not an attempt and is not measured.
@@ -931,7 +939,6 @@ def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and
     # The v10 pilot has finished attempts that a relaunch reuses, so the cell ships with the restart off.
     assert re.search(r'^RESTART_CAMPAIGN = False\b', cell, re.MULTILINE)
     cell = re.sub(r'^RESTART_CAMPAIGN = False\b', 'RESTART_CAMPAIGN = True', cell, count=1, flags=re.MULTILINE)
-    cell = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', cell, count=1, flags=re.MULTILINE)
     alias, campaign_id = 'iquitos_factura_v9', 'fresh_iquitos_20261128_factura_v9'
     campaigns = tmp_path / 'MyDrive' / 'MADRL_campaigns'
     project = tmp_path / 'project'
@@ -956,10 +963,8 @@ def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and
     exec(cell, state)
     assert 'No se reinicia la campaña: hay 1 intentos terminados' in capsys.readouterr().out
     assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
-    # SPEC-015 D-M3-14 (factura_v27 pilot, 2026-12-11): a campaign prepared with other inputs (here a manifest the
-    # CLI refuses) is retired whole, finished attempts included: Drive is moved to evidence, the Colab copy removed.
-    # The cell retires it as shipped (RESTART_CAMPAIGN = False): running every cell needs no manual edit.
-    shipped = re.sub(r'^CLEAN_DRIVE = True\b', 'CLEAN_DRIVE = False', original, count=1, flags=re.MULTILINE)
+    # Owner, 2026-12-15 (SPEC-018 D-18.29(8)): a campaign prepared with other inputs is never moved on its own.
+    shipped = original
     # Owner, 2026-12-12: a cut never loses progress. A manifest Drive cannot read yet after a reconnection is not a
     # change of code: the cell stops and moves nothing, so the finished attempt stays where it is.
     (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{', encoding='utf-8')
@@ -967,14 +972,28 @@ def test_tutorial_restart_removes_interrupted_starts_keeps_finished_attempts_and
         exec(shipped, state)
     assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
     assert not (campaigns.parent / cs.EVIDENCE_FOLDER).exists()
+    # A manifest the CLI refuses (other inputs) stops the cell as shipped and moves nothing (the 2026-12-14 incident).
     (drive_campaign / 'outputs' / 'campaign_manifest.json').write_text('{}', encoding='utf-8')
-    exec(shipped, state)
+    with pytest.raises(RuntimeError, match='RETIRE_CHANGED_CAMPAIGN = True'):
+        exec(shipped, state)
+    assert (finished / 'completion.json').is_file() and (local_campaign / 'pilot').is_dir()
+    assert not (campaigns.parent / cs.EVIDENCE_FOLDER).exists()
+    # Only the owner's flag retires it whole, finished attempts included: Drive moved to evidence, Colab copy removed.
+    assert re.search(r'^RETIRE_CHANGED_CAMPAIGN = False\b', shipped, re.MULTILINE)
+    retire = re.sub(r'^RETIRE_CHANGED_CAMPAIGN = False\b', 'RETIRE_CHANGED_CAMPAIGN = True', shipped, count=1,
+                    flags=re.MULTILINE)
+    exec(retire, state)
     out = capsys.readouterr().out
-    assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'se prepara de cero' in out
+    assert 'La campaña se preparó con otras entradas (inputs_unrecorded' in out and 'campaña nueva de cero' in out
     retired = sorted((campaigns.parent / cs.EVIDENCE_FOLDER).glob(f'{campaign_id}_*'))
     assert len(retired) == 1
     assert (retired[0] / 'outputs' / 'pilot' / 'happo' / 'e1' / 'seed_901' / 'try_02' / 'completion.json').is_file()
     assert not drive_campaign.exists() and not local_campaign.exists()
+    # A retired campaign that was not moved back stops the next run instead of preparing a new one over it.
+    with pytest.raises(RuntimeError, match='retired.jsonl registra que se retiró'):
+        exec(shipped, state)
+    exec(retire, state)
+    assert 'la 7.2 la prepara de cero' in capsys.readouterr().out
 
 
 def test_tutorial_gate_precedes_acceptance_and_delivery_reads_it():
@@ -1380,12 +1399,16 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
             gate_path.write_text(json.dumps({'passed': outcomes[name] == 0}), encoding='utf-8')
         return SimpleNamespace(returncode=outcomes[name], report={'stage': name}, final_sync_failed=False)
 
+    from tools.colab import colab_session as real_cs
     namespace = {'CAMPAIGN_ID': campaign, 'IN_COLAB': True, 'PROJECT_ROOT': tmp_path, 'PYTHON': 'python',
                  'SYNC_COMMAND': ['sync'], 'ARTIFACT_ROOT': tmp_path, 'MANIFEST_PATH': manifest_path,
                  'CAMPAIGN_CONFIG': CAMPAIGN_CONFIG, 'events': events,
                  'cs': SimpleNamespace(run_cli=run_cli, phase_plan_lines=lambda *a: [],
                                        stage_result_lines=lambda *a: ['resumen de la etapa'],
-                                       run_stage_with_sync=run_stage_with_sync)}
+                                       run_stage_with_sync=run_stage_with_sync,
+                                       # the chain readers of the cell are the real ones (D-18.29(8))
+                                       chain_states=real_cs.chain_states, chain_lines=real_cs.chain_lines,
+                                       stopped_chain_alerts=real_cs.stopped_chain_alerts)}
     namespace.update(preset or {})
     try:
         exec(compile(stage, 'tutorial-7.2', 'exec'), namespace)
@@ -2314,3 +2337,25 @@ def test_cell_94_takes_the_hypothesis_decisions_from_the_thesis_rule():
     assert 'decide_hypotheses' in bridge and 'load_rule' in bridge
     text = _markdown_cell('### 9.4 Respuesta')
     assert 'C1' in text and 'C2' in text and 'D-18.17' in text
+
+
+def test_the_four_notebooks_form_one_route_with_the_current_campaign():
+    # Audit 2026-12-15 (SPEC-018 D-18.29(8)): the small notebooks still named factura_v24/v27, a 3-episode pilot and a
+    # blocking gate, had no --stage campaign and no chain status, and the tutorial did not point to any of them.
+    campaign = _configured_campaign()
+    alias, episodes = campaign['storage_alias'], campaign['stages']['pilot']['episodes']
+    version = alias.rsplit('_', 1)[1]
+    route = ('load_environment.ipynb', 'madrl_citylearn_v3_quickstart.ipynb', 'madrl_citylearn_v3_cli.ipynb',
+             'madrl_citylearn_v3_tutorial.ipynb')
+    for relative in ALL_NOTEBOOKS:
+        text = '\n'.join(_source(c) for c in _load(relative)['cells'])
+        assert 'Ruta de cuadernos' in text and all(name in text for name in route), relative
+        if relative == NOTEBOOKS[2]:
+            continue   # the tutorial keeps its dated history in the README section
+        for retired in ('factura_v24', 'factura_v27', '3 episodios', 'compuerta robusta (', '3 x 8760'):
+            assert retired not in text, (relative, retired)
+    cli = '\n'.join(_source(c) for c in _load(NOTEBOOKS[0])['cells'])
+    assert version in cli and f'outputs/campaigns/{alias}/' in cli and '--stage campaign' in cli
+    assert f'{episodes} x 8760' in cli and 'cs.chain_lines(ARTIFACT_ROOT)' in cli
+    quickstart = '\n'.join(_source(c) for c in _load(NOTEBOOKS[1])['cells'])
+    assert f'{episodes} episodios' in quickstart and "'--stage', 'campaign'" in quickstart

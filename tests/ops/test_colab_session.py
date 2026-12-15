@@ -335,3 +335,74 @@ def test_retire_campaign_moves_drive_attempts_to_evidence_and_drops_the_colab_co
     drive_campaign.mkdir(parents=True)
     assert cs.retire_campaign(drive_campaign, local, evidence, stamp='S')['moved_to'] == str(evidence/'cid_S_2')
     assert cs.retire_campaign(drive_campaign, local, evidence) == {'moved_to': None, 'removed_local': None}
+
+
+def test_resume_decision_never_moves_a_campaign_without_the_owner_flag():
+    # SPEC-018 D-18.29(8), owner 2026-12-15: nothing trained is moved without an explicit order.
+    assert cs.resume_decision([])['action'] == 'resume'
+    assert cs.resume_decision(None)['action'] == 'fresh'
+    stop = cs.resume_decision(['source_changed'])
+    assert stop['action'] == 'stop' and 'RETIRE_CHANGED_CAMPAIGN = True' in stop['message']
+    assert cs.resume_decision(['source_changed'], allow_retire=True)['action'] == 'retire'
+    # A refused amendment is never retired, even with the flag, and the message says waiting does not fix it.
+    amendment = cs.resume_decision(['source_changed', 'source_amendment_of_another_source'], allow_retire=True)
+    assert amendment['action'] == 'stop' and 'ZIP corregido' in amendment['message']
+    assert 'source_amendment_of_another_source' in amendment['message']
+    assert 'Espera un minuto' in cs.resume_decision(['manifest_unreadable:OSError'])['message']
+    assert '1.2 a 1.4' in cs.resume_decision(['dataset_missing'])['message']
+    # A campaign retired and not moved back stops the run; the flag lets a new campaign start.
+    record = {'retired_at': 'S', 'source': '/content/drive/MyDrive/MADRL_campaigns/a/cid', 'target': 't',
+              'reasons': ['source_changed']}
+    assert cs.resume_decision(None, retired=record)['action'] == 'stop'
+    assert cs.resume_decision(None, retired=record, allow_retire=True)['action'] == 'fresh'
+
+
+def test_retired_record_finds_the_last_move_of_the_campaign(tmp_path):
+    assert cs.retired_record(tmp_path, 'cid') is None
+    log = tmp_path/'retired.jsonl'
+    log.write_text('\n'.join([
+        json.dumps({'source': '/content/drive/MyDrive/MADRL_campaigns/a/cid', 'target': 'first'}),
+        'not json',
+        json.dumps({'source': r'C:\drive\MADRL_campaigns\a\cid', 'target': 'second'}),
+        json.dumps({'source': '/content/drive/MyDrive/MADRL_campaigns/a/other', 'target': 'x'})]) + '\n',
+        encoding='utf-8')
+    assert cs.retired_record(tmp_path, 'cid')['target'] == 'second'
+    assert cs.retired_record(tmp_path, 'missing') is None
+
+
+def test_restore_summary_lines_show_every_counter_and_each_rejection():
+    # Cell 2.1 audit (2026-12-15): the restore printed nothing for 10-30 minutes and hid its counters.
+    report = {'restored_complete': ['a', 'b'], 'restored_inprogress': ['c'], 'present': [],
+              'rejected': {'inprogress/pilot/maac/try_01': ['sha256 mismatch'], 'pilot/happo/try_02': ['missing']}}
+    lines = cs.restore_summary_lines(report)
+    assert 'Intentos completos restaurados: 2' in lines and 'Ya presentes en Colab: 0' in lines
+    assert any(line.startswith('Intentos en curso restaurados') and line.endswith(': 1') for line in lines)
+    assert '  RECHAZADO inprogress/pilot/maac/try_01: sha256 mismatch' in lines
+    assert cs.restore_summary_lines(None) == ['La restauración no devolvió su informe JSON: revisa la salida de arriba.']
+    # Only a refused cut attempt would restart from episode zero; a refused finished one does not.
+    assert cs.rejected_inprogress(report) == ['inprogress/pilot/maac/try_01']
+    assert cs.rejected_inprogress(None) == [] and cs.rejected_inprogress({'rejected': {}}) == []
+
+
+def test_chain_lines_flag_a_restored_file_and_alert_each_stopped_chain(tmp_path):
+    # SPEC-018 D-18.29: cells 2.1b, 7.2 and 7.3 read the chains with the same helper.
+    assert cs.chain_states(tmp_path) == {} and cs.chain_lines(tmp_path) == []
+    stages = tmp_path / 'stages'
+    stages.mkdir()
+    (stages / 'chains_result.json').write_text('{not json', encoding='utf-8')
+    assert cs.chain_states(tmp_path) == {}
+    chains = {'HAPPO': {'state': 'running', 'stage': 'hpo_screen', 'done': ['pilot']},
+              'MAAC': {'state': 'stopped', 'stage': 'hpo', 'done': ['pilot', 'hpo_screen'],
+                       'reason': 'hpo exited with 1'},
+              'MATD3': {'state': 'complete', 'stage': None, 'done': list(('pilot', 'hpo_screen'))}}
+    (stages / 'chains_result.json').write_text(json.dumps({'chains': chains}), encoding='utf-8')
+    rows = cs.chain_lines(tmp_path)
+    assert rows == ['  HAPPO: en curso en hpo_screen · etapas hechas: pilot',
+                    '  MAAC: detenida en hpo · etapas hechas: pilot, hpo_screen · hpo exited with 1',
+                    '  MATD3: completa · etapas hechas: pilot, hpo_screen']
+    mtime = (stages / 'chains_result.json').stat().st_mtime
+    assert cs.chain_lines(tmp_path, started_at=mtime + 60)[0].startswith('  (estado de la ejecución anterior')
+    assert cs.chain_lines(tmp_path, started_at=mtime - 60) == rows
+    alerts = cs.stopped_chain_alerts(cs.chain_states(tmp_path))
+    assert len(alerts) == 1 and 'la cadena MAAC se detuvo en hpo (hpo exited with 1)' in alerts[0]
+    assert 'vuelve a ejecutarla' in alerts[0]

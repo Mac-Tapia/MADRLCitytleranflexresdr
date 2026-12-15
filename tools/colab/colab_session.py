@@ -186,6 +186,94 @@ def retirable(reasons: Sequence[str]) -> bool:
                for reason in reasons)
 
 
+def restore_summary_lines(report: Optional[dict]) -> List[str]:
+    """Every counter of a drive_sync restore report, in Spanish (cell 2.1); nothing is hidden."""
+    if not isinstance(report, dict):
+        return ['La restauración no devolvió su informe JSON: revisa la salida de arriba.']
+    labels = (('restored_complete', 'Intentos completos restaurados'),
+              ('restored_inprogress', 'Intentos en curso restaurados (siguen desde su último episodio)'),
+              ('present', 'Ya presentes en Colab'),
+              ('restored_failed', 'Intentos fallidos restaurados (su número no se reutiliza)'),
+              ('kept_local', 'Registros locales conservados'),
+              ('quarantined', 'En cuarentena'),
+              ('stage_log_skipped', 'Registros de etapa omitidos'),
+              ('post_files_skipped', 'Evaluaciones o análisis no restaurados'))
+    lines = [f'{label}: {len(report.get(key) or [])}' for key, label in labels if key in report]
+    for relative, reasons in sorted((report.get('rejected') or {}).items()):
+        lines.append(f'  RECHAZADO {relative}: {", ".join(map(str, reasons))}')
+    return lines
+
+
+def rejected_inprogress(report: Optional[dict]) -> List[str]:
+    """Cut attempts whose copy in Drive was refused: relaunching would start them from episode zero."""
+    rejected = (report or {}).get('rejected') or {}
+    return sorted(relative for relative in rejected if 'inprogress' in PurePosixPath(str(relative)).parts
+                  or str(relative).startswith('inprogress'))
+
+
+def retired_record(evidence_root: Path, campaign_id: str) -> Optional[Dict[str, object]]:
+    """The last entry of ``evidence_root/retired.jsonl`` that moved ``campaign_id`` away, or None."""
+    log = Path(evidence_root)/'retired.jsonl'
+    found = None
+    try:
+        lines = log.read_text(encoding='utf-8').splitlines()
+    except OSError:
+        return None
+    for line in lines:
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict) and PureWindowsPath(str(entry.get('source', ''))).name == campaign_id:   # / and \
+            found = entry
+    return found
+
+
+RETIRE_FLAG = 'RETIRE_CHANGED_CAMPAIGN'
+
+
+def resume_decision(changed: Optional[Sequence[str]], *, allow_retire: bool = False,
+                    retired: Optional[Dict[str, object]] = None) -> Dict[str, object]:
+    """What cell 1.5b does with the saved campaign: ``resume``, ``fresh``, ``retire`` or ``stop`` (with its message).
+
+    Owner, 2026-12-15 (SPEC-018 D-18.29(8)): nothing trained is ever moved without an explicit order. A campaign
+    prepared with other inputs stops the cell unless the owner sets ``RETIRE_CHANGED_CAMPAIGN = True``; a campaign
+    that ``retired.jsonl`` shows as moved away stops it too, so a new campaign never starts over a retired one by
+    mistake. Every reason is shown, grouped by what fixes it.
+    """
+    if changed == []:
+        return {'action': 'resume', 'message': 'La campaña preparada coincide con este código: se reanuda.'}
+    if changed is None:
+        if retired and not allow_retire:
+            return {'action': 'stop', 'message': (
+                f"No hay campaña en Drive ni en Colab, pero {EVIDENCE_FOLDER}/retired.jsonl registra que se retiró "
+                f"el {retired.get('retired_at')} a {retired.get('target')} (motivos: {retired.get('reasons')}). "
+                f"No se preparó nada. Para reanudarla, devuelve esa carpeta a {retired.get('source')} y vuelve a "
+                f'ejecutar desde la 1.5b. Para empezar una campaña nueva de cero, pon {RETIRE_FLAG} = True.')}
+        return {'action': 'fresh', 'message': 'No hay campaña preparada en Drive ni en Colab: la 7.2 la prepara de cero.'}
+    reasons = [str(reason) for reason in changed]
+    listed = ', '.join(reasons)
+    if not retirable(reasons):
+        if any(r.startswith('source_amendment_') for r in reasons):
+            advice = ('la enmienda de código del ZIP no reconstruye la huella registrada de la campaña. Esperar no lo '
+                      'arregla: carga un ZIP corregido (1.1b) y vuelve a ejecutar desde la 1.2.')
+        elif any('_path_refused' in r for r in reasons):
+            advice = 'una ruta registrada sale del proyecto. Revisa el manifiesto antes de seguir.'
+        elif any(r.startswith('manifest_unreadable') or r.endswith('_changed_during_verification') for r in reasons):
+            advice = 'Drive aún no deja leer el manifiesto. Espera un minuto y vuelve a ejecutar desde la 1.5.'
+        else:
+            advice = 'falta una entrada en esta sesión. Repite la preparación (1.2 a 1.4) en este servidor.'
+        return {'action': 'stop', 'message': f'No se pudo verificar la campaña guardada ({listed}): {advice} '
+                                             'No se movió nada: su avance sigue en Drive.'}
+    if allow_retire:
+        return {'action': 'retire', 'message': f'La campaña se preparó con otras entradas ({listed}): se retira '
+                                               f'por {RETIRE_FLAG} = True.'}
+    return {'action': 'stop', 'message': (
+        f'La campaña guardada se preparó con otras entradas ({listed}). No se movió nada: sus intentos siguen en '
+        f'Drive. Si el ZIP es el correcto y de verdad quieres apartarla (a {EVIDENCE_FOLDER}, sin borrar) y empezar '
+        f'de cero, pon {RETIRE_FLAG} = True en la 1.5b; si no, carga el ZIP de la campaña.')}
+
+
 def retire_campaign(drive_campaign: Path, local_campaign: Path, evidence_root: Path, *,
                     reasons: Sequence[str] = (), stamp: Optional[str] = None) -> Dict[str, object]:
     """Move the Drive folder of a campaign prepared with other inputs into ``evidence_root``; drop the Colab copy.
@@ -482,6 +570,50 @@ def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, 
     if returncode not in allowed:
         raise CliRefused(returncode, result.report, result.tail)
     return result
+
+
+CHAINS_RESULT = PurePosixPath('stages') / 'chains_result.json'   # written by training/chains.py (D-18.29)
+CHAIN_STATES = {'pending': 'pendiente', 'running': 'en curso', 'evaluating': 'evaluando', 'complete': 'completa',
+                'stopped': 'detenida', 'cancelled': 'cancelada'}
+
+
+def chain_states(artifact_root: Path) -> Dict[str, dict]:
+    """Every chain of stages/chains_result.json; {} when the file is missing or unreadable (never raises)."""
+    try:
+        chains = json.loads((Path(artifact_root) / CHAINS_RESULT).read_text(encoding='utf-8')).get('chains')
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return {str(name): dict(chain) for name, chain in (chains or {}).items() if isinstance(chain, dict)}
+
+
+def chain_lines(artifact_root: Path, *, started_at: Optional[float] = None) -> List[str]:
+    """One line per MADRL with its chain (SPEC-018 D-18.29).
+
+    With ``started_at`` a file older than it is flagged: it was restored from Drive and describes an earlier run.
+    """
+    chains = chain_states(artifact_root)
+    rows = []
+    if chains and started_at is not None:
+        try:
+            if (Path(artifact_root) / CHAINS_RESULT).stat().st_mtime < started_at:
+                rows.append('  (estado de la ejecución anterior; la CLI lo reescribe en cuanto arranca)')
+        except OSError:
+            pass
+    for name, chain in sorted(chains.items()):
+        done = ', '.join(chain.get('done') or []) or 'ninguna'
+        where = f" en {chain['stage']}" if chain.get('stage') else ''
+        why = f" · {chain['reason']}" if chain.get('reason') else ''
+        rows.append(f"  {name}: {CHAIN_STATES.get(chain.get('state'), chain.get('state'))}{where} · "
+                    f"etapas hechas: {done}{why}")
+    return rows
+
+
+def stopped_chain_alerts(chains: Dict[str, dict]) -> List[str]:
+    """A visible warning per stopped chain while the others keep training (cell 7.2 audit, 2026-12-15)."""
+    return [f"AVISO: la cadena {name} se detuvo en {chain.get('stage') or '?'} ({chain.get('reason') or 'sin motivo'})"
+            '; las otras siguen. Cuando la 7.2 termine, vuelve a ejecutarla: esa cadena reanuda donde quedó, con '
+            'sus intentos verificados (SPEC-015 D-M3-14).'
+            for name, chain in sorted(chains.items()) if chain.get('state') == 'stopped']
 
 
 def phase_plan_lines(report: Optional[dict], stage: str) -> List[str]:

@@ -8,7 +8,7 @@
       "original": true
     },
     "uc3m/application/pipeline.py": {
-      "current_sha256": "b613df207c33878d94beaf719c6fa6967f9416ba4b9dac6d9884f1b48770534e",
+      "current_sha256": "e6abecfa36daf7e52e815e08eb7396f77e7200624e20482dc1db2306a07eb75d",
       "original": true
     },
     "uc3m/application/training/chains.py": {

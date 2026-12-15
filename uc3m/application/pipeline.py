@@ -160,7 +160,11 @@ def evaluate_stage(manifest_path: Path, *, project_root: Path = PROJECT_ROOT, st
     if workers == 1 or len(jobs) <= 1:
         errors = [_evaluate_one(*job) for job in jobs]
     else:
-        with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as pool:
+        # SPEC-018 D-18.29(8): spawn, never fork. The independent chains run in threads of the CLI; a forked worker
+        # copies the locks those threads hold (stdout, logging) and can hang forever on the first print.
+        import multiprocessing
+        with ProcessPoolExecutor(max_workers=min(workers, len(jobs)),
+                                 mp_context=multiprocessing.get_context('spawn')) as pool:
             errors = list(pool.map(_evaluate_one, *zip(*jobs)))
     evaluated = []
     for attempt, error in zip(pending, errors):

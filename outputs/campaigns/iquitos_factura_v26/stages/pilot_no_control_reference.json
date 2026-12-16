@@ -1,0 +1,42 @@
+{
+  "policy": "no_storage_reference",
+  "rows": [
+    {
+      "agents": 14,
+      "reward_mean": -0.43163726441457556,
+      "scenario": "E1",
+      "scenario_catalog": "/content/MADRLCitytleranflexresdr/configs/scenarios_recorded.yaml",
+      "schema_path": "data/campaigns/iquitos_v6_trial27/splits/train_2023/schema.json",
+      "schema_sha256": "29d76885e318b0d0155351ef24fca42dda30a7c7f13c0c6ea3d31534de2cff01",
+      "seed": 901,
+      "split": "train_2023",
+      "steps": 8760,
+      "steps_taken": 8760
+    },
+    {
+      "agents": 14,
+      "reward_mean": -0.43163726441457556,
+      "scenario": "E1",
+      "scenario_catalog": "/content/MADRLCitytleranflexresdr/configs/scenarios_recorded.yaml",
+      "schema_path": "data/campaigns/iquitos_v6_trial27/splits/train_2023/schema.json",
+      "schema_sha256": "29d76885e318b0d0155351ef24fca42dda30a7c7f13c0c6ea3d31534de2cff01",
+      "seed": 902,
+      "split": "train_2023",
+      "steps": 8760,
+      "steps_taken": 8760
+    },
+    {
+      "agents": 14,
+      "reward_mean": -0.43163726441457556,
+      "scenario": "E1",
+      "scenario_catalog": "/content/MADRLCitytleranflexresdr/configs/scenarios_recorded.yaml",
+      "schema_path": "data/campaigns/iquitos_v6_trial27/splits/train_2023/schema.json",
+      "schema_sha256": "29d76885e318b0d0155351ef24fca42dda30a7c7f13c0c6ea3d31534de2cff01",
+      "seed": 903,
+      "split": "train_2023",
+      "steps": 8760,
+      "steps_taken": 8760
+    }
+  ],
+  "source": "no_storage_reference policy (uc3m.adapters.citylearn.policy_inference.NoStorageReferencePolicy: the no-control reference of the frozen evaluator, SPEC-015 D-M3-28 I5; EV and machines as the CityLearn RBC, battery never dispatched, cooling as billed) run by run_frozen_episode on the training split, scenario, seed and horizon of each pilot attempt; its reward per agent and step is the sum of the reconciled reward terms / (steps x agents), the quantity reward_terms_mean.total averages in training"
+}

@@ -1,0 +1,280 @@
+{
+  "algorithms": {
+    "HAPPO": {
+      "control_passed": false,
+      "degrees_of_freedom": 4,
+      "episode_noise": 0.005976285980248126,
+      "every_unit_beats_no_control": false,
+      "learning_units": 1,
+      "majority_beats_no_control": false,
+      "mean_beats_no_control_by_margin": false,
+      "mean_final_evaluation_reward": -0.5249365207895086,
+      "mean_improvement": 0.006888153392015169,
+      "mean_no_control_reward": -0.43163726441457556,
+      "mean_tolerance": 0.007355746133809945,
+      "passed": false,
+      "reasons": [],
+      "scale_floor": 0.004316372644145756,
+      "seed_tolerance": 0.01274052603133716,
+      "t_quantile": 2.13184678133629,
+      "trend_passed": false,
+      "units": {
+        "E1/seed_901": {
+          "attempt": "pilot/happo/e1/seed_901/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.510057659733912,
+          "improvement": 0.01527178076562219,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 901,
+          "train_rewards": [
+            -0.54183957047525,
+            -0.5285566657182352,
+            -0.5265677897096278
+          ]
+        },
+        "E1/seed_902": {
+          "attempt": "pilot/happo/e1/seed_902/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.5188800900644974,
+          "improvement": 0.0038771373825430278,
+          "learns": false,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 902,
+          "train_rewards": [
+            -0.5457541602050572,
+            -0.5445353604718799,
+            -0.5418770228225142
+          ]
+        },
+        "E1/seed_903": {
+          "attempt": "pilot/happo/e1/seed_903/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.5458718125701161,
+          "improvement": 0.00151554202788029,
+          "learns": false,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 903,
+          "train_rewards": [
+            -0.5544827116812969,
+            -0.5572750433455126,
+            -0.5529671696534166
+          ]
+        }
+      }
+    },
+    "MAAC": {
+      "control_passed": false,
+      "degrees_of_freedom": 4,
+      "episode_noise": 0.004741790339023891,
+      "every_unit_beats_no_control": false,
+      "learning_units": 3,
+      "majority_beats_no_control": false,
+      "mean_beats_no_control_by_margin": false,
+      "mean_final_evaluation_reward": -0.4606774828835884,
+      "mean_improvement": 0.054343891756984564,
+      "mean_no_control_reward": -0.43163726441457556,
+      "mean_tolerance": 0.005836301353196654,
+      "passed": false,
+      "reasons": [],
+      "scale_floor": 0.004316372644145756,
+      "seed_tolerance": 0.010108770472019595,
+      "t_quantile": 2.13184678133629,
+      "trend_passed": true,
+      "units": {
+        "E1/seed_901": {
+          "attempt": "pilot/maac/e1/seed_901/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.4637191549417532,
+          "improvement": 0.05227437670088897,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 901,
+          "train_rewards": [
+            -0.5320473094351019,
+            -0.48749177921059905,
+            -0.47977293273421295
+          ]
+        },
+        "E1/seed_902": {
+          "attempt": "pilot/maac/e1/seed_902/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.4488631878043068,
+          "improvement": 0.0622059162362994,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 902,
+          "train_rewards": [
+            -0.5393877673679376,
+            -0.4955520763144125,
+            -0.4771818511316382
+          ]
+        },
+        "E1/seed_903": {
+          "attempt": "pilot/maac/e1/seed_903/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.46945010590470526,
+          "improvement": 0.048551382333765325,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 903,
+          "train_rewards": [
+            -0.5321133933206394,
+            -0.4946790444560161,
+            -0.4835620109868741
+          ]
+        }
+      }
+    },
+    "MATD3": {
+      "control_passed": false,
+      "degrees_of_freedom": 4,
+      "episode_noise": 0.006059928751954085,
+      "every_unit_beats_no_control": false,
+      "learning_units": 3,
+      "majority_beats_no_control": false,
+      "mean_beats_no_control_by_margin": false,
+      "mean_final_evaluation_reward": -0.4763976088990474,
+      "mean_improvement": 0.038462653640568445,
+      "mean_no_control_reward": -0.43163726441457556,
+      "mean_tolerance": 0.007458695523553122,
+      "passed": false,
+      "reasons": [],
+      "scale_floor": 0.004316372644145756,
+      "seed_tolerance": 0.012918839604980555,
+      "t_quantile": 2.13184678133629,
+      "trend_passed": true,
+      "units": {
+        "E1/seed_901": {
+          "attempt": "pilot/matd3/e1/seed_901/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.46335757229963725,
+          "improvement": 0.03957266184576663,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 901,
+          "train_rewards": [
+            -0.5129984746304793,
+            -0.4863132029964495,
+            -0.4734258127847127
+          ]
+        },
+        "E1/seed_902": {
+          "attempt": "pilot/matd3/e1/seed_902/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.48316414194337315,
+          "improvement": 0.034864526670962515,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 902,
+          "train_rewards": [
+            -0.5181284889537923,
+            -0.48400261460838073,
+            -0.48326396228282975
+          ]
+        },
+        "E1/seed_903": {
+          "attempt": "pilot/matd3/e1/seed_903/try_01",
+          "beats_no_control": false,
+          "final_evaluation_reward": -0.4826711124541318,
+          "improvement": 0.04095077240497619,
+          "learns": true,
+          "no_control_reward": -0.43163726441457556,
+          "scenario": "E1",
+          "seed": 903,
+          "train_rewards": [
+            -0.5178648244063149,
+            -0.4911229019986264,
+            -0.4769140520013387
+          ]
+        }
+      }
+    }
+  },
+  "attempts": [
+    {
+      "algorithm": "HAPPO",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "8c3b709ead0383d27cac6937d1097b5eaa34abd243c7dc9f5be0748d43087b9e",
+      "path": "pilot/happo/e1/seed_901/try_01",
+      "unit": "E1/seed_901"
+    },
+    {
+      "algorithm": "HAPPO",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "80c7466040d51d49a684f961f9f0be6884515aae225a57ffc50dcab876b08e44",
+      "path": "pilot/happo/e1/seed_902/try_01",
+      "unit": "E1/seed_902"
+    },
+    {
+      "algorithm": "HAPPO",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "4152bd7453e144090c2ef9d0efb81e5b7e4f43f98944a0fd38fdc6eb25cae49d",
+      "path": "pilot/happo/e1/seed_903/try_01",
+      "unit": "E1/seed_903"
+    },
+    {
+      "algorithm": "MAAC",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "1febab5998d14edb3a4a5244079fa90bc7b3ac208398f97d8a400b78d663ae2b",
+      "path": "pilot/maac/e1/seed_901/try_01",
+      "unit": "E1/seed_901"
+    },
+    {
+      "algorithm": "MAAC",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "5791a9b3bef02632804b01257f1a82c5661d00d0d72e63ee5be3c72ac2f7a639",
+      "path": "pilot/maac/e1/seed_902/try_01",
+      "unit": "E1/seed_902"
+    },
+    {
+      "algorithm": "MAAC",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "70ad2612c3e193d92369a12f4324d58bdc702260640390f23b7bf489d178ffdf",
+      "path": "pilot/maac/e1/seed_903/try_01",
+      "unit": "E1/seed_903"
+    },
+    {
+      "algorithm": "MATD3",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "f01ca608044513a20982b54be2c1e72660ec7892a0a65905c80fa28fa9c12174",
+      "path": "pilot/matd3/e1/seed_901/try_01",
+      "unit": "E1/seed_901"
+    },
+    {
+      "algorithm": "MATD3",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "606874d6cb1da4b6b1dd5694a5568368f1ca2c53b8a46182a4196dad8a856b96",
+      "path": "pilot/matd3/e1/seed_902/try_01",
+      "unit": "E1/seed_902"
+    },
+    {
+      "algorithm": "MATD3",
+      "completion_sha256": "cda2ce837718bd59c67909b1ceb7120ccd546c7717742c025d1690e4c85422c0",
+      "learning_evidence_sha256": "87051c1e0fd9d46864c65d12fd72a71beb5f810fbd44332904c52b90b5da11c9",
+      "path": "pilot/matd3/e1/seed_903/try_01",
+      "unit": "E1/seed_903"
+    }
+  ],
+  "campaign_id": "fresh_iquitos_20261206_factura_v26",
+  "evaluation_source": "deterministic evaluation of the final checkpoint of the attempt (load_native_policy + run_frozen_episode, deterministic=True, no optimizer step) with the split, scenario, seed, horizon and normalizer of the no-control reference; same reward per agent and step",
+  "final_evaluation_sha256": "d51a674099f1348158a38a960b5c6fcfc29b77171d5a2ecc3579c45429bb90a2",
+  "min_pilot_seeds": 2,
+  "min_tolerance": 1e-06,
+  "no_control_reference_sha256": "1985de6598abaf7f3b441c44b34e593136458297fb6e21370eae8e5aa8c1c393",
+  "no_control_source": "no_storage_reference policy (uc3m.adapters.citylearn.policy_inference.NoStorageReferencePolicy: the no-control reference of the frozen evaluator, SPEC-015 D-M3-28 I5; EV and machines as the CityLearn RBC, battery never dispatched, cooling as billed) run by run_frozen_episode on the training split, scenario, seed and horizon of each pilot attempt; its reward per agent and step is the sum of the reconciled reward terms / (steps x agents), the quantity reward_terms_mean.total averages in training",
+  "noise_model": "reward = trend + independent episode noise; variance of one episode difference across units at each transition, pooled over transitions, (T-1)(n-1) degrees of freedom",
+  "passed": false,
+  "relative_scale_fraction": 0.01,
+  "rule": "SPEC-015 D-M3-24(6), owner 2026-12-04: per algorithm, (1) trend on training episodes only (warm-up and internal evaluations excluded; episode count must match the plan): a majority of units improve last-first by more than max(t*sigma, scale_floor) and the mean improvement exceeds max(t*sigma/sqrt(n), scale_floor); (2) control: the deterministic evaluation of the final checkpoint beats the no-control reference on every unit and on the mean by scale_floor",
+  "spec_hash": "4999e562aa24e582169ee30f6b22da26ad376fbe463903064e88eb99b8cfe39a",
+  "trend_confidence": 0.95
+}

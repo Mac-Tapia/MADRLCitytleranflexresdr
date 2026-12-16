@@ -1,0 +1,17 @@
+{
+  "base_revision": "42f43589",
+  "campaign_id": "fresh_iquitos_20261215_factura_v30",
+  "decision": "SPEC-018 D-18.32",
+  "files": {
+    "governance/decision_traceability.yaml": {
+      "current_sha256": "7b7f606666cebeb1cd91e3670bd335a2cac5f97dd99208ad05f5d728ba02d5c1",
+      "original": true
+    },
+    "uc3m/application/training/phases.py": {
+      "current_sha256": "88197c0051f58382ab45d0fb4bbd2c98081041d41806d15937521eeb4fad0133",
+      "original": true
+    }
+  },
+  "from_source_sha256": "298830c11ac117a1dcf9c4d4ffb7afd40c146eb47edc7871342f41ec377b7ce2",
+  "schema_version": 1
+}

@@ -118,11 +118,13 @@ de 48 CPU (medidas en `factura_v17`, `docs/audits/mediciones_factura_v17.json`) 
 `factura_v20`) el cribado entra entero a la vez y las demás etapas admiten 26 intentos. Además, tras el piloto, cada uno reserva su pico medido × 1,10
 crecido con `ram_growth_gib_per_episode` hasta los episodios de la etapa (D-M3-16, D-M3-21); el
 pool cuenta junto a cada intento CUDA su contexto en el dispositivo (0,6 GiB, medido en la
-H100), que el asignador de torch no ve. Cada intento recibe al entrar su techo de VRAM y RAM
-(lo libre menos lo que reservan los pendientes que aún pueden entrar a su lado) y sus hilos,
-y el pool le retiene ese techo entero, no solo su reserva: la suma de techos y contextos
-nunca supera la capacidad medida; cada intento ocupa una CPU, así que las CPU medidas en el servidor
-(48 en la H100 de `factura_v17`) también limitan los intentos a la vez. Cada intento registra su pico CUDA real (`cuda_peak` en `learning_evidence.json`). La fracción
+H100), que el asignador de torch no ve. Cada intento recibe al entrar su techo de VRAM y RAM y sus hilos.
+El techo es su reserva más una parte igual del sobrante (lo libre menos lo que reservan los pendientes
+que pueden entrar a su lado), repartida con los huecos que nadie ha pedido todavía; las CPU se reparten
+entre todos los huecos abiertos (SPEC-018 D-18.32, 2026-12-16: en `factura_v30` la cadena de HAPPO pidió
+turno antes y su primer intento retuvo todo lo libre, así que MATD3 y MAAC esperaban con la H100 casi ociosa).
+El pool retiene ese techo, de modo que la suma de techos y contextos nunca supera la capacidad medida;
+cada intento ocupa una CPU, así que las CPU medidas en el servidor también limitan los intentos a la vez. Cada intento registra su pico CUDA real (`cuda_peak` en `learning_evidence.json`). La fracción
 de CUDA es el techo dividido por la VRAM total del dispositivo, que es sobre la que
 torch la aplica, y en el pool el hijo comprueba sus requisitos contra el techo concedido,
 no contra la memoria libre de ese instante; esta última queda registrada como

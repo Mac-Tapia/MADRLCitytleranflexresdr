@@ -196,6 +196,70 @@ def test_an_evaluation_without_a_ram_measurement_keeps_its_workers():
     shared.close()
 
 
+H100 = {'ram_gib': 160.0, 'vram_gib': 95.0, 'cpu_count': 12}
+PILOT_RESERVATIONS = {'HAPPO': {'ram_gib': 6.0, 'vram_gib': 3.0}, 'MATD3': {'ram_gib': 8.0, 'vram_gib': 3.0},
+                      'MAAC': {'ram_gib': 7.0, 'vram_gib': 3.0}}
+
+
+def _launch_pilot(shared, algorithm, guarded):
+    treatments = [{'algorithm': algorithm, 'treatment_id': f'pilot/{algorithm.lower()}/E1/seed_{s}'}
+                  for s in (901, 902, 903)]
+    pool = {'chain': algorithm, 'stage': 'pilot', 'priority': {}, 'reservations': PILOT_RESERVATIONS}
+    report = {'phases': [], 'stopped_at_phase': None, 'status': 'training_complete'}
+    phases = [{'algorithms': [algorithm], 'treatments': treatments}]
+    thread = threading.Thread(target=shared.run, args=(phases, guarded, pool, report), daemon=True)
+    thread.start()
+    return thread, report
+
+
+def test_a_chain_that_asks_later_still_trains_beside_the_first(monkeypatch):
+    """SPEC-018 D-18.32. factura_v30 on the H100 (2026-12-16): HAPPO's chain asked a moment before MATD3's and MAAC's; its first
+    attempt was granted every free GiB and the three HAPPO attempts every CPU, so MATD3 and MAAC waited for HAPPO
+    to end although the device was almost idle (owner: «no voy a gastar recursos para entrenar uno solo»).
+    An attempt keeps its reservation plus a share of the slack, never the slack of the slots nobody claimed yet."""
+    shared = SharedPool(H100, limit=12)
+    release = threading.Event()
+    granted = {}
+
+    def guarded(treatment):
+        granted[treatment['treatment_id']] = dict(treatment['execution'])
+        release.wait(60)   # nobody ends during the check: the nine must run at the same time
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+
+    first, _ = _launch_pilot(shared, 'HAPPO', guarded)
+    assert _wait(lambda: len(shared._running) == 3)
+    later = [_launch_pilot(shared, name, guarded) for name in ('MATD3', 'MAAC')]
+    assert _wait(lambda: len(shared._running) == 9, seconds=8), [a['treatment_id'] for a in shared.admissions]
+    assert {a['chain'] for a in shared.admissions} == {'HAPPO', 'MATD3', 'MAAC'}
+    held = [entry['held'] for entry in shared._running.values()]
+    for key in ('ram_gib', 'vram_gib', 'cpu_count'):
+        assert sum(h[key] for h in held) <= H100[key] + 1e-6
+    for entry in shared._running.values():   # every attempt keeps at least its reservation
+        assert entry['held']['ram_gib'] >= entry['needs']['ram_gib'] - 1e-9
+        assert entry['held']['vram_gib'] >= entry['needs']['vram_gib'] - 1e-9
+    assert all(e['worker_ram_gib'] < H100['ram_gib']/2 for e in granted.values())
+    release.set()
+    for thread, report in [(first, None)] + later:
+        thread.join(10)
+    shared.close()
+
+
+def test_a_sole_slot_still_gets_the_whole_free_device():
+    """With one slot nothing else can enter beside it: the attempt keeps every free GiB, as before."""
+    shared = SharedPool(H100, limit=1)
+    seen = {}
+
+    def guarded(treatment):
+        seen.update(treatment['execution'])
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+
+    thread, report = _launch_pilot(shared, 'MAAC', guarded)
+    thread.join(10)
+    assert report['status'] == 'training_complete'
+    assert seen['worker_ram_gib'] == pytest.approx(H100['ram_gib'])
+    shared.close()
+
+
 def test_a_reservation_larger_than_the_device_fails_alone():
     shared = SharedPool({'ram_gib': 0.5, 'vram_gib': None, 'cpu_count': 8}, limit=2)
     thread, report = _launch(shared, 'MATD3', _treatments('MATD3', 1),

@@ -628,7 +628,16 @@ class SharedPool:
                                                     self._admitted_at.get(e['chain'], -1), e['chain'], e['order']))
 
     def _grant(self, entry) -> Tuple[Dict[str, float], Dict[str, Any]]:
-        """Ceiling and threads of ``entry`` entering now, so every waiting attempt keeps its reservation."""
+        """Ceiling and threads of ``entry`` entering now, so every waiting attempt keeps its reservation.
+
+        SPEC-018 D-18.32 (factura_v30 on the H100, 2026-12-16; owner: «no voy a gastar recursos para entrenar uno
+        solo»): the chains ask at different moments, so the attempts waiting now are not all the attempts that will
+        run beside this one. The grant was every free GiB minus the waiting reservations: HAPPO's chain asked first,
+        its first attempt took 148 GiB of RAM and nearly all the VRAM, its three attempts all the CPUs, and MATD3 and
+        MAAC waited for HAPPO to end on an almost idle device. Now the attempt keeps its reservation plus an equal
+        share of the slack with the slots nobody has claimed yet, and the CPUs are split among every open slot.
+        With every open slot claimed by waiting attempts (or a single slot) the grant is the one of before.
+        """
         waiting: Dict[str, int] = {}
         plain: Dict[str, Dict[str, float]] = {}
         for other in self._pending:
@@ -639,10 +648,20 @@ class SharedPool:
         plain[group] = dict(entry['plain'])
         others = _co_runners(group, plain, {key: self.free[key] for key in ('ram_gib', 'vram_gib')},
                              slots=self.limit - len(self._running) - 1, counts=waiting)
+        # This attempt and the open slots no waiting attempt claims share the slack (SPEC-018 D-18.32).
+        unclaimed = max(1, self.limit - len(self._running) - others['count'])
         cpus = self.free['cpu_count']
-        threads = None if cpus == float('inf') else max(1, int(cpus)//(1 + others['count']))
-        grant = {'cpu_count': float(threads or 1), 'ram_gib': self.free['ram_gib'] - others['ram_gib'],
-                 'vram_gib': self.free['vram_gib'] - others['vram_gib']}
+        threads = (None if cpus == float('inf')
+                   else max(1, int(cpus)//max(1, self.limit - len(self._running))))
+
+        def share(key):
+            free = self.free[key]
+            if free == float('inf'):
+                return free
+            need = entry['needs'][key]
+            return need + max(0.0, free - others[key] - need)/unclaimed
+
+        grant = {'cpu_count': float(threads or 1), 'ram_gib': share('ram_gib'), 'vram_gib': share('vram_gib')}
         execution = dict(entry['treatment'].get('execution') or {})
         if threads is not None:
             execution['torch_threads'] = threads

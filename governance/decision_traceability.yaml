@@ -989,6 +989,9 @@ decisions:
   D-18.29:
     code: [uc3m/application/training/chains.py, uc3m/application/training/phases.py, uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/pilot_gate.py, uc3m/application/pipeline.py, uc3m/application/training/integrity.py, uc3m/application/training/gate_report.py, tools/colab/build_source_amendment.py]
     evidence: [tests/contract/test_independent_chains.py, tests/fresh_training/test_tutorial_notebooks.py]
+  D-18.32:
+    code: [uc3m/application/training/phases.py]
+    evidence: [tests/contract/test_independent_chains.py]
   D-18.27:
     no_code:
       kind: process

@@ -16,6 +16,7 @@ import importlib.util
 import json
 import re
 import subprocess
+import sys
 import sysconfig
 from pathlib import Path, PurePosixPath
 from typing import Iterable, List, Optional, Sequence, Set
@@ -33,7 +34,13 @@ PLATFORM_STDLIB = {'fcntl', 'msvcrt', 'termios', 'pwd', 'grp', 'resource', 'winr
 _STDLIB = Path(sysconfig.get_paths()['stdlib']).resolve()
 
 
+# Windows keeps the standard extension modules (unicodedata, _ssl, ...) in <base_prefix>/DLLs, outside Lib.
+_STDLIB_DLLS = (Path(sys.base_prefix)/'DLLs').resolve()
+
+
 def is_stdlib(name: str) -> bool:
+    if name in getattr(sys, 'stdlib_module_names', ()):      # Python 3.10+
+        return True
     try:
         spec = importlib.util.find_spec(name)
     except (ImportError, ValueError):
@@ -43,7 +50,7 @@ def is_stdlib(name: str) -> bool:
     if spec.origin in ('built-in', 'frozen'):
         return True
     origin = Path(spec.origin or next(iter(spec.submodule_search_locations or []), '')).resolve()
-    return 'site-packages' not in origin.parts and _STDLIB in origin.parents
+    return 'site-packages' not in origin.parts and (_STDLIB in origin.parents or _STDLIB_DLLS in origin.parents)
 
 
 def declared_distributions(pyproject: Path) -> Set[str]:

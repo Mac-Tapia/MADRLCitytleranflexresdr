@@ -5,7 +5,7 @@
 # implemented_in (pending only): files that implement it without the tag; the integrator adds the tag.
 # evidence (optional): tests and notebooks outside the code roots that check or show it; each carries the tag.
 # Classified 2026-11-07 on branch fix/madrl-traceability-docs.
-# 2026-12-03 (D-M3-26): MASAC retired; its MASAC-only decisions (D-M3-1, D-M3-2, D-M3-11, D-M3-15, D-M3-18,
+# 2026-12-03 (D-M3-26): the fourth algorithm retired; its own decisions (D-M3-1, D-M3-2, D-M3-11, D-M3-15, D-M3-18,
 # FR-015.2) are dated history, superseded by D-M3-26, and the current code traces only HAPPO, MATD3 and MAAC.
 schema: madrl.decision_traceability.v1
 specs:
@@ -22,12 +22,12 @@ decisions:
   D-M3-1:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   D-M3-2:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   D-M3-3:
     code: [uc3m/adapters/algorithms/native_entrypoint.py]
@@ -42,7 +42,7 @@ decisions:
   D-M3-8:
     no_code:
       kind: superseded
-      reason: "with sequence replay the rnn 256 candidate needs 11 GiB, so MASAC searches the whole shared grid (factura_v16)"
+      reason: "with sequence replay the rnn 256 candidate needs 11 GiB, so the retired fourth algorithm searched the whole shared grid (factura_v16)"
       superseded_by: D-M3-11
   D-M3-9:
     code: [CityLearn/citylearn/v3/action_grid.py, CityLearn/scripts/citylearn_v3_training_common.py]
@@ -51,7 +51,7 @@ decisions:
   D-M3-11:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   D-M3-12:
     code: [uc3m/application/training/fresh_campaign.py, uc3m/application/training/fresh_tuning.py,
@@ -66,7 +66,7 @@ decisions:
   D-M3-15:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   D-M3-16:
     code: [configs/algorithms/native.yaml, uc3m/application/training/phases.py,
@@ -76,7 +76,7 @@ decisions:
   D-M3-18:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   D-M3-19:
     code: [uc3m/adapters/algorithms/native_entrypoint.py, uc3m/application/training/drive_sync.py,
@@ -120,11 +120,11 @@ decisions:
            tools/ops/audit_modular_training.py, uc3m/domain/campaigns.py,
            uc3m/adapters/algorithms/native_entrypoint.py, configs/algorithms/native.yaml,
            uc3m/multicriteria/stats_tests.py]
-    evidence: [tests/fresh_training/test_d_m3_26_masac_retired.py,
+    evidence: [tests/fresh_training/test_d_m3_26_three_madrl_only.py,
                examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
   D-M3-27:
     code: [configs/experiments/iquitos.yaml, configs/algorithms/native.yaml, uc3m/application/training/phases.py]
-    evidence: [tests/fresh_training/test_d_m3_26_masac_retired.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
+    evidence: [tests/fresh_training/test_d_m3_26_three_madrl_only.py, examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb]
   D-M3-28:
     code: [uc3m/application/evaluation/fresh_analysis.py, uc3m/application/evaluation/kpi_contract.py,
            uc3m/application/evaluation/frozen_evaluation.py, uc3m/application/evaluation/model_selection.py,
@@ -313,7 +313,7 @@ decisions:
   FR-015.2:
     no_code:
       kind: superseded
-      reason: "MASAC-only rule; MASAC and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; MASAC is recommended as future work"
+      reason: "rule of the retired fourth algorithm only; it and its code were retired on 2026-12-03 (D-M3-26). Kept as a dated decision; that algorithm is recommended as future work"
       superseded_by: D-M3-26
   FR-015.3:
     code: [configs/algorithms/native.yaml]
@@ -812,6 +812,12 @@ decisions:
   FR-019.11:
     code: [uc3m/application/deployment/compute_plan.py, tools/deployment/compute_plan.py]
     evidence: [tests/deployment/test_compute_plan.py, tests/deployment/test_iquitos_deployment.py]
+  D-M3-72:
+    code: [CityLearn/scripts/citylearn_v3_training_common.py, CityLearn/scripts/train_citylearn_v3_happo.py]
+    evidence: [tests/fresh_training/test_latent_action_defects.py]
+  D-017-1:
+    code: [configs/sites/iquitos_despliegue.yaml]
+    evidence: [tests/deployment/test_iquitos_deployment.py]
   D-19.7:
     code: [configs/sites/iquitos_despliegue.yaml]
     evidence: [tests/deployment/test_iquitos_deployment.py]

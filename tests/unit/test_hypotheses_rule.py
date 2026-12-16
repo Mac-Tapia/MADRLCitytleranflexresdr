@@ -94,7 +94,7 @@ def test_hypotheses_text_equals_cap1_literally(rule):
 def test_hypotheses_rule_fixes_three_madrl_26_kpi_and_the_locked_test_year(rule):
     raw = yaml.safe_load((REPO/'configs/thesis/hypotheses.yaml').read_text(encoding='utf-8'))
     assert raw['decision'] == 'D-18.17'
-    assert raw['algorithms'] == ['HAPPO', 'MATD3', 'MAAC'] and 'MASAC' not in str(raw['algorithms'])
+    assert raw['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
     assert raw['kpis'] == {'OE1': 12, 'OE2': 5, 'OE3': 9, 'total': 26}
     assert raw['decision_analysis'] == {'stage': 'confirm', 'split': 'test_2025'}
     assert all(a['split'] != 'test_2025' for a in raw['robustness_analyses'])
@@ -145,7 +145,7 @@ def test_hypotheses_rule_refuses_a_report_without_holm(rule):
 def test_hypotheses_rule_refuses_a_rule_with_other_algorithms(tmp_path):
     raw = yaml.safe_load((REPO/'configs/thesis/hypotheses.yaml').read_text(encoding='utf-8'))
     bad = copy.deepcopy(raw)
-    bad['algorithms'] = ['HAPPO', 'MATD3', 'MAAC', 'MASAC']
+    bad['algorithms'] = ['HAPPO', 'MATD3', 'MAAC', 'EXTRA_MADRL']
     path = tmp_path/'h.yaml'
     path.write_text(yaml.safe_dump(bad, allow_unicode=True), encoding='utf-8')
     with pytest.raises(ValueError):

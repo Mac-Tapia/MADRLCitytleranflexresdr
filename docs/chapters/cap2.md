@@ -58,7 +58,7 @@ En el esquema de entrenamiento centralizado con ejecución descentralizada (CTDE
 - **MATD3** extiende TD3 (Fujimoto et al., 2018) al caso multiagente, con dos críticos, actualización retardada del actor y suavizado del objetivo. Representa la familia fuera de política determinista.
 - **MAAC** (Iqbal & Sha, 2019) usa un crítico con atención de varias cabezas que selecciona a qué agentes atender y maximiza la entropía de la política (Haarnoja et al., 2018). Con acciones discretas por rama (Tavakoli et al., 2018), la entropía se pondera por rama (Christodoulou, 2019). Representa la familia fuera de política estocástica.
 
-Los tres algoritmos cubren así las tres familias principales del aprendizaje multiagente cooperativo con acciones continuas o discretizadas. MASAC se evaluó en una etapa preliminar del proyecto (2026) y se retiró del diseño; queda como trabajo futuro.
+Los tres algoritmos cubren así las tres familias principales del aprendizaje multiagente cooperativo con acciones continuas o discretizadas. Un cuarto algoritmo de la familia de actor-crítico con entropía máxima se evaluó en una etapa preliminar del proyecto (2026) y se retiró del diseño; queda como trabajo futuro.
 
 ## 2.3 CityLearn v2 y la capa experimental CityLearn v3
 

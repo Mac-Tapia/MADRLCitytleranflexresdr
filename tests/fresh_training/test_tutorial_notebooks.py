@@ -23,7 +23,7 @@ NOTEBOOKS = ('examples_madrl_v3/madrl_citylearn_v3_cli.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_quickstart.ipynb',
              'examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb')
 # load_environment.ipynb does not train or call the CLI; it is checked for format, retired names and current text
-# (audit 2026-12-03: it loaded the inherited package dataset, deleted by SPEC-016 D-V6-117, and the MASAC profile).
+# (audit 2026-12-03: it loaded the inherited package dataset, deleted by SPEC-016 D-V6-117, and the profile of the retired fourth algorithm).
 LOAD_ENVIRONMENT = 'examples_madrl_v3/load_environment.ipynb'
 ALL_NOTEBOOKS = NOTEBOOKS + (LOAD_ENVIRONMENT,)
 CLI_MODULE = 'uc3m.application.training.cli'
@@ -39,7 +39,7 @@ RETIRED_PATTERNS = (
     r'scripts/colab_', r'colab_a100_', r'colab_protocol_guard',
     r'launch_citylearn_v3_multiseed_campaign', r'scripts/benchmark_', r'benchmark_citylearn_v2',
     r'run_madrl_multicriteria_selection', r'generate_thesis_objective_evidence',
-    r'compare_citylearn_v2_vs_v3_madrl', r'--resume', r'--skip-completed', r'two_phase_happo_masac',
+    r'compare_citylearn_v2_vs_v3_madrl', r'--resume', r'--skip-completed', r'two_phase_happo_',
     r'outputs/madrl_v3_', r'madrl_v3_\d', r'rescued_happo', r'latest_colab_output_root',
     r'latest_visible_training_output_root', r'thesis_objective_evidence',
     r'citylearn_v2_original_benchmark', r'colab_project_context', r'dataset_cache',
@@ -1574,7 +1574,8 @@ def test_tutorial_failed_stage_prints_the_errors_of_each_treatment(tmp_path, cap
 RETIRED_CURRENT_TEXT = (
     r'\b288\b', r'(?:esos|por ejemplo) 108\b', r'\bdos fases\b', r'\bcuatro intentos\b', r'\b18 pares\b',
     r'frente a RBC \(12\)', r'\bcuatro MADRL\b', r'\btrial13\b', r'sin reanudaci',
-    r"show_pilot_treatments\('MASAC'\)", r"madrl_algorithm='MASAC'", r'madrl_citylearn_v3_modular_colab',
+    r"show_pilot_treatments\('(?!(?:HAPPO|MATD3|MAAC)')", r"madrl_algorithm='(?!(?:HAPPO|MATD3|MAAC)')",
+    r'madrl_citylearn_v3_modular_colab',
     r'HPO, confirmación y sensibilidad se lanzan', r'se lanza con su autorización explícita',
     r'hpo, confirm y sensitivity exigen', r'Tras un intento fallido no entra ninguno nuevo',
     # SPEC-018 D-18.3 and SPEC-015 D-M3-36 (owner 2026-12-04): pilot and screen on the 3 development seeds (9 and

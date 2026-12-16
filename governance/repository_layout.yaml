@@ -51,7 +51,6 @@ launch:
   # live inside the CityLearn dependency are protected and are not listed here.
   retired:
     - scripts/LANZAR_ENTRENAMIENTO_V4.bat
-    - scripts/restart_happo_masac_v3.ps1
     - scripts/launch_citylearn_v3_multiseed_campaign.ps1
     - scripts/run_3madrl_parallel.ps1
     - scripts/run_citylearn_v3_full_training_visible.ps1

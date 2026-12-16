@@ -32,8 +32,8 @@ Build-time references of the dataset builder (`tools/dataset/`), never imported 
 2026-05-04 alignment record (old dataset and output root), reported as metadata only. The current campaign is
 declared in `configs/experiments/iquitos.yaml`.
 
-The thesis compares exactly three MADRL: HAPPO, MATD3 and MAAC. The MASAC backend
-(`external/MARL`) was retired on 2026-12-03 (SPEC-015 D-M3-26) and is recommended
+The thesis compares exactly three MADRL: HAPPO, MATD3 and MAAC. The backend of the
+retired fourth algorithm (`external/MARL`) was retired on 2026-12-03 (SPEC-015 D-M3-26) and is recommended
 as future work. The local `off-policy` copy no longer carries the dispatch branches,
 choices and sweep values of its SAC variants (removed 2026-12-03, same decision); its
 MATD3/RMATD3 code is unchanged.

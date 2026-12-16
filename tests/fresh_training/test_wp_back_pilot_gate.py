@@ -125,7 +125,7 @@ def test_episodes_by_algorithm_still_reaches_every_pilot_attempt(tmp_path):
 
 
 @pytest.mark.parametrize('stage, value, message', [
-    ('hpo', {'HAPPO': 6}, 'only the pilot'), ('pilot', {'MASAC': 6}, 'not an algorithm'),
+    ('hpo', {'HAPPO': 6}, 'only the pilot'), ('pilot', {'EXTRA_MADRL': 6}, 'not an algorithm'),
     ('pilot', {'HAPPO': 0}, 'positive integer'), ('pilot', {'HAPPO': True}, 'positive integer'),
     ('pilot', {}, 'must map')])
 def test_episodes_by_algorithm_is_refused_outside_the_pilot_or_malformed(tmp_path, stage, value, message):

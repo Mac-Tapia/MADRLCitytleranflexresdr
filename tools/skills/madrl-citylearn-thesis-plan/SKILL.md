@@ -29,7 +29,7 @@ Toda cifra del plan o del informe sale de esas fuentes o de los artefactos de la
 
 ## Hechos vigentes que el texto debe respetar
 
-- Exactamente 3 MADRL: HAPPO, MATD3 y MAAC. MASAC solo en historia fechada (SPEC-015 D-M3-26).
+- Exactamente 3 MADRL: HAPPO, MATD3 y MAAC; ningún otro algoritmo en código, pruebas, configuraciones ni notebooks (SPEC-015 D-M3-26).
 - Diseño factorial 3×3 (algoritmo × escenario E1/E2/E3), réplica = semilla; decisiones solo sobre `test_2025`.
 - Ningún edificio se clasifica por tipo; cada uno con su `Building_n`, su ID original y su propio horario inferido de sus facturas.
 - Encuadre del propietario: multiobjetivo (3 ejes con matrices de pesos E1/E2/E3, frente de Pareto e hipervolumen), multioptimizador (3 familias MADRL y su HPO), multicapa (edificio, distrito, red pública), multimodal (BESS, VE G2V/V2G, climatización, con FV y red).

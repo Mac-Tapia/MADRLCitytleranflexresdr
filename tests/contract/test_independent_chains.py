@@ -324,7 +324,7 @@ def test_a_chain_does_not_wait_for_a_slower_one(tmp_path, monkeypatch):
 
 
 def test_an_unknown_algorithm_is_refused(tmp_path, capsys):
-    assert chains.run_campaign(_context(tmp_path), 'owner', algorithms=['MASAC'], pool=object()) == 2
+    assert chains.run_campaign(_context(tmp_path), 'owner', algorithms=['EXTRA_MADRL'], pool=object()) == 2
     assert 'unknown_algorithm' in capsys.readouterr().out
 
 

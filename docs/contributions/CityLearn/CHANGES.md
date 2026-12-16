@@ -1,5 +1,11 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-15 — Defectos latentes de las interfaces de acción y la caché, cerrados (SPEC-015 D-M3-72)
+
+- **Decisión.** Propietario, 2026-12-15 («nada debe quedar abierto»; opción «Corregir en el repo ahora»): los hallazgos menores M-1 a M-4 de la revisión del módulo 3 (2026-11-06) se corrigen. No los alcanza `factura_v30` (HAPPO con 1 hilo, MAAC en `grid`) y llegan después de su ZIP `42f43589`, que no cambia.
+- **Cambio.** `scripts/citylearn_v3_training_common.py`: `open_action_map_adapter` y `probe_continuous_action_map` cierran el adaptador de sondeo (M-1); la caché de CSV se escribe en un temporal propio y se mueve con `os.replace` (M-1); `discrete_action_map` declara `local_index` (M-2); un modo discreto que deja a un agente sin acciones de su propio equipo se rechaza (M-3); `discrete_to_continuous` rechaza un índice fuera de las filas válidas del agente (M-4). `scripts/train_citylearn_v3_happo.py` lee el mapa y la descripción del crítico y libera el sondeo antes de entrenar.
+- **Pruebas:** `tests/fresh_training/test_latent_action_defects.py` (repositorio principal); cada caso falló antes de la corrección.
+
 ## 2026-12-15 — Campaña `factura_v30`: V2G en punta, piso de salida, salud de batería (SPEC-016 D-V6-133 a D-V6-138)
 
 - **Decisión.** Propietario, 2026-12-15: de día la camioneta descarga solo por V2B; en el bloque punta 18-23 h puede exportar (V2G) sin bajar de la energía de su próximo viaje (D-V6-133, D-V6-134); la exportación no se penaliza y el punto de conexión limita solo la importación (D-V6-135); KPI de salud de batería del BESS y de los VE (D-V6-137); profundidad de descarga del BESS 0,8 de la ficha PowerPlus LiFe (D-V6-138).
@@ -339,7 +345,7 @@ Cambios en el árbol de trabajo del submódulo, pendientes de commit en la fecha
   (`discrete_target_entropy`, entropía objetivo de SAC discreto) y α inicial 0,2. Estas correcciones se escribieron pero no se
   entrenaron: MASAC se retiró de `factura_v21` (D-M3-26) y su código se conserva para reproducir
   campañas anteriores. Pruebas: `tests/fresh_training/test_d_m3_24_learning_fixes.py`,
-  `tests/fresh_training/test_d_m3_26_masac_retired.py`.
+  `tests/fresh_training/test_d_m3_26_three_madrl_only.py`.
 
 ## 2026-12-06 — Almacenamiento térmico con su propio tanque (SPEC-016 D-V6-120)
 

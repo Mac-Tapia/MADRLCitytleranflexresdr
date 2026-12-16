@@ -37,6 +37,9 @@ def test_the_iquitos_deployment_declaration_is_complete_and_leaves_the_dataset_s
     assert spec017 == BASE
     assert raw['distribution_company']['name'] == 'Electro Oriente S.A.A.'
     assert raw['electrical_system']['system'] == 'aislado'
+    # SPEC-017 D-017-1: the peak block is cited and keeps the hours the dataset uses
+    base = yaml.safe_load(BASE.read_text(encoding='utf-8'))
+    assert raw['peak_block']['origin'] == 'cited' and raw['peak_block']['hours'] == base['peak_block']['hours']
 
 
 def test_the_dataset_builder_does_not_read_the_deployment_declaration():

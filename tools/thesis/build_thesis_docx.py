@@ -42,6 +42,9 @@ from typing import Dict, List, Optional, Tuple
 import yaml
 
 REPO = Path(__file__).resolve().parents[2]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+from uc3m.domain.retired_algorithms import retired_algorithm_mentions  # noqa: E402
 CHAPTERS = REPO/'docs/chapters'
 MATRIX = CHAPTERS/'matriz_consistencia.yaml'
 TEMPLATE = REPO/'docs/thesis/plantilla_uni.docx'
@@ -66,7 +69,6 @@ RETIRED = [
     (re.compile(r'\b(nosotros|hemos|nuestr[oa]s?|realizamos|propusimos|implementamos)\b', re.I), 'primera persona'),
     (re.compile(r'\bpropietario\b|\bHIST[ÓO]RICO\b|\bowner\b', re.I), 'nota interna del repositorio'),
 ]
-MASAC_ALLOWED = 'MASAC se evaluó en una etapa preliminar del proyecto (2026) y se retiró del diseño; queda como trabajo futuro.'
 CITATION = re.compile(r'\b([A-ZÁÉÍÓÚÑ][\wáéíóúñü\-]+)(?: et al\.| (?:&|y) [A-ZÁÉÍÓÚÑ][\wáéíóúñü\-]+)?,? \(?(?:19|20)\d\d[a-c]?\)?')
 NOT_AUTHORS = {'Capítulo', 'Tabla', 'Figura', 'Nota', 'Pendiente', 'Anexo', 'Sección'}
 # A hand-written result: a decimal number or a percentage in the result chapters, outside markers.
@@ -107,7 +109,6 @@ class Build:
         self.counters: Dict[Tuple[str, int], int] = {}
         self.chapter = None
         self.chapter_number = None
-        self.masac = 0
         self.literal = self._literal()
 
     # ------------------------------------------------------------------ helpers
@@ -837,11 +838,9 @@ def check_text(b: Build, name: str, text: str) -> None:
     for pattern, label in RETIRED:
         for m in pattern.finditer(plain):
             b.problem(f'{label}: «{m.group(0)}»')
-    for m in re.finditer(r'\bMASAC\b', plain):
-        line = plain[plain.rfind('\n', 0, m.start()) + 1:plain.find('\n', m.end())]
-        b.masac += 1
-        if MASAC_ALLOWED not in line or b.masac > 1:
-            b.problem('MASAC fuera de la única frase fechada de retiro')
+    # SPEC-015 D-M3-26 (owner, 2026-12-15): the retired algorithm is named nowhere in the thesis.
+    if retired_algorithm_mentions(plain):
+        b.problem('algoritmo retirado nombrado en el texto (SPEC-015 D-M3-26)')
     if name != 'referencias.md':
         refs = (CHAPTERS/'referencias.md').read_text(encoding='utf-8')
         for m in CITATION.finditer(plain):

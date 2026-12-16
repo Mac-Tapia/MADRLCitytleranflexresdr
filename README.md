@@ -1,6 +1,6 @@
 # CityLearn v3 MADRL para comunidades inteligentes
 
-Proyecto de coordinación de flexibilidad energética, emisiones de CO2 y costo energético en 14 edificios de Iquitos mediante HAPPO, MATD3 y MAAC. MASAC se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26, [auditoría bibliográfica](docs/audits/retiro_masac_literatura_20261203.md)) y queda como trabajo futuro.
+Proyecto de coordinación de flexibilidad energética, emisiones de CO2 y costo energético en 14 edificios de Iquitos mediante HAPPO, MATD3 y MAAC. Un cuarto algoritmo se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26, con su auditoría bibliográfica fechada en `docs/audits/`) y queda como trabajo futuro.
 
 CityLearn aporta el simulador base y el fork incorpora la capa experimental v3; no son dos instalaciones separadas. El núcleo propio mantiene un monolito modular con dominio, casos de uso, puertos, adaptadores y una CLI nativa. Colab es cliente de esa CLI.
 

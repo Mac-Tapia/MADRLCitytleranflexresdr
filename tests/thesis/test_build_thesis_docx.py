@@ -139,11 +139,19 @@ def test_missing_static_figure_fails(chapters, tmp_path):
     ('La campaña factura_v23 se retiró.', 'campaña retirada'),
     ('Según la decisión D-V6-62.', 'identificador interno'),
     ('Nosotros implementamos el entorno.', 'primera persona'),
-    ('MASAC no aprendió.', 'MASAC'),
 ])
 def test_retired_or_internal_content_fails(chapters, tmp_path, text, label):
     edit(chapters/'cap4.md', '## 4.2 Recursos controlables', text + '\n\n## 4.2 Recursos controlables')
     assert label in problems(run(tmp_path))
+
+
+def test_the_retired_algorithm_named_in_the_text_fails(chapters, tmp_path, monkeypatch):
+    # SPEC-015 D-M3-26: the guard compares word digests; a stand-in word with its digest proves it without the name.
+    import hashlib
+    from uc3m.domain import retired_algorithms as ra
+    monkeypatch.setattr(ra, 'RETIRED_ALGORITHM_SHA256', frozenset({hashlib.sha256(b'zorblax').hexdigest()}))
+    edit(chapters/'cap4.md', '## 4.2 Recursos controlables', 'Zorblax no aprendió.\n\n## 4.2 Recursos controlables')
+    assert 'algoritmo retirado' in problems(run(tmp_path))
 
 
 def test_citation_without_reference_fails(chapters, tmp_path):

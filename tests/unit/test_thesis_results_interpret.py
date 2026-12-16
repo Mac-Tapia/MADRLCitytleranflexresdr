@@ -92,7 +92,8 @@ def test_thesis_results_decide_on_test_2025_only_and_keep_the_mirror_read_only(t
     assert 'No se rechaza HE10' in text and 'INCOMPLETO' in text
     # SPEC-019 FR-019.6: the count comes from the campaign's test_2025 schema, never a fixed 14.
     assert f"{results['buildings_expected'] or '—'} edificios" in text
-    assert 'MASAC' not in text
+    from uc3m.domain.retired_algorithms import retired_algorithm_mentions
+    assert retired_algorithm_mentions(text) == []
 
 
 def test_thesis_results_without_the_decision_analysis_decide_nothing(tmp_path):

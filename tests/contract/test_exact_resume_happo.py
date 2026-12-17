@@ -5,7 +5,7 @@ test hook of episode_resume exits with code 75, as a Colab cut would), its artif
 boundary exactly as the uc3m entrypoint does, and it is relaunched with --resume-exact to finish episode 3.
 Every tensor of the final weights, optimizers and value normalizer, the RNG states and the carried
 rollout slot must be identical (torch.equal / exact equality), and the result artifacts must describe one
-3-episode run. CPU only, 48-step episodes, single process.
+3-episode run. CPU only, 160-step episodes, single process.
 """
 import json
 import os
@@ -30,7 +30,8 @@ SCRIPT = REPO/'CityLearn/scripts/train_citylearn_v3_happo.py'
 # The dataset of the configured campaign (iquitos_v6_trial27 in factura_v24, SPEC-016 D-V6-62).
 SCHEMA = REPO/yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))['dataset_root'] \
     /'splits/train_2023/schema.json'
-EPISODES, STEPS, CUT = 3, 48, 2
+# 160 steps: the 40 fragments of the campaign (D-M3-74) make rollouts of 4 steps, one per minibatch
+EPISODES, STEPS, CUT = 3, 160, 2
 # Campaign HAPPO fixed flags read from configs/algorithms/native.yaml (algorithms.HAPPO fixed and fixed_flags),
 # num_mini_batch 4 included (SPEC-015 D-M3-24).
 _HAPPO = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']['HAPPO']
@@ -138,7 +139,7 @@ def test_happo_resumed_attempt_equals_the_uninterrupted_one(tmp_path):
     assert live_b['completed_episode_count'] == EPISODES
     # WP-ALG audit A1 through the real launcher: another --gamma, other fragments or other code are refused.
     for extra, expected in ((('--gamma', '0.95'), "run arguments ['gamma']"),
-                            (('--rollout-fragments-per-episode', '6'), "run arguments ['rollout_fragments_per_episode']")):
+                            (('--rollout-fragments-per-episode', '20'), "run arguments ['rollout_fragments_per_episode']")):
         other = refusals.copy_attempt(tmp_path/'b', tmp_path/f'b_{extra[0][2:]}')
         refused = _launch(other, '--resume-exact', *extra)
         assert refused.returncode != 0 and expected in refused.stdout + refused.stderr, refused.stderr[-2000:]

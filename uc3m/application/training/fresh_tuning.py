@@ -6,9 +6,15 @@ seeds) completed training and its validation episode balanced energy with
 finite gains on the three axes. Among feasible candidates the score is the mean
 of the axis gains against a freshly run RBC with equal 1/3 weights (not the
 training weights); ties go to the lower variance across development seeds,
-then to the lexicographic candidate id. No feasible candidate blocks the
-algorithm: the least bad one is never promoted. One configuration per
-algorithm is frozen for E1/E2/E3 alike.
+then to the lexicographic candidate id. One configuration per algorithm is
+frozen for E1/E2/E3 alike.
+
+SPEC-015 D-M3-73 (owner 2026-12-17, «no se pare nada, debe continuar»): when no
+candidate passes the service gate, the ones that trained, balanced energy and
+have finite gains continue, the most runs inside the gate first and then the
+same score. They stay listed as ``infeasible``, and the final selection
+(``model_selection``) still excludes an algorithm that fails the gate. An
+algorithm without any valid run is still blocked.
 
 SPEC-015 D-M3-12, factura_v16 (owner 2026-11-29): the HPO runs by successive halving with one rung (Jamieson and
 Talwalkar 2016; Li et al. 2018, Hyperband; Li et al. 2020, ASHA; for RL, Eimer, Lindauer and Raileanu
@@ -95,14 +101,20 @@ def validation_row(treatment: Mapping[str, object], completion: Mapping[str, obj
             'evaluation_manifest_sha256': evaluation_manifest_sha256}
 
 
-def _feasible(row) -> bool:
+def _valid(row) -> bool:
+    """The run trained, balanced energy and has finite gains: it can be ranked, whatever its service."""
     gains = [row['axis_gains'].get(axis) for axis in AXES]
-    return (row['training_complete'] and row['energy_balance_passed'] and row['service_feasible']
-            and all(g is not None and math.isfinite(float(g)) for g in gains))
+    return bool(row['training_complete'] and row['energy_balance_passed']
+                and all(g is not None and math.isfinite(float(g)) for g in gains))
+
+
+def _feasible(row) -> bool:
+    return _valid(row) and bool(row['service_feasible'])
 
 
 def _ranking(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol):
-    """Algorithm, rows, rows by candidate and the feasible candidates best first as (-score, spread, id)."""
+    """Algorithm, rows, rows by candidate, the ranked candidates best first as (-score, spread, id) and the set of
+    feasible ones. Only feasible candidates are ranked; without any, every valid one (D-M3-73)."""
     rows = [dict(r) for r in validation_rows]
     for row in rows:
         if set(row) != ROW_KEYS:
@@ -125,10 +137,13 @@ def _ranking(validation_rows: Sequence[Mapping[str, object]], protocol: TuningPr
         if row['effective_hyperparameters'] != protocol.hyperparameters[(algorithm, row['candidate'])]:
             raise ValueError(f"{algorithm}/{row['candidate']}: hyperparameters differ from the planned candidate")
         by_candidate.setdefault(row['candidate'], []).append(row)
-    scored = []
+    feasible = {c for c, members in by_candidate.items() if all(_feasible(r) for r in members)}
+    ranked = feasible or {c for c, members in by_candidate.items() if all(_valid(r) for r in members)}
+    scored, misses = [], {}
     for candidate, members in sorted(by_candidate.items()):
-        if not all(_feasible(r) for r in members):
+        if candidate not in ranked:
             continue
+        misses[candidate] = sum(not r['service_feasible'] for r in members)
         per_row = [mean(float(r['axis_gains'][a]) for a in AXES) for r in members]
         by_seed: Dict[int, List[float]] = {}
         for r, value in zip(members, per_row):
@@ -137,18 +152,18 @@ def _ranking(validation_rows: Sequence[Mapping[str, object]], protocol: TuningPr
         spread = round(pvariance([mean(v) for v in by_seed.values()]), SCORE_DECIMALS)
         scored.append((-score, spread, candidate))
     if not scored:
-        raise SelectionBlocked(f'{algorithm}: no feasible {protocol.stage} candidate on {VALIDATION_SPLIT}')
-    return algorithm, rows, by_candidate, sorted(scored)
+        raise SelectionBlocked(f'{algorithm}: no valid {protocol.stage} candidate on {VALIDATION_SPLIT}')
+    return algorithm, rows, by_candidate, sorted(scored, key=lambda e: (misses[e[2]], e)), feasible
 
 
 def select_hyperparameters(validation_rows: Sequence[Mapping[str, object]], protocol: TuningProtocol) -> ConfigurationFreeze:
-    algorithm, rows, by_candidate, scored = _ranking(validation_rows, protocol)
+    algorithm, rows, by_candidate, scored, feasible = _ranking(validation_rows, protocol)
     _, spread, chosen = scored[0]
     hyper = protocol.hyperparameters[(algorithm, chosen)]
     reason = json.dumps({'chosen': chosen, 'stands_for': protocol.equivalents.get(algorithm, {}).get(chosen, [chosen]),
                          'rule_weights': [1/3, 1/3, 1/3],
-                         'ranking': [{'candidate': c, 'score': -s, 'seed_variance': v} for s, v, c in sorted(scored)],
-                         'infeasible': sorted(set(by_candidate) - {c for _, _, c in scored})})
+                         'ranking': [{'candidate': c, 'score': -s, 'seed_variance': v} for s, v, c in scored],
+                         'infeasible': sorted(set(by_candidate) - feasible)})
     return freeze_configuration(protocol.campaign_id, algorithm, {k: hyper[k] for k in HYPERPARAMETERS},
                                 sorted({r['evaluation_manifest_sha256'] for r in rows}),
                                 selection_rule=SELECTION_RULE, candidates=sorted(by_candidate), reason=reason)
@@ -158,19 +173,19 @@ def promote_candidates(validation_rows: Sequence[Mapping[str, object]], protocol
                        eta: int) -> Dict[str, object]:
     """The best ceil(n/eta) feasible screening candidates of one algorithm (n = its planned candidates).
 
-    Fewer feasible candidates than that promotes only the feasible ones; none blocks the algorithm, as
-    in the selection (the least bad one is never promoted).
+    Fewer feasible candidates than that promotes only the feasible ones; with none, the best valid ones continue
+    and stay listed as infeasible (D-M3-73), as in the selection.
     """
     from uc3m.application.training.fresh_campaign import promoted_count
     if protocol.stage != SCREEN_STAGE:
         raise ValueError(f'promotion ranks the {SCREEN_STAGE} stage, not {protocol.stage}')
-    algorithm, rows, by_candidate, scored = _ranking(validation_rows, protocol)
+    algorithm, rows, by_candidate, scored, feasible = _ranking(validation_rows, protocol)
     planned = sorted({candidate for candidate, _, _ in protocol.expected[algorithm]})
     keep = promoted_count(len(planned), eta)
     promoted = sorted(candidate for _, _, candidate in scored[:keep])
     return {'algorithm': algorithm, 'eta': int(eta), 'planned_candidates': planned, 'promoted': promoted,
             'ranking': [{'candidate': c, 'score': -s, 'seed_variance': v} for s, v, c in scored],
-            'infeasible': sorted(set(by_candidate) - {c for _, _, c in scored}),
+            'infeasible': sorted(set(by_candidate) - feasible),
             'evaluation_manifest_sha256': sorted({r['evaluation_manifest_sha256'] for r in rows})}
 
 

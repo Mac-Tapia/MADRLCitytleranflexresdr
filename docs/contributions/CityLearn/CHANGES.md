@@ -1,5 +1,11 @@
 # Contribuciones locales a CityLearn
 
+## 2026-12-17 — Servicio mínimo bajo cualquier política (SPEC-016 D-V6-140)
+
+- **Hallazgo.** En `factura_v30` los 48 intentos evaluados del cribado daban peor confort y peor servicio a los VE que no controlar, y sus cadenas se detuvieron al entrar en la HPO.
+- **Cambio.** Nuevo `citylearn/v3/service_guard.py`; `citylearn/v3/thermal.py` (`comfort_cooling_kwh`), `citylearn/internal/building_ops.py` (se aplica antes del flujo de despacho), `citylearn/v3/ev_queue.py` (`waiting_for`) y `citylearn/internal/loading.py` (activo donde el esquema declara `dispatch_rule`; `service_guard: false` lo apaga).
+- **Pruebas:** `tests/test_service_guard_20261217.py` (fork) y `tests/fresh_training/test_service_guard_year_20261217.py` (padre). Las pruebas de la física del flujo (`test_dispatch_v2g_peak_20261215.py`, `test_wp_env_audit_20261204.py`) declaran el resguardo apagado.
+
 ## 2026-12-15 — Defectos latentes de las interfaces de acción y la caché, cerrados (SPEC-015 D-M3-72)
 
 - **Decisión.** Propietario, 2026-12-15 («nada debe quedar abierto»; opción «Corregir en el repo ahora»): los hallazgos menores M-1 a M-4 de la revisión del módulo 3 (2026-11-06) se corrigen. No los alcanza `factura_v30` (HAPPO con 1 hilo, MAAC en `grid`) y llegan después de su ZIP `42f43589`, que no cambia.

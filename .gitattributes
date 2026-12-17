@@ -12,6 +12,7 @@ tools/skills/docker-build-strategies/** text=auto eol=lf
 tools/skills/docker-compose-patterns/** text=auto eol=lf
 tools/skills/harness-engineering/** text=auto eol=lf
 tools/skills/madrl-agent-coordination/** text=auto eol=lf
+tools/skills/madrl-citylearn-thesis-plan/** text=auto eol=lf
 tools/skills/madrl-spec-conformance/** text=auto eol=lf
 tools/skills/madrl-experiment-evidence-audit/** text=auto eol=lf
 tools/skills/madrl-scientific-literature-audit/** text=auto eol=lf

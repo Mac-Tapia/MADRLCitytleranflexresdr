@@ -239,6 +239,9 @@ decisions:
   D-V6-138:
     code: [configs/dataset/der_economics.yaml, uc3m/application/dataset/bess_sizing.py, tools/dataset/build_v6_parts.py, tools/dataset/build_fresh_campaign_dataset.py]
     evidence: [tests/fresh_training/test_bess_sizing_v6.py, tests/fresh_training/test_v6_loads.py, tests/fresh_training/test_dispatch_rule_gate_20261215.py, CityLearn/data/misc/battery_choices.yaml]
+  D-V6-140:
+    code: [CityLearn/citylearn/v3/service_guard.py, CityLearn/citylearn/v3/thermal.py, CityLearn/citylearn/internal/building_ops.py, CityLearn/citylearn/internal/loading.py, CityLearn/citylearn/v3/ev_queue.py]
+    evidence: [CityLearn/tests/test_service_guard_20261217.py, tests/fresh_training/test_service_guard_year_20261217.py]
   D-V6-139:
     code: [configs/evaluation/kpis.yaml]
     evidence: [tests/fresh_training/test_kpi_catalog_complete.py]
@@ -812,6 +815,12 @@ decisions:
   FR-019.11:
     code: [uc3m/application/deployment/compute_plan.py, tools/deployment/compute_plan.py]
     evidence: [tests/deployment/test_compute_plan.py, tests/deployment/test_iquitos_deployment.py]
+  D-M3-73:
+    code: [uc3m/application/training/fresh_tuning.py]
+    evidence: [tests/fresh_training/test_tuning_protocol.py]
+  D-M3-74:
+    code: [configs/algorithms/native.yaml]
+    evidence: [tests/fresh_training/test_author_capacity.py]
   D-M3-72:
     code: [CityLearn/scripts/citylearn_v3_training_common.py, CityLearn/scripts/train_citylearn_v3_happo.py]
     evidence: [tests/fresh_training/test_latent_action_defects.py]
@@ -989,6 +998,12 @@ decisions:
   D-18.29:
     code: [uc3m/application/training/chains.py, uc3m/application/training/phases.py, uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/pilot_gate.py, uc3m/application/pipeline.py, uc3m/application/training/integrity.py, uc3m/application/training/gate_report.py, tools/colab/build_source_amendment.py]
     evidence: [tests/contract/test_independent_chains.py, tests/fresh_training/test_tutorial_notebooks.py]
+  D-18.34:
+    code: [tools/figures/diagram_style.py, tools/figures/justify_markdown.py]
+    evidence: [tests/fresh_training/test_diagram_style.py]
+  D-18.33:
+    code: [configs/experiments/iquitos.yaml]
+    evidence: [tests/fresh_training/test_tutorial_notebooks.py]
   D-18.32:
     code: [uc3m/application/training/phases.py]
     evidence: [tests/contract/test_independent_chains.py]

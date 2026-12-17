@@ -23,6 +23,9 @@
 #   D-18.30 (owner 2026-12-15): campaign factura_v30 on dataset iquitos_v6_trial31 (SPEC-016 D-V6-133..138: peak-only
 #   V2G, pickup departure floor, import-only connection limit, one city-wide fleet, battery health KPIs, BESS DoD 0.8),
 #   independent chains (D-18.29), confirm and sensitivity from scratch (SPEC-015 D-M3-71); 5 stages authorized
+#   D-18.33 (owner 2026-12-17): campaign factura_v31, factura_v30 with the minimum service kept by the environment
+#   (SPEC-016 D-V6-140), a promotion that never stops a chain with valid candidates (SPEC-015 D-M3-73) and 40 PPO
+#   iterations per year in HAPPO (D-M3-74); same dataset, seeds, stages and reward weights; 5 stages authorized
 #   D-M3-26: the thesis compares exactly HAPPO, MATD3 and MAAC, which compete for one winner
 #   D-M3-27: one training phase, RAM reservations from the factura_v20 pilot measurements
 #   D-18.3: robust pilot gate; pilot and hpo_screen on the 3 development seeds (SPEC-018, owner 2026-12-04)
@@ -30,6 +33,11 @@
 schema_version: 1
 # Tarifas registradas. Cada intento empieza desde cero (sin pesos de campañas anteriores) con el dataset verificado;
 # un corte de sesión reanuda el intento desde su último episodio (SPEC-015 D-M3-14).
+# factura_v31 (propietario, 2026-12-17: «nada debe parar, debe continuar» y «continúa hasta dejar todo listo para el
+# entrenamiento final»): las cadenas de HAPPO y MAAC de factura_v30 se detuvieron al entrar en la HPO porque los 48
+# intentos del cribado daban peor servicio que no controlar. Desde ahora el entorno mantiene el confort y la carga de
+# salida de los VE (SPEC-016 D-V6-140), la promoción sigue con los mejores candidatos válidos (SPEC-015 D-M3-73) y
+# HAPPO hace 40 iteraciones PPO por año (D-M3-74). Dataset, semillas, etapas y pesos E1/E2/E3 no cambian (SPEC-018 D-18.33).
 # factura_v30 (propietario, 2026-12-15: «sí, las cinco»): dataset nuevo iquitos_v6_trial31 con la camioneta en V2B de
 # día sin exportar y V2G solo en el bloque punta 18-23 h (SPEC-016 D-V6-133), su piso de salida = mínimo recomendado +
 # ida y vuelta (D-V6-134), solo el límite de importación del punto de conexión (D-V6-135), una composición de flota de
@@ -118,8 +126,8 @@ schema_version: 1
 # (autores: cada 100), recorte de gradiente 1 (autores: 10), HAPPO agregaba las
 # acciones con mean (autores: prod) y MAAC escalaba la recompensa 10 sin normalizarla (autores: 100,
 # normalizada). Su piloto no es comparable y queda retirado.
-campaign_id: fresh_iquitos_20261215_factura_v30
-storage_alias: iquitos_factura_v30
+campaign_id: fresh_iquitos_20261217_factura_v31
+storage_alias: iquitos_factura_v31
 # SPEC-016 D-V6-76..113 (owner 2026-12-05 and 2026-12-06): 14 buildings (Building_0..13 = Building_0..Building_13), each with its
 # own schedule from its bills (no building type), EV layer by class PE with the online queue and the direct CO2 of
 # the served trips (thesis_indicators_v9), BESS by the energy balance of the peak block, measured grid CO2 and the

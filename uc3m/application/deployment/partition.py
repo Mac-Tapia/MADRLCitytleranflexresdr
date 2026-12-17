@@ -153,12 +153,12 @@ def write_team_schemas(teams: Iterable[Team], out_dir: Path, assignment: Optiona
     for team in teams:
         folder = out/_safe(team.point)
         folder.mkdir(parents=True, exist_ok=True)
-        (folder/'schema.json').write_text(json.dumps(team.schema, indent=2), encoding='utf-8')
+        (folder/'schema.json').write_bytes(json.dumps(team.schema, indent=2).encode('utf-8'))
         manifest['teams'].append({'connection_point': team.point, 'agents': list(team.buildings),
                                   'vehicles': len(team.vehicles), 'schema': str(folder/'schema.json')})
     out.mkdir(parents=True, exist_ok=True)
     path = out/'partition.json'
-    path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')
+    path.write_bytes(json.dumps(manifest, indent=2).encode('utf-8'))
     return path
 
 

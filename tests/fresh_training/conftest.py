@@ -61,7 +61,7 @@ def pytest_sessionfinish(session, exitstatus):
 def native_attempts():
     """The campaign's native learners (HAPPO, MATD3, MAAC); no dependency on another session's scratch.
 
-    Only the bounded pilot is authorized here (2 x 168 steps per backend).
+    Only the bounded pilot is authorized here (2 x 240 steps per backend).
     Its independently hashed configuration is never the annual experiment.
     """
     import json
@@ -80,7 +80,7 @@ def native_attempts():
         config = yaml.safe_load((repo/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
         algorithms = yaml.safe_load((repo/config['algorithm_config']).read_text(encoding='utf-8'))
         for name, flag in [('MATD3', 'buffer_size'), ('MAAC', 'buffer_length')]:
-            algorithms['algorithms'][name]['fixed'].update(batch_size=64, **{flag: 504})
+            algorithms['algorithms'][name]['fixed'].update(batch_size=64, **{flag: 720})
         algorithm_path = owned/'native.yaml'
         algorithm_path.write_text(yaml.safe_dump(algorithms), encoding='utf-8')
         config['algorithm_config'] = algorithm_path.relative_to(repo).as_posix()
@@ -88,7 +88,8 @@ def native_attempts():
         assert config['algorithms'] == ['HAPPO', 'MATD3', 'MAAC']
         config['training_phases'] = [list(config['algorithms'])]
         # Audit A1/M1 (2026-12-04): a pilot needs >= 2 seeds per algorithm to estimate its gate's noise.
-        config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 168,
+        # 240 steps: ten days, which the 40 rollout fragments of HAPPO divide (D-M3-74).
+        config['stages'] = {'pilot': {'episodes': 2, 'episode_time_steps': 240,
                                       'seeds': [901, 902], 'scenarios': ['E1']}}
         config['resource_authorization'] = {'authorized_stages': ['pilot']}
         # SPEC-018 D-18.6 (audit L-1): the trace stages must be stages of the campaign; the fixture keeps one stage.

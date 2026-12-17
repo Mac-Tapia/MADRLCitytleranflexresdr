@@ -28,6 +28,7 @@ def _thermal_schema(target: Path) -> Path:
     shutil.copytree(SPLIT, target)
     schema = json.loads((target/'schema.json').read_text(encoding='utf-8'))
     schema['actions']['cooling_device'] = {'active': True}
+    schema['service_guard'] = False              # the physics of a zero action; the guard (SPEC-016 D-V6-140) cools on its own
     for building in schema['buildings'].values():
         if building.get('type') == 'citylearn.v3.thermal.ISO13790Building':
             continue

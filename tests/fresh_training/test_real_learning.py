@@ -16,7 +16,7 @@ REPO = Path(__file__).resolve().parents[2]
 CONFIG = yaml.safe_load((REPO/'configs/experiments/iquitos.yaml').read_text(encoding='utf-8'))
 CAMPAIGN = REPO/CONFIG['dataset_root']
 ALGORITHMS = list(CONFIG['algorithms'])   # SPEC-015 D-M3-26: HAPPO, MATD3 and MAAC
-EPISODE_STEPS = 168
+EPISODE_STEPS = 240
 # one agent per building of the site: 14 since SPEC-016 D-V6-62
 N_AGENTS = 14
 EPISODES = 2

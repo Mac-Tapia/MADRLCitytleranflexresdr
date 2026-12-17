@@ -132,9 +132,21 @@ def test_no_test_or_historical_score_in_selection(protocol):
     assert json.loads(flat.reason)['rule_weights'] == [1/3, 1/3, 1/3]
 
 
-def test_all_infeasible_blocks_selection(protocol):
-    with pytest.raises(SelectionBlocked):
-        select_hyperparameters(_rows(protocol, 'MAAC', lambda c, s: 0.9, feasible=lambda c: False), protocol)
+def test_without_a_feasible_candidate_the_best_continues_marked_infeasible(protocol):
+    """SPEC-015 D-M3-73: factura_v30 stopped two chains because no candidate passed the service gate."""
+    labels = _labels(protocol, 'MAAC')
+    rows = _rows(protocol, 'MAAC', lambda c, s: 0.9 if c == labels[3] else 0.1, feasible=lambda c: False)
+    for row in rows:
+        row['service_feasible'] = False
+        row['training_complete'] = row['energy_balance_passed'] = True
+    reason = json.loads(select_hyperparameters(rows, protocol).reason)
+    assert reason['chosen'] == labels[3] and reason['infeasible'] == sorted(labels)
+    # A candidate with a run inside the gate goes before a better score with none.
+    next(r for r in rows if r['candidate'] == labels[0])['service_feasible'] = True
+    assert json.loads(select_hyperparameters(rows, protocol).reason)['chosen'] == labels[0]
+
+
+def test_no_valid_candidate_blocks_selection(protocol):
     last = _labels(protocol, 'MAAC')[-1]
     only_one = _rows(protocol, 'MAAC', lambda c, s: 0.9 if c == last else 0.1, feasible=lambda c: c != last)
     assert select_hyperparameters(only_one, protocol).hyperparameters != protocol.hyperparameters[('MAAC', last)]

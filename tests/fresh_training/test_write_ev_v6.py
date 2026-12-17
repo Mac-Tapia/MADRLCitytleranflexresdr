@@ -208,6 +208,7 @@ def test_citylearn_v3_carries_the_real_soc_between_sessions(tmp_path):
     wv.write_ev_fleet(split, schema, plans={1: PLANS[1]}, operations=OPERATIONS, rules=RULES,
                       days=YEAR, keep_others=True)
     assert schema['electric_vehicle_arrival_soc'] == 'endogenous'
+    schema['service_guard'] = False   # a zero action must not charge; the guard (D-V6-140) covers the departure SOC
     (split/'schema.json').write_text(json.dumps(schema), encoding='utf-8')
     capacity = RULES['classes']['moto']['battery_kwh']['value']
     steps = 24*28

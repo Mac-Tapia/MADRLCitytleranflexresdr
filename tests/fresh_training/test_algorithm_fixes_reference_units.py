@@ -54,6 +54,8 @@ def _drive(step_name):
     try:
         observations = policy.reset(0)
         core = policy._core
+        for building in core.buildings:
+            building._service_guard = False   # the units alone; the guard (SPEC-016 D-V6-140) charges a socket sent 0
         for t in range(STEPS - 1):
             actions = policy.act(observations)
             expected_cooling = {}

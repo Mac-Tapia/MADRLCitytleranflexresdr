@@ -58,9 +58,9 @@ def test_the_launcher_refuses_a_fragmentation_that_does_not_tile_the_episode(tmp
     assert 'does not divide the 40-step episode' in run.stderr + run.stdout
 
 
-def test_the_campaign_runs_twelve_iterations_per_year(monkeypatch):
+def test_the_campaign_runs_forty_iterations_per_year(monkeypatch):
     """Behaviour: the campaign's own argument builder (uc3m fresh_campaign, read only) turns native.yaml into the HAPPO
-    command line, the launcher parses it, and its fragment rule gives 12 rollouts of 730 steps per 8760-step year."""
+    command line, the launcher parses it, and its fragment rule gives 40 rollouts of 219 steps per 8760-step year (D-M3-74; 12 of 730 until factura_v30)."""
     import importlib.util
     from uc3m.application.training.fresh_campaign import load_algorithm_config, resolve_native_arguments
     config = load_algorithm_config(REPO/'configs/algorithms/native.yaml')
@@ -73,8 +73,8 @@ def test_the_campaign_runs_twelve_iterations_per_year(monkeypatch):
                                       '--episode-time-steps', '8760'] + native)
     args = launcher.parse_args()
     fragments = hx.effective_fragments(args.episode_time_steps, args.rollout_fragments_per_episode)
-    assert fragments == 12
-    assert hx.rollout_length(args.episode_time_steps, fragments) == 730
+    assert fragments == 40
+    assert hx.rollout_length(args.episode_time_steps, fragments) == 219
 
 
 def test_only_every_fth_update_closes_and_checkpoints_an_episode(monkeypatch, tmp_path):

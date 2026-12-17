@@ -58,14 +58,19 @@ algorithms:
     # 8760 / 12 = 730 steps (the critic bootstraps between fragments). Each iteration splits its 730 steps in 4
     # minibatches of about 182 steps (730 / 4 = 182.5) and runs 5 epochs: 4 x 5 = 20 gradient steps per iteration,
     # 12 x 20 = 240 per simulated year (actor and critic each) instead of 20.
+    # D-M3-74 (owner 2026-12-17): 40 fragments of 8760 / 40 = 219 steps, the author's episode_length (200) rounded to
+    # a divisor of the year. With 12 a 7-episode screening attempt made 84 PPO iterations: in factura_v30 the policy
+    # std went from 0.365 to 0.358 and the reward was still rising at episode 7. With 40 it makes 280 iterations of
+    # 4 minibatches (about 55 steps) x 5 epochs = 800 gradient steps per year. Its effect on learning is measured by
+    # the pilot of the next campaign; nothing was trained locally.
     fixed_flags: {action_grid_levels: --action-grid-levels, action_aggregation: --action-aggregation,
                   max_grad_norm: --max-grad-norm, num_mini_batch: --num-mini-batch,
                   rollout_fragments_per_episode: --rollout-fragments-per-episode}
     fixed: {action_grid_levels: 5, action_aggregation: prod, max_grad_norm: 10.0, num_mini_batch: 4,
-            rollout_fragments_per_episode: 12}
+            rollout_fragments_per_episode: 40}
     optimizer_owners: {per_agent: ['actor_agent{i}'], shared: [critic]}
-    # On-policy rollout: WP-ALG item 4 stores one 730-step fragment (12 per episode) instead of the whole 8760-step
-    # episode (~1.2 GiB float32 obs + state until factura_v21), about a twelfth of it; the measured peak below is the
+    # On-policy rollout: WP-ALG item 4 stores one 219-step fragment (40 per episode, D-M3-74) instead of the whole 8760-step
+    # episode (~1.2 GiB float32 obs + state until factura_v21), about a fortieth of it; the measured peak below is the
     # factura_v20 one with the whole-episode rollout and stays an upper bound until the factura_v24 pilot measures it.
     # Author update of external/HARL happo.yaml kept (ppo_epoch 5, critic_epoch 5); num_mini_batch is 4
     # instead of the author's 1 (fixed above, SPEC-015 D-M3-24); bound by tests/fresh_training/test_author_capacity.py.
@@ -79,9 +84,9 @@ algorithms:
     declared_limitations:
       - "common action grid (SPEC-015 D-M3-7, D-M3-9, D-M3-10): every backend (HAPPO, MATD3 and MAAC) acts on the same 5 levels per equipment; HAPPO and MATD3 keep their continuous output rounded by the environment, MAAC chooses one level per equipment with a multi-discrete head (action branching, Tavakoli et al. 2018), a declared change of their original action head."
       - "author joint PPO ratio (action_aggregation prod) over the real equipment only (owner 2026-11-29): the padded outputs of D03 drive no equipment and their log-ratio is 0 in the product (external/HARL happo.py log_ratio, tests/fresh_training/test_happo_real_action_ratio.py); with all 44 padded outputs the sequential HAPPO factor collapsed and 7 of 17 actors stopped learning."
-      - "D-M3-31, one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed. With 12 rollout fragments (WP-ALG item 4) each PPO update sees 730 environment steps (1 thread x 730), fewer than the author's 20 x 200 = 4000 per update (declared departure): minibatches of about 182 steps instead of the author's one minibatch of 4000, and the 730 consecutive steps of one district are more correlated than 20 independent MPE rollouts."
+      - "D-M3-31, one parallel environment instead of the author's 20 n_rollout_threads (owner 2026-11-06): each copy is the whole district of the configured site (14 buildings in iquitos_v6_trial14, D-V6-62) and the Colab plan is not changed. With 40 rollout fragments (D-M3-74; 12 until factura_v30) each PPO update sees 219 environment steps (1 thread x 219), fewer than the author's 20 x 200 = 4000 per update (declared departure): minibatches of about 55 steps instead of the author's one minibatch of 4000, and the 219 consecutive steps of one district are more correlated than 20 independent MPE rollouts."
       - "continuous actions are padded to the largest equipment count (D03, SPEC-015 D-M3-6): an output with no equipment in its building is inert, cut before the simulator; the equipment of every output is the building's action_names."
-      - "D-M3-31, WP-ALG item 4 (owner 2026-12-04, departure from one rollout per episode): 12 PPO iterations per 8760-step episode (rollout_fragments_per_episode 12, 730-step fragments, HARL episode_length 730) with the critic bootstrapping between fragments (HARL compute on the last share_obs). The author's episode_length 200 x 20 threads is also a fragment of a longer MPE task; episode counting, the per-episode evidence and the exact resume (D-M3-14) stay per environment episode (happo_exact_resume fragments_per_episode)."
+      - "D-M3-31, WP-ALG item 4 (owner 2026-12-04, departure from one rollout per episode; D-M3-74, 2026-12-17: 40 instead of 12): 40 PPO iterations per 8760-step episode (rollout_fragments_per_episode 40, 219-step fragments, HARL episode_length 219) with the critic bootstrapping between fragments (HARL compute on the last share_obs). The author's episode_length 200 x 20 threads is also a fragment of a longer MPE task; episode counting, the per-episode evidence and the exact resume (D-M3-14) stay per environment episode (happo_exact_resume fragments_per_episode)."
       - "D-M3-30, WP-ALG item 3 (Pardo et al. 2018, ICML, Time Limits in RL): the end of the split is a time limit, not a terminal state; CityLearnHARLEnv marks it bad_transition and the author's use_proper_time_limits (happo.yaml train) zeroes the advantage of that one transition instead of treating it as terminal (HARL on-policy masks it, it does not bootstrap from the final state)."
       - "D-M3-33, WP-ALG (Dec-POMDP audit 2026-12-04): the [-1, 1] output is mapped onto each channel's bounds before the 5-level grid, a' = low + (a + 1) / 2 (high - low); the [0, 1] channels (air conditioning, motorcycle and mototaxi sockets) were clipped, which put half the policy range on level 0."
       - "D-M3-42: the rescale is only for the policy output (step_continuous); reference controllers and trace replays step in each channel's units through CityLearnV3BackendAdapter.step_env_units (clip, grid, _step, as step_continuous before the rescale), and every step keeps the actions the environment receives in _last_sent_actions."

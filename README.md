@@ -1,14 +1,22 @@
 # CityLearn v3 MADRL para comunidades inteligentes
 
+<div align="justify">
+
 Proyecto de coordinación de flexibilidad energética, emisiones de CO2 y costo energético en 14 edificios de Iquitos mediante HAPPO, MATD3 y MAAC. Un cuarto algoritmo se evaluó hasta `factura_v20`, se retiró (SPEC-015 D-M3-26, con su auditoría bibliográfica fechada en `docs/audits/`) y queda como trabajo futuro.
 
 CityLearn aporta el simulador base y el fork incorpora la capa experimental v3; no son dos instalaciones separadas. El núcleo propio mantiene un monolito modular con dominio, casos de uso, puertos, adaptadores y una CLI nativa. Colab es cliente de esa CLI.
 
+</div>
+
 ## Estado vigente
+
+<div align="justify">
 
 La implementación y sus verificaciones actuales se registran en las especificaciones ([estado](specs/STATUS.md)) y en la [trazabilidad de decisiones](governance/decision_traceability.yaml); los informes de remediación de 2026-11 se retiraron del árbol el 2026-12-06 y siguen en el historial de Git.
 
-Corte documental: 2026-12-16. **Campaña vigente: `factura_v30`** (`fresh_iquitos_20261215_factura_v30`, alias `iquitos_factura_v30`, [SPEC-018](specs/018-campana-factura-v22/spec.md) D-18.30, cadenas independientes D-18.29, confirmación desde cero SPEC-015 D-M3-71) sobre el dataset `iquitos_v6_trial31` (hash `47430227…`, 22/22 puertas; SPEC-016 D-V6-133..138; trial30 arrancaba los BESS bajo su mínimo y queda como evidencia sin usar, D-V6-138), con el perfil de recompensa `thesis_indicators_v9` y las cinco etapas autorizadas; lanzada en Colab H100 el 2026-12-16 desde el ZIP `iquitos_factura_v30_e7165fb7_colab_modular_overlay.zip` (rama `fix/v30-shared-pool-fair-share`: `42f43589` más el reparto justo del planificador compartido, SPEC-018 D-18.32, por enmienda de fuente con el mismo ID de campaña), piloto en curso, sin resultados todavía. `factura_v28` sobre `iquitos_v6_trial29` queda como evidencia retirada. El piloto de `factura_v26` (2026-12-07) no superó la compuerta: MAAC y MATD3 aprendían en las 3 semillas y HAPPO en 1; `factura_v27` decide la compuerta por la tendencia (SPEC-015 D-M3-55), evalúa el piloto en paralelo (D-M3-54) y, tras el análisis de los resultados del piloto de `factura_v26` (2026-12-08), entrena 6 episodios de piloto con los tres algoritmos (D-M3-59), registra en la traza la hora recién simulada (D-M3-57), guarda el desglose y los KPI de la evaluación del piloto (D-M3-58), corrige el KPI de salida de VE (D-V6-126) y registra antes de la confirmación si alguna configuración congelada supera a la referencia sin control (D-M3-60); esa regla y la compuerta del piloto son informativas y ninguna detiene la campaña (SPEC-015 D-M3-67 y D-M3-68). `factura_v24` se detuvo en su piloto el 2026-12-06: HAPPO y MAAC cerraron sus 6 intentos y MATD3 avanzaba a ~0,7 pasos/s por intento; `factura_v26` repite el piloto con MATD3 corregido: la misma cuenta copiando menos (SPEC-015 D-M3-52) y una ronda de actualización cada 25 pasos, las mismas rondas por intento que MAAC (D-M3-53). `factura_v25` se retiró sin lanzarse. `factura_v23` (dataset `iquitos_v6_trial24`) se retiró sin lanzarse el 2026-12-06 tras la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114); `factura_v22` y `factura_v21` también se retiraron sin lanzarse. **No se acredita todavía un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
+Corte documental: 2026-12-17. **Campaña vigente:** `factura_v31` (`fresh_iquitos_20261217_factura_v31`, alias `iquitos_factura_v31`, SPEC-018 D-18.33) sobre `data/campaigns/iquitos_v6_trial31` (hash `47430227…`, 22/22 puertas), preparada el 2026-12-17 con sus cinco etapas autorizadas y **sin lanzar todavía**. Es `factura_v30` con tres correcciones: el entorno mantiene el confort y la carga de salida de los VE bajo cualquier política (SPEC-016 D-V6-140), la promoción a la HPO no detiene una cadena con candidatos válidos (SPEC-015 D-M3-73) y HAPPO hace 40 iteraciones PPO por año (D-M3-74). `factura_v30` se lanzó el 2026-12-16 y sus cadenas de HAPPO y MAAC se detuvieron el 2026-12-17 al entrar en la HPO, porque los 48 intentos evaluados del cribado daban peor servicio que no controlar; queda como evidencia. **No existe ningún resultado vigente.**
+
+Historial: `factura_v30` (`fresh_iquitos_20261215_factura_v30`, alias `iquitos_factura_v30`, [SPEC-018](specs/018-campana-factura-v22/spec.md) D-18.30, cadenas independientes D-18.29, confirmación desde cero SPEC-015 D-M3-71) sobre el dataset `iquitos_v6_trial31` (hash `47430227…`, 22/22 puertas; SPEC-016 D-V6-133..138; trial30 arrancaba los BESS bajo su mínimo y queda como evidencia sin usar, D-V6-138), con el perfil de recompensa `thesis_indicators_v9` y las cinco etapas autorizadas; lanzada en Colab H100 el 2026-12-16 desde el ZIP `iquitos_factura_v30_e7165fb7_colab_modular_overlay.zip` (rama `fix/v30-shared-pool-fair-share`: `42f43589` más el reparto justo del planificador compartido, SPEC-018 D-18.32, por enmienda de fuente con el mismo ID de campaña), detenida en la promoción a la HPO el 2026-12-17. `factura_v28` sobre `iquitos_v6_trial29` queda como evidencia retirada. El piloto de `factura_v26` (2026-12-07) no superó la compuerta: MAAC y MATD3 aprendían en las 3 semillas y HAPPO en 1; `factura_v27` decide la compuerta por la tendencia (SPEC-015 D-M3-55), evalúa el piloto en paralelo (D-M3-54) y, tras el análisis de los resultados del piloto de `factura_v26` (2026-12-08), entrena 6 episodios de piloto con los tres algoritmos (D-M3-59), registra en la traza la hora recién simulada (D-M3-57), guarda el desglose y los KPI de la evaluación del piloto (D-M3-58), corrige el KPI de salida de VE (D-V6-126) y registra antes de la confirmación si alguna configuración congelada supera a la referencia sin control (D-M3-60); esa regla y la compuerta del piloto son informativas y ninguna detiene la campaña (SPEC-015 D-M3-67 y D-M3-68). `factura_v24` se detuvo en su piloto el 2026-12-06: HAPPO y MAAC cerraron sus 6 intentos y MATD3 avanzaba a ~0,7 pasos/s por intento; `factura_v26` repite el piloto con MATD3 corregido: la misma cuenta copiando menos (SPEC-015 D-M3-52) y una ronda de actualización cada 25 pasos, las mismas rondas por intento que MAAC (D-M3-53). `factura_v25` se retiró sin lanzarse. `factura_v23` (dataset `iquitos_v6_trial24`) se retiró sin lanzarse el 2026-12-06 tras la auditoría del 2026-12-05 (SPEC-016 D-V6-104 a D-V6-114); `factura_v22` y `factura_v21` también se retiraron sin lanzarse. **No se acredita todavía un modelo ganador ni operación física.** Los resultados históricos retirados no son evidencia de la campaña nueva.
 
 El propietario decidió conservar el contrato **v1** y documentar sus diferencias con el PT. La fuente metodológica vigente es el [registro de contrato v1](docs/decisions/contrato_v1_pt.md), junto con la configuración ejecutable. Las medidas del adaptador, los controles activos y las variantes de acciones por backend deben declararse: no hay equivalencia automática de capacidad entre los métodos.
 
@@ -17,9 +25,13 @@ El propietario decidió conservar el contrato **v1** y documentar sus diferencia
 
 La lectura mecánica del árbol no equivale a revisión semántica de cada archivo. Las pruebas focales y sus JUnit se conservan por tarea; no sustituyen una suite integral estable, el ensayo real de Colab ni las etapas experimentales pendientes.
 
+</div>
+
 ## Contrato experimental
 
-La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v30` sobre `data/campaigns/iquitos_v6_trial31` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 22/22 puertas, hash `47430227…`). Antes, `factura_v27` sobre `iquitos_v6_trial29` (21/21 puertas, hash `70fb7806…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
+<div align="justify">
+
+La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `factura_v31` sobre `data/campaigns/iquitos_v6_trial31` (14 edificios y 14 agentes, `Building_0..13`; SPEC-016 D-V6-62 y D-V6-109; 22/22 puertas, hash `47430227…`). Antes, `factura_v27` sobre `iquitos_v6_trial29` (21/21 puertas, hash `70fb7806…`). Novedades de trial27 respecto de trial24 (SPEC-016, auditoría del 2026-12-05):
 
 - **BESS:** se dimensiona por el balance de energía del bloque de punta (D-V6-104) y se simula con las curvas de la ficha del catálogo, no con las curvas genéricas de CityLearn (D-V6-114, `CityLearn/citylearn/v3/battery.py`).
 - **Pico horario:** nunca supera la máxima demanda facturada (D-V6-105, Osinergmin Res. 206-2013-OS/CD).
@@ -28,7 +40,11 @@ La campaña se declara en [iquitos.yaml](configs/experiments/iquitos.yaml): `fac
 - **ACS:** Building_3 y Building_8 tienen tanque de agua caliente con acción (D-V6-108).
 - **Observaciones:** cotas de la factura congeladas en train (D-V6-110), 4 valores por toma de VE (D-V6-111) y el tiempo restante del episodio (D-V6-112).
 
+</div>
+
 ### Precios, costos y emisiones del dataset (SPEC-016 D-V6-121 a D-V6-123, 2026-12-06)
+
+<div align="justify">
 
 Cada dato de construcción del dataset queda en `audit/provenance.json` con su valor, origen (medido, citado, supuesto o regla de diseño), fuente y motivo. La tesis lo reproduce completo en el cuadro de parámetros de [cap3.md §3.4](docs/chapters/cap3.md). Los tres datos revisados el 2026-12-06 son estos:
 
@@ -60,7 +76,11 @@ Lo que ya traía trial15 y se conserva:
 - **Cargo por potencia:** el cargo del mes se reparte en los pasos siguientes, como mucho 10 veces la referencia del edificio por paso; su deuda pendiente es una observación local (D-V6-75).
 - **CO₂ directo:** el escape evitado por los VE se cuenta en el paso del viaje servido, un impulso que llegaba a 331 veces su media; se reparte con la misma regla, con su crédito pendiente como observación local (`ev_direct_co2_credit`), y `term_bound` baja de 662 a 46,8 en trial27 (D-V6-125).
 
+</div>
+
 ### Capa de vehículos eléctricos del dataset (SPEC-016, decisiones del 2026-12-05)
+
+<div align="justify">
 
 La capa de VE de `iquitos_v6_trial31` es un **piloto**, porque Iquitos no tiene VE hoy. La metodología completa, con sus fuentes, está en [cap3.md §3.4.7](docs/chapters/cap3.md). La tabla de decisión → código → GitHub → prueba está en [SPEC-016](specs/016-iquitos-v6/spec.md) («Nueva construcción del dataset»).
 
@@ -101,6 +121,8 @@ La formulación distingue estado latente, observación local, información del c
 
 HPO selecciona en validación. La unidad de réplica estadística es la semilla de entrenamiento independiente; horas, edificios, episodios y KPI no añaden réplicas. La campaña termina con un solo ganador (SPEC-015 D-M3-24): el `winner` inferencial si las pruebas lo detectan; si no, el de mayor hipervolumen medio en validación, con `winner_basis` declarado. Un estudio completo puede no detectar diferencias.
 
+</div>
+
 ## Árbol por responsabilidad
 
 | Ruta | Responsabilidad |
@@ -116,16 +138,26 @@ HPO selecciona en validación. La unidad de réplica estadística es la semilla 
 | `docs/` y `specs/` | Diseño, decisiones, trazabilidad y evidencia documental |
 | `CityLearn/` y `external/` | Dependencias protegidas; cambios requieren encargo explícito |
 
+<div align="justify">
+
 Los inventarios completos y sus fronteras están en la auditoría. Carpetas vacías, igualdad de bytes o ausencia de una referencia textual no autorizan eliminar datos, scripts manuales, evidencia o dependencias.
+
+</div>
 
 ## Flujo de trabajo
 
+<div align="justify">
+
 Desde la raíz verificada y con el entorno canónico existente:
+
+</div>
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
+
+<div align="justify">
 
 Preparar produce un DAG y manifiestos; no entrena. Una campaña preparada nunca se sobrescribe. Cambiar fuentes, datos o protocolo exige identidad y verificación coherentes. `resource_authorization.authorized_stages` permanece vacío hasta autorización expresa de etapas y recursos; el presupuesto preparado no es trabajo ejecutado.
 
@@ -133,25 +165,36 @@ El cliente es el único cuaderno de entrenamiento, [el tutorial Colab](examples_
 
 Después del entrenamiento autorizado, `python -m uc3m.application.pipeline` ofrece `status`, `freeze`, `evaluate`, `analyze` y `deliver` con manifiesto explícito. Evaluación fallida o rechazo devuelve salida no cero. La entrega recibe `--gate-report` y `--analysis-manifest`; conserva análisis y hashes, y declara el alcance de sus archivos. Un paquete de metadatos no equivale a exportación ONNX ni a control de planta.
 
+</div>
+
 ## Validación
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/skills/validate_skills.py
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m pytest tests/contract/test_spec_kit_consistency.py -q -p no:cacheprovider
-powershell -ExecutionPolicy Bypass -File scripts/quality/run_fresh_training_gates.ps1 -CampaignManifest outputs/campaigns/iquitos_factura_v30/campaign_manifest.json
+powershell -ExecutionPolicy Bypass -File scripts/quality/run_fresh_training_gates.ps1 -CampaignManifest outputs/campaigns/iquitos_factura_v31/campaign_manifest.json
 ```
 
-La última orden ejecuta el perfil fresh completo (el manifiesto citado es el de la campaña vigente `factura_v30`, que existe solo después de `--stage prepare`), incluidos microaprendizajes nativos; usarla sobre un corte estable y con sus dependencias reales. El reporte vincula campaña, especificación, commit, código, pruebas y JUnit. Una omisión, alteración o evidencia incompleta impide promover. La aceptación científica exige además cobertura y análisis verificables de la campaña; los contratos sintéticos son pruebas del verificador.
+<div align="justify">
+
+La última orden ejecuta el perfil fresh completo (el manifiesto citado es el de la campaña vigente `factura_v31`, que existe solo después de `--stage prepare`), incluidos microaprendizajes nativos; usarla sobre un corte estable y con sus dependencias reales. El reporte vincula campaña, especificación, commit, código, pruebas y JUnit. Una omisión, alteración o evidencia incompleta impide promover. La aceptación científica exige además cobertura y análisis verificables de la campaña; los contratos sintéticos son pruebas del verificador.
 
 El entrenamiento nativo requiere checkout fijado y dependencias locales declaradas. Los namespaces genéricos de los backends se resuelven en su contexto de importación; no deben instalarse paquetes homónimos de PyPI. La instalación del wheel del núcleo y la aceptación nativa se verifican por separado. Python 3.9 conserva la compatibilidad heredada; su fin de soporte y la migración pendiente se documentan en el plan, sin actualización silenciosa del entorno.
 
+</div>
+
 ## Historial de campañas
+
+<div align="justify">
 
 Cada versión de la campaña (`factura_vNN`) tiene una identidad nueva en [iquitos.yaml](configs/experiments/iquitos.yaml) y su propio ZIP de Colab. Esta tabla recoge por qué se sustituyó cada una; el detalle normativo está en las specs que se citan.
 
+</div>
+
 | Versión | Commit | Estado | Motivo y cambios |
 | --- | --- | --- | --- |
-| `factura_v30` | `42f43589`; `e7165fb7` (D-18.32) | lanzada el 2026-12-16, piloto en curso (vigente) | Dataset nuevo `iquitos_v6_trial31` (SPEC-016 D-V6-133..138): la camioneta hace V2B de día sin exportar y V2G solo en el bloque punta 18-23 h, sale con su mínimo recomendado más la ida y vuelta, el punto de conexión limita solo la importación, una composición de flota de toda la ciudad (MTC 2023), KPI de salud de batería y BESS con profundidad de descarga 0,8 de su ficha. Cadenas independientes (D-18.29); confirmación y sensibilidad desde cero (SPEC-015 D-M3-71); SPEC-018 D-18.30. Planificador compartido con reparto justo del sobrante: las tres cadenas entrenan a la vez (D-18.32). |
+| `factura_v31` | el del ZIP publicado | preparada el 2026-12-17, sin lanzar (vigente) | `factura_v30` con el servicio mínimo mantenido por el entorno (SPEC-016 D-V6-140), la promoción que no detiene cadenas con candidatos válidos (SPEC-015 D-M3-73) y 40 iteraciones PPO por año en HAPPO (D-M3-74). Mismo dataset, semillas, etapas y pesos (SPEC-018 D-18.33). |
+| `factura_v30` | `42f43589`; `e7165fb7` (D-18.32) | lanzada el 2026-12-16; HAPPO y MAAC detenidas al entrar en la HPO el 2026-12-17 (evidencia) | Dataset nuevo `iquitos_v6_trial31` (SPEC-016 D-V6-133..138): la camioneta hace V2B de día sin exportar y V2G solo en el bloque punta 18-23 h, sale con su mínimo recomendado más la ida y vuelta, el punto de conexión limita solo la importación, una composición de flota de toda la ciudad (MTC 2023), KPI de salud de batería y BESS con profundidad de descarga 0,8 de su ficha. Cadenas independientes (D-18.29); confirmación y sensibilidad desde cero (SPEC-015 D-M3-71); SPEC-018 D-18.30. Planificador compartido con reparto justo del sobrante: las tres cadenas entrenan a la vez (D-18.32). |
 | `factura_v28` | `559768d8` (ZIP del lanzamiento) | retirada como evidencia (2026-12-15, D-18.30) | Diseño de `factura_v27` con la traza de entrenamiento de cada intento terminado guardada entera y comprimida con gzip junto a sus resultados, verificada byte a byte (SPEC-015 D-M3-70, SPEC-018 D-18.28). |
 | `factura_v28` con orquestación `factura_v29` | `ddf73b26`..`5fc38311` (D-18.29) | sin lanzarse sobre `factura_v28`; la orquestación pasa a `factura_v30` (D-18.30) | Cada MADRL recorre la campaña entera en su propia cadena, sin esperar a los otros, con turnos justos en la GPU; la comparación y la selección quedan al final. Entra por una enmienda de fuente verificada que solo admite archivos del orquestador (SPEC-018 D-18.29). |
 | `factura_v27` | por confirmar (commit del lanzamiento en Colab) | detenida en su cribado (2026-12-12) | Piloto completo en la H100 (9/9 intentos; MAAC ~52 min, HAPPO ~85 min y MATD3 ~2 h 18 min por intento). En el cribado el disco local bajaba 0,44 GiB por minuto: las trazas de la campaña sumaban unos 550 GiB frente a 224 GiB (D-18.28). Diseño de `factura_v26` con la compuerta del piloto decidida por la tendencia y el control frente a la referencia sin control solo registrado (SPEC-015 D-M3-55), las 12 evaluaciones del piloto en paralelo (D-M3-54), 6 episodios de piloto para los tres (D-M3-59), la traza de la hora simulada (D-M3-57), el desglose de la evaluación (D-M3-58), el KPI de salida de VE corregido (D-V6-126) y la regla previa a la confirmación (D-M3-60), informativa como la compuerta del piloto (D-M3-67 y D-M3-68); cinco etapas autorizadas (SPEC-018 D-18.26 y su enmienda del 2026-12-08). |
@@ -175,9 +218,13 @@ Cada versión de la campaña (`factura_vNN`) tiene una identidad nueva en [iquit
 
 ## Tesis, historia y fuentes
 
+<div align="justify">
+
 - [PT_TAPIA_ZAMBRANO original](docs/thesis/PT_TAPIA_ZAMBRANO_v6_Iquitos_2.docx).
 - [Diseño del entrenamiento](docs/plans/entrenamiento_diseno.md).
 - [Observaciones del jurado](data/audits/jury_observations_manifest.json).
 - [Política de componentes y licencias](governance/open_source_policy.yaml).
 
 La metodología se fundamenta en la [tesis de maestría de Costea](https://webthesis.biblio.polito.it/40396/), la [tesis doctoral de Charbonnier](https://ora.ox.ac.uk/objects/uuid%3A4acf19ee-76b3-4e71-a424-259cd9e2d6f5) y los criterios de [reproducibilidad de Pineau et al.](https://www.jmlr.org/papers/v22/20-303.html). Estas fuentes no certifican este repositorio, los coeficientes exactos o un supuesto ganador; la matriz bibliográfica y sus límites están en el plan integrado.
+
+</div>

@@ -25,7 +25,7 @@ def render_html(md: Path, out_html: Path) -> None:
     <style>body{{font-family:'Segoe UI',Arial,sans-serif;font-size:10.5pt;max-width:1100px;margin:24px auto;color:#0f172a}}
     table{{border-collapse:collapse;margin:8px 0;font-size:9pt}}td,th{{border:1px solid #cbd5e1;padding:3px 6px;vertical-align:top}}
     pre{{background:#f1f5f9;padding:8px;white-space:pre-wrap;font-size:8.5pt}}code{{font-size:9pt}}blockquote{{border-left:4px solid #0f766e;margin:8px 0;padding:4px 10px;background:#f0fdfa}}
-    .mermaid{{text-align:center;margin:10px 0}}h1,h2,h3{{color:#1e3a5f}}</style>
+    .mermaid{{text-align:center;margin:10px 0}}.mermaid svg{{max-width:100%;height:auto}}[align=justify]{{text-align:justify}}h1,h2,h3{{color:#1e3a5f}}</style>
     <script>window.MathJax={{options:{{ignoreHtmlClass:"mermaid"}}}};</script>
     <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
     <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";mermaid.initialize({{startOnLoad:true,securityLevel:"loose"}});</script>

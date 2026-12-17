@@ -268,7 +268,8 @@ def main(argv=None) -> int:
         print('tuple matches the code' if same else 'tuple differs from the code: regenerate')
         return 0 if same else 1
     OUT_JSON.write_text(text, encoding='utf-8')
-    OUT_MD.write_text(render(tuple_), encoding='utf-8')
+    from tools.figures.justify_markdown import justify   # the prose of the architecture documents is justified
+    OUT_MD.write_text(justify(render(tuple_)), encoding='utf-8')
     print(f'{OUT_MD.relative_to(REPO)}: N={len(tuple_["agents"])}, sum d_o={tuple_["sum_d_o"]}, '
           f'sum d_a={tuple_["sum_d_a"]}, d_s={tuple_["critic_state_dim"]}')
     return 0

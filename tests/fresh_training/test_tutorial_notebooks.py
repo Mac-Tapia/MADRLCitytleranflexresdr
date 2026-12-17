@@ -649,8 +649,8 @@ def test_tutorial_launches_one_independent_chain_per_madrl():
 
 
 def test_tutorial_standing_authorization_covers_the_five_stages_of_this_campaign():
-    # SPEC-018 D-18.30 (owner 2026-12-15, «sí, las cinco»): the five stages of factura_v30 are authorized, as were those
-    # of factura_v27 and factura_v28 (D-18.28); the configured campaign_id is the one the map must cover.
+    # SPEC-018 D-18.30 (owner 2026-12-15, «sí, las cinco»): the five stages of factura_v30 were authorized, as were those
+    # of factura_v27 and factura_v28 (D-18.28) and, by D-18.33 (owner 2026-12-17), those of factura_v31; the configured campaign_id is the one the map must cover.
     stage = next(s for s in _code(_load(NOTEBOOKS[2])) if 'EXECUTE_STAGE = False' in s)
     head = stage[:stage.index('stage_command =')]
     campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
@@ -1622,13 +1622,13 @@ def test_no_notebook_names_a_retired_algorithm(relative):
 
 
 def test_tutorial_stage_flow_diagram_chains_the_authorized_stages():
-    # Diagram 5: the gate stops the chain when the pilot does not learn; otherwise the screen, the promotion and the
-    # HPO follow without a cut (owner 2026-12-03, CONTINUE_AFTER_PILOT), and the freeze comes after the HPO.
+    # Diagram 5: the gate of the pilot only informs (D-M3-67): the screen, the promotion and the HPO always follow
+    # without a cut (owner 2026-12-03, CONTINUE_AFTER_PILOT), and the freeze comes after the HPO.
     diagram = _code_cell('# ── 0.5  Diagrama 5')
     lines = [line.strip() for line in diagram.splitlines()]
-    assert 'GATE -->|"no aprende"| STOP' in lines
-    assert not any(line.startswith('GATE -->|"no aprende"| STOP -->') for line in lines)
-    assert any(line.startswith('START --> PREP --> PILOT --> GATE -->|"aprende')
+    assert 'D-M3-67' in diagram and 'STOP' not in diagram
+    assert [line for line in lines if 'GATE -->' in line] == [line for line in lines if line.startswith('START -->')]
+    assert any(line.startswith('START --> PREP --> PILOT --> GATE -->|"aprenda o no')
                and line.endswith('| SCREEN --> PROMO --> HPO --> HPO_EVAL --> FREEZE') for line in lines)
 
 
@@ -2197,7 +2197,10 @@ def test_tutorial_text_states_the_decisions_of_2026_12_04():
     assert f'piloto {pilot} tratamientos, cribado {screen}' in grid
     rows = {name: next(line for line in grid.splitlines() if line.startswith(f'| **{name}**'))
             for name in ('HAPPO', 'MATD3', 'MAAC')}
-    assert 'D-M3-31' in rows['HAPPO'] and '240' in rows['HAPPO']
+    # D-M3-74: the steps per year the table states are those of configs/algorithms/native.yaml (5 epochs of the author)
+    happo = yaml.safe_load((REPO/'configs/algorithms/native.yaml').read_text(encoding='utf-8'))['algorithms']['HAPPO']['fixed']
+    steps = happo['rollout_fragments_per_episode']*happo['num_mini_batch']*5
+    assert 'D-M3-31' in rows['HAPPO'] and 'D-M3-74' in rows['HAPPO'] and f'{steps} por año' in rows['HAPPO']
     assert 'D-M3-29' in rows['MATD3'] and 'D-M3-32' in rows['MAAC']
     launch = _markdown_cell('### 7.2 Ejecutar la etapa autorizada')
     assert 'D-M3-36' in launch and f'Si los {pilot} intentos' in launch
@@ -2377,6 +2380,10 @@ def test_the_tutorial_states_the_closing_of_the_definitive_campaign():
     # the battery health and the declared limitations, as the specs and configs/evaluation/kpis.yaml state them.
     header = _markdown_cell('# MADRL CityLearn v3 — Tutorial de entrenamiento')
     assert 'D-18.31' in header and 'D-V6-139' in header and '`iquitos_factura_v30_42f43589`' in header
+    # SPEC-018 D-18.33 (owner 2026-12-17): the three changes of the configured campaign and its declared limitation.
+    assert _configured_campaign()['campaign_id'] in header and 'sin lanzar todavía' in header
+    for change in ('D-18.33', 'D-V6-140', 'D-M3-73', 'D-M3-74', 'sin error: es una limitación declarada'):
+        assert change in header, change
     for limitation in ('presupuesto igual de pasos', 'intensidad de carbono constante', 'sin cota LP/MPC', 'EM.030',
                        'rejilla de 5 niveles', 'pesos a priori'):
         assert limitation in header, limitation

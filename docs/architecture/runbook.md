@@ -1,8 +1,10 @@
 # Runbook de la campaña nueva (sin resultados históricos)
 
-Campaña `fresh_iquitos_20261215_factura_v30`, alias de almacenamiento `iquitos_factura_v30`, sobre el dataset
-`data/campaigns/iquitos_v6_trial31` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74, D-V6-109 y D-V6-133..138; SPEC-018 D-18.30) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
-Preparada el 2026-12-15; el commit y el ZIP `iquitos_factura_v30_<commit>_colab_modular_overlay.zip` se registran al publicarlo en `MyDrive/MADRL_campaigns/`.
+<div align="justify">
+
+Campaña `fresh_iquitos_20261217_factura_v31`, alias de almacenamiento `iquitos_factura_v31`, sobre el dataset
+`data/campaigns/iquitos_v6_trial31` (14 edificios Building_0 … Building_13, único código del proyecto desde el 2026-12-06, con su nombre real en `raw/buildingcsv/building.csv`; SPEC-016 D-V6-62, D-V6-74, D-V6-109 y D-V6-133..138; SPEC-018 D-18.30 y D-18.33) (`configs/experiments/iquitos.yaml`, que manda si este texto se queda atrás).
+Preparada el 2026-12-17; el commit y el ZIP `iquitos_factura_v31_<commit>_colab_modular_overlay.zip` se registran al publicarlo en `MyDrive/MADRL_campaigns/`.
 Pasos en Colab hasta el piloto: este runbook, sección 4; el [plan del módulo 8](../plans/modulo8_campana.md) es el registro histórico de las campañas v15–v20.
 Plan: `docs/plans/entrenamiento.md`; diseño: `docs/plans/entrenamiento_diseno.md`.
 Estado vigente: `specs/STATUS.md`.
@@ -13,7 +15,11 @@ El desbloqueo de test pertenece a los artefactos de la campaña explícita y se 
 
 Si el planificador aplica un presupuesto de replay, cada intento conserva `phase_budget.json` con su identidad y la copia íntegra del presupuesto utilizado, escrita antes del aprendiz. La restauración y el reuso de un intento completo no dependen de un resultado final de etapa que aún podría no existir tras un corte. Esta custodia no habilita recortar buffers del contrato canónico: actualmente no declara `phase_buffer` y conserva la capacidad nativa.
 
+</div>
+
 ## Reglas que no cambian
+
+<div align="justify">
 
 - Única vía de lanzamiento: `python -m uc3m.application.training.cli`. Los
   lanzadores locales `.bat`/`.ps1`, `uc3m/train.py`, el runner Colab anterior y
@@ -36,7 +42,11 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
 - Importes en USD. Facturas en PEN convertidas con el tipo de cambio mensual del
   BCRP (serie PN01210PM, promedio bancario del mes; SPEC-016 D-V6-107).
 
+</div>
+
 ## 1. Dataset nuevo (T2)
+
+<div align="justify">
 
 El dataset activo ya está construido y no hay que rehacerlo:
 `data/campaigns/iquitos_v6_trial31/dataset_acceptance.json` tiene
@@ -44,10 +54,14 @@ El dataset activo ya está construido y no hay que rehacerlo:
 
 Un dataset nuevo lleva otro alias y otra campaña. trial31 se construyó con esta orden (desde el commit `2ae71768`; trial30, del commit `63548b62`, arrancaba los BESS bajo su mínimo y queda como evidencia sin usar, SPEC-016 D-V6-138):
 
+</div>
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/verify_project_context.ps1
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/build_fresh_campaign_dataset.py --campaign-id fresh_iquitos_20261215_v6_trial31 --storage-alias iquitos_v6_trial31 --dataset-version v6 --fx-from data/campaigns/iquitos_v6_trial29/raw/fx/bcrp_pn01210pm.json --tariffs-from data/tariffs/osinergmin/pliegos
 ```
+
+<div align="justify">
 
 `--fx-from` copia byte a byte una respuesta oficial de la API del BCRP (serie PN01210PM, 2023-01 a 2025-12) y
 `provenance.json` registra su origen y su sha256; sin la opción, el constructor la descarga. `--tariffs-from`
@@ -58,14 +72,22 @@ Escribe `data/campaigns/<alias>/{raw,dataset,audit}`, `provenance.json`,
 Solo continuar si `dataset_verified=true`. Si la raíz existe, el constructor se
 niega: un intento fallido se mueve a `data/maintenance/dataset_builds/failed/`.
 
+</div>
+
 ## 2. Splits, normalizador y verificación de equipos (T3, automático)
+
+<div align="justify">
 
 El constructor del paso 1 ejecuta este paso por sí mismo cuando `dataset_verified=true` (SPEC-016 D-V6-120); no
 hay una orden aparte. Solo para volver a congelar un dataset ya construido:
 
+</div>
+
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -B tools/dataset/split_campaign.py --storage-alias <alias>
 ```
+
+<div align="justify">
 
 Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 (con los parámetros de equipos fijados por diseño, `design_seed=0`),
@@ -73,13 +95,17 @@ Escribe `splits/{train_2023,validation_2024,test_2025}`, `split_manifest.json`
 acción solo sobre los equipos que existen y cada BESS, tanque, cargador, equipo de frío y FV responde a su acción en
 una semana de prueba por el simulador v3. Si la verificación falla, el paso termina con código 4 y `prepare` se niega.
 
+</div>
+
 ## 3. Preparar la campaña (no entrena)
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe -B -m uc3m.application.training.cli --config configs/experiments/iquitos.yaml --stage prepare
 ```
 
-Crea `outputs/campaigns/iquitos_factura_v30/campaign_manifest.json` y
+<div align="justify">
+
+Crea `outputs/campaigns/iquitos_factura_v31/campaign_manifest.json` y
 `stages/{pilot,hpo_screen,hpo,confirm,sensitivity}.json`. Compiten los 3 MADRL de la tesis: HAPPO,
 MATD3 y MAAC (SPEC-015 D-M3-26). Presupuesto: piloto 9
 tratamientos (3 MADRL × semillas de desarrollo 901-903, SPEC-018 D-18.3) × 3 episodios de 8760 pasos /
@@ -139,7 +165,11 @@ derivados con hash en `stages/sensitivity_catalogs/`. Cada intento escribe
 `supervision.json` y se rechaza si los términos de VE, BESS y confort dominan los ejes
 ponderados (`supervision.max_constraint_dominance_ratio`).
 
+</div>
+
 ## 4. Ejecutar una etapa (solo con decisión escrita del propietario)
+
+<div align="justify">
 
 Registro histórico de los pasos de las campañas v15–v20: [plan del módulo 8](../plans/modulo8_campana.md).
 
@@ -159,8 +189,8 @@ Registro histórico de los pasos de las campañas v15–v20: [plan del módulo 8
    que los intentos se cierren y copia a Drive; si algo queda colgado, en la Terminal de Colab
    `cd /content/MADRLCitytleranflexresdr && .venv39-citylearn-v3/bin/python tools/colab/stop_stage.py`.
    Un intento que el sistema mata por falta de memoria continúa desde su punto de control.
-   Las cinco etapas de `factura_v30` tienen autorización vigente (`STANDING_AUTHORIZATION`; propietario,
-   2026-12-15, SPEC-018 D-18.30 y D-18.16; antes, las de `factura_v24` a `factura_v28`): en Colab
+   Las cinco etapas de `factura_v31` tienen autorización vigente (`STANDING_AUTHORIZATION`; propietario,
+   2026-12-17, SPEC-018 D-18.33 y D-18.16; antes, las de `factura_v24` a `factura_v30`): en Colab
    la celda 7.2 lanza el piloto sin editar nada y, si termina verificado, sincronizado y supera la compuerta
    de aprendizaje, sigue sin cortar con el cribado y la HPO; evalúa la HPO en validación 2024, congela la
    configuración y entrena `confirm` y `sensitivity`
@@ -187,10 +217,16 @@ vuelve de la prueba a la selección. La evaluación de `confirm` en prueba 2025 
 mientras no exista `model_selection.json` de validación 2024
 (`uc3m/application/pipeline.py`, `require_selection_before_test`).
 
+</div>
+
 ## 5. Revisar fallos
+
+<div align="justify">
 
 Cada intento deja `attempt.json`, `child.log`, `learning_evidence.json` y
 `completion.json`. Rechazos y su significado:
+
+</div>
 
 | Motivo | Significado |
 |---|---|
@@ -201,6 +237,8 @@ Cada intento deja `attempt.json`, `child.log`, `learning_evidence.json` y
 | `no_checkpoint` | No hay un paquete de checkpoint recargable con tensores finitos |
 | `constraint_terms_dominate_weighted_axes` | Los términos de VE, BESS y confort dominan los ejes ponderados |
 
+<div align="justify">
+
 Recuperación: no editar el intento. Relanzar la etapa reutiliza los intentos verificados, continúa
 desde su último episodio los cortados con punto de control (D-M3-14) y crea `try_NN+1` desde cero para
 los fallidos; en un mismo lanzamiento cada tratamiento tiene dos intentos. En `hpo_screen` y `hpo`, un
@@ -208,13 +246,21 @@ rechazo solo por `no_successful_update`, `low_success_ratio`, `parameters_unchan
 `constraint_terms_dominate_weighted_axes` deja el candidato infactible: no se reentrena y la etapa
 sigue (D-M3-23).
 
+</div>
+
 ## 5b. Resultados de la tesis en el PC (SPEC-018 D-18.17 y D-18.18)
 
+<div align="justify">
+
 Sin entrenar ni simular, y también mientras Colab entrena:
+
+</div>
 
 ```powershell
 .\.venv39-citylearn-v3\Scripts\python.exe tools\thesis\campaign_results.py all
 ```
+
+<div align="justify">
 
 Sin `--alias` se usa la campaña configurada en `configs/experiments/iquitos.yaml`. Con resultados completos,
 `all` termina con `chapters`, que escribe el Cap. 5 y el resumen de decisiones y del algoritmo seleccionado de
@@ -230,6 +276,8 @@ Códigos de salida: 0 completo, 1 incompleto (nombra lo que falta), 2 rechazado.
 `pipeline analyze` dentro del espejo: escribe en `campaign_manifest.json` y rompe el siguiente `pull`.
 El propietario decidió P-18.1 a P-18.4 el 2026-12-05 (`owner_decisions` en `configs/thesis/hypotheses.yaml`).
 
+</div>
+
 ## 6. Retiro de históricos (T0)
 
 ```powershell
@@ -237,5 +285,9 @@ powershell -ExecutionPolicy Bypass -File scripts/maintenance/retire_historical_o
 powershell -ExecutionPolicy Bypass -File scripts/maintenance/retire_historical_outputs.ps1 -Phase Execute -Manifest data/maintenance/historicos/retirement_plan.json
 ```
 
+<div align="justify">
+
 Solo la lista cerrada R-01..R-07. Resultado en
 `data/maintenance/historicos/retirement_result.json`.
+
+</div>

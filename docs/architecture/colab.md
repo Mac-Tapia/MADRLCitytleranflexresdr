@@ -2,6 +2,8 @@
 
 ## Entregables
 
+<div align="justify">
+
 - Único notebook de entrenamiento: `examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb`.
   Piloto, HPO, confirmación y sensibilidad usan este mismo cuaderno; solo cambia
   `RUN_STAGE` en la celda 7.2. No se guardan copias por etapa ("piloto", "oficial").
@@ -22,7 +24,11 @@ archivo. La celda 1.2 hace checkout del commit del paquete, así que ese commit
 y los de los submódulos deben estar publicados.
 No contiene entornos virtuales, salidas de entrenamiento ni perfiles de navegador.
 
+</div>
+
 ## Usar el tutorial
+
+<div align="justify">
 
 1. Abre **Open in Colab** con la cuenta Pro. En un entorno con GPU, ejecuta
    **0.verify** y **1.1** para comprobar la memoria antes de instalar.
@@ -44,7 +50,11 @@ La primera reconstrucción usa el commit del paquete. No se cambia de revisión
 ni se borra un checkout preexistente incompatible; en ese caso usar un runtime
 limpio. Cada corrida registra argumentos nativos, dataset y fuentes por hash.
 
+</div>
+
 ## Recursos
+
+<div align="justify">
 
 Episodios de 8760 pasos, tres algoritmos (HAPPO, MATD3 y MAAC, SPEC-015
 D-M3-26) y los tratamientos de cada etapa (`configs/experiments/iquitos.yaml`). Hay una
@@ -67,7 +77,11 @@ El cuaderno indica Colab Pro con RAM alta y una H100. La disponibilidad, tipo de
 tiempo de sesión no están garantizados por Colab:
 https://research.google.com/colaboratory/faq.html .
 
+</div>
+
 ## Fronteras y estado real
+
+<div align="justify">
 
 Colab/Drive se habilitan por la petición explícita del usuario como destino
 opcional; no se reinstalan sus MCP ni se hacen obligatorios para las pruebas
@@ -93,3 +107,5 @@ temporal descrita en la sección 5.4 del plan del módulo 8.
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.
+
+</div>

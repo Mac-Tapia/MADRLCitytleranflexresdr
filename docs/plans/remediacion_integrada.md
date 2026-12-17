@@ -99,6 +99,7 @@ Eliminación: los CSV de v1 están ignorados por Git y su generador ya cambió, 
 ## Secuencia y puertas
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
 flowchart TD
   I00[Corte y conciliación I00] --> I01[Integridad de aceptación I01]
   I00 --> I02[Contrato PT y tupla I02]
@@ -119,6 +120,19 @@ flowchart TD
   Q --> G2
   G2 --> I17[Tesis y jurado I17]
   I17 -. alcance separado .-> I18[Operación futura I18]
+
+    classDef entrada fill:#fef3c7,stroke:#b45309,color:#0f172a,stroke-width:2px
+    classDef datos fill:#dbeafe,stroke:#2563eb,color:#0f172a,stroke-width:2px
+    classDef proceso fill:#e0e7ff,stroke:#4f46e5,color:#0f172a,stroke-width:2px
+    classDef evaluacion fill:#dcfce7,stroke:#15803d,color:#0f172a,stroke-width:2px
+    classDef resultado fill:#ffedd5,stroke:#c2410c,color:#0f172a,stroke-width:2px
+    classDef neutro fill:#f1f5f9,stroke:#475569,color:#0f172a,stroke-width:2px
+  class I00,I02 entrada
+  class I03 datos
+  class I04,I05,I08,I09,I11 proceso
+  class I01,I06,I07,Q,G2 evaluacion
+  class I17 resultado
+  class I18 neutro
 ```
 
 El diagrama resume; el DAG exacto es `depends_on` en el JSON. No expresa autorización para agentes ni ejecución paralela.

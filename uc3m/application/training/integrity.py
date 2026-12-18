@@ -116,11 +116,14 @@ def campaign_inputs(config: Mapping[str, object], project_root: Path) -> Dict[st
 # hash to the recorded source_sha256. Any other changed file, or a listed file with another content, refuses the
 # campaign as before (D-M3-14). None of these files is in the exact-resume code fingerprint
 # (CityLearn/scripts/episode_resume.py CODE_GROUPS): they choose, schedule and record attempts, never train them.
+# SPEC-018 D-18.35 (owner 2026-12-18: «corrige el problema del disco sin perder nada de la campaña»): drive_sync.py joins
+# the list. It copies attempts to Drive and back, verified by sha256, and is not in the code fingerprint either.
 AMENDABLE_SOURCE_FILES = (
     'governance/decision_traceability.yaml',
     'uc3m/application/pipeline.py',
     'uc3m/application/training/chains.py',
     'uc3m/application/training/cli.py',
+    'uc3m/application/training/drive_sync.py',
     'uc3m/application/training/fresh_campaign.py',
     'uc3m/application/training/gate_report.py',
     'uc3m/application/training/integrity.py',

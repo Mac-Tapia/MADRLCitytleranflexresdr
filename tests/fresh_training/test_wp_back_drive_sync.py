@@ -90,17 +90,22 @@ def test_the_inprogress_copy_is_incremental_and_skips_the_native_cache(tmp_path,
     # Only the new checkpoint files travel (episode 9's state); unchanged files are not copied again.
     assert copied and all('resume' in path for path in copied) and 'child.log' not in copied
     assert set(ds.checkpoint_marker(target).values()) == {9} and ds.verified_checkpoint(target)
-    # The files the attempt no longer holds (episode 8's state) are removed from Drive after the new manifest.
+    # SPEC-018 D-18.35: episode 8's state stays with its manifest as the previous generation, in case the new one never
+    # finishes its upload; nothing else the attempt no longer holds is left.
     local = {p.relative_to(attempt).as_posix() for p in attempt.rglob('*') if p.is_file()
              and 'native_cache' not in p.parts}
     remote = {p.relative_to(target).as_posix() for p in target.rglob('*') if p.is_file()}
-    assert remote == local
+    extra = {Path(name).name for name in remote - local}
+    assert local <= remote and extra == {ds.PREVIOUS_MANIFEST, 'state_ep_00008.pt'}
+    _episode_checkpoint(attempt/'native/E1_s901', 10)
+    ds.sync_finished_attempts(tmp_path/'campaign', drive)
+    assert not list(target.rglob('state_ep_00008.pt')) and list(target.rglob('state_ep_00009.pt'))
     # The restore from that incremental copy is a verified checkpoint at episode 9.
     restored = tmp_path/'restored'
     report = {'rejected': {}}
     ds._restore_inprogress(drive, restored, ds._read_manifest(drive), report)
     assert report['restored_inprogress'] == [relative]
-    assert set(ds.checkpoint_marker(restored/relative).values()) == {9}
+    assert set(ds.checkpoint_marker(restored/relative).values()) == {10}
 
 
 def test_a_registered_finished_attempt_is_checked_by_its_root_entries_only(tmp_path, monkeypatch):

@@ -25,6 +25,7 @@ report still lists them).
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -34,7 +35,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from uc3m.application.dataset.provenance import contained_path
 from uc3m.application.training.attempt_evidence import _is_link
@@ -147,6 +148,9 @@ INPROGRESS = 'inprogress'
 # reads the Drive manifest only); the copy is a record, released once the finished attempt is recorded in Drive.
 ATTEMPT_LOGS = 'attempt_logs'
 LOG_SUFFIXES = ('.log', '.txt', '.json', '.jsonl', '.csv', '.md')
+# SPEC-018 D-18.35: the step trace never travels as a log, and a log above this size only until the attempt has an
+# episode checkpoint (its in-progress copy then carries it). Every sync used to copy them again, whole.
+LOG_LARGE_BYTES = 2 ** 20
 LOG_MAX_BYTES = 64 * 2 ** 20       # a larger file waits for the finished or in-progress copy (reported, never silent)
 
 
@@ -169,14 +173,21 @@ def _sync_attempt_logs(artifacts, drive, manifest, report):
         target = contained_path(drive, f'{ATTEMPT_LOGS}/{relative}')
         current, changed = {}, False
         try:
+            checkpointed = bool(_resume_manifests(attempt))
             for file in _walk_files(attempt, exclude_root=INPROGRESS_EXCLUDED, skip_tmp=True):
                 inner = file.relative_to(attempt)
                 if file.suffix.lower() not in LOG_SUFFIXES or 'resume' in inner.parts:
                     continue                  # checkpoints and weights travel with the in-progress copy
+                if file.name in SEGMENTED_NAMES:
+                    continue                  # SPEC-018 D-18.35: it travels once, in segments
                 name = inner.as_posix()
                 try:
                     info = file.stat()
                 except FileNotFoundError:
+                    continue
+                if checkpointed and info.st_size > LOG_LARGE_BYTES:
+                    if name in previous:
+                        current[name] = previous[name]
                     continue
                 if info.st_size > LOG_MAX_BYTES:
                     report['attempt_logs_too_large'].append(f'{relative}/{name}')
@@ -213,7 +224,7 @@ def _release_attempt_logs(drive, manifest, report, active):
         target = contained_path(drive, f'{ATTEMPT_LOGS}/{relative}')
         try:
             if target.exists():
-                shutil.rmtree(target)
+                _discard_tree(target)
         except OSError:
             report['attempt_logs_retry'].append(relative)
             continue
@@ -634,6 +645,7 @@ def _sync(artifacts, drive, deep=False):
     # WP-BACK hallazgo 2: also before the campaign files, so a Drive error there never costs a session's checkpoints.
     # The in-progress copies only need the Drive manifest; the restore of the campaign files is unchanged.
     running = _sync_inprogress(artifacts, drive, manifest, report)
+    _retire_reopened(artifacts, drive, manifest, report)
     logging = _sync_attempt_logs(artifacts, drive, manifest, report)
     # Restore needs the bound plan before it can judge any copied native model.
     for file in _campaign_files(artifacts):
@@ -710,6 +722,301 @@ def _sync(artifacts, drive, deep=False):
     return report
 
 
+# SPEC-018 D-18.35 (factura_v31, 2026-12-18; owner: «corrige el problema del disco sin perder nada de la campaña»).
+# data/trace.csv grows about 120 MB per episode and is only appended to, yet every new checkpoint copied it whole
+# again: Google Drive uploaded two hours late, what waited for its upload filled the Colab disk (the three chains
+# stopped with ENOSPC) and every replaced version went to the Drive trash. In an in-progress copy the trace now
+# travels as compressed segments, one per new episode, beside an index with the sha256 of each one; the restore
+# joins them back into the same bytes. Finished attempts are unchanged (trace.csv.gz, D-M3-70).
+SEGMENTED_NAMES = ('trace.csv',)
+SEGMENTS_SUFFIX = '.segments'
+SEGMENTS_INDEX = 'index.json'
+TAIL_BYTES = 1 << 20      # the boundary identity of CityLearn/scripts/episode_resume.py (_tail_sha256)
+
+
+def _tail_sha256(path: Path, size: int) -> str:
+    start = max(0, int(size) - TAIL_BYTES)
+    with open(path, 'rb') as stream:
+        stream.seek(start)
+        block = stream.read(int(size) - start)
+    return hashlib.sha256(block).hexdigest() if len(block) == int(size) - start else ''
+
+
+def _segmented_files(attempt: Path, manifests: Dict[str, bytes]) -> Dict[str, Dict[str, object]]:
+    """Append-only series a checkpoint manifest records, with their size and tail at that checkpoint."""
+    found = {}
+    for relative, data in manifests.items():
+        output = (Path(attempt)/relative).parent.parent
+        for name, entry in (json.loads(data.decode('utf-8')).get('artifacts') or {}).items():
+            path = output/name
+            if path.name in SEGMENTED_NAMES and path.is_file():
+                found[path.relative_to(attempt).as_posix()] = entry
+    return found
+
+
+def _read_segments(folder: Path):
+    """The index of ``folder`` when it is contiguous and names files of their recorded size, else None."""
+    try:
+        index = _read(folder/SEGMENTS_INDEX)
+        end = 0
+        for entry in index['segments']:
+            if (int(entry['start']) != end or Path(entry['path']).name != entry['path']
+                    or (folder/entry['path']).stat().st_size != int(entry['bytes'])):
+                return None
+            end = int(entry['end'])
+        return index if end == int(index['size']) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _mirror_segments(source: Path, folder: Path, size: int, tail_sha256: str) -> List[Path]:
+    """Bring ``folder`` up to the first ``size`` bytes of ``source``: only the bytes it lacks are written.
+
+    ``size`` and ``tail_sha256`` are what the checkpoint recorded. Segments that are not a prefix of ``source`` (a
+    damaged index or file) are written again from the start. The index goes last: a cut leaves the previous one.
+    """
+    size = int(size)
+    if source.stat().st_size < size or _tail_sha256(source, size) != tail_sha256:
+        raise _CopyMismatch(source.name)
+    index = _read_segments(folder)
+    if index is None or int(index['size']) > size or _tail_sha256(source, int(index['size'])) != index['tail_sha256']:
+        index = {'schema_version': 1, 'size': 0, 'segments': []}
+    start = int(index['size'])
+    if start < size:
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder/f'{start:015d}-{size:015d}.gz'
+        staging = _unique_staging(target, 'partial')
+        digest, left = hashlib.sha256(), size - start
+        try:
+            with open(source, 'rb') as plain, gzip.open(staging, 'wb', compresslevel=6) as packed:
+                plain.seek(start)
+                while left:
+                    block = plain.read(min(left, 1 << 20))
+                    if not block:
+                        raise _CopyMismatch(source.name)
+                    digest.update(block)
+                    packed.write(block)
+                    left -= len(block)
+            staging.replace(target)
+        except BaseException:
+            _remove_staging(staging)
+            raise
+        index = {'schema_version': 1, 'size': size, 'tail_sha256': tail_sha256, 'segments': index['segments'] + [
+            {'path': target.name, 'start': start, 'end': size, 'sha256': digest.hexdigest(),
+             'bytes': target.stat().st_size}]}
+        write_json_atomic(folder/SEGMENTS_INDEX, index)
+    return [folder/SEGMENTS_INDEX] + [folder/entry['path'] for entry in index['segments']]
+
+
+def _join_segments(root: Path, partial: bool = False) -> None:
+    """Write every segmented series of a restored copy back as its plain file; OSError when a segment is damaged.
+
+    ``partial`` (the previous generation, whose newer segments may not have reached Drive) joins the undamaged
+    prefix; the caller then checks it against the size and tail that generation recorded.
+    """
+    import zlib
+    for folder in sorted(p for p in Path(root).rglob('*' + SEGMENTS_SUFFIX) if p.is_dir()):
+        plain = folder.with_name(folder.name[:-len(SEGMENTS_SUFFIX)])
+        if not (folder/SEGMENTS_INDEX).is_file() and plain.is_file():
+            shutil.rmtree(folder)     # a cut before the first index: the whole file of the older copy still counts
+            continue
+        index = _segments_prefix(folder) if partial else _read_segments(folder)
+        if index is None:
+            raise OSError(f'damaged segments: {folder}')
+        joined = folder.with_name(plain.name + '.joined.tmp')
+        try:
+            with open(joined, 'wb') as output:
+                for entry in index['segments']:
+                    digest = hashlib.sha256()
+                    with gzip.open(folder/entry['path'], 'rb') as packed:
+                        for block in iter(lambda: packed.read(1 << 20), b''):
+                            digest.update(block)
+                            output.write(block)
+                    if digest.hexdigest() != entry['sha256']:
+                        raise OSError(f"segment digest mismatch: {folder/entry['path']}")
+            if joined.stat().st_size != int(index['size']):
+                raise OSError(f'joined size mismatch: {folder}')
+            os.replace(joined, plain)
+        except (EOFError, zlib.error) as exc:
+            raise OSError(f'damaged segment in {folder}: {exc}') from exc
+        finally:
+            joined.unlink(missing_ok=True)
+        shutil.rmtree(folder)
+
+
+def _segments_prefix(folder: Path):
+    """The index cut at its first segment that is missing, incomplete or damaged (None without a usable index)."""
+    import zlib
+    try:
+        index, kept, end = _read(folder/SEGMENTS_INDEX), [], 0
+        entries = [(int(e['start']), int(e['end']), contained_path(folder, e['path']), e) for e in index['segments']]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    for start, stop, path, entry in entries:
+        digest = hashlib.sha256()
+        try:
+            with gzip.open(path, 'rb') as packed:
+                for block in iter(lambda: packed.read(1 << 20), b''):
+                    digest.update(block)
+        except (OSError, EOFError, zlib.error):
+            break
+        if start != end or digest.hexdigest() != entry['sha256']:
+            break
+        kept.append(entry)
+        end = stop
+    return dict(index, segments=kept, size=end)
+
+
+# SPEC-018 D-18.35: what is written in the mounted folder reaches Google Drive later (two hours later on 2026-12-18),
+# while its removals are applied on their own. factura_v31 lost from its live Drive copy the MAAC states of episodes
+# 10 and 11 before the newer ones had been uploaded. An in-progress copy therefore keeps the previous checkpoint too,
+# with its manifest, and nothing is removed while what replaces it is still waiting for its upload.
+PREVIOUS_MANIFEST = 'manifest.previous.json'
+
+
+def _uploaded(path: Path) -> bool:
+    """False while the Drive mount still reports a local identifier for ``path`` (it has not been uploaded yet).
+
+    A file system without that attribute (tests, a plain folder) has nothing pending.
+    """
+    try:
+        return not os.getxattr(str(path), 'user.drive.id').decode('utf-8', 'replace').startswith('local')
+    except (OSError, AttributeError):
+        return True
+
+
+def _named_files(manifest_path: Path) -> List[Path]:
+    """The state and replay chunks a checkpoint manifest names ([] when it cannot be read)."""
+    try:
+        manifest = _read(manifest_path)
+        return [contained_path(manifest_path.parent, entry['path'])
+                for entry in [manifest['state']] + list(manifest.get('replay_chunks') or [])]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def _keep_previous_generation(target: Path, manifests: Dict[str, bytes]) -> set:
+    """Set the manifest in Drive aside as the previous generation; return what that generation needs.
+
+    Only a verified older checkpoint is set aside; a retry of the same one keeps the generation already there.
+    """
+    kept = set()
+    for relative, data in manifests.items():
+        current = target/relative
+        previous = current.with_name(PREVIOUS_MANIFEST)
+        named = _named_files(current)
+        if named and current.read_bytes() != data and all(path.is_file() for path in named):
+            staging = _unique_staging(previous, 'partial')
+            try:
+                staging.write_bytes(current.read_bytes())
+                staging.replace(previous)
+            except BaseException:
+                _remove_staging(staging)
+                raise
+        files = _named_files(previous)
+        if files:
+            kept.update(path.relative_to(target).as_posix() for path in [previous] + files)
+    return kept
+
+
+def _previous_marker(source: Path) -> Optional[Dict[str, int]]:
+    """The marker of the previous generation of an in-progress copy when every file it names is intact, else None."""
+    marker = {}
+    for manifest in _resume_manifests(source):
+        previous = manifest.with_name(PREVIOUS_MANIFEST)
+        if not previous.is_file():
+            previous = manifest
+        try:
+            record = _read(previous)
+            for entry in [record['state']] + list(record.get('replay_chunks') or []):
+                if _file_digest(contained_path(previous.parent, entry['path'])) != entry['sha256']:
+                    return None
+            marker[manifest.relative_to(source).as_posix()] = int(record['episode'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+    return marker or None
+
+
+def _series_cover_checkpoint(attempt: Path) -> bool:
+    """Every segmented series holds at least the bytes its checkpoint recorded."""
+    for manifest in _resume_manifests(attempt):
+        output = manifest.parent.parent
+        for name, entry in (_read(manifest).get('artifacts') or {}).items():
+            if Path(name).name in SEGMENTED_NAMES:
+                path = output/name
+                if not path.is_file() and path.with_name(path.name + '.gz').is_file():
+                    continue          # SPEC-015 D-M3-70: compressed after the checkpoint; the resume decompresses it
+                if (not path.is_file() or path.stat().st_size < int(entry['size'])
+                        or _tail_sha256(path, entry['size']) != entry['tail_sha256']):
+                    return False
+    return True
+
+
+def _copy_inprogress_back(source: Path, target: Path) -> None:
+    shutil.copytree(source, target, ignore=_ignore_staging)
+    _join_segments(target)
+    for manifest in _resume_manifests(target):
+        manifest.with_name(PREVIOUS_MANIFEST).unlink(missing_ok=True)
+
+
+def _copy_previous_back(source: Path, target: Path) -> None:
+    """The restored copy at its previous generation: the newest one never finished its upload."""
+    shutil.copytree(source, target, ignore=_ignore_staging)
+    _join_segments(target, partial=True)
+    for manifest in _resume_manifests(target):
+        previous = manifest.with_name(PREVIOUS_MANIFEST)
+        if previous.is_file():
+            os.replace(previous, manifest)
+
+
+def _discard(path: Path) -> None:
+    """Remove a Drive file nobody needs any more, emptied first: Drive keeps what is removed in its trash for 30
+    days and the trash takes storage, so what stays there is an empty file (SPEC-018 D-18.35)."""
+    try:
+        with open(path, 'r+b') as stream:
+            stream.truncate(0)
+    except OSError:
+        pass
+    Path(path).unlink(missing_ok=True)
+
+
+def _discard_tree(root: Path) -> None:
+    for directory, _, names in os.walk(root, followlinks=False):
+        for name in names:
+            if not _is_link(Path(directory)/name):
+                _discard(Path(directory)/name)
+    shutil.rmtree(root)
+
+
+# SPEC-018 D-18.35: an attempt that ended because the disk was full is reopened by run_stage (its failed decision moves
+# to <attempt>/disk_full/). If that failed decision had already reached Drive, the copy is set aside, never deleted,
+# once the in-progress copy of the reopened attempt is recorded.
+REOPENED = 'disk_full'
+
+
+def reopened(attempt: Path) -> bool:
+    return (Path(attempt)/REOPENED).is_dir() and not (Path(attempt)/'completion.json').is_file()
+
+
+def _retire_reopened(artifacts, drive, manifest, report):
+    for relative in sorted(manifest['inprogress']):
+        if not reopened(contained_path(artifacts, relative)):
+            continue
+        target = contained_path(drive, relative)
+        try:
+            if not target.is_dir() or _completed_successfully(target):
+                continue
+            for key in ('attempts', 'attempt_scopes', 'attempt_stats', 'pending_attempts'):
+                manifest[key].pop(relative, None)
+            _write_manifest(drive, manifest)
+            aside = contained_path(drive, f'{REOPENED}/{relative}_{uuid.uuid4().hex[:8]}')
+            aside.parent.mkdir(parents=True, exist_ok=True)
+            target.rename(aside)
+            report.setdefault('reopened', []).append(relative)
+        except OSError:
+            report['inprogress_retry'].append(relative)
+
+
 # WP-BACK hallazgo 3: regenerable caches never travel to Drive with an in-progress attempt.
 INPROGRESS_EXCLUDED = ('native_cache',)
 
@@ -737,7 +1044,7 @@ def _sync_inprogress(artifacts, drive, manifest, report):
         try:
             marker = checkpoint_marker(attempt)
             # D-M3-23: 'current' also needs the Drive copy itself; a restore from a sibling copy recopies it.
-            if recorded.get(relative) == marker and target.is_dir():
+            if recorded.get(relative) == marker and target.is_dir() and _same_checkpoint(attempt, target):
                 report['inprogress_current'].append(relative)
                 continue
             conflict = _inprogress_conflict(attempt, target, marker)
@@ -768,6 +1075,16 @@ def _sync_inprogress(artifacts, drive, manifest, report):
     return running
 
 
+def _same_checkpoint(attempt: Path, target: Path) -> bool:
+    """Whether Drive holds these very manifests. SPEC-018 D-18.35: an attempt restored from its previous generation
+    trains the same episode again, and its copy must replace the one that never finished its upload."""
+    try:
+        return all((target/path.relative_to(attempt)).read_bytes() == path.read_bytes()
+                   for path in _resume_manifests(attempt))
+    except OSError:
+        return False
+
+
 # SPEC-015 D-M3-39 (M4): attempt_id or a newer Drive marker is a conflict; nothing is deleted.
 def _inprogress_conflict(attempt: Path, target: Path, marker: Dict[str, int]):
     """Why the Drive copy of an in-progress attempt must not be overwritten (None when it may)."""
@@ -787,6 +1104,8 @@ def _inprogress_conflict(attempt: Path, target: Path, marker: Dict[str, int]):
     except (OSError, ValueError, KeyError, TypeError):
         return None                              # an unreadable Drive copy is replaced by a verified one
     ahead = sorted(key for key, episode in remote_marker.items() if episode > int(marker.get(key, -1)))
+    if ahead and not verified_checkpoint(target):
+        return None         # SPEC-018 D-18.35: its newest checkpoint never finished its upload; this one replaces it
     return f'drive_checkpoint_newer:{",".join(ahead)}' if ahead else None
 
 
@@ -810,10 +1129,16 @@ def _mirror_inprogress(attempt: Path, target: Path, previous: Dict[str, list]) -
         raise ValueError('no episode checkpoint')
     target.mkdir(parents=True, exist_ok=True)
     stats, present = {}, set(manifests)
+    # SPEC-018 D-18.35: the step trace travels in segments, up to the bytes the checkpoint recorded.
+    segmented = _segmented_files(attempt, manifests)
+    for relative, entry in segmented.items():
+        folder = (target/relative).with_name(Path(relative).name + SEGMENTS_SUFFIX)
+        for file in _mirror_segments(attempt/relative, folder, entry['size'], entry['tail_sha256']):
+            present.add(file.relative_to(target).as_posix())
     for file in _walk_files(attempt, exclude_root=INPROGRESS_EXCLUDED, skip_tmp=True):
         relative = file.relative_to(attempt).as_posix()
-        if relative in manifests:
-            continue                      # published last, below
+        if relative in manifests or relative in segmented:
+            continue                      # published last, below; or already in segments
         try:
             info = file.stat()
         except FileNotFoundError:
@@ -843,6 +1168,7 @@ def _mirror_inprogress(attempt: Path, target: Path, previous: Dict[str, list]) -
                 failed.append(named.relative_to(target).as_posix())
     if failed:
         raise _CopyMismatch(*manifests, files=failed)
+    kept = _keep_previous_generation(target, manifests)
     for relative, data in manifests.items():
         destination = target/relative
         staging = _unique_staging(destination, 'partial')
@@ -854,9 +1180,11 @@ def _mirror_inprogress(attempt: Path, target: Path, previous: Dict[str, list]) -
             raise
     # Only now are the files the attempt no longer holds (an earlier episode's state and chunks) removed, and any
     # staging leftover of a cut copy nested inside the attempt (low finding of the audit).
-    for file in list(_walk_files(target)):
-        if file.relative_to(target).as_posix() not in present:
-            file.unlink(missing_ok=True)
+    # SPEC-018 D-18.35: the previous generation stays, and nothing older leaves until that generation is uploaded.
+    if all(_uploaded(target/relative) for relative in kept):
+        for file in list(_walk_files(target)):
+            if file.relative_to(target).as_posix() not in present | kept:
+                _discard(file)
     for leftover in _nested_staging(target):
         _remove_staging(leftover)
     return stats
@@ -885,9 +1213,12 @@ def _release_inprogress(artifacts, drive, manifest, report, running):
         # the attempt is recorded in Drive.
         if _completed_successfully(contained_path(artifacts, relative)) and relative in manifest['attempts']:
             target = contained_path(drive, f'{INPROGRESS}/{relative}')
+            finished = contained_path(drive, relative)
+            if finished.is_dir() and not all(_uploaded(file) for file in _walk_files(finished)):
+                continue          # SPEC-018 D-18.35: the finished copy is still waiting for its upload
             try:
                 if target.exists():
-                    shutil.rmtree(target)
+                    _discard_tree(target)
             except OSError:
                 report['inprogress_retry'].append(relative)
                 continue
@@ -941,31 +1272,52 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             source, target = contained_path(drive, f'{INPROGRESS}/{relative}'), contained_path(artifacts, relative)
             # D-M3-23 (C2, P4): a verified copy newer than the manifest (a cut before its write) is accepted,
             # and a cut between the two renames of the swap leaves a verified hidden sibling to fall back to.
+            main, candidates = source, []
             source, marker = _best_inprogress_source(source, marker)
-            if source is None:
+            if source is not None:
+                candidates.append((source, marker, _copy_inprogress_back))
+            # SPEC-018 D-18.35: when the newest checkpoint never finished its upload, the one before it is used.
+            before = _previous_marker(main) if main.is_dir() else None
+            if before and before != marker:
+                candidates.append((main, before, _copy_previous_back))
+            if not candidates:
                 report['rejected'][relative] = ['inprogress_checkpoint_unverified']
                 continue
-            if target.exists():
-                # WP-BACK hallazgo 1: a local attempt whose child already wrote verified evidence is final (the
-                # relaunch completes it); an older Drive checkpoint never replaces it.
-                if (target/'completion.json').is_file() or _verified_evidence(target) or (
-                        verified_checkpoint(target)
-                        and max(checkpoint_marker(target).values()) >= max(marker.values())):
-                    report['inprogress_kept_local'].append(relative)
-                    continue
+            # WP-BACK hallazgo 1: a local attempt whose child already wrote verified evidence is final (the
+            # relaunch completes it); an older Drive checkpoint never replaces it.
+            if target.exists() and ((target/'completion.json').is_file() or _verified_evidence(target) or (
+                    verified_checkpoint(target)
+                    and max(checkpoint_marker(target).values()) >= max(candidates[0][1].values()))):
+                report['inprogress_kept_local'].append(relative)
+                continue
             # factura_v19 (2026-12-02): a Drive read error in the middle of this copy left a half-copied
             # 'try_01.restoring_<hex>' that later failed the treatment. The copy is retried and never left behind.
-            try:
-                staging = _copy_verified(
-                    lambda src, dst: shutil.copytree(src, dst, ignore=_ignore_staging), source, target, 'restoring',
-                    lambda copied: verified_checkpoint(copied) and checkpoint_marker(copied) == marker)
-            except ValueError:
-                report['rejected'][relative] = ['inprogress_local_copy_unverified']
+            staging = None
+            for rank, (source, marker, copy_back) in enumerate(candidates):
+                try:
+                    staging = _copy_verified(
+                        copy_back, source, target, 'restoring',
+                        lambda copied: (verified_checkpoint(copied) and checkpoint_marker(copied) == marker
+                                        and _series_cover_checkpoint(copied)))
+                    break
+                except (OSError, ValueError) as exc:
+                    if rank + 1 == len(candidates):
+                        if isinstance(exc, OSError):
+                            raise
+                        report['rejected'][relative] = ['inprogress_local_copy_unverified']
+            if staging is None:
+                continue
+            if target.exists() and verified_checkpoint(target) and (
+                    max(checkpoint_marker(target).values()) >= max(marker.values())):
+                _remove_staging(staging)          # the previous generation never replaces an equal or newer local one
+                report['inprogress_kept_local'].append(relative)
                 continue
             if target.exists():
                 shutil.rmtree(target)
             staging.rename(target)
             report['restored_inprogress'].append(relative)
+            if copy_back is _copy_previous_back:
+                report.setdefault('restored_previous_checkpoint', []).append(relative)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
 
@@ -1083,6 +1435,9 @@ def _restore(drive, artifacts, campaign_id, trust):
     for relative, digest in sorted(manifest['attempts'].items()):
         try:
             source, target = contained_path(drive, relative), contained_path(artifacts, relative)
+            if reopened(target):
+                report['present'].append(relative)   # SPEC-018 D-18.35: it continues here; the next sync sets it aside
+                continue
             if not source.is_dir() or _snapshot_digest(source, manifest, relative) != digest:
                 report['rejected'][relative] = ['drive_copy_digest_mismatch']
                 continue

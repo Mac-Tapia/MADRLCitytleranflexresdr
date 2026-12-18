@@ -487,6 +487,21 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
     return report
 
 
+# SPEC-018 D-18.35 (factura_v31, 2026-12-18): the disk is a shared resource too. The pool admitted by RAM, VRAM and CPU
+# until the Colab disk was full and the three chains stopped. Measured on that campaign (drive_sync manifest, 21:39 UTC):
+# 0.21 GiB per episode in MAAC (3.94 GiB at episode 19) and 0.21-0.28 in MATD3, plain trace included.
+DISK_GIB_PER_EPISODE = 0.25
+DISK_GIB_BASE = 0.75
+DISK_RESERVE_GIB = 25.0          # left free: pending Drive uploads, evaluations, finished attempts being compressed
+DISK_WAIT_SECONDS = 3600.0       # with nothing running, how long the pool waits for Drive to free space
+DISK_USED_CACHE_SECONDS = 60.0
+
+
+def disk_need_gib(treatment: Mapping[str, Any]) -> float:
+    """Local disk one attempt takes at its largest, just before it compresses its trace (D-M3-70)."""
+    return DISK_GIB_BASE + DISK_GIB_PER_EPISODE*float(treatment.get('episodes') or 0)
+
+
 class SharedPool:
     """One device shared by the independent chains of a campaign (SPEC-018 D-18.29).
 
@@ -502,8 +517,13 @@ class SharedPool:
     """
 
     def __init__(self, capacity: Mapping[str, Any], *, limit: int,
-                 executor_factory: Callable[..., Any] = ThreadPoolExecutor):
+                 executor_factory: Callable[..., Any] = ThreadPoolExecutor,
+                 disk_free_gib: Optional[Callable[[], float]] = None):
         import threading
+        # SPEC-018 D-18.35: measured free disk (None: the disk is not a criterion of admission).
+        self._disk_free_gib = disk_free_gib
+        self._disk_blocked_at: Optional[float] = None
+        self._disk_notice = False
         self.capacity = dict(capacity)
         self.limit = max(0, int(limit))
         self.free = {key: (float('inf') if self.capacity.get(key) is None else float(self.capacity[key]))
@@ -540,6 +560,7 @@ class SharedPool:
                 entry = {'chain': chain, 'group': f'{stage}:{name}', 'algorithm': name, 'order': order,
                          'treatment': treatment, 'guarded': guarded, 'batch': batch, 'plain': plain,
                          'needs': {'ram_gib': plain['ram_gib'], 'vram_gib': plain['vram_gib'], 'cpu_count': 1.0},
+                         'disk_used': pool.get('disk_used'),
                          'resumed': bool(priority.get(treatment.get('treatment_id')))}
                 if self._closed:
                     self._finish(entry, {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
@@ -677,12 +698,60 @@ class SharedPool:
         held['cpu_count'] = grant['cpu_count']
         return held, dict(entry['treatment'], execution=execution)
 
+    def _disk_left_to_write(self, entry) -> float:
+        """GiB ``entry`` may still write: its need minus what its unfinished attempt already holds on disk."""
+        import time
+        need, measure = disk_need_gib(entry['treatment']), entry.get('disk_used')
+        if measure is None:
+            return need
+        now = time.monotonic()
+        if now - entry.get('disk_at', float('-inf')) >= DISK_USED_CACHE_SECONDS:
+            try:
+                entry['disk_gib'] = float(measure(entry['treatment']))/2**30
+            except (OSError, ValueError):
+                entry.setdefault('disk_gib', 0.0)
+            entry['disk_at'] = now
+        return max(0.0, need - entry['disk_gib'])
+
+    def _disk_room_gib(self) -> float:
+        """Free disk minus the reserve and what the running attempts may still write (SPEC-018 D-18.35)."""
+        if self._disk_free_gib is None:
+            return float('inf')
+        return (float(self._disk_free_gib()) - DISK_RESERVE_GIB
+                - sum(self._disk_left_to_write(entry) for entry in self._running.values()))
+
+    def _blocked_by_disk(self, room: float) -> None:
+        """Say it once, wait for running attempts or Drive uploads to free space, and give up only when idle."""
+        import time
+        if not self._disk_notice:
+            self._disk_notice = True
+            print(f'[disco] sin espacio para otro intento ({room:.0f} GiB tras la reserva): espera a que se libere; '
+                  f'{len(self._running)} siguen entrenando', flush=True)
+        if self._running:
+            self._disk_blocked_at = None
+            return
+        now = time.monotonic()
+        self._disk_blocked_at = now if self._disk_blocked_at is None else self._disk_blocked_at
+        if now - self._disk_blocked_at < DISK_WAIT_SECONDS:
+            return
+        for entry in list(self._pending):
+            self._pending.remove(entry)
+            self._finish(entry, {'treatment_id': entry['treatment'].get('treatment_id'), 'training_complete': False,
+                                 'error': 'insufficient_resources:disk'}, release=False)
+
     def _admit_what_fits(self) -> None:
         while self._pending and len(self._running) < self.limit and not self._holders_waiting:
             chosen = next((e for e in self._turn_order() if not e['batch']['halted']
                            and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)), None)
             if chosen is None:
                 return
+            if self._disk_free_gib is not None:
+                # The turn is kept: the attempt whose turn it is waits for the disk, no other chain jumps ahead.
+                room = self._disk_room_gib()
+                if self._disk_left_to_write(chosen) > room + 1e-9:
+                    self._blocked_by_disk(room)
+                    return
+                self._disk_blocked_at, self._disk_notice = None, False
             self._pending.remove(chosen)
             held, treatment = self._grant(chosen)
             chosen['held'] = held

@@ -18,6 +18,7 @@ import hashlib
 import itertools
 import json
 import math
+import os
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -1056,10 +1057,75 @@ def _prior_attempts(roots, key, artifacts: Path) -> List[Dict[str, object]]:
                     else {'training_complete': False, 'reasons': ['interrupted_without_completion']})
         if record.get('treatment') != key.as_dict():
             decision = {'training_complete': False, 'reasons': ['attempt_of_another_identity']}
+        elif (completion_path.is_file() and decision.get('training_complete') is not True
+              and disk_full_end(root, decision) and has_verified_checkpoint(root)):
+            # SPEC-018 D-18.35: a full disk is an interruption, not a result; it continues from its checkpoint.
+            decision = {'training_complete': False, 'reasons': ['interrupted_without_completion']}
         records.append({'attempt_id': record.get('attempt_id', name), 'path': root.relative_to(artifacts).as_posix(),
                         'training_complete': decision.get('training_complete') is True,
                         'reasons': list(decision.get('reasons') or [])})
     return records
+
+
+# SPEC-018 D-18.35 (factura_v31, 2026-12-18): the Colab disk filled and every running attempt ended with an error that
+# says nothing about its training. Its failed decision would have made the relaunch start it from episode 0.
+DISK_FULL_MARKS = ('No space left on device', '[Errno 28]', 'PytorchStreamWriter failed writing')
+DISK_FULL_FREE_BYTES = 2**30
+DISK_FULL_FOLDER = 'disk_full'     # where a reopened attempt keeps the files of that end (drive_sync.REOPENED)
+
+
+class DiskFull(RuntimeError):
+    """The attempt ended because the disk was full; it has no completion.json and a relaunch continues it."""
+
+
+def disk_full_end(attempt_root: Path, decision: Optional[Mapping[str, object]] = None) -> bool:
+    """Whether the attempt ended because the disk was full, by what its child recorded.
+
+    The child's error or salvage reason names it, or the log does. A full disk may also refuse the evidence and the
+    log: then there is no readable evidence, and either the recorded decision says so or the disk is full right now.
+    """
+    import shutil
+    root = Path(attempt_root)
+    try:
+        evidence = json.loads((root/'learning_evidence.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        evidence = None
+    if isinstance(evidence, dict):
+        if evidence.get('verified') is True:
+            return False
+        text = f"{evidence.get('error') or ''}\n{evidence.get('salvage') or ''}"
+        return any(mark in text for mark in DISK_FULL_MARKS)
+    try:
+        with open(root/'child.log', 'rb') as stream:
+            stream.seek(max(0, (root/'child.log').stat().st_size - 65536))
+            log = stream.read().decode('utf-8', 'replace')
+    except OSError:
+        log = ''
+    if any(mark in log for mark in DISK_FULL_MARKS):
+        return True
+    if decision is not None:
+        return list(decision.get('reasons') or []) == ['evidence_not_persisted']
+    return shutil.disk_usage(root).free < DISK_FULL_FREE_BYTES
+
+
+def has_verified_checkpoint(attempt_root: Path) -> bool:
+    from uc3m.application.training.drive_sync import verified_checkpoint
+    return verified_checkpoint(attempt_root)
+
+
+def reopen_disk_full(attempt_root: Path) -> None:
+    """Set the files of a disk-full end aside (kept as evidence) so the attempt is in progress again."""
+    root = Path(attempt_root)
+    names = [n for n in ('learning_evidence.json', 'exit_check.json', 'completion.json') if (root/n).is_file()]
+    if 'completion.json' not in names:
+        return
+    number = 1
+    while (root/DISK_FULL_FOLDER/f'{number:02d}').exists():
+        number += 1
+    folder = root/DISK_FULL_FOLDER/f'{number:02d}'
+    folder.mkdir(parents=True)
+    for name in names:     # completion.json last: until it moves, the attempt is still the one recorded
+        os.replace(root/name, folder/name)
 
 
 # SPEC-015 D-M3-23: in the tuning stages a candidate is expected to be infeasible. An attempt that ran its whole
@@ -1101,7 +1167,8 @@ def resumable_attempt(attempts: Sequence[Mapping[str, object]], artifacts: Path)
             return None
         if any((root/'native').glob('**/resume/manifest.json')):
             return attempt
-        return None
+        # Nothing to continue here: an earlier cut attempt may hold a checkpoint (SPEC-018 D-18.35: the retry of an
+        # attempt that met the full disk ended before its first episode).
     return None
 
 
@@ -1398,6 +1465,7 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             if index == 0 and resumable is not None:
                 attempt_root, attempt_id = artifacts/resumable['path'], resumable['attempt_id']
                 attempts = [a for a in attempts if a['path'] != resumable['path']]
+                reopen_disk_full(attempt_root)
             else:
                 # WP-BACK hallazgo 8: a cancelled launch creates no empty try_NN.
                 if check_cancelled is not None:
@@ -1412,6 +1480,9 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
             # Only the evidence the child process persisted inside the attempt counts; a value
             # returned in memory proves nothing and is never written here.
             refused = attempt_resume_refusal(attempt_root)
+            if refused is None and disk_full_end(attempt_root):
+                # SPEC-018 D-18.35: no completion.json and no fresh retry on a full disk; a relaunch continues it.
+                raise DiskFull(f"disk_full: {attempt_root.name} of {row['treatment_id']} keeps its last checkpoint")
             decision = complete(attempt_root, attempt_id, _persisted_evidence(attempt_root, returned), refused)
             attempts.append({'attempt_id': attempt_id, 'path': attempt_root.relative_to(artifacts).as_posix(),
                              **decision})
@@ -1440,7 +1511,8 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                 prior = _prior_attempts(roots, _treatment_key(row, manifest), artifacts)
             priority[row['treatment_id']] = (not any(a['training_complete'] for a in prior)
                                              and resumable_attempt(prior, artifacts) is not None)
-        pool = dict(pool, stage=stage, priority=priority)
+        pool = dict(pool, stage=stage, priority=priority,
+                    disk_used=lambda row: _unfinished_bytes(artifacts, roots, _treatment_key(row, manifest)))
     report = run_phases([group for group, _ in kept], run_treatment, workers=[limit for _, limit in kept],
                         pool=pool)
     ran = {entry['treatment_id']: entry for phase in report['phases'] for entry in phase['results']}
@@ -1489,6 +1561,23 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
 
 
 _RESULT_LOCK = threading.Lock()
+
+
+def _unfinished_bytes(artifacts: Path, roots, key) -> int:
+    """Local bytes of the unfinished attempts of a treatment (what a running attempt already wrote; D-18.35)."""
+    from uc3m.application.training.fresh_policy import attempt_base
+    total = 0
+    with _ATTEMPT_LOCK:
+        base = attempt_base(roots, key)
+    for attempt in base.glob('try_*'):
+        if (attempt/'completion.json').is_file():
+            continue
+        for path in attempt.rglob('*'):
+            try:
+                total += path.stat().st_size if path.is_file() else 0
+            except OSError:
+                continue
+    return total
 
 
 def merged_stage_result(previous: Mapping[str, object], result: Mapping[str, object], plan_rows, scope) -> dict:

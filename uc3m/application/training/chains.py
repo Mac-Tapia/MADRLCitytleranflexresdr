@@ -166,7 +166,11 @@ def shared_pool(context):
                 'cpu_count': int(measured.get('cpu_count') or 0)}
     if measured.get('vram_total_gib') is not None:
         capacity['vram_total_gib'] = float(measured['vram_total_gib'])
-    return SharedPool(capacity, limit=int(measured.get('cpu_count') or 0))
+
+    def disk_free_gib():       # SPEC-018 D-18.35: the disk of the artifacts, measured at every admission
+        import shutil
+        return shutil.disk_usage(context['artifacts']).free/2**30
+    return SharedPool(capacity, limit=int(measured.get('cpu_count') or 0), disk_free_gib=disk_free_gib)
 
 
 def run_campaign(context, owner_authorized: Optional[str] = None, *, algorithms: Optional[Sequence[str]] = None,

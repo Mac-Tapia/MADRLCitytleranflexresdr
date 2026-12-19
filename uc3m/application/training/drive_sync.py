@@ -25,8 +25,11 @@ report still lists them).
 from __future__ import annotations
 
 import argparse
+import collections
+import csv
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -969,6 +972,104 @@ def _copy_previous_back(source: Path, target: Path) -> None:
             os.replace(previous, manifest)
 
 
+# SPEC-018 D-18.36 (factura_v31, 2026-12-18): two MATD3 attempts reached Drive with the state and the whole replay of
+# episode 4 and a step trace that ends two episodes earlier (the session was recycled; no complete version is left).
+# The trace only feeds descriptive tables and figures of the training: never the learning, the KPIs or the selection.
+# Such an attempt goes on from its last checkpoint. The resume counts the rows of the trace from its end (the warm-up
+# precedes them), so each missing row keeps its place: it carries its step and agent, taken from the complete
+# timeseries.csv, and every measurement empty, which the tables skip. series_gap.json declares them.
+SERIES_GAP = 'series_gap.json'
+_STEP_KEYS = ('algorithm', 'scenario', 'episode', 'episode_step', 'global_step', 'time_step')
+
+
+class _SeriesGapError(OSError):
+    """The missing part of a step trace cannot be told exactly; the copy is refused as before."""
+
+
+def _fill_series_gap(output: Path, trace: Path, record: Dict[str, object]) -> Optional[Dict[str, object]]:
+    """Give the missing rows of ``trace`` their place, without measurements; None when it lacks nothing."""
+    artifacts = record['artifacts']
+    entry = artifacts[trace.relative_to(output).as_posix()]
+    recorded, size = int(entry['size']), trace.stat().st_size
+    if size >= recorded:
+        if _tail_sha256(trace, recorded) != entry['tail_sha256']:
+            raise _SeriesGapError(f'{trace} differs from its checkpoint')
+        return None
+    series = trace.with_name('timeseries.csv')
+    kept = artifacts.get(series.relative_to(output).as_posix())
+    if not kept or not series.is_file() or _tail_sha256(series, kept['size']) != kept['tail_sha256']:
+        raise _SeriesGapError(f'{series} does not cover the checkpoint')
+    with open(series, 'rb') as stream:
+        steps = list(csv.DictReader(io.StringIO(stream.read(int(kept['size'])).decode('utf-8'), newline='')))
+    lines, end, recent = 0, 0, collections.deque(maxlen=4096)      # the whole lines, with where each one ends
+    with open(trace, 'rb') as stream:
+        header = stream.readline()
+        end = len(header)
+        for line in stream:
+            if line.endswith(b'\n'):
+                lines, end = lines + 1, end + len(line)
+                recent.append((end, line))
+    names = next(csv.reader([header.decode('utf-8')]), [])
+    if not set(_STEP_KEYS + ('agent', 'agent_index')) <= set(names) or not steps or not lines:
+        raise _SeriesGapError(f'{trace} has no usable header or rows')
+    tail = [(stop, dict(zip(names, next(csv.reader([line.decode('utf-8')]))))) for stop, line in recent]
+
+    def same_step(row, other):
+        return all(row[key] == other[key] for key in _STEP_KEYS)
+    agents = []
+    for _, row in reversed(tail[:-1]):      # the agents of the last step that is surely whole
+        if same_step(row, tail[-1][1]):
+            continue
+        if agents and not same_step(row, agents[0]):
+            break
+        agents.insert(0, row)
+    partial = lines % len(agents) if agents else 0
+    held = (lines - partial)//len(agents) if agents else 0
+    if not agents or len(tail) <= partial or not 0 < held < len(steps) or not same_step(
+            tail[-1 - partial][1], steps[held - 1]):
+        raise _SeriesGapError(f'the rows of {trace} do not follow {series.name}')
+    cut = tail[-1 - partial][0]
+    newline = '\r\n' if header.endswith(b'\r\n') else '\n'
+    staging = trace.with_name(trace.name + '.filled.tmp')
+    try:
+        shutil.copyfile(trace, staging)
+        with open(staging, 'r+b') as stream:
+            stream.truncate(cut)
+        with open(staging, 'a', encoding='utf-8', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=names, restval='', lineterminator=newline)
+            for step in steps[held:]:
+                shared = {key: step[key] for key in _STEP_KEYS}
+                writer.writerows(dict(shared, agent=row['agent'], agent_index=row['agent_index']) for row in agents)
+        os.replace(staging, trace)
+    finally:
+        staging.unlink(missing_ok=True)
+    first, last = steps[held], steps[-1]
+    return {'checkpoint_episode': int(record['episode']), 'recorded_bytes': recorded, 'kept_bytes': cut,
+            'rows_with_measurements': held*len(agents), 'rows_without_measurements': (len(steps) - held)*len(agents),
+            'first_missing': {key: first[key] for key in ('episode', 'episode_step', 'global_step')},
+            'last_missing': {key: last[key] for key in ('episode', 'episode_step', 'global_step')}}
+
+
+def _copy_with_series_gap(source: Path, target: Path) -> None:
+    """The newest checkpoint with a step trace Drive holds only in part; what is missing is declared."""
+    shutil.copytree(source, target, ignore=_ignore_staging)
+    _join_segments(target, partial=True)
+    gaps = {}
+    for manifest in _resume_manifests(target):
+        manifest.with_name(PREVIOUS_MANIFEST).unlink(missing_ok=True)
+        record, output = _read(manifest), manifest.parent.parent
+        for name in record.get('artifacts') or {}:
+            trace = output/name
+            if trace.name not in SEGMENTED_NAMES or (
+                    not trace.is_file() and trace.with_name(trace.name + '.gz').is_file()):
+                continue
+            gap = _fill_series_gap(output, trace, record)
+            if gap:
+                gaps[trace.relative_to(target).as_posix()] = gap
+    if gaps:
+        write_json_atomic(target/SERIES_GAP, {'schema_version': 1, 'decision': 'SPEC-018 D-18.36', 'series': gaps})
+
+
 def _discard(path: Path) -> None:
     """Remove a Drive file nobody needs any more, emptied first: Drive keeps what is removed in its trash for 30
     days and the trash takes storage, so what stays there is an empty file (SPEC-018 D-18.35)."""
@@ -1280,6 +1381,9 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             before = _previous_marker(main) if main.is_dir() else None
             if before and before != marker:
                 candidates.append((main, before, _copy_previous_back))
+            # SPEC-018 D-18.36: last of all, the newest checkpoint with the part of its step trace that Drive holds.
+            if source is not None:
+                candidates.append((source, marker, _copy_with_series_gap))
             if not candidates:
                 report['rejected'][relative] = ['inprogress_checkpoint_unverified']
                 continue
@@ -1298,10 +1402,14 @@ def _restore_inprogress(drive, artifacts, manifest, report):
                     staging = _copy_verified(
                         copy_back, source, target, 'restoring',
                         lambda copied: (verified_checkpoint(copied) and checkpoint_marker(copied) == marker
-                                        and _series_cover_checkpoint(copied)))
+                                        and (copy_back is _copy_with_series_gap
+                                             or _series_cover_checkpoint(copied))))
                     break
                 except (OSError, ValueError) as exc:
-                    if rank + 1 == len(candidates):
+                    # A Drive that cannot be read (an errno) says nothing about what the copy holds: no gap is declared.
+                    unread = isinstance(exc, OSError) and exc.errno is not None
+                    if rank + 1 == len(candidates) or (
+                            unread and candidates[rank + 1][2] is _copy_with_series_gap):
                         if isinstance(exc, OSError):
                             raise
                         report['rejected'][relative] = ['inprogress_local_copy_unverified']
@@ -1318,6 +1426,8 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             report['restored_inprogress'].append(relative)
             if copy_back is _copy_previous_back:
                 report.setdefault('restored_previous_checkpoint', []).append(relative)
+            if copy_back is _copy_with_series_gap and (target/SERIES_GAP).is_file():
+                report.setdefault('restored_with_series_gap', []).append(relative)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
 

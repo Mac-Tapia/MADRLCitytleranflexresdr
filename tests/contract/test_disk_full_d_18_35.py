@@ -181,6 +181,113 @@ def test_a_checkpoint_that_never_finished_its_upload_falls_back_to_the_previous_
     assert list(ds.checkpoint_marker(tmp_path/'third'/RELATIVE).values()) == [3]
 
 
+AGENTS, STEPS = 3, 40
+TRACE_HEADER = 'action_l2,agent,agent_index,algorithm,episode,episode_step,global_step,reward,scenario,time_step\r\n'
+
+
+def _real_episode(job, episode, checkpoint=None):
+    """Both series as the launcher writes them: one row per step, one per step and agent."""
+    import torch
+    (job/'data').mkdir(parents=True, exist_ok=True)
+    for name, header in (('timeseries.csv', 'algorithm,episode,episode_step,global_step,reward_sum,scenario,time_step\r\n'),
+                         ('trace.csv', TRACE_HEADER)):
+        with open(job/'data'/name, 'a', encoding='utf-8', newline='') as stream:
+            if stream.tell() == 0:
+                stream.write(header)
+            for step in range(STEPS):
+                at = episode*STEPS + step
+                if name == 'timeseries.csv':
+                    stream.write(f'MATD3,{episode},{step},{at},1.5,E1,{step}\r\n')
+                    continue
+                for agent in range(AGENTS):
+                    stream.write(f'0.5,Building_{agent},{agent},MATD3,{episode},{step},{at},0.25,E1,{step}\r\n')
+    if checkpoint is not None:
+        _resume().save_episode_checkpoint(job, algorithm='MATD3', episode=checkpoint,
+                                          modules={'net': torch.nn.Linear(2, 2)})
+
+
+def _short_trace(campaign, extra_bytes):
+    """The copy in Drive of config_17/18 of MATD3: warm-up and episodes 0-3 trained, a trace that ends after 1."""
+    import shutil
+    artifacts, drive, attempt = campaign
+    shutil.rmtree(attempt/'native')
+    job = attempt/'native/E1_s901'
+    for episode in (0, 1):                            # the warm-up numbers its own episodes from 0 as well
+        _real_episode(job, episode)
+    for episode in range(4):
+        _real_episode(job, episode, checkpoint=episode + 1)
+        if episode == 1:
+            held = (job/'data/trace.csv').stat().st_size
+    whole = (job/'data/trace.csv').read_bytes()
+    ds.sync_finished_attempts(artifacts, drive)
+    data = _segments(drive).parent
+    shutil.rmtree(_segments(drive))
+    (data/'trace.csv').write_bytes(whole[:held + extra_bytes])
+    return drive, data, whole, held
+
+
+def _trace_rows(path):
+    import csv
+    with open(path, newline='', encoding='utf-8') as stream:
+        return list(csv.DictReader(stream))
+
+
+@pytest.mark.parametrize('extra', [0, 20, 100])       # whole steps, half a row, one step with an agent missing
+def test_a_trace_shorter_than_its_checkpoint_never_costs_the_training(campaign, tmp_path, extra):
+    """SPEC-018 D-18.36: the attempt goes on from its last checkpoint; no measurement is invented."""
+    drive, data, whole, held = _short_trace(campaign, extra)
+    report = ds.restore_finished_attempts(drive, tmp_path/'new', 'c')
+    assert report['restored_inprogress'] == report['restored_with_series_gap'] == [RELATIVE]
+    assert not report['rejected']
+    attempt = tmp_path/'new'/RELATIVE
+    job = attempt/'native/E1_s901'
+    assert max(ds.checkpoint_marker(attempt).values()) == 4 and ds.verified_checkpoint(attempt)
+    rows, original = _trace_rows(job/'data/trace.csv'), (tmp_path/'whole.csv')
+    original.write_bytes(whole)
+    original = _trace_rows(original)
+    assert len(rows) == len(original) == 6*STEPS*AGENTS                 # the count the exact resume of MATD3 needs
+    measured = 4*STEPS*AGENTS
+    assert (job/'data/trace.csv').read_bytes()[:held] == whole[:held] and rows[:measured] == original[:measured]
+    for row, real in zip(rows[measured:], original[measured:]):
+        assert row == dict(real, action_l2='', reward='')               # its place, and nothing measured
+    gap = json.loads((attempt/ds.SERIES_GAP).read_text())['series']['native/E1_s901/data/trace.csv']
+    assert gap['checkpoint_episode'] == 4 and gap['kept_bytes'] == held and gap['recorded_bytes'] == len(whole)
+    assert (gap['rows_with_measurements'], gap['rows_without_measurements']) == (measured, 2*STEPS*AGENTS)
+    assert gap['first_missing'] == {'episode': '2', 'episode_step': '0', 'global_step': '80'}
+    assert gap['last_missing'] == {'episode': '3', 'episode_step': '39', 'global_step': '159'}
+    _resume().rewind_artifacts_to_checkpoint(job)
+    assert len(_trace_rows(job/'data/trace.csv')) == len(rows)          # the resume neither refuses nor cuts it
+    assert ds.sync_finished_attempts(tmp_path/'new', drive)['inprogress_current'] == [RELATIVE]
+    _real_episode(job, 4, checkpoint=5)               # the next checkpoint travels whole, with its declared gap
+    assert ds.sync_finished_attempts(tmp_path/'new', drive)['inprogress_copied'] == [RELATIVE]
+    assert (drive/ds.INPROGRESS/RELATIVE/ds.SERIES_GAP).is_file() and not (data/'trace.csv').exists()
+    again = ds.restore_finished_attempts(drive, tmp_path/'third', 'c')
+    assert again['restored_inprogress'] == [RELATIVE] and 'restored_with_series_gap' not in again
+    assert ((tmp_path/'third'/RELATIVE/'native/E1_s901/data/trace.csv').read_bytes()
+            == (job/'data/trace.csv').read_bytes())
+
+
+@pytest.mark.parametrize('damage', ['other bytes', 'other rows', 'short timeseries', 'no trace', 'state'])
+def test_a_gap_that_cannot_be_told_exactly_is_refused_as_before(campaign, tmp_path, damage):
+    drive, data, whole, held = _short_trace(campaign, 0)
+    trace, series = data/'trace.csv', data/'timeseries.csv'
+    if damage == 'other bytes':
+        trace.write_bytes(b'9'*len(whole))            # the recorded size with other content is not a missing part
+    elif damage == 'other rows':
+        lines = trace.read_bytes().splitlines(keepends=True)
+        trace.write_bytes(b''.join(lines[:1] + lines[1 + AGENTS:]))     # a step missing in the middle
+    elif damage == 'short timeseries':
+        series.write_bytes(series.read_bytes()[:-400])
+    elif damage == 'no trace':
+        trace.unlink()
+    else:
+        state = next((data.parent/'resume').glob('state_ep_00004*'))
+        state.write_bytes(state.read_bytes()[:-1])
+    report = ds.restore_finished_attempts(drive, tmp_path/'new', 'c')
+    assert list(report['rejected']) == [RELATIVE] and not report.get('restored_with_series_gap')
+    assert not (tmp_path/'new'/RELATIVE).exists()
+
+
 def test_nothing_leaves_drive_while_its_replacement_waits_for_the_upload(campaign, monkeypatch):
     artifacts, drive, attempt = campaign
     monkeypatch.setattr(ds, '_uploaded', lambda path: False)

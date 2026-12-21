@@ -250,9 +250,16 @@ def test_tutorial_first_drive_restore_creates_the_campaign_folder(tmp_path):
     # on exit 2 and the 'rejected' branch never ran); a refusal or a local conflict still stops the cell.
     assert 2 in seen['allowed']
     report = {'restored_complete': [], 'restored_inprogress': [], 'conflicts': [],
-              'rejected': {'hpo_screen/happo/e1/config_02/seed_901/try_01': ['inprogress_checkpoint_unverified']}}
+              'rejected': {'hpo_screen/happo/e1/config_02/seed_901/try_01': ['drive_copy_digest_mismatch']}}
     client.run_cli.side_effect = lambda command, **kwargs: SimpleNamespace(report=report)
     exec(cell, dict(state))
+    # SPEC-018 D-18.37: a refused in-progress attempt (named by its attempt path, with an inprogress_* reason) would
+    # start from episode zero, so the cell stops before the 7.2 unless the owner accepts it. Before, this stop never
+    # fired, because rejected_inprogress looked for 'inprogress' in the path.
+    report['rejected'] = {'hpo_screen/happo/e1/config_02/seed_901/try_01': ['inprogress_checkpoint_unverified']}
+    with pytest.raises(RuntimeError, match='empezarían de cero'):
+        exec(cell, dict(state))
+    exec(cell.replace('ACCEPT_REJECTED_INPROGRESS = False', 'ACCEPT_REJECTED_INPROGRESS = True', 1), dict(state))
     report['conflicts'] = ['hpo_screen/happo/e1/config_02/seed_901/try_01']
     with pytest.raises(RuntimeError, match='conflictos'):
         exec(cell, dict(state))
@@ -2381,7 +2388,8 @@ def test_the_tutorial_states_the_closing_of_the_definitive_campaign():
     header = _markdown_cell('# MADRL CityLearn v3 — Tutorial de entrenamiento')
     assert 'D-18.31' in header and 'D-V6-139' in header and '`iquitos_factura_v30_42f43589`' in header
     # SPEC-018 D-18.33 (owner 2026-12-17): the three changes of the configured campaign and its declared limitation.
-    assert _configured_campaign()['campaign_id'] in header and 'sin lanzar todavía' in header
+    # SPEC-018 D-18.37 (2026-12-21): the campaign was launched on 2026-12-17/18 and resumes from its saved episodes.
+    assert _configured_campaign()['campaign_id'] in header and 'en entrenamiento desde el 2026-12-17/18' in header
     for change in ('D-18.33', 'D-V6-140', 'D-M3-73', 'D-M3-74', 'sin error: es una limitación declarada'):
         assert change in header, change
     for limitation in ('presupuesto igual de pasos', 'intensidad de carbono constante', 'sin cota LP/MPC', 'EM.030',

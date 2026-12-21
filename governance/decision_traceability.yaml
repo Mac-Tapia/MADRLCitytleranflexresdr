@@ -998,6 +998,12 @@ decisions:
   D-18.29:
     code: [uc3m/application/training/chains.py, uc3m/application/training/phases.py, uc3m/application/training/cli.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/pilot_gate.py, uc3m/application/pipeline.py, uc3m/application/training/integrity.py, uc3m/application/training/gate_report.py, tools/colab/build_source_amendment.py]
     evidence: [tests/contract/test_independent_chains.py, tests/fresh_training/test_tutorial_notebooks.py]
+  D-18.38:
+    code: [tools/figures/diagram_style.py]
+    evidence: [tests/fresh_training/test_diagram_style.py]
+  D-18.37:
+    code: [uc3m/application/training/drive_sync.py, tools/colab/colab_session.py]
+    evidence: [tests/contract/test_restore_d_18_37.py]
   D-18.36:
     code: [uc3m/application/training/drive_sync.py]
     evidence: [tests/contract/test_disk_full_d_18_35.py]

@@ -49,3 +49,12 @@ def test_justifying_keeps_headings_tables_and_code_outside_and_is_stable():
     out = JUSTIFY.justify(text)
     assert out.startswith('## Título\n\n<div align="justify">\n\nUn párrafo.\n\n- uno\n- dos\n\n</div>\n\n| a |\n|---|\n\n```bash')
     assert out.endswith('```\n\n<div align="justify">\n\nFin.\n\n</div>\n') and JUSTIFY.justify(out) == out
+
+
+def test_letters_are_two_points_smaller_and_every_box_and_frame_fits_its_text():
+    """SPEC-018 D-18.38 (owner 2026-12-21): 14px letters, tight boxes and a notebook frame without a fixed height."""
+    assert "'fontSize': '14px'" in STYLE.INIT and "'padding': 8" in STYLE.INIT
+    tutorial = STYLE.TUTORIAL.read_bytes().decode('utf-8')
+    assert 'DIAGRAM_HEIGHT' not in tutorial and 'height:auto' in tutorial
+    for path in (STYLE.DEFENSE, *STYLE.OWN):
+        assert "'fontSize': '16px'" not in path.read_bytes().decode('utf-8'), path.name

@@ -3,7 +3,7 @@
 The nine architecture diagrams live in the tutorial (examples_madrl_v3/madrl_citylearn_v3_tutorial.ipynb, cells
 0.1-0.9); docs/architecture/defensa.md holds the same nine, copied from it. The diagrams of flujo.md and
 remediacion_integrada.md are their own. Each one starts with INIT, flows top-down, breaks its lines with <br/> and
-colours its boxes only with the roles of PALETTE.
+colours its boxes only with the roles of PALETTE. Letters are 14px and every box and frame fits its text (D-18.38).
 
     python tools/figures/diagram_style.py            rewrite the diagrams that differ
     python tools/figures/diagram_style.py --check    exit 1 and name them (tests/fresh_training/test_diagram_style.py)
@@ -23,10 +23,12 @@ DEFENSE = ROOT/'docs/architecture/defensa.md'
 OWN = (ROOT/'docs/architecture/flujo.md', ROOT/'docs/plans/remediacion_integrada.md')
 
 # no hyphen in a value: Mermaid drops the directive values that carry one (sans-serif)
-INIT = ("%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', "
+# SPEC-018 D-18.38 (owner 2026-12-21): letters 2 points smaller (16px -> 14px) and boxes that fit their text
+# (padding 8); the notebook frame of render_mermaid has no fixed height, so it grows and shrinks with the diagram.
+INIT = ("%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', "
         "'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, "
         "'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, "
-        "'rankSpacing': 50, 'padding': 12}}}%%")
+        "'rankSpacing': 50, 'padding': 8}}}%%")
 # role -> (fill, stroke); the same role has the same colour in every diagram
 PALETTE: Dict[str, Tuple[str, str]] = {
     'entrada': ('#fef3c7', '#b45309'), 'datos': ('#dbeafe', '#2563eb'), 'simulador': ('#ccfbf1', '#0f766e'),

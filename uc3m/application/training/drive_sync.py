@@ -37,6 +37,7 @@ import shutil
 import sys
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -65,6 +66,11 @@ COPY_BACKOFF_SECONDS = 5.0
 # SPEC-015 D-M3-39 (M5): names and sizes rechecked every N cycles and in the protected final copy.
 DEEP_CHECK_EVERY = 10
 LOCK_POLL_SECONDS = 1.0
+# SPEC-018 D-18.37: the restore of factura_v31 on 2026-12-20 read about 62 GiB of finished attempts twice over the
+# Drive mount (a digest of the Drive copy, then the copy) one attempt after another, took more than four hours and
+# the idle Colab session was closed before the training started. The attempts are now copied by this many workers
+# at once and each Drive copy is read once: the local copy is verified against the digest the manifest records.
+RESTORE_WORKERS = 8
 
 
 def is_staging_name(name: str) -> bool:
@@ -1363,73 +1369,109 @@ def _best_inprogress_source(source: Path, recorded: Dict[str, int]):
     return (best[1], best[2]) if best else (None, None)
 
 
+def _parallel(work, items):
+    """``work(item)`` for every item, by RESTORE_WORKERS threads; the results come back in the order of ``items``.
+
+    SPEC-018 D-18.37: each item is a separate attempt folder (its own Drive source, staging sibling and target), so
+    the copies never share a path; the caller merges the results into the report in its usual sorted order.
+    """
+    items = list(items)
+    if len(items) < 2 or RESTORE_WORKERS < 2:
+        return [work(item) for item in items]
+    with ThreadPoolExecutor(max_workers=min(RESTORE_WORKERS, len(items))) as pool:
+        return list(pool.map(work, items))
+
+
 def _restore_inprogress(drive, artifacts, manifest, report):
     """Bring back the attempts that were running when the session ended, at their last verified checkpoint."""
     report.update(restored_inprogress=[], inprogress_kept_local=[])
+    pending = []
     for relative, marker in sorted(manifest['inprogress'].items()):
+        if relative in manifest['attempts']:
+            continue                           # its finished copy is the one that counts
         try:
-            if relative in manifest['attempts']:
-                continue                       # its finished copy is the one that counts
-            source, target = contained_path(drive, f'{INPROGRESS}/{relative}'), contained_path(artifacts, relative)
-            # D-M3-23 (C2, P4): a verified copy newer than the manifest (a cut before its write) is accepted,
-            # and a cut between the two renames of the swap leaves a verified hidden sibling to fall back to.
-            main, candidates = source, []
-            source, marker = _best_inprogress_source(source, marker)
-            if source is not None:
-                candidates.append((source, marker, _copy_inprogress_back))
-            # SPEC-018 D-18.35: when the newest checkpoint never finished its upload, the one before it is used.
-            before = _previous_marker(main) if main.is_dir() else None
-            if before and before != marker:
-                candidates.append((main, before, _copy_previous_back))
-            # SPEC-018 D-18.36: last of all, the newest checkpoint with the part of its step trace that Drive holds.
-            if source is not None:
-                candidates.append((source, marker, _copy_with_series_gap))
-            if not candidates:
-                report['rejected'][relative] = ['inprogress_checkpoint_unverified']
-                continue
-            # WP-BACK hallazgo 1: a local attempt whose child already wrote verified evidence is final (the
-            # relaunch completes it); an older Drive checkpoint never replaces it.
-            if target.exists() and ((target/'completion.json').is_file() or _verified_evidence(target) or (
-                    verified_checkpoint(target)
-                    and max(checkpoint_marker(target).values()) >= max(candidates[0][1].values()))):
-                report['inprogress_kept_local'].append(relative)
-                continue
-            # factura_v19 (2026-12-02): a Drive read error in the middle of this copy left a half-copied
-            # 'try_01.restoring_<hex>' that later failed the treatment. The copy is retried and never left behind.
-            staging = None
-            for rank, (source, marker, copy_back) in enumerate(candidates):
-                try:
-                    staging = _copy_verified(
-                        copy_back, source, target, 'restoring',
-                        lambda copied: (verified_checkpoint(copied) and checkpoint_marker(copied) == marker
-                                        and (copy_back is _copy_with_series_gap
-                                             or _series_cover_checkpoint(copied))))
-                    break
-                except (OSError, ValueError) as exc:
-                    # A Drive that cannot be read (an errno) says nothing about what the copy holds: no gap is declared.
-                    unread = isinstance(exc, OSError) and exc.errno is not None
-                    if rank + 1 == len(candidates) or (
-                            unread and candidates[rank + 1][2] is _copy_with_series_gap):
-                        if isinstance(exc, OSError):
-                            raise
-                        report['rejected'][relative] = ['inprogress_local_copy_unverified']
-            if staging is None:
-                continue
-            if target.exists() and verified_checkpoint(target) and (
-                    max(checkpoint_marker(target).values()) >= max(marker.values())):
-                _remove_staging(staging)          # the previous generation never replaces an equal or newer local one
-                report['inprogress_kept_local'].append(relative)
-                continue
-            if target.exists():
-                shutil.rmtree(target)
-            staging.rename(target)
-            report['restored_inprogress'].append(relative)
-            if copy_back is _copy_previous_back:
-                report.setdefault('restored_previous_checkpoint', []).append(relative)
-            if copy_back is _copy_with_series_gap and (target/SERIES_GAP).is_file():
-                report.setdefault('restored_with_series_gap', []).append(relative)
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+            paths = contained_path(drive, f'{INPROGRESS}/{relative}'), contained_path(artifacts, relative)
+        except (OSError, ValueError) as exc:
             report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
+            continue
+        pending.append((relative, marker, paths))
+    for partial in _parallel(lambda item: _restore_one_inprogress(*item), pending):
+        for key, value in partial.items():
+            if key == 'rejected':
+                report['rejected'].update(value)
+            else:
+                report.setdefault(key, []).extend(value)
+
+
+def _restore_one_inprogress(relative, marker, paths):
+    """The restore of one in-progress attempt, as a partial report (SPEC-018 D-18.37: run by _parallel).
+
+    ``paths`` (Drive source, local target) were contained by the caller before the threads start: a path is never
+    resolved while another thread creates the folders beside it.
+    """
+    report = {'rejected': {}, 'restored_inprogress': [], 'inprogress_kept_local': []}
+    try:
+        source, target = paths
+        # D-M3-23 (C2, P4): a verified copy newer than the manifest (a cut before its write) is accepted,
+        # and a cut between the two renames of the swap leaves a verified hidden sibling to fall back to.
+        main, candidates = source, []
+        source, marker = _best_inprogress_source(source, marker)
+        if source is not None:
+            candidates.append((source, marker, _copy_inprogress_back))
+        # SPEC-018 D-18.35: when the newest checkpoint never finished its upload, the one before it is used.
+        before = _previous_marker(main) if main.is_dir() else None
+        if before and before != marker:
+            candidates.append((main, before, _copy_previous_back))
+        # SPEC-018 D-18.36: last of all, the newest checkpoint with the part of its step trace that Drive holds.
+        if source is not None:
+            candidates.append((source, marker, _copy_with_series_gap))
+        if not candidates:
+            report['rejected'][relative] = ['inprogress_checkpoint_unverified']
+            return report
+        # WP-BACK hallazgo 1: a local attempt whose child already wrote verified evidence is final (the
+        # relaunch completes it); an older Drive checkpoint never replaces it.
+        if target.exists() and ((target/'completion.json').is_file() or _verified_evidence(target) or (
+                verified_checkpoint(target)
+                and max(checkpoint_marker(target).values()) >= max(candidates[0][1].values()))):
+            report['inprogress_kept_local'].append(relative)
+            return report
+        # factura_v19 (2026-12-02): a Drive read error in the middle of this copy left a half-copied
+        # 'try_01.restoring_<hex>' that later failed the treatment. The copy is retried and never left behind.
+        staging = None
+        for rank, (source, marker, copy_back) in enumerate(candidates):
+            try:
+                staging = _copy_verified(
+                    copy_back, source, target, 'restoring',
+                    lambda copied: (verified_checkpoint(copied) and checkpoint_marker(copied) == marker
+                                    and (copy_back is _copy_with_series_gap
+                                         or _series_cover_checkpoint(copied))))
+                break
+            except (OSError, ValueError) as exc:
+                # A Drive that cannot be read (an errno) says nothing about what the copy holds: no gap is declared.
+                unread = isinstance(exc, OSError) and exc.errno is not None
+                if rank + 1 == len(candidates) or (
+                        unread and candidates[rank + 1][2] is _copy_with_series_gap):
+                    if isinstance(exc, OSError):
+                        raise
+                    report['rejected'][relative] = ['inprogress_local_copy_unverified']
+        if staging is None:
+            return report
+        if target.exists() and verified_checkpoint(target) and (
+                max(checkpoint_marker(target).values()) >= max(marker.values())):
+            _remove_staging(staging)          # the previous generation never replaces an equal or newer local one
+            report['inprogress_kept_local'].append(relative)
+            return report
+        if target.exists():
+            shutil.rmtree(target)
+        staging.rename(target)
+        report['restored_inprogress'].append(relative)
+        if copy_back is _copy_previous_back:
+            report.setdefault('restored_previous_checkpoint', []).append(relative)
+        if copy_back is _copy_with_series_gap and (target/SERIES_GAP).is_file():
+            report.setdefault('restored_with_series_gap', []).append(relative)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
+    return report
 
 
 def _verified_evidence(attempt: Path) -> bool:
@@ -1498,6 +1540,60 @@ def restore_finished_attempts(drive: Path, artifacts: Path, campaign_id: str, *,
         return _restore(drive, artifacts, campaign_id, trust or _trust_reasons)
 
 
+def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, digest, source, target):
+    """The restore of one recorded attempt: ``(report key, reasons or stats)`` (SPEC-018 D-18.37: run by _parallel).
+
+    The Drive copy is read once. The local staging copy is verified against the digest that the manifest records,
+    which is the same proof the earlier digest of the Drive copy gave; only when that copy never verifies is the
+    Drive copy hashed, to tell a changed Drive copy (``drive_copy_digest_mismatch``) from a bad local copy. An
+    attempt already present locally keeps the full check of both sides. ``source`` and ``target`` were contained by
+    the caller before the threads start.
+    """
+    try:
+        if reopened(target):
+            return 'present', None   # SPEC-018 D-18.35: it continues here; the next sync sets it aside
+        if not source.is_dir():
+            return 'rejected', ['drive_copy_digest_mismatch']
+        if target.exists():
+            if _snapshot_digest(source, manifest, relative) != digest:
+                return 'rejected', ['drive_copy_digest_mismatch']
+            if not target.is_dir() or _snapshot_digest(target, manifest, relative) != digest:
+                return 'conflicts', None
+            complete = _read(target/'completion.json').get('training_complete') is True
+            reasons = trust(artifacts, campaign_id, target) if complete else []
+            return ('rejected', list(reasons)) if reasons else ('present', None)
+        copy = _copy_training if manifest['attempt_scopes'].get(relative) == 'training_v1' else shutil.copytree
+        verify = lambda copied: _snapshot_digest(copied, manifest, relative) == digest   # noqa: E731
+        try:
+            staging = _copy_verified(copy, source, target, 'restoring', verify, tries=1)
+        except OSError:
+            staging = None              # a transient Drive error: the copy is retried below as before
+        except ValueError:
+            if _snapshot_digest(source, manifest, relative) != digest:
+                return 'rejected', ['drive_copy_digest_mismatch']   # a changed Drive copy is never copied again
+            staging = None
+        if staging is None:
+            try:
+                staging = _copy_verified(copy, source, target, 'restoring', verify, tries=max(1, COPY_TRIES - 1))
+            except ValueError:
+                changed = _snapshot_digest(source, manifest, relative) != digest
+                return 'rejected', ['drive_copy_digest_mismatch' if changed else 'local_copy_digest_mismatch']
+        complete = _read(staging/'completion.json').get('training_complete') is True
+        reasons = trust(artifacts, campaign_id, staging) if complete else []
+        if reasons:
+            _remove_staging(staging)   # a local copy of the Drive evidence, which stays in Drive
+            return 'rejected', list(reasons)
+        staging.rename(target)
+        stats = None
+        if manifest['attempt_scopes'].get(relative) == 'training_v1':
+            # D-M3-23 (C3): both sides were just verified byte by byte; the next sync compares stats only.
+            stats = {'local': _stat_fingerprint(target, with_mtime=True),
+                     'drive': _stat_fingerprint(source, with_mtime=False), **_root_stats(target, source)}
+        return ('restored_complete' if complete else 'restored_failed'), stats
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        return 'rejected', [f'untrusted_copy:{type(exc).__name__}']
+
+
 def _restore(drive, artifacts, campaign_id, trust):
     manifest = _read_manifest(drive)
     report = {'restored_complete': [], 'restored_failed': [], 'rejected': {}, 'present': [],
@@ -1542,49 +1638,23 @@ def _restore(drive, artifacts, campaign_id, trust):
     if report['conflicts']:
         return report
     stats_changed = False
+    items, outcomes = [], {}
     for relative, digest in sorted(manifest['attempts'].items()):
         try:
-            source, target = contained_path(drive, relative), contained_path(artifacts, relative)
-            if reopened(target):
-                report['present'].append(relative)   # SPEC-018 D-18.35: it continues here; the next sync sets it aside
-                continue
-            if not source.is_dir() or _snapshot_digest(source, manifest, relative) != digest:
-                report['rejected'][relative] = ['drive_copy_digest_mismatch']
-                continue
-            if target.exists():
-                if not target.is_dir() or _snapshot_digest(target, manifest, relative) != digest:
-                    report['conflicts'].append(relative)
-                else:
-                    complete = _read(target/'completion.json').get('training_complete') is True
-                    reasons = trust(artifacts, campaign_id, target) if complete else []
-                    if reasons:
-                        report['rejected'][relative] = list(reasons)
-                    else:
-                        report['present'].append(relative)
-                continue
-            copy = _copy_training if manifest['attempt_scopes'].get(relative) == 'training_v1' else shutil.copytree
-            try:
-                staging = _copy_verified(copy, source, target, 'restoring',
-                                         lambda copied: _snapshot_digest(copied, manifest, relative) == digest)
-            except ValueError:
-                report['rejected'][relative] = ['local_copy_digest_mismatch']
-                continue
-            complete = _read(staging/'completion.json').get('training_complete') is True
-            reasons = trust(artifacts, campaign_id, staging) if complete else []
-            if reasons:
-                _remove_staging(staging)   # a local copy of the Drive evidence, which stays in Drive
-                report['rejected'][relative] = list(reasons)
-                continue
-            staging.rename(target)
-            report['restored_complete' if complete else 'restored_failed'].append(relative)
-            if manifest['attempt_scopes'].get(relative) == 'training_v1':
-                # D-M3-23 (C3): both sides were just verified byte by byte; the next sync compares stats only.
-                manifest['attempt_stats'][relative] = {'local': _stat_fingerprint(target, with_mtime=True),
-                                                       'drive': _stat_fingerprint(source, with_mtime=False),
-                                                       **_root_stats(target, source)}
-                stats_changed = True
-        except (OSError, ValueError, KeyError, TypeError) as exc:
-            report['rejected'][relative] = [f'untrusted_copy:{type(exc).__name__}']
+            items.append((relative, digest, contained_path(drive, relative), contained_path(artifacts, relative)))
+        except (OSError, ValueError) as exc:
+            outcomes[relative] = ('rejected', [f'untrusted_copy:{type(exc).__name__}'])
+    outcomes.update(zip((item[0] for item in items), _parallel(
+        lambda item: _restore_one_finished(artifacts, campaign_id, trust, manifest, *item), items)))
+    for relative in sorted(outcomes):
+        key, value = outcomes[relative]
+        if key == 'rejected':
+            report['rejected'][relative] = value
+        else:
+            report[key].append(relative)
+        if key in ('restored_complete', 'restored_failed') and value is not None:
+            manifest['attempt_stats'][relative] = value
+            stats_changed = True
     if stats_changed:
         _write_manifest(drive, manifest)
     _restore_inprogress(drive, artifacts, manifest, report)

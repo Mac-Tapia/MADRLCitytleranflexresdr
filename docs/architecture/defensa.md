@@ -2,7 +2,7 @@
 
 > **Resultados históricos retirados (propietario, 2026-11-01).** Las cifras inferenciales de este documento (p-valores, ganadores, rankings) vienen de corridas anteriores que ya no cuentan. La única fuente válida de cifras estadísticas será `tools/eval/build_campaign_statistical_report.py` sobre la campaña nueva (SPEC-009, módulo 4); hasta entonces no se citan.
 
-> **Situación vigente (2026-12-17).** La campaña vigente es `factura_v31` (`fresh_iquitos_20261217_factura_v31`, alias `iquitos_factura_v31`, SPEC-018 D-18.33) sobre `data/campaigns/iquitos_v6_trial31` (hash `47430227…`, 22/22 puertas), preparada el 2026-12-17 con sus cinco etapas autorizadas y **sin lanzar todavía**. Es `factura_v30` con tres correcciones: el entorno mantiene el confort y la carga de salida de los VE bajo cualquier política (SPEC-016 D-V6-140), la promoción a la HPO no detiene una cadena con candidatos válidos (SPEC-015 D-M3-73) y HAPPO hace 40 iteraciones PPO por año (D-M3-74). `factura_v30` se lanzó el 2026-12-16 y sus cadenas de HAPPO y MAAC se detuvieron el 2026-12-17 al entrar en la HPO, porque los 48 intentos evaluados del cribado daban peor servicio que no controlar; queda como evidencia. **No existe ningún resultado vigente.**
+> **Situación vigente (2026-12-21).** La campaña vigente es `factura_v31` (`fresh_iquitos_20261217_factura_v31`, alias `iquitos_factura_v31`, SPEC-018 D-18.33) sobre `data/campaigns/iquitos_v6_trial31` (hash `47430227…`, 22/22 puertas), preparada el 2026-12-17 con sus cinco etapas autorizadas y **en entrenamiento** en Colab H100 desde el 2026-12-17/18. Al cerrar la sesión del 2026-12-19, Drive guardaba 98 intentos terminados (9 del piloto, 72 del cribado y 17 de la HPO de MAAC) y 19 en curso, que se reanudan desde su último episodio verificado (SPEC-018 D-18.35 a D-18.37). Es `factura_v30` con tres correcciones: el entorno mantiene el confort y la carga de salida de los VE bajo cualquier política (SPEC-016 D-V6-140), la promoción a la HPO no detiene una cadena con candidatos válidos (SPEC-015 D-M3-73) y HAPPO hace 40 iteraciones PPO por año (D-M3-74). `factura_v30` se lanzó el 2026-12-16 y sus cadenas de HAPPO y MAAC se detuvieron el 2026-12-17 al entrar en la HPO, porque los 48 intentos evaluados del cribado daban peor servicio que no controlar; queda como evidencia. **No existe ningún resultado vigente.**
 >
 > **Situación anterior (2026-12-16).** La campaña vigente y definitiva (decisión del propietario) es `factura_v30` (`fresh_iquitos_20261215_factura_v30`, alias `iquitos_factura_v30`, SPEC-018 D-18.30; cadenas independientes por MADRL, D-18.29; cinco etapas autorizadas; lanzada en Colab H100 el 2026-12-16 desde el ZIP `iquitos_factura_v30_e7165fb7_colab_modular_overlay.zip` (rama `fix/v30-shared-pool-fair-share`: `42f43589` más el reparto justo del planificador compartido, SPEC-018 D-18.32, por enmienda de fuente con el mismo ID de campaña), **piloto en curso, sin resultados todavía**) sobre el dataset `data/campaigns/iquitos_v6_trial31` (construido, hash `47430227…`, 22/22 puertas). Las entradas de la campaña quedan congeladas desde `42f43589` (D-18.31), salvo el planificador compartido (D-18.32). Los VE hacen V2B de día y V2G solo en la punta 18–23 h (SPEC-016 D-V6-133); el término de red de la recompensa y `dso_excess` son solo de importación (D-V6-135); seis KPI de salud de la batería con su sentido declarado (D-V6-137, D-V6-139); cada BESS arranca en su mínimo, 1 − DoD (D-V6-138).
 
@@ -38,7 +38,7 @@ investigación hasta la determinación del mejor algoritmo MADRL.
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph ORIGEN["① Origen del proyecto"]
         direction LR
@@ -115,7 +115,7 @@ flowchart TD
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph INSUMOS["Fuentes primarias aprobadas"]
         FAC["Facturas e inventario por edificio (buildingcsv)<br/>clima NASA POWER · tipo de cambio mensual BCRP<br/>pliegos Osinergmin · perfiles horarios modelados"]
@@ -161,7 +161,7 @@ Cada edificio es un agente con su observación local y su red. El crítico ve el
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph ENV["Entorno CityLearn v3 (simulación horaria)"]
         direction LR
@@ -248,7 +248,7 @@ Los tres algoritmos comparten entorno, recompensa, rejilla de acciones y presupu
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph HAPPO_BOX["HAPPO — Heterogeneous-Agent PPO"]
         direction TB
@@ -298,7 +298,7 @@ Cada MADRL recorre sus etapas por su cuenta (SPEC-018 D-18.29). La compuerta del
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     START(["python -m uc3m.application.training.cli<br/>--config configs/experiments/iquitos.yaml <br/>--stage &lt;etapa&gt;<br/>sin opción execute: solo plan · con execute: solo etapas autorizadas"])
 
@@ -364,7 +364,7 @@ Los tres escenarios usan los mismos términos y cambian el peso de cada eje. Tod
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph REW_FUNC["CityLearnV3MADRLRewardFunction · indicadores de tesis v9"]
         direction LR
@@ -421,7 +421,7 @@ La selección nombra un solo `winner` (SPEC-015 D-M3-24): el ganador inferencial
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph IN["Entrada: intentos verificados de la campaña"]
         direction LR
@@ -476,7 +476,7 @@ El equipo local prepara y comprueba; el entrenamiento corre solo en Colab, en un
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph DEV["Desarrollo local (Windows)"]
         direction TB
@@ -493,7 +493,7 @@ flowchart TD
 
     subgraph COLAB["Google Colab (entrenamiento)"]
         direction TB
-        NB["Tutorial MADRL CityLearn v3<br/>1.1b: checkout del commit del ZIP<br/>+ overlay + verify_checkout"]
+        NB["Tutorial MADRL CityLearn v3<br/>1.1b-1.2: checkout del commit del ZIP<br/>+ overlay + verify_checkout<br/>1.5b: aparta la copia de GitHub"]
         RUN["CLI: etapa con execute<br/>solo etapas autorizadas · un pool por etapa"]
         DRIVE["Google Drive<br/>MADRL_campaigns/iquitos_factura_v31/<br/>fresh_iquitos_20261217_factura_v31/outputs"]
         NB --> RUN
@@ -503,6 +503,7 @@ flowchart TD
     ZIP -->|"MADRL_campaigns/"| DRIVE
     GIT -->|"clone + checkout del commit<br/>+ submódulos fijados"| NB
     DRIVE -->|"ZIP verificado"| NB
+    DRIVE -->|"2.1: restaura 8 intentos a la vez<br/>cada copia verificada con su huella"| RUN
     RUN -->|"intentos terminados y checkpoints en curso (sync)<br/>un checkpoint se libera solo con completion verificada"| DRIVE
 
     classDef agente fill:#ede9fe,stroke:#7c3aed,color:#0f172a,stroke-width:2px
@@ -524,7 +525,7 @@ Las capas van del simulador a la entrega. La evidencia estadística sale de `too
 </div>
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '16px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 12}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Arial, Helvetica', 'fontSize': '14px', 'primaryColor': '#ffffff', 'primaryBorderColor': '#94a3b8', 'primaryTextColor': '#0f172a', 'lineColor': '#475569', 'edgeLabelBackground': '#ffffff'}, 'flowchart': {'useMaxWidth': false, 'htmlLabels': true, 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'padding': 8}}}%%
 flowchart TD
     subgraph L1["Capa 1: Simulador base (CityLearn v2)"]
         direction LR

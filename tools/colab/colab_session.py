@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import stat
 import subprocess
 import threading
@@ -205,10 +206,45 @@ def restore_summary_lines(report: Optional[dict]) -> List[str]:
 
 
 def rejected_inprogress(report: Optional[dict]) -> List[str]:
-    """Cut attempts whose copy in Drive was refused: relaunching would start them from episode zero."""
+    """Cut attempts whose copy in Drive was refused: relaunching would start them from episode zero.
+
+    SPEC-018 D-18.37: drive_sync names a refused in-progress attempt by its attempt path (``hpo/.../try_01``), with
+    reasons such as ``inprogress_checkpoint_unverified`` or ``untrusted_inprogress_copy:OSError``; the path holds no
+    ``inprogress`` part, so the reasons are read too. Before, such a refusal never stopped cell 2.1.
+    """
     rejected = (report or {}).get('rejected') or {}
-    return sorted(relative for relative in rejected if 'inprogress' in PurePosixPath(str(relative)).parts
-                  or str(relative).startswith('inprogress'))
+    return sorted(relative for relative, reasons in rejected.items()
+                  if 'inprogress' in PurePosixPath(str(relative)).parts or str(relative).startswith('inprogress')
+                  or any('inprogress' in str(reason) for reason in (reasons or [])))
+
+
+REPOSITORY_COPY_ASIDE = Path('/content/fichas_de_github')
+
+
+def set_aside_repository_copy(project_root: Path, alias: str, drive_manifest: Path,
+                              aside_root: Path = REPOSITORY_COPY_ASIDE) -> Dict[str, object]:
+    """Move aside the campaign manifests a fresh clone brings from Git, when only the Drive copy is the campaign.
+
+    SPEC-018 D-18.37 (factura_v31, 2026-12-19 and 2026-12-20): ``outputs/campaigns/<alias>`` is tracked in Git
+    (D-18.33), so every new Colab session cloned a copy prepared on the PC with another source; 1.5b refused the
+    campaign and the owner had to paste a cell. The copy is moved (never deleted, never in Drive) only when the Drive
+    manifest verifies with this checkout, the local one does not, and the local folder holds no attempt.
+    """
+    local = Path(project_root)/'outputs'/'campaigns'/alias
+    if not local.exists():
+        return {'moved': False, 'reason': 'no_local_copy'}
+    if campaign_inputs_changed(project_root, [local/'campaign_manifest.json']) == []:
+        return {'moved': False, 'reason': 'local_copy_matches'}
+    if campaign_inputs_changed(project_root, [drive_manifest]) != []:
+        return {'moved': False, 'reason': 'drive_copy_not_verified'}
+    if any(local.rglob('attempt.json')):
+        return {'moved': False, 'reason': 'local_attempts'}
+    target = Path(aside_root)/alias
+    if target.exists():
+        return {'moved': False, 'reason': 'aside_exists', 'to': str(target)}
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.move(str(local), str(target))
+    return {'moved': True, 'reason': 'repository_copy_set_aside', 'to': str(target)}
 
 
 def retired_record(evidence_root: Path, campaign_id: str) -> Optional[Dict[str, object]]:

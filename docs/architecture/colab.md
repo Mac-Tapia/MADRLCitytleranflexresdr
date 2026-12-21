@@ -97,11 +97,16 @@ Probado localmente: construcción de argumentos de 3 algoritmos × 3 escenarios,
 de recursos, identidad, compilación de todas las celdas, preservación de fuentes y smokes
 nativos de los backends de HAPPO, MATD3 y MAAC. El piloto de `factura_v20` corrió en una H100 de Colab
 (`docs/audits/mediciones_factura_v20.json`); no se ha comprobado en Colab el bloqueo sobre
-Drive ni una reanudación tras una desconexión real. «Reanudación» significa continuar el
+Drive. La reanudación tras un cierre real de la sesión se comprobó en Colab con `factura_v31`
+(SPEC-018 D-18.35 y D-18.36). «Reanudación» significa continuar el
 intento cortado desde su último episodio completo con un punto de control verificado
 (reanudación exacta, SPEC-015 D-M3-14); sin punto de control válido empieza en el episodio 0,
 y los intentos verificados se reutilizan. La celda 2.1 comprueba campaña, dataset y fuentes antes de
-lanzar. Ninguna celda del cuaderno prueba el bloqueo de Drive: la prueba es una celda
+lanzar. Restaura de Drive ocho intentos a la vez y lee cada copia una sola vez, verificándola
+byte a byte contra la huella del manifiesto (D-18.37). Por eso la 7.0, la 7.1 y la 7.2 se ponen
+en cola detrás de la 2.1, para que la sesión no quede inactiva al terminar la restauración. La
+celda 1.5b aparta, sin borrarla, la copia de los manifiestos que trae el clon de Git cuando Drive
+ya guarda la campaña verificada. Ninguna celda del cuaderno prueba el bloqueo de Drive: la prueba es una celda
 temporal descrita en la sección 5.4 del plan del módulo 8.
 
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una

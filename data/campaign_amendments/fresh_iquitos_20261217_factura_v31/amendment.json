@@ -1,10 +1,10 @@
 {
   "base_revision": "da7ddf33",
   "campaign_id": "fresh_iquitos_20261217_factura_v31",
-  "decision": "SPEC-018 D-18.35, D-18.36",
+  "decision": "SPEC-018 D-18.35, D-18.36, D-18.37",
   "files": {
     "governance/decision_traceability.yaml": {
-      "current_sha256": "6ad8484be180e06c53fb83fd11e71027a1dc74f2ce58a3844ddbbaec68e0a267",
+      "current_sha256": "e0cf4c0b7191f36b22ca1fa496b9ae6ce7289abca22bfded9b8152147822b082",
       "original": true
     },
     "uc3m/application/training/chains.py": {
@@ -12,7 +12,7 @@
       "original": true
     },
     "uc3m/application/training/drive_sync.py": {
-      "current_sha256": "ba6e88b2bdce063b515a0292a995ff9d8d32bcfcedb3ba87dd9e3b2e61679d27",
+      "current_sha256": "038eaf1e16ec9606653df83df882513f7dc51f70c65ce8c47a410a8844e1fe9e",
       "original": true
     },
     "uc3m/application/training/fresh_campaign.py": {

@@ -109,6 +109,14 @@ celda 1.5b aparta, sin borrarla, la copia de los manifiestos que trae el clon de
 ya guarda la campaña verificada. Ninguna celda del cuaderno prueba el bloqueo de Drive: la prueba es una celda
 temporal descrita en la sección 5.4 del plan del módulo 8.
 
+En la 7.2 las tres cadenas comparten la H100. Cada cadena mantiene al menos tres intentos
+corriendo; por encima de ese mínimo entra primero la que tiene más trabajo pendiente, medido
+con los segundos por episodio de sus intentos terminados. En `factura_v31` esa cadena es
+MATD3, a unos 2 pasos/s por intento frente a 3-4 de HAPPO y 10-13 de MAAC. El disco guarda
+12 GiB de reserva además de lo que aún escribirán los intentos en curso, y una línea
+`[espera]` dice por qué no entra el siguiente intento (SPEC-018 D-18.39). Solo cambia el
+orden de entrada: el código que entrena y sus puntos de reanudación no se tocan.
+
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.

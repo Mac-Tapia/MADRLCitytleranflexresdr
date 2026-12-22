@@ -492,9 +492,23 @@ def _run_pool(phases, guarded, limits, pool, executor_factory, report):
 # 0.21 GiB per episode in MAAC (3.94 GiB at episode 19) and 0.21-0.28 in MATD3, plain trace included.
 DISK_GIB_PER_EPISODE = 0.25
 DISK_GIB_BASE = 0.75
-DISK_RESERVE_GIB = 25.0          # left free: pending Drive uploads, evaluations, finished attempts being compressed
+# SPEC-018 D-18.39 (owner 2026-12-22: «la resevra es mucho de 25»): 12 GiB. The running attempts' remaining writes are
+# already counted one by one (_disk_left_to_write, measured on disk); the reserve covers only what is outside them:
+# finished attempts compressing their trace (12 HAPPO attempts closed together on 2026-12-22), Drive uploads and
+# evaluations. 5 GiB would not cover one such wave; 25 GiB held back slots with 88-94 GiB free.
+DISK_RESERVE_GIB = 12.0          # left free: pending Drive uploads, evaluations, finished attempts being compressed
 DISK_WAIT_SECONDS = 3600.0       # with nothing running, how long the pool waits for Drive to free space
 DISK_USED_CACHE_SECONDS = 60.0
+
+
+# SPEC-018 D-18.39 (owner 2026-12-22: «porque esat lento el MATD3 ... no se peude mejoarra sin perder nada»): the order
+# of entry, never the training. factura_v31 measured MATD3 at ~2 steps/s per attempt, HAPPO at 3-4 and MAAC at 10-13,
+# with the same stages; the fair turn of D-18.27 gave MATD3 one third of the slots, so its chain alone would set the
+# end of the campaign days after HAPPO and MAAC were done. A chain below CHAIN_MIN_RUNNING attempts running enters
+# first (no chain waits, D-18.27); above it, the chain with the most pending work (pending episodes x its measured
+# seconds per episode) goes first, the longest-processing-time rule. The networks, seeds, hyperparameters and
+# checkpoints of every attempt are unchanged; without a measured pace for every waiting chain the fair turn stays.
+CHAIN_MIN_RUNNING = 3
 
 
 def disk_need_gib(treatment: Mapping[str, Any]) -> float:
@@ -509,9 +523,10 @@ class SharedPool:
     runs its own chain of stages in its own thread and every stage it launches submits its attempts here. The
     measured capacity is one ledger for all of them, the same packing as ``_run_pool``: an attempt enters when its
     reservation fits what the running ones hold, with its RAM/VRAM ceiling and torch threads computed against the
-    attempts still waiting (of every chain), and the pool holds that grant until it ends. Who enters is fair: the
-    chain with the fewest attempts running goes first (``factura_v28`` admitted the largest VRAM first and left HAPPO
-    without a turn, D-18.27), and inside a chain an attempt cut by a disconnect resumes before a new one starts. When
+    attempts still waiting (of every chain), and the pool holds that grant until it ends. Who enters: a chain with
+    fewer than ``CHAIN_MIN_RUNNING`` attempts running goes first (``factura_v28`` admitted the largest VRAM first and
+    left HAPPO without a turn, D-18.27); above that minimum, the chain with the most pending work, measured in seconds
+    (D-18.39), and inside a chain an attempt cut by a disconnect resumes before a new one starts. When
     a chain ends its share passes to the others. Three failures in a row of one launch stop that launch's new
     admissions (SPEC-015 D-M3-22), never another chain's.
     """
@@ -537,6 +552,7 @@ class SharedPool:
         self._dispatcher = None
         self._closed = False
         self._holders_waiting = 0
+        self._wait_note: Optional[str] = None
         self.admissions: List[Dict[str, Any]] = []   # (chain, group, treatment) in order, for the record and tests
 
     # -- what a launch submits ------------------------------------------------------------------------------------
@@ -561,6 +577,7 @@ class SharedPool:
                          'treatment': treatment, 'guarded': guarded, 'batch': batch, 'plain': plain,
                          'needs': {'ram_gib': plain['ram_gib'], 'vram_gib': plain['vram_gib'], 'cpu_count': 1.0},
                          'disk_used': pool.get('disk_used'),
+                         'pace': pool.get('pace'),
                          'resumed': bool(priority.get(treatment.get('treatment_id')))}
                 if self._closed:
                     self._finish(entry, {'treatment_id': treatment.get('treatment_id'), 'training_complete': False,
@@ -643,10 +660,51 @@ class SharedPool:
             counts[entry['chain']] = counts.get(entry['chain'], 0) + 1
         return counts
 
+    def _pending_work(self) -> Optional[Dict[str, float]]:
+        """Seconds of training each chain still has waiting (D-18.39); None when a waiting chain has no measured pace."""
+        work: Dict[str, float] = {}
+        for entry in self._pending:
+            pace = entry.get('pace')
+            if pace is None or not float(pace) > 0:
+                return None
+            work[entry['chain']] = (work.get(entry['chain'], 0.0)
+                                    + float(pace)*max(1.0, float(entry['treatment'].get('episodes') or 1)))
+        return work
+
     def _turn_order(self) -> List[Dict[str, Any]]:
         running = self._running_by_chain()
-        return sorted(self._pending, key=lambda e: (running.get(e['chain'], 0), 0 if e['resumed'] else 1,
-                                                    self._admitted_at.get(e['chain'], -1), e['chain'], e['order']))
+        work = self._pending_work()
+
+        def key(e):
+            count = running.get(e['chain'], 0)
+            # D-18.27: a chain with few attempts running enters first; D-18.39: above the minimum, the most work first.
+            if work is None or count < CHAIN_MIN_RUNNING:
+                rank = (0, count)
+            else:
+                rank = (1, -work.get(e['chain'], 0.0))
+            return rank + (0 if e['resumed'] else 1, self._admitted_at.get(e['chain'], -1), e['chain'], e['order'])
+        return sorted(self._pending, key=key)
+
+    def _note_wait(self, text: Optional[str]) -> None:
+        """Say once why the next attempt waits (D-18.39); a new reason, or the same after an admission, is said again."""
+        if text is not None and text != self._wait_note:
+            print(f'[espera] {text}; {len(self._running)} entrenando', flush=True)
+        self._wait_note = text
+
+    def _why_waiting(self) -> Optional[str]:
+        if not self._pending:
+            return None
+        if self._holders_waiting:
+            return 'una evaluación espera RAM: ningún intento nuevo entra hasta que la tenga'
+        if len(self._running) >= self.limit:
+            return f'todas las plazas ocupadas ({self.limit}, una por CPU)'
+        head = next((e for e in self._turn_order() if not e['batch']['halted']), None)
+        if head is None:
+            return None
+        names = {'ram_gib': 'RAM', 'vram_gib': 'memoria de GPU', 'cpu_count': 'CPU'}
+        short = [f"{names[key]} (necesita {head['needs'][key]:.1f}, quedan {max(0.0, self.free[key]):.1f})"
+                 for key in _PACKED if head['needs'][key] > self.free[key] + 1e-9]
+        return f"{head['group']} espera {', '.join(short)}" if short else None
 
     def _grant(self, entry) -> Tuple[Dict[str, float], Dict[str, Any]]:
         """Ceiling and threads of ``entry`` entering now, so every waiting attempt keeps its reservation.
@@ -744,15 +802,18 @@ class SharedPool:
             chosen = next((e for e in self._turn_order() if not e['batch']['halted']
                            and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)), None)
             if chosen is None:
+                self._note_wait(self._why_waiting())
                 return
             if self._disk_free_gib is not None:
                 # The turn is kept: the attempt whose turn it is waits for the disk, no other chain jumps ahead.
                 room = self._disk_room_gib()
                 if self._disk_left_to_write(chosen) > room + 1e-9:
                     self._blocked_by_disk(room)
+                    self._wait_note = None
                     return
                 self._disk_blocked_at, self._disk_notice = None, False
             self._pending.remove(chosen)
+            self._wait_note = None
             held, treatment = self._grant(chosen)
             chosen['held'] = held
             for key in _PACKED:
@@ -764,6 +825,8 @@ class SharedPool:
                                     'treatment_id': treatment.get('treatment_id'), 'resumed': chosen['resumed']})
             future = self._executor.submit(chosen['guarded'], treatment)
             future.add_done_callback(lambda done, entry=chosen: self._ended(entry, done))
+        if self._pending and (len(self._running) >= self.limit or self._holders_waiting):
+            self._note_wait(self._why_waiting())
 
     def _ended(self, entry, future) -> None:
         try:
@@ -809,6 +872,9 @@ class SharedPool:
         with self._cond:
             self._closed = True
             for entry in list(self._pending):
+                # D-18.39: a third not-admitted attempt halts its launch and _finish already removed the rest of it.
+                if entry not in self._pending:
+                    continue
                 self._pending.remove(entry)
                 self._finish(entry, {'treatment_id': entry['treatment'].get('treatment_id'),
                                      'training_complete': False, 'error': 'not_admitted:pool_closed'},

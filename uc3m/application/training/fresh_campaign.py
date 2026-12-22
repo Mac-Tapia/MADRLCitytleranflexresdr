@@ -1511,7 +1511,11 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
                 prior = _prior_attempts(roots, _treatment_key(row, manifest), artifacts)
             priority[row['treatment_id']] = (not any(a['training_complete'] for a in prior)
                                              and resumable_attempt(prior, artifacts) is not None)
-        pool = dict(pool, stage=stage, priority=priority,
+        # SPEC-018 D-18.39: the measured seconds per episode of this algorithm orders the chains by pending work.
+        algorithms_here = {str(row['algorithm']) for row in rows}
+        pace = (measured_episode_seconds(artifacts, next(iter(algorithms_here)))
+                if len(algorithms_here) == 1 else None)
+        pool = dict(pool, stage=stage, priority=priority, pace=pace,
                     disk_used=lambda row: _unfinished_bytes(artifacts, roots, _treatment_key(row, manifest)))
     report = run_phases([group for group, _ in kept], run_treatment, workers=[limit for _, limit in kept],
                         pool=pool)
@@ -1561,6 +1565,35 @@ def run_stage(manifest_path: Path, stage: str, learner, project_root: Path, *, a
 
 
 _RESULT_LOCK = threading.Lock()
+
+
+def measured_episode_seconds(artifacts: Path, algorithm: str) -> Optional[float]:
+    """Wall seconds per training episode of ``algorithm``'s finished attempts in this campaign (SPEC-018 D-18.39).
+
+    Read from what every finished attempt already records: ``segment_durations.jsonl`` (one wall clock per process
+    run, resumed segments included) and the episodes of ``resolved_treatment.json``. Only the order of entry of the
+    shared pool uses it; None when the campaign has no finished attempt of the algorithm yet.
+    """
+    seconds = episodes = 0.0
+    for stage in STAGES:
+        base = Path(artifacts)/stage/str(algorithm).lower()
+        if not base.is_dir():
+            continue
+        # pilot/<alg>/<scenario>/<seed>/try_k and <stage>/<alg>/<scenario>/<candidate>/<seed>/try_k
+        for completion in [*base.glob('*/*/try_*/completion.json'), *base.glob('*/*/*/try_*/completion.json')]:
+            attempt = completion.parent
+            try:
+                if json.loads(completion.read_text(encoding='utf-8')).get('training_complete') is not True:
+                    continue
+                count = float(json.loads((attempt/'resolved_treatment.json').read_text(encoding='utf-8'))['episodes'])
+                wall = sum(float(json.loads(line)['wall_clock_s'])
+                           for line in (attempt/'segment_durations.jsonl').read_text(encoding='utf-8').splitlines()
+                           if line.strip())
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            if count > 0 and wall > 0:
+                seconds, episodes = seconds + wall, episodes + count
+    return seconds/episodes if episodes else None
 
 
 def _unfinished_bytes(artifacts: Path, roots, key) -> int:

@@ -9,7 +9,8 @@ Here every algorithm has its own thread that runs pilot -> hpo_screen -> hpo (wi
 evaluation on validation_2024 and freeze -> confirm -> sensitivity -> its own frozen evaluation of confirm and
 sensitivity on validation_2024. Every launch is ``cli.execute_stage`` scoped to that algorithm, so the stage rules
 (pilot gate, promotion, stop rule, budget, D-M3-14 resume, D-M3-23 retries) are the same code as a stage launch.
-The chains share one ``phases.SharedPool``: one ledger of the measured RAM and VRAM, fair turns between chains.
+The chains share one ``phases.SharedPool``: one ledger of the measured RAM and VRAM; every chain keeps a minimum of
+attempts running and, above it, the chain with the most pending work enters first (SPEC-018 D-18.39).
 
 The cross-algorithm comparison (analysis, selection on validation_2024, then test_2025) is not here: it needs the
 three models and stays in the pipeline commands the notebook runs after this command returns (FR-005.6).

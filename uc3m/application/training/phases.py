@@ -685,11 +685,19 @@ class SharedPool:
             return rank + (0 if e['resumed'] else 1, self._admitted_at.get(e['chain'], -1), e['chain'], e['order'])
         return sorted(self._pending, key=key)
 
-    def _note_wait(self, text: Optional[str]) -> None:
-        """Say once why the next attempt waits (D-18.39); a new reason, or the same after an admission, is said again."""
-        if text is not None and text != self._wait_note:
-            print(f'[espera] {text}; {len(self._running)} entrenando', flush=True)
-        self._wait_note = text
+    def _say_why_waiting(self) -> None:
+        """Say once why the next attempt waits (D-18.39); a new reason, or the same after an admission, is said again.
+
+        Only a notice: whatever fails while composing or printing it (an output without UTF-8, a closed stream) is
+        dropped, so the dispatcher thread that admits the attempts never stops because of it.
+        """
+        try:
+            text = self._why_waiting()
+            if text is not None and text != self._wait_note:
+                print(f'[espera] {text}; {len(self._running)} entrenando', flush=True)
+            self._wait_note = text
+        except Exception:  # noqa: BLE001 - a notice never stops the admissions
+            pass
 
     def _why_waiting(self) -> Optional[str]:
         if not self._pending:
@@ -802,7 +810,7 @@ class SharedPool:
             chosen = next((e for e in self._turn_order() if not e['batch']['halted']
                            and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)), None)
             if chosen is None:
-                self._note_wait(self._why_waiting())
+                self._say_why_waiting()
                 return
             if self._disk_free_gib is not None:
                 # The turn is kept: the attempt whose turn it is waits for the disk, no other chain jumps ahead.
@@ -826,7 +834,7 @@ class SharedPool:
             future = self._executor.submit(chosen['guarded'], treatment)
             future.add_done_callback(lambda done, entry=chosen: self._ended(entry, done))
         if self._pending and (len(self._running) >= self.limit or self._holders_waiting):
-            self._note_wait(self._why_waiting())
+            self._say_why_waiting()
 
     def _ended(self, entry, future) -> None:
         try:

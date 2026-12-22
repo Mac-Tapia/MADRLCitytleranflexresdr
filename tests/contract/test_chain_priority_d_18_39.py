@@ -184,3 +184,29 @@ def test_closing_with_many_attempts_waiting_in_one_launch_ends_them_all():
     _release_all(events)
     thread.join(10)
     assert not thread.is_alive()
+
+
+def test_a_notice_that_cannot_be_printed_never_stops_the_admissions(monkeypatch):
+    """The dispatcher thread prints [espera]; an output that refuses it (no UTF-8, closed) must not stop the pool."""
+    import builtins
+    real_print = builtins.print
+
+    def refusing(*args, **kwargs):
+        if args and str(args[0]).startswith('[espera]'):
+            raise UnicodeEncodeError('ascii', 'evaluación', 7, 8, 'ordinal not in range(128)')
+        return real_print(*args, **kwargs)
+    monkeypatch.setattr(builtins, 'print', refusing)
+    shared = SharedPool({'ram_gib': 2.5, 'vram_gib': None, 'cpu_count': 8}, limit=8)
+    go = threading.Event()
+
+    def guarded(treatment):
+        go.wait(10)
+        return {'treatment_id': treatment['treatment_id'], 'training_complete': True}
+    thread = _launch(shared, 'MATD3', 4, guarded, pace=3700.0)
+    assert _wait(lambda: len(shared.admissions) >= 1)
+    time.sleep(0.3)               # the [espera] notice was tried, and refused, while RAM was short
+    first = len(shared.admissions)
+    go.set()                      # RAM frees: the dispatcher must still be alive to admit the rest
+    thread.join(10)
+    assert not thread.is_alive() and len(shared.admissions) == 4 and first < 4
+    shared.close()

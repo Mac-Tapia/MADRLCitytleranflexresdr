@@ -31,14 +31,6 @@ def _fresh_cancellation():
     pt.reset_cancellation()
 
 
-def _starttime(pid: int):
-    """Field 22 of /proc/<pid>/stat (start time in clock ticks), read once; None when unreadable."""
-    try:
-        return int(Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()[19])
-    except (OSError, IndexError, ValueError):
-        return None
-
-
 def _alive(pid: int, starttime=None) -> bool:
     """Whether ``pid`` is a live process; with ``starttime``, only the same process (never a reused PID)."""
     if os.name == 'nt':
@@ -235,22 +227,53 @@ def test_the_cli_reports_a_cancelled_stage(tmp_path, monkeypatch, capsys):
     assert report['status'] == 'cancelled' and report['stage'] == 'pilot'
 
 
-@pytest.mark.skipif(pt.WINDOWS, reason='process groups are POSIX (the Colab runtime)')
-def test_a_normal_exit_ends_the_grandchildren_left_in_its_group(tmp_path):
-    # SPEC-015 D-M3-23: vectorized-environment workers that outlive their trainer kept RAM the pool had
-    # already handed to the next attempt (the v18 OOM pattern). The group is ended after every exit.
-    pidfile = tmp_path/'grandchild.pid'
+# Runs on Linux with the standard library only: process_tree.py is loaded by path, since the package import needs numpy.
+GROUP_CHECK = r'''
+import importlib.util, os, subprocess, sys, tempfile, time
+from pathlib import Path
+spec = importlib.util.spec_from_file_location('process_tree', 'uc3m/adapters/process_tree.py')
+pt = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pt)
+if NEUTRALISED:
+    pt._signal_tree = lambda *args, **kwargs: None
+
+
+def starttime(pid):
+    # WP-BACK hallazgo 7: one read of /proc/<pid>/stat; the start time tells a reused PID from the grandchild.
+    try:
+        fields = Path(f'/proc/{pid}/stat').read_text().rsplit(')', 1)[1].split()
+    except (OSError, IndexError):
+        return None
+    return None if fields[0] in 'ZX' else fields[19]
+
+
+with tempfile.TemporaryDirectory() as folder:
+    pidfile = Path(folder)/'grandchild.pid'
     code = ("import subprocess, sys; p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)']); "
             f"open({str(pidfile)!r}, 'w').write(str(p.pid))")
-    assert pt.run_child([sys.executable, '-c', code], cwd=tmp_path, env=None, stdout=subprocess.DEVNULL) == 0
+    assert pt.run_child([sys.executable, '-c', code], cwd=folder, env=None, stdout=subprocess.DEVNULL) == 0
     pid = int(pidfile.read_text())
-    started = _starttime(pid)          # None: already gone (its group was ended at the leader's exit)
-
-    def alive():
-        # WP-BACK hallazgo 7: one read of /proc/<pid>/stat and the start time of the grandchild, so a reused PID
-        # never reads as the grandchild still alive.
-        return started is not None and _alive(pid, started)
+    started = starttime(pid)          # None: already gone (its group was ended at the leader's exit)
     deadline = time.monotonic() + 10
-    while alive() and time.monotonic() < deadline:
+    while started is not None and starttime(pid) == started and time.monotonic() < deadline:
         time.sleep(0.05)
-    assert not alive()
+    if started is not None and starttime(pid) == started:
+        os.kill(pid, 9)
+        sys.exit('the grandchild outlived its trainer')
+print('group ended')
+'''
+
+
+@pytest.mark.parametrize('neutralised', [False, True])
+def test_a_normal_exit_ends_the_grandchildren_left_in_its_group(neutralised):
+    # SPEC-015 D-M3-23: vectorized-environment workers that outlive their trainer kept RAM the pool had
+    # already handed to the next attempt (the v18 OOM pattern). The group is ended after every exit. Process groups
+    # are POSIX (the Colab runtime): on Windows the check runs in WSL instead of being skipped (owner, 2026-12-24).
+    # The neutralised case proves that the check sees a grandchild left alive.
+    python = ['wsl.exe', '--cd', str(REPO), '-e', 'python3'] if pt.WINDOWS else [sys.executable]
+    result = subprocess.run([*python, '-B', '-'], input=f'NEUTRALISED = {neutralised}\n{GROUP_CHECK}', cwd=REPO,
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=90)
+    if neutralised:
+        assert result.returncode == 1 and 'the grandchild outlived its trainer' in result.stderr, result.stderr
+    else:
+        assert result.returncode == 0 and 'group ended' in result.stdout, result.stderr

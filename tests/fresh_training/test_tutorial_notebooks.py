@@ -573,6 +573,7 @@ def test_tutorial_drive_cleanup_keeps_only_the_current_campaign(tmp_path, capsys
     exec(cell, state)
     out = capsys.readouterr().out
     assert 'ya está limpio' in out and 'GiB libres' in out and 'MEASURE_DRIVE_USAGE = False' in out
+    assert 'Disco de la máquina de Colab' in out and 'no cambies nada' in out and '2.1, 7.0, 7.1 y 7.2' in out
     # Asked for, the measure runs; without finished attempts there is no projection yet.
     cell = re.sub(r'^MEASURE_DRIVE_USAGE = False\b', 'MEASURE_DRIVE_USAGE = True', cell, count=1, flags=re.MULTILINE)
     exec(cell, state)
@@ -891,6 +892,21 @@ def test_tutorial_stage_cell_reports_progress_while_training(tmp_path, capsys):
     assert not any('.restoring_' in r for r in screen_rows)
     row = next(r for r in screen_rows if 'HAPPO' in r)
     assert ' en cola ' in row and ' sin actividad ' not in row
+    # factura_v31, 2026-12-24: try_02 of a treatment whose try_01 is complete showed as 'en cola' with no end; the
+    # CLI reuses the complete attempt and never relaunches it. A failed sibling replaces nothing.
+    sibling = waiting.parent / 'try_02'
+    sibling.mkdir()
+    (sibling / 'attempt.json').write_text('{}', encoding='utf-8')
+    (sibling / 'completion.json').write_text('{"training_complete": false, "reasons": ["x"]}', encoding='utf-8')
+    row = next(r for r in namespace['stage_progress_lines'](tmp_path, 'hpo_screen') if '/seed_901/try_01 ' in r)
+    assert ' en cola ' in row
+    (sibling / 'completion.json').write_text('{"training_complete": true, "reasons": []}', encoding='utf-8')
+    row = next(r for r in namespace['stage_progress_lines'](tmp_path, 'hpo_screen') if '/seed_901/try_01 ' in r)
+    assert ' reemplazado ' in row and 'por try_02, que ya terminó' in row
+    assert ' en cola ' not in row and ' terminado ' not in row
+    (sibling / 'completion.json').unlink()
+    (sibling / 'attempt.json').unlink()
+    sibling.rmdir()
     after = datetime.fromtimestamp(namespace['_MONITOR_STARTED_AT'] + 1, timezone.utc).isoformat()
     with open(waiting / 'segments.jsonl', 'a', encoding='utf-8') as segments:
         segments.write(json.dumps({'started_at': after, 'resumed_from_episode': 7}) + '\n')
@@ -2397,3 +2413,38 @@ def test_the_tutorial_states_the_closing_of_the_definitive_campaign():
         assert limitation in header, limitation
     section = _markdown_cell('## Sección 8: KPIs de la campaña')
     assert 'se minimizan los ciclos V2B y V2G de los VE' in section and 'D-V6-139' in section
+
+
+def test_drive_space_never_presents_the_machine_disk_as_the_drive_quota():
+    """The Colab mount returned the machine disk (212.7 of 235.7 GiB, 2026-12-24) and 1.5b called it Drive."""
+    cell = next(s for s in _code(_load(NOTEBOOKS[2])) if s.startswith('# 1.5b '))
+    state = {'IN_COLAB': False}
+    exec(cell, state)
+    gib = 2**30
+    machine = SimpleNamespace(total=int(235.7*gib), free=int(212.7*gib))
+    lines, free = state['drive_space'](machine, machine)
+    assert free is None and lines[0].startswith('Disco de la máquina de Colab: 212.7 GiB')
+    assert 'drive.google.com/settings/storage' in lines[1] and '212.7' not in lines[1]
+    lines, free = state['drive_space'](SimpleNamespace(total=2048*gib, free=1500*gib), machine)
+    assert free == 1500*gib and '1500.0 GiB libres de 2048.0 GiB' in lines[1]
+
+
+def test_quick_guide_configuration_table_matches_the_cells():
+    """Each cell/line/value of the guide is the one the notebook ships, so nothing has to be edited to resume."""
+    notebook = _load(NOTEBOOKS[2])
+    sources = _code(notebook)
+    guide = next(c['source'] for c in notebook['cells'] if c['cell_type'] == 'markdown'
+                 and ''.join(c['source']).startswith('## Guía rápida de lanzamiento'))
+    guide = ''.join(guide)
+
+    def cell(label):
+        found = [s for s in sources if re.search(rf'(^# {re.escape(label)} |· {re.escape(label)}$)', s.splitlines()[0])]
+        assert len(found) == 1, label
+        return found[0].splitlines()
+
+    rows = re.findall(r'^\| ([\d.]+b?) \| (\d+) \| `([^`]+)` \|', guide, re.MULTILINE)
+    assert len(rows) == 13
+    for label, line, text in rows:
+        assert re.match(rf'{re.escape(text)}(\s|$)', cell(label)[int(line) - 1]), (label, line, text)
+    for label, line, name in re.findall(r'([\d.]+b?), línea (\d+), `(\w+)', guide):
+        assert cell(label)[int(line) - 1].startswith(name), (label, line, name)

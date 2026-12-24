@@ -447,7 +447,8 @@ def test_the_v31_amendment_rebuilds_the_launched_source(monkeypatch):
     payload = integrity.read_source_amendment(REPO, V31_CAMPAIGN)
     assert payload['from_source_sha256'] == V31_COLAB_SOURCE and payload['base_revision'] == 'da7ddf33'
     assert set(payload['files']) == {
-        'governance/decision_traceability.yaml', 'uc3m/application/training/chains.py',
+        'governance/decision_traceability.yaml', 'uc3m/application/training/attempt_trust.py',
+        'uc3m/application/training/chains.py',
         'uc3m/application/training/drive_sync.py', 'uc3m/application/training/fresh_campaign.py',
         'uc3m/application/training/integrity.py', 'uc3m/application/training/phases.py'}
     monkeypatch.setattr(integrity, 'read_source_amendment',

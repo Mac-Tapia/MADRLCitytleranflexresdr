@@ -117,6 +117,13 @@ MATD3, a unos 2 pasos/s por intento frente a 3-4 de HAPPO y 10-13 de MAAC. El di
 `[espera]` dice por qué no entra el siguiente intento (SPEC-018 D-18.39). Solo cambia el
 orden de entrada: el código que entrena y sus puntos de reanudación no se tocan.
 
+Cada restauración vuelve a comprobar los intentos terminados contra su plan. En `confirm` y
+`sensitivity` las opciones fijas del algoritmo se aceptan en cualquier orden, siempre con los
+mismos valores (SPEC-018 D-18.40). El intento se lanza con el orden de
+`configs/algorithms/native.yaml` y el manifiesto guarda esas opciones en orden alfabético; el
+23 de diciembre de 2026 esa diferencia hizo rechazar los 11 intentos terminados de `confirm` de
+MAAC en E1. El resto de la lista se sigue comparando en su posición exacta.
+
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.

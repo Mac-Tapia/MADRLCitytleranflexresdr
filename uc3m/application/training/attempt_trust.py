@@ -132,6 +132,36 @@ def load_trust_contract(artifacts: Path, campaign_id: str) -> CampaignTrustContr
     return CampaignTrustContract(manifest, rows, stages, tuple(reasons))
 
 
+def _fixed_pairs_in_any_order(arguments, fixed_flags):
+    """``arguments`` with each contiguous run of fixed ``flag value`` pairs sorted (SPEC-018 D-18.40).
+
+    An attempt launches with the fixed flags in the order of configs/algorithms/native.yaml, while the trust check
+    rebuilds them from the campaign manifest, written with sorted keys: the same pairs in another order. Every other
+    token keeps its exact position; a fixed flag without its value is left as is, so it still differs.
+    """
+    out, k = [], 0
+    while k < len(arguments):
+        run = []
+        while k + 1 < len(arguments) and arguments[k] in fixed_flags:
+            run.append((arguments[k], arguments[k+1]))
+            k += 2
+        if run:
+            out += [token for pair in sorted(run) for token in pair]
+        else:
+            out.append(arguments[k])
+            k += 1
+    return out
+
+
+def same_launch_arguments(recorded, expected, fixed_flags) -> bool:
+    """True when ``recorded`` is ``expected`` up to the order of its fixed flag-value pairs (SPEC-018 D-18.40)."""
+    if recorded == expected:
+        return True
+    return (bool(fixed_flags) and isinstance(recorded, list) and isinstance(expected, list)
+            and len(recorded) == len(expected)
+            and _fixed_pairs_in_any_order(recorded, fixed_flags) == _fixed_pairs_in_any_order(expected, fixed_flags))
+
+
 def _attempt_reasons(artifacts, campaign_id, name, attempt, contract):
     try:
         root = contained_path(artifacts, attempt['path'])
@@ -184,8 +214,17 @@ def _attempt_reasons(artifacts, campaign_id, name, attempt, contract):
                     or buffer.get('reduced') is not (buffer['effective'] < buffer['native'])):
                 return [f'phase_buffer_mismatch:{name}']
             expected_arguments[expected_arguments.index(flag)+1] = str(buffer['effective'])
-        if resolved.get('native_arguments') != expected_arguments:
-            return [f'planned_native_arguments_mismatch:{name}']
+        recorded_native = resolved.get('native_arguments')
+        if recorded_native != expected_arguments:
+            # SPEC-018 D-18.40: a frozen-configuration attempt may hold its fixed flags in the order of the algorithm
+            # config it launched from; the same flag-value pairs in another order are the same launch.
+            fixed_flags = set()
+            if 'configuration_freeze' in planned.get('requires', []):
+                fixed_flags = set(((algorithms.get('algorithms') or {}).get(planned['algorithm']) or {})
+                                  .get('fixed_flags', {}).values())
+            if not same_launch_arguments(recorded_native, expected_arguments, fixed_flags):
+                return [f'planned_native_arguments_mismatch:{name}']
+            expected_arguments = list(recorded_native)   # the order it really ran with, proven the same pairs
         if 'native_arguments' in evidence or 'requires' in planned:
             recorded_args = evidence.get('native_arguments')
             plain = [a for a in expected_arguments if a != '--no-resume']

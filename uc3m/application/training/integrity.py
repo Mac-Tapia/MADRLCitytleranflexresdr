@@ -118,9 +118,12 @@ def campaign_inputs(config: Mapping[str, object], project_root: Path) -> Dict[st
 # (CityLearn/scripts/episode_resume.py CODE_GROUPS): they choose, schedule and record attempts, never train them.
 # SPEC-018 D-18.35 (owner 2026-12-18: «corrige el problema del disco sin perder nada de la campaña»): drive_sync.py joins
 # the list. It copies attempts to Drive and back, verified by sha256, and is not in the code fingerprint either.
+# SPEC-018 D-18.40 (owner 2026-12-23: «sí, corrige todo»): attempt_trust.py joins the list. It re-reads finished
+# attempts against their plan and never trains; it accepts the fixed flags of a frozen configuration in any order.
 AMENDABLE_SOURCE_FILES = (
     'governance/decision_traceability.yaml',
     'uc3m/application/pipeline.py',
+    'uc3m/application/training/attempt_trust.py',
     'uc3m/application/training/chains.py',
     'uc3m/application/training/cli.py',
     'uc3m/application/training/drive_sync.py',

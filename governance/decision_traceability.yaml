@@ -1001,6 +1001,9 @@ decisions:
   D-18.40:
     code: [uc3m/application/training/attempt_trust.py, uc3m/application/training/integrity.py]
     evidence: [tests/contract/test_trust_fixed_order_d_18_40.py, tests/contract/test_disk_full_d_18_35.py]
+  D-18.41:
+    code: [uc3m/application/training/drive_sync.py]
+    evidence: [tests/contract/test_drive_only_d_18_41.py, tests/contract/test_disk_full_d_18_35.py]
   D-18.39:
     code: [uc3m/application/training/phases.py, uc3m/application/training/fresh_campaign.py, uc3m/application/training/chains.py]
     evidence: [tests/contract/test_chain_priority_d_18_39.py]

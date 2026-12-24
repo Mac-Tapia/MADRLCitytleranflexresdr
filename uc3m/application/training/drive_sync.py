@@ -38,8 +38,8 @@ import sys
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
-from typing import Dict, List, Optional
+from pathlib import Path, PurePosixPath
+from typing import Callable, Dict, List, Optional
 
 from uc3m.application.dataset.provenance import contained_path
 from uc3m.application.training.attempt_evidence import _is_link
@@ -106,16 +106,101 @@ def _walk_files(root: Path, *, exclude_root=(), skip_tmp=False):
             yield path
 
 
+def _posix_key(relative: str) -> PurePosixPath:
+    # SPEC-018 D-18.41: the order of the files in a digest is the order of their posix parts, as the sorted PosixPath
+    # objects of Colab always gave; a Windows Path sorts without case and gave the PC another digest of the same bytes.
+    return PurePosixPath(relative)
+
+
 def directory_digest(path: Path, *, training_only=False) -> str:
     """The existing name/NUL/bytes/NUL identity, with bounded checkpoint memory."""
     digest = hashlib.sha256()
-    for file in sorted(_walk_files(Path(path), exclude_root=('evaluation',) if training_only else ())):
+    files = _walk_files(Path(path), exclude_root=('evaluation',) if training_only else ())
+    for file in sorted(files, key=lambda item: _posix_key(item.relative_to(path).as_posix())):
         digest.update(file.relative_to(path).as_posix().encode('utf-8') + b'\0')
         with file.open('rb') as stream:
             for block in iter(lambda: stream.read(1024*1024), b''):
                 digest.update(block)
         digest.update(b'\0')
     return digest.hexdigest()
+
+
+# SPEC-018 D-18.41 (owner 2026-12-24: «investiga y corrige sin perder nada»): the local disk of the Colab H100 held a
+# full copy of every finished attempt. factura_v31 measured 164 finished attempts at 172 GB of 236 GB after the
+# restore; a finished HPO MAAC attempt is 2.1-2.3 GB, of which 1.36 GB are its 20 per-episode models (a retaining stage
+# keeps them, D-M3-51) and 0.44 GB its compressed step trace. At about 324 attempts the campaign would not fit and
+# the restore would stop. A completed attempt keeps in Colab what the campaign reads from it: its evidence, its
+# results, the model bundle that learning_evidence.json names (trust and frozen evaluation), its segment times. Its
+# step trace (trace.csv.gz, read only by the thesis reports from the Drive mirror), its per-episode and rolling models
+# (read only to resume an unfinished attempt) and its CSV cache (native_cache, used only while it trains) stay in
+# Drive only. Nothing is deleted from Drive and every byte is still verified: the digest of the local copy reads the
+# files it does not hold from the Drive copy, so it is the same digest the manifest records.
+DRIVE_ONLY_NAMES = frozenset({'trace.csv.gz', 'checkpoint_latest.pt'})
+DRIVE_ONLY_ROOT_DIRS = frozenset({'native_cache'})
+_EPISODE_MODEL = re.compile(r'checkpoint_episode_\d+\.pt')
+
+
+def drive_only_rule(attempt: Path) -> Optional[Callable[[str], bool]]:
+    """Which files of a completed attempt stay only in Drive (SPEC-018 D-18.41); None when it keeps them all.
+
+    The predicate takes the posix path of a file relative to the attempt. Only a completed attempt (completion.json
+    training_complete true) whose learning_evidence.json names its model bundle has such files; a file of that
+    bundle, of a resume folder or of the evaluation is never one of them.
+    """
+    try:
+        if _read(Path(attempt)/'completion.json').get('training_complete') is not True:
+            return None
+        listed = _read(Path(attempt)/'learning_evidence.json').get('checkpoint_files')
+    except (OSError, ValueError):
+        return None
+    if not isinstance(listed, list) or not listed or not all(isinstance(name, str) for name in listed):
+        return None
+    named = frozenset(Path(name).as_posix() for name in listed)
+
+    def drive_only(relative: str) -> bool:
+        parts = relative.split('/')
+        if relative in named or len(parts) < 2 or 'resume' in parts[:-1]:
+            return False
+        if parts[0] in DRIVE_ONLY_ROOT_DIRS:
+            return True
+        return parts[0] == 'native' and (parts[-1] in DRIVE_ONLY_NAMES or bool(_EPISODE_MODEL.fullmatch(parts[-1])))
+    return drive_only
+
+
+def _combined_digests(local: Path, drive: Path, drive_only, *, with_drive: bool = False):
+    """``(digest of local completed by drive, digest of drive or None)``, training snapshot scope (D-18.41).
+
+    The first is the digest ``directory_digest(..., training_only=True)`` gives the local attempt with every file
+    it lacks and ``drive_only`` names read from the Drive copy; equal to the recorded digest only when every file
+    it holds has the recorded bytes. ``with_drive`` also returns the digest of the whole Drive copy from the same
+    read: a file only Drive holds is read once for both.
+    """
+    local, drive = Path(local), Path(drive)
+    rows: Dict[str, List[Optional[Path]]] = {}
+    for file in _walk_files(local, exclude_root=('evaluation',)):
+        rows.setdefault(file.relative_to(local).as_posix(), [None, None])[0] = file
+    if with_drive or drive.is_dir():
+        for file in _walk_files(drive, exclude_root=('evaluation',)):
+            relative = file.relative_to(drive).as_posix()
+            if with_drive or (relative not in rows and drive_only(relative)):
+                rows.setdefault(relative, [None, None])[1] = file
+    mine, theirs = hashlib.sha256(), hashlib.sha256()
+    for relative in sorted(rows, key=_posix_key):
+        here, there = rows[relative]
+        mine_from = here if here is not None else (there if there is not None and drive_only(relative) else None)
+        theirs_from = there if with_drive else None
+        reads = ([(mine_from, [mine, theirs])] if mine_from is not None and mine_from is theirs_from else
+                 [(file, [hasher]) for file, hasher in ((mine_from, mine), (theirs_from, theirs)) if file is not None])
+        for file, hashers in reads:
+            for hasher in hashers:
+                hasher.update(relative.encode('utf-8') + b'\0')
+            with file.open('rb') as stream:
+                for block in iter(lambda: stream.read(1024*1024), b''):
+                    for hasher in hashers:
+                        hasher.update(block)
+            for hasher in hashers:
+                hasher.update(b'\0')
+    return mine.hexdigest(), (theirs.hexdigest() if with_drive else None)
 
 
 def _file_digest(path: Path) -> str:
@@ -466,10 +551,21 @@ def _postprocessing_files(root, manifest):
         yield from _walk_files(entry.parent)
 
 
-def _copy_training(source, target):
-    # A model snapshot is immutable; evaluations are appended separately.
-    return shutil.copytree(source, target, ignore=lambda path, names:
-        ['evaluation'] if Path(path) == source and 'evaluation' in names else [])
+def _copy_training(source, target, drive_only=None):
+    # A model snapshot is immutable; evaluations are appended separately. SPEC-018 D-18.41: ``drive_only`` (a
+    # drive_only_rule) leaves the files it names out of the copy; they stay in the Drive copy.
+    source = Path(source)
+
+    def ignore(path, names):
+        base = Path(path)
+        if base == source:
+            return [name for name in names if name == 'evaluation'
+                    or (drive_only is not None and name in DRIVE_ONLY_ROOT_DIRS)]
+        if drive_only is None:
+            return []
+        prefix = base.relative_to(source).as_posix()
+        return [name for name in names if drive_only(f'{prefix}/{name}')]
+    return shutil.copytree(source, target, ignore=ignore)
 
 
 def _snapshot_digest(path, manifest, relative):
@@ -545,14 +641,20 @@ def _sync_finished_attempt(artifacts, drive, manifest, report, attempt, deep=Fal
         if _unchanged_since_sync(attempt, target, manifest, relative, deep):
             report['already_synced'].append(relative)
             return
-        digest = directory_digest(attempt, training_only=True)
+        recorded = manifest['attempts'].get(relative)
+        scope = manifest['attempt_scopes'].get(relative)
+        drive_only = drive_only_rule(attempt) if target.exists() else None
+        if drive_only is not None:
+            # SPEC-018 D-18.41: a restored completed attempt holds no Drive-only file; the Drive copy supplies them.
+            digest, remote = _combined_digests(attempt, target, drive_only, with_drive=True)
+        else:
+            digest = directory_digest(attempt, training_only=True)
+            remote = directory_digest(target, training_only=True) if target.exists() else None
         if target.exists():
-            recorded = manifest['attempts'].get(relative)
-            scope = manifest['attempt_scopes'].get(relative)
             # Migrate a legacy full-directory digest only after re-reading its
             # original remote snapshot, never by trusting the new local copy.
             legacy_ok = scope is None and (recorded is None or directory_digest(target) == recorded)
-            if (directory_digest(target, training_only=True) != digest
+            if (remote != digest
                     or (scope == 'training_v1' and recorded != digest)
                     or (scope not in (None, 'training_v1')) or (scope is None and not legacy_ok)):
                 report['conflicts'].append(relative)
@@ -560,6 +662,11 @@ def _sync_finished_attempt(artifacts, drive, manifest, report, attempt, deep=Fal
             if relative not in manifest['attempts']:
                 report['recovered'].append(relative)
             report['already_synced'].append(relative)
+        elif scope == 'training_v1' and recorded not in (None, digest):
+            # SPEC-018 D-18.41: a recorded attempt whose Drive copy is gone is never replaced by other bytes (a local
+            # copy without its Drive-only files cannot rebuild it); the record stays and the conflict is reported.
+            report['conflicts'].append(relative)
+            return
         else:
             staging = _unique_staging(target, 'partial')
             manifest['pending_attempts'][relative] = {
@@ -1554,16 +1661,28 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
             return 'present', None   # SPEC-018 D-18.35: it continues here; the next sync sets it aside
         if not source.is_dir():
             return 'rejected', ['drive_copy_digest_mismatch']
+        scoped = manifest['attempt_scopes'].get(relative) == 'training_v1'
+        # SPEC-018 D-18.41: a completed attempt is restored without the files that stay only in Drive.
+        drive_only = drive_only_rule(source) if scoped else None
         if target.exists():
-            if _snapshot_digest(source, manifest, relative) != digest:
+            if drive_only is not None and target.is_dir():
+                local, remote = _combined_digests(target, source, drive_only, with_drive=True)
+            else:
+                remote = _snapshot_digest(source, manifest, relative)
+                local = _snapshot_digest(target, manifest, relative) if target.is_dir() else None
+            if remote != digest:
                 return 'rejected', ['drive_copy_digest_mismatch']
-            if not target.is_dir() or _snapshot_digest(target, manifest, relative) != digest:
+            if local != digest:
                 return 'conflicts', None
             complete = _read(target/'completion.json').get('training_complete') is True
             reasons = trust(artifacts, campaign_id, target) if complete else []
             return ('rejected', list(reasons)) if reasons else ('present', None)
-        copy = _copy_training if manifest['attempt_scopes'].get(relative) == 'training_v1' else shutil.copytree
-        verify = lambda copied: _snapshot_digest(copied, manifest, relative) == digest   # noqa: E731
+        if drive_only is not None:
+            copy = lambda origin, staged: _copy_training(origin, staged, drive_only)   # noqa: E731
+            verify = lambda copied: _combined_digests(copied, source, drive_only)[0] == digest   # noqa: E731
+        else:
+            copy = _copy_training if scoped else shutil.copytree
+            verify = lambda copied: _snapshot_digest(copied, manifest, relative) == digest   # noqa: E731
         try:
             staging = _copy_verified(copy, source, target, 'restoring', verify, tries=1)
         except OSError:
@@ -1585,7 +1704,7 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
             return 'rejected', list(reasons)
         staging.rename(target)
         stats = None
-        if manifest['attempt_scopes'].get(relative) == 'training_v1':
+        if scoped:
             # D-M3-23 (C3): both sides were just verified byte by byte; the next sync compares stats only.
             stats = {'local': _stat_fingerprint(target, with_mtime=True),
                      'drive': _stat_fingerprint(source, with_mtime=False), **_root_stats(target, source)}

@@ -124,6 +124,13 @@ mismos valores (SPEC-018 D-18.40). El intento se lanza con el orden de
 23 de diciembre de 2026 esa diferencia hizo rechazar los 11 intentos terminados de `confirm` de
 MAAC en E1. El resto de la lista se sigue comparando en su posición exacta.
 
+Un intento terminado se restaura sin los archivos que solo Drive necesita guardar (SPEC-018
+D-18.41): su traza comprimida, sus modelos por episodio, `checkpoint_latest.pt` y `native_cache`.
+Conserva su evidencia, sus resultados y el modelo que nombra `learning_evidence.json`, que es lo
+que usan la confianza y la evaluación congelada. En Drive no se borra nada, y la huella de la
+copia local lee de Drive los archivos que faltan, así que cada byte se sigue verificando. Un
+intento de la HPO de MAAC pasa de unos 2,1 GiB a 0,26 GiB en el disco de Colab.
+
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.

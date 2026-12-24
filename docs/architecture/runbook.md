@@ -32,7 +32,10 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
   lanzador guarda en `native/**/resume/` pesos, optimizadores, generadores aleatorios, contadores,
   estado del observador y del supervisor, y las transiciones nuevas de la memoria de experiencias,
   todo con sha256; Drive conserva el intento en curso en `inprogress/` y 2.1 lo restaura (SPEC-015
-  D-M3-14). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
+  D-M3-14). Un intento terminado se restaura solo si vuelve a coincidir con su plan; en `confirm` y
+  `sensitivity` las opciones fijas del algoritmo se aceptan en cualquier orden con los mismos valores,
+  porque el manifiesto las guarda en orden alfabético y el intento se lanza con el de
+  `configs/algorithms/native.yaml` (SPEC-018 D-18.40). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
   lanza otro desde cero. Un intento matado desde fuera (SIGKILL o falta de memoria en el registro del
   kernel) no es un fallo: no recibe `completion.json`, queda en `interruptions.jsonl` y continúa desde
   su último episodio, y Drive solo libera su punto de control en `inprogress/` con una completion

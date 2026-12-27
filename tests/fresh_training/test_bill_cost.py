@@ -130,7 +130,10 @@ def test_the_bill_reads_the_rate_of_the_inventory_building_not_of_the_dataset_na
     origin = PhysicalTrace(zero.timestamps, 3600, zero.building_ids, zero.series_by_building, zero.district_series,
                            UNITS, 'USD', 'test', 'hash', building_origins={'Building_0': 1})
     assert bill_components(zero, RATES) is None                 # no rate for building 0: unavailable, never zero
-    district = lambda parts: {k: v for k, v in parts.items() if k != 'buildings'}   # names differ per building
+
+    def district(parts):
+        return {k: v for k, v in parts.items() if k != 'buildings'}   # names differ per building
+
     assert district(bill_components(origin, RATES)) == district(bill_components(plain, RATES))
     assert origin.as_dict()['building_origins'] == {'Building_0': 1}
     assert 'building_origins' not in plain.as_dict()           # trial14 traces keep their hash

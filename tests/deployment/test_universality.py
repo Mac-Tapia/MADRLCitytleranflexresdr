@@ -24,7 +24,6 @@ from uc3m.application.deployment import partition as pt
 from uc3m.application.deployment import safety_layer as sl
 from uc3m.application.deployment import site_template as st
 
-from tests.deployment.conftest import LINK
 
 N_BUILDINGS, STEPS, HOURS = 5, 48, 12
 OUTDOOR, SET_POINT = 2.0, 21.0

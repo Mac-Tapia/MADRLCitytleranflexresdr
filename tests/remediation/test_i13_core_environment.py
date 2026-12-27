@@ -1,8 +1,6 @@
 """Native CityLearn regressions for optional wrappers and legacy RBC."""
 from pathlib import Path
-import sys
 
-import numpy as np
 import pytest
 import yaml
 

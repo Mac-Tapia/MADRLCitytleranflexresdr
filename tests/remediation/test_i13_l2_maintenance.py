@@ -7,17 +7,14 @@ with an empty manifest. Word documents are replaced by an in-memory stub: no
 or a sandbox copy of the script, never against repository content.
 """
 import hashlib
-import importlib.util
 import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 import time
 import uuid
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 import yaml

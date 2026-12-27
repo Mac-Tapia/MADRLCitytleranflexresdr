@@ -30,17 +30,25 @@ def test_the_peak_block_is_the_bills_and_the_builder_writes_it():
 
 def test_the_gate_passes_the_decided_rule_and_refuses_every_departure():
     assert bf.dispatch_rule_gate(_schema())['passed'] is True
-    old = _schema(); old['dispatch_rule']['mode'] = 'pv_first_bess_balance_v2b'          # D-V6-131, replaced
-    missing = _schema(); missing['dispatch_rule'].pop('peak_hours')
-    other = _schema(); other['dispatch_rule']['peak_hours'] = [19, 20]
-    inside = _schema(); inside['buildings']['Building_3']['dispatch_rule']['valley_hours'] = [0, 1, 2, 3, 4, 5, 6, 18]
-    short = _schema(); short['buildings']['Building_9']['dispatch_rule']['valley_hours'] = [0, 1, 2]
-    none = copy.deepcopy(_schema()); none['buildings']['Building_0'].pop('dispatch_rule')
+    old = _schema()
+    old['dispatch_rule']['mode'] = 'pv_first_bess_balance_v2b'          # D-V6-131, replaced
+    missing = _schema()
+    missing['dispatch_rule'].pop('peak_hours')
+    other = _schema()
+    other['dispatch_rule']['peak_hours'] = [19, 20]
+    inside = _schema()
+    inside['buildings']['Building_3']['dispatch_rule']['valley_hours'] = [0, 1, 2, 3, 4, 5, 6, 18]
+    short = _schema()
+    short['buildings']['Building_9']['dispatch_rule']['valley_hours'] = [0, 1, 2]
+    none = copy.deepcopy(_schema())
+    none['buildings']['Building_0'].pop('dispatch_rule')
     # D-V6-138 (audit 2026-12-15): a BESS that starts below 1 - DoD is refused; at the floor it passes
-    at_floor = _schema(); at_floor['buildings']['Building_5']['electrical_storage'] = {
+    at_floor = _schema()
+    at_floor['buildings']['Building_5']['electrical_storage'] = {
         'attributes': {'depth_of_discharge': 0.8, 'initial_soc': 0.2}}
     assert bf.dispatch_rule_gate(at_floor)['passed'] is True
-    below = copy.deepcopy(at_floor); below['buildings']['Building_5']['electrical_storage']['attributes']['initial_soc'] = 0.0
+    below = copy.deepcopy(at_floor)
+    below['buildings']['Building_5']['electrical_storage']['attributes']['initial_soc'] = 0.0
     for schema in (old, missing, other, inside, short, none, below):
         assert bf.dispatch_rule_gate(schema)['passed'] is False
     assert bf.dispatch_rule_gate(inside)['buildings']['Building_3']['passed'] is False

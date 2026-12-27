@@ -34,7 +34,10 @@ class Building:
         self.heating_device = Heater() if heater else None
         self.algorithm_action_based_time_step_hours_ratio = 1.0
         self.time_step = 0
-        series = lambda value: np.full(STEPS, value, dtype=np.float32)
+
+        def series(value):
+            return np.full(STEPS, value, dtype=np.float32)
+
         self.weather = SimpleNamespace(outdoor_dry_bulb_temperature=series(outdoor),
                                        diffuse_solar_irradiance=series(0.0), direct_solar_irradiance=series(0.0),
                                        outdoor_relative_humidity=series(60.0))

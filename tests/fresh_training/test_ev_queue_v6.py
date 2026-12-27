@@ -370,7 +370,10 @@ def test_the_pool_is_the_poisson_quantile_of_the_mean_daily_arrivals():
     assert q.poisson_pool(4, 0.999) == 11 and q.poisson_pool(1, 0.999) == 5
     from math import exp, factorial
     k = q.poisson_pool(10, 0.999)
-    cdf = lambda n: sum(exp(-10)*10**i/factorial(i) for i in range(n + 1))
+
+    def cdf(n):
+        return sum(exp(-10)*10**i/factorial(i) for i in range(n + 1))
+
     assert cdf(k) >= 0.999 > cdf(k - 1)
 
 

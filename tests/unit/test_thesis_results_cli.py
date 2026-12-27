@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
 
 from tools.thesis import campaign_results as cli
 from uc3m.application.evaluation import thesis_results as tr

@@ -22,7 +22,6 @@ from citylearn.internal.runtime import CityLearnRuntimeService
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
-import building_ids as bi  # noqa: E402
 
 # SPEC-016 D-V6-74: trial15 names the buildings Building_0..13; probes look them up by inventory ID.
 # A simulator speed test, not a campaign test: a stress fleet is built here on the active split, of the size

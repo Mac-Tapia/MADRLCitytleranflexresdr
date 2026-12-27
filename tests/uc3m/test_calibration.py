@@ -20,7 +20,6 @@ from distill_building_loads import (  # noqa: E402
     compute_cop_array,
     compute_managed_energy,
     build_month_year_index,
-    forecast_missing_measurements,
     T_TARGET,
     COP_CLIP_LOW,
     COP_CLIP_HIGH,

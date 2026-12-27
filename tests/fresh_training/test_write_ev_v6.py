@@ -19,7 +19,6 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO/'tools/dataset'))
 
 from buildingcsv_inputs import load_building_inventory  # noqa: E402
-import building_ids as bi  # noqa: E402
 import write_ev_v6 as wv  # noqa: E402
 from uc3m.application.dataset import ev_queue as q  # noqa: E402
 from uc3m.application.dataset import ev_sizing as es  # noqa: E402

@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Dict, Iterable, Tuple
 
 import numpy as np
-import pytest
 
 REPO = Path(__file__).resolve().parents[3]
 INVENTORY = REPO / "data" / "audits" / "evaluation_tools_inventory.json"

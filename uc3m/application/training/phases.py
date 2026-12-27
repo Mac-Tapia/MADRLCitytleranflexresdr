@@ -526,7 +526,8 @@ class SharedPool:
     attempts still waiting (of every chain), and the pool holds that grant until it ends. Who enters: a chain with
     fewer than ``CHAIN_MIN_RUNNING`` attempts running goes first (``factura_v28`` admitted the largest VRAM first and
     left HAPPO without a turn, D-18.27); above that minimum, the chain with the most pending work, measured in seconds
-    (D-18.39), and inside a chain an attempt cut by a disconnect resumes before a new one starts. When
+    (D-18.39), and inside a chain an attempt cut by a disconnect resumes before a new one starts. A chain at its
+    minimum leaves room for the chains below theirs, also for one that has not asked yet (``expect``, D-18.42). When
     a chain ends its share passes to the others. Three failures in a row of one launch stop that launch's new
     admissions (SPEC-015 D-M3-22), never another chain's.
     """
@@ -554,6 +555,56 @@ class SharedPool:
         self._holders_waiting = 0
         self._wait_note: Optional[str] = None
         self.admissions: List[Dict[str, Any]] = []   # (chain, group, treatment) in order, for the record and tests
+        self._expected: Dict[str, Dict[str, Any]] = {}   # chains that will still submit attempts (D-18.42)
+
+    # -- room for the chains that ask late (SPEC-018 D-18.42) -------------------------------------------------------
+    def expect(self, chain: str, needs: Mapping[str, Any], *, last_stage: str) -> None:
+        """Announce a chain that will submit attempts, with what one of them reserves, until its ``last_stage``."""
+        with self._cond:
+            self._expected[str(chain)] = {
+                'last_stage': str(last_stage),
+                'needs': {'ram_gib': float(needs.get('ram_gib') or 0), 'vram_gib': device_vram(needs.get('vram_gib') or 0),
+                          'cpu_count': 1.0}}
+
+    def forget(self, chain: str) -> None:
+        """The chain ended or stopped: its room goes to the others."""
+        with self._cond:
+            self._expected.pop(str(chain), None)
+            self._cond.notify_all()
+
+    def _kept_room(self, chain: str, *, unsubmitted_only: bool = False) -> Tuple[Dict[str, float], List[str]]:
+        """Room the chains other than ``chain`` still need to reach their minimum, and which chains they are.
+
+        A waiting chain counts the attempts it has pending; an expected one (still checking its finished attempts, or
+        between two stages) counts up to the minimum. ``unsubmitted_only`` leaves out the attempts already pending.
+        """
+        running, waiting = self._running_by_chain(), {}
+        for entry in self._pending:
+            if not entry['batch']['halted']:
+                waiting.setdefault(entry['chain'], []).append(entry['needs'])
+        room, names = {key: 0.0 for key in _PACKED}, []
+        for other in sorted(set(waiting) | set(self._expected)):
+            missing = CHAIN_MIN_RUNNING - running.get(other, 0)
+            if other == chain or missing <= 0:
+                continue
+            asked = waiting.get(other, [])[:missing]
+            coming = [self._expected[other]['needs']]*(missing - len(asked)) if other in self._expected else []
+            kept = coming if unsubmitted_only else asked + coming
+            for needs in kept:
+                for key in _PACKED:
+                    room[key] += needs[key]
+            if kept:
+                names.append(other)
+        return room, names
+
+    def _leaves_room(self, entry) -> bool:
+        """A chain at its minimum enters only if the chains below theirs keep their room; below it, always."""
+        if self._running_by_chain().get(entry['chain'], 0) < CHAIN_MIN_RUNNING:
+            return True
+        room, _ = self._kept_room(entry['chain'])
+        slots = self.limit - len(self._running) - 1
+        return room['cpu_count'] <= slots and all(
+            entry['needs'][key] + room[key] <= self.free[key] + 1e-9 for key in _PACKED if room[key] > 0)
 
     # -- what a launch submits ------------------------------------------------------------------------------------
     def run(self, phases, guarded, pool: Mapping[str, Any], report: Dict[str, Any]) -> Dict[str, Any]:
@@ -589,6 +640,8 @@ class SharedPool:
                                          'error': f'insufficient_resources:{name}:reservation'}, release=False)
                     continue
                 self._pending.append(entry)
+            if stage and self._expected.get(chain, {}).get('last_stage') == stage:
+                self._expected.pop(chain)      # its last launch: only the attempts it has pending keep room
             self._start()
             self._cond.notify_all()
         batch['done'].wait()
@@ -712,7 +765,11 @@ class SharedPool:
         names = {'ram_gib': 'RAM', 'vram_gib': 'memoria de GPU', 'cpu_count': 'CPU'}
         short = [f"{names[key]} (necesita {head['needs'][key]:.1f}, quedan {max(0.0, self.free[key]):.1f})"
                  for key in _PACKED if head['needs'][key] > self.free[key] + 1e-9]
-        return f"{head['group']} espera {', '.join(short)}" if short else None
+        if short:
+            return f"{head['group']} espera {', '.join(short)}"
+        if not self._leaves_room(head):
+            return f"{head['group']} cede el turno: se guarda sitio para {', '.join(self._kept_room(head['chain'])[1])}"
+        return None
 
     def _grant(self, entry) -> Tuple[Dict[str, float], Dict[str, Any]]:
         """Ceiling and threads of ``entry`` entering now, so every waiting attempt keeps its reservation.
@@ -737,6 +794,7 @@ class SharedPool:
                              slots=self.limit - len(self._running) - 1, counts=waiting)
         # This attempt and the open slots no waiting attempt claims share the slack (SPEC-018 D-18.32).
         unclaimed = max(1, self.limit - len(self._running) - others['count'])
+        kept, _ = self._kept_room(entry['chain'], unsubmitted_only=True)   # never shared out as slack (D-18.42)
         cpus = self.free['cpu_count']
         threads = (None if cpus == float('inf')
                    else max(1, int(cpus)//max(1, self.limit - len(self._running))))
@@ -746,7 +804,7 @@ class SharedPool:
             if free == float('inf'):
                 return free
             need = entry['needs'][key]
-            return need + max(0.0, free - others[key] - need)/unclaimed
+            return need + max(0.0, free - others[key] - kept[key] - need)/unclaimed
 
         grant = {'cpu_count': float(threads or 1), 'ram_gib': share('ram_gib'), 'vram_gib': share('vram_gib')}
         execution = dict(entry['treatment'].get('execution') or {})
@@ -808,7 +866,8 @@ class SharedPool:
     def _admit_what_fits(self) -> None:
         while self._pending and len(self._running) < self.limit and not self._holders_waiting:
             chosen = next((e for e in self._turn_order() if not e['batch']['halted']
-                           and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)), None)
+                           and all(e['needs'][key] <= self.free[key] + 1e-9 for key in _PACKED)
+                           and self._leaves_room(e)), None)
             if chosen is None:
                 self._say_why_waiting()
                 return

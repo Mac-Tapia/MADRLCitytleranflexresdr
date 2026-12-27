@@ -156,7 +156,8 @@ entre todos los huecos abiertos (SPEC-018 D-18.32, 2026-12-16: en `factura_v30` 
 turno antes y su primer intento retuvo todo lo libre, así que MATD3 y MAAC esperaban con la H100 casi ociosa).
 El orden de entrada deja a cada cadena al menos 3 intentos corriendo y, por encima de ese mínimo, da el turno a la
 cadena con más trabajo pendiente: episodios en espera por los segundos por episodio medidos en sus intentos terminados
-(SPEC-018 D-18.39; en `factura_v31`, MATD3 3 708 s, HAPPO 1 994 s y MAAC 658 s). El disco admite un intento si cabe
+(SPEC-018 D-18.39; en `factura_v31`, MATD3 3 708 s, HAPPO 1 994 s y MAAC 658 s). El sitio de esos 3 intentos se guarda aunque la cadena pida turno más
+tarde: una cadena que ya los tiene no lo ocupa (SPEC-018 D-18.42). El disco admite un intento si cabe
 lo que aún le falta escribir tras 12 GiB de reserva y lo pendiente de los intentos en curso, y una línea `[espera]` dice
 por qué no entra el siguiente.
 El pool retiene ese techo, de modo que la suma de techos y contextos nunca supera la capacidad medida;

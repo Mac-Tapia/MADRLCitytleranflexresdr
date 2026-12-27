@@ -10,7 +10,8 @@ evaluation on validation_2024 and freeze -> confirm -> sensitivity -> its own fr
 sensitivity on validation_2024. Every launch is ``cli.execute_stage`` scoped to that algorithm, so the stage rules
 (pilot gate, promotion, stop rule, budget, D-M3-14 resume, D-M3-23 retries) are the same code as a stage launch.
 The chains share one ``phases.SharedPool``: one ledger of the measured RAM and VRAM; every chain keeps a minimum of
-attempts running and, above it, the chain with the most pending work enters first (SPEC-018 D-18.39).
+attempts running and, above it, the chain with the most pending work enters first (SPEC-018 D-18.39). Every chain is
+announced to the pool before any starts, so one that asks late finds the room of its minimum (SPEC-018 D-18.42).
 
 The cross-algorithm comparison (analysis, selection on validation_2024, then test_2025) is not here: it needs the
 three models and stays in the pipeline commands the notebook runs after this command returns (FR-005.6).
@@ -174,6 +175,34 @@ def shared_pool(context):
     return SharedPool(capacity, limit=int(measured.get('cpu_count') or 0), disk_free_gib=disk_free_gib)
 
 
+def chain_needs(context, names: Sequence[str]) -> Dict[str, Dict[str, float]]:
+    """RAM and VRAM one attempt of each algorithm reserves in the last stage, as ``cli`` sizes its budget (D-18.42).
+
+    The declared requirement, raised to the peak measured in the campaign's own pilot. It only sizes the room the
+    pool keeps for a chain that has not asked yet: what cannot be read keeps no room and never stops the campaign.
+    """
+    from uc3m.application.training.cli import pilot_ram_floors
+    from uc3m.application.training.phases import requirement_for_run
+    needs: Dict[str, Dict[str, float]] = {name: {} for name in names}
+    try:
+        catalog = context['config']['_algorithm_config']['algorithms']
+        artifacts = Path(context['artifacts'])
+        manifest = json.loads(Path(context['manifest_path']).read_text(encoding='utf-8'))
+        rows = json.loads((artifacts/manifest['stages'][CHAIN_STAGES[-1]]['path']).read_text(encoding='utf-8'))
+        episodes: Dict[str, int] = {}
+        for row in rows['treatments']:
+            episodes[row['algorithm']] = max(episodes.get(row['algorithm'], 0), int(row['episodes']))
+        floors = pilot_ram_floors(artifacts, catalog, episodes)
+        for name in names:
+            required = requirement_for_run(catalog[name].get('runtime_requirements'), episodes.get(name))
+            needs[name] = {'ram_gib': max(float(required.get('min_ram_gib') or 0),
+                                          float(floors.get(name, {}).get('ram_gib') or 0)),
+                           'vram_gib': float(required.get('min_vram_gib') or 0)}
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        print(f'[cadenas] sin sitio guardado por cadena ({type(exc).__name__}: {exc}); la campaña sigue', flush=True)
+    return needs
+
+
 def run_campaign(context, owner_authorized: Optional[str] = None, *, algorithms: Optional[Sequence[str]] = None,
                  execute: Callable = None, pool=None, cancellation: Callable = None) -> int:
     """Run one chain per algorithm at once; 0 only when every chain completed, its exit code otherwise.
@@ -206,7 +235,13 @@ def run_campaign(context, owner_authorized: Optional[str] = None, *, algorithms:
         except BaseException as exc:  # noqa: BLE001 - one chain's error never stops the others
             codes[name] = 1
             board.update(name, state='stopped', code=1, reason=f'{type(exc).__name__}: {exc}')
+        finally:
+            if hasattr(shared, 'forget'):
+                shared.forget(name)
 
+    if hasattr(shared, 'expect'):
+        for name, needs in chain_needs(context, names).items():
+            shared.expect(name, needs, last_stage=CHAIN_STAGES[-1])
     threads = [threading.Thread(target=chain, args=(name,), name=f'uc3m-chain-{name}', daemon=True)
                for name in names]
     try:

@@ -117,6 +117,12 @@ MATD3, a unos 2 pasos/s por intento frente a 3-4 de HAPPO y 10-13 de MAAC. El di
 `[espera]` dice por qué no entra el siguiente intento (SPEC-018 D-18.39). Solo cambia el
 orden de entrada: el código que entrena y sus puntos de reanudación no se tocan.
 
+El sitio de esos tres intentos se guarda desde el arranque, aunque la cadena pida turno más
+tarde porque aún revisa sus intentos terminados o pasa de una etapa a otra (SPEC-018 D-18.42).
+Una cadena que ya tiene tres intentos corriendo no ocupa ese sitio, y la línea `[espera] ...
+cede el turno: se guarda sitio para ...` lo dice. El 26 de diciembre de 2026 MAAC quedó horas
+en cola porque HAPPO y MATD3 habían reservado antes casi toda la RAM.
+
 Cada restauración vuelve a comprobar los intentos terminados contra su plan. En `confirm` y
 `sensitivity` las opciones fijas del algoritmo se aceptan en cualquier orden, siempre con los
 mismos valores (SPEC-018 D-18.40). El intento se lanza con el orden de

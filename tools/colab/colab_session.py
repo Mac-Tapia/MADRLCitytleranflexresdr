@@ -622,8 +622,54 @@ def chain_states(artifact_root: Path) -> Dict[str, dict]:
     return {str(name): dict(chain) for name, chain in (chains or {}).items() if isinstance(chain, dict)}
 
 
+EVALUATED_STAGES = ('confirm', 'sensitivity')   # what a chain evaluates once trained (training/chains.py)
+EVALUATION_REPORT = 'evaluation/validation_2024/kpi_report.json'   # renamed into place only when complete
+
+
+def evaluation_line(artifact_root: Path, name: str, chain: dict, *, now: Optional[float] = None) -> Optional[str]:
+    """How many frozen evaluations a chain has closed, how many are left and when it ends; None without a plan.
+
+    The pace only counts the reports written since the chain began to evaluate (``updated_at``): the restored ones
+    were made in another session. It is an average, so evaluations running at once are already in it.
+    """
+    root, now = Path(artifact_root), time.time() if now is None else now
+    planned, closed = {}, {}
+    for stage in EVALUATED_STAGES:
+        try:
+            rows = json.loads((root / 'stages' / f'{stage}.json').read_text(encoding='utf-8'))['treatments']
+            planned[stage] = sum(str(row['algorithm']).lower() == name.lower() for row in rows)
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+        reports = {}                    # one per treatment: a replaced attempt never counts twice
+        for depth in ('*', '*/*'):      # scenario/seed, or scenario/weight/seed in sensitivity
+            for path in (root / stage / name.lower()).glob(f'{depth}/seed_*/try_*/{EVALUATION_REPORT}'):
+                try:
+                    treatment = path.parents[3]
+                    reports[treatment] = max(reports.get(treatment, 0.0), path.stat().st_mtime)
+                except OSError:
+                    continue
+        closed[stage] = reports
+    total, done = sum(planned.values()), sum(map(len, closed.values()))
+    left = max(0, total - done)
+    detail = ', '.join(f'{stage} {len(closed[stage])}/{planned[stage]}' for stage in EVALUATED_STAGES)
+    text = f'    evaluaciones de {name}: {done}/{total} ({detail}) · faltan {left}'
+    if chain.get('state') != 'evaluating' or not left:
+        return text
+    try:
+        started = datetime.fromisoformat(chain['updated_at']).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return text
+    fresh = [when for reports in closed.values() for when in reports.values() if when > started]
+    if not fresh:
+        return text + f' · ninguna nueva todavía, evaluando desde hace {max(0, now - started) / 60:.0f} min'
+    pace = (max(fresh) - started) / len(fresh)
+    remaining = max(0.0, left * pace - (now - max(fresh)))
+    return text + (f' · última hace {max(0, now - max(fresh)) / 60:.0f} min · una cada ~{pace / 60:.0f} min · '
+                   f'fin en ~{remaining / 60:.0f} min')
+
+
 def chain_lines(artifact_root: Path, *, started_at: Optional[float] = None) -> List[str]:
-    """One line per MADRL with its chain (SPEC-018 D-18.29).
+    """One line per MADRL with its chain (SPEC-018 D-18.29), and its evaluations once it is trained.
 
     With ``started_at`` a file older than it is flagged: it was restored from Drive and describes an earlier run.
     """
@@ -641,6 +687,10 @@ def chain_lines(artifact_root: Path, *, started_at: Optional[float] = None) -> L
         why = f" · {chain['reason']}" if chain.get('reason') else ''
         rows.append(f"  {name}: {CHAIN_STATES.get(chain.get('state'), chain.get('state'))}{where} · "
                     f"etapas hechas: {done}{why}")
+        progress = (evaluation_line(artifact_root, name, chain)
+                    if chain.get('state') in ('evaluating', 'complete') else None)
+        if progress:
+            rows.append(progress)
     return rows
 
 

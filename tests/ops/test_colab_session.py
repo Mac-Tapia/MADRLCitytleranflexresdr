@@ -406,3 +406,47 @@ def test_chain_lines_flag_a_restored_file_and_alert_each_stopped_chain(tmp_path)
     alerts = cs.stopped_chain_alerts(cs.chain_states(tmp_path))
     assert len(alerts) == 1 and 'la cadena MAAC se detuvo en hpo (hpo exited with 1)' in alerts[0]
     assert 'vuelve a ejecutarla' in alerts[0]
+
+
+def test_chain_lines_show_the_evaluations_done_left_and_the_end_time(tmp_path):
+    # Owner 2026-12-30: the panel only said "evaluando", with no count and no end time.
+    import os
+    import time
+    from datetime import datetime, timezone
+    now = time.time()
+    started = now - 40 * 60
+    stages = tmp_path / 'stages'
+    stages.mkdir()
+    chain = {'state': 'evaluating', 'stage': 'validation', 'done': ['confirm', 'sensitivity'],
+             'updated_at': datetime.fromtimestamp(started, timezone.utc).isoformat()}
+
+    def publish(**changes):
+        (stages / 'chains_result.json').write_text(json.dumps({'chains': {'MAAC': dict(chain, **changes)}}),
+                                                   encoding='utf-8')
+
+    def report(attempt, when):
+        path = tmp_path / attempt / cs.EVALUATION_REPORT
+        path.parent.mkdir(parents=True)
+        path.write_text('{}', encoding='utf-8')
+        os.utime(path, (when, when))
+
+    publish()
+    assert len(cs.chain_lines(tmp_path)) == 1                      # no plan, no invented count
+    for stage, count in (('confirm', 3), ('sensitivity', 2)):
+        rows = [{'algorithm': 'MAAC'}] * count + [{'algorithm': 'HAPPO'}]
+        (stages / f'{stage}.json').write_text(json.dumps({'treatments': rows}), encoding='utf-8')
+    report('confirm/maac/e1/seed_1001/try_01', started - 86400)    # restored: counts, but not for the pace
+    line = cs.chain_lines(tmp_path)[1]
+    assert '1/5 (confirm 1/3, sensitivity 0/2) · faltan 4 · ninguna nueva todavía' in line
+    report('confirm/maac/e1/seed_1002/try_01', started + 15 * 60)
+    report('confirm/maac/e1/seed_1002/try_02', started + 15 * 60)  # same treatment: counted once
+    report('sensitivity/maac/e1/weight_01/seed_1001/try_01', started + 30 * 60)
+    report('confirm/happo/e1/seed_1001/try_01', now)               # another algorithm
+    (tmp_path / 'confirm/maac/e1/seed_1003/try_01/evaluation/.partial_evaluation_x').mkdir(parents=True)
+    line = cs.chain_lines(tmp_path)[1]
+    assert '3/5 (confirm 2/3, sensitivity 1/2) · faltan 2' in line
+    assert 'última hace 10 min · una cada ~15 min · fin en ~20 min' in line
+    publish(state='complete', stage=None)
+    assert cs.chain_lines(tmp_path)[1].endswith('· faltan 2')      # complete: the count, no forecast
+    publish(state='running', stage='sensitivity')
+    assert len(cs.chain_lines(tmp_path)) == 1                      # still training

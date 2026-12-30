@@ -248,7 +248,7 @@ def test_a_restore_cut_by_a_drive_error_is_retried_and_leaves_no_staging(tmp_pat
     # pool admitted nothing more. The copy is retried from an empty staging folder and nothing is left behind.
     relative, drive = _inprogress_in_drive(tmp_path)
     monkeypatch.setattr(ds, 'COPY_BACKOFF_SECONDS', 0.0)
-    real, calls = shutil.copytree, []
+    real, calls = ds._copy_tree, []      # the copy of the restore (SPEC-018 D-18.43)
 
     def flaky(source, target, *args, **kwargs):
         calls.append(target)
@@ -257,13 +257,13 @@ def test_a_restore_cut_by_a_drive_error_is_retried_and_leaves_no_staging(tmp_pat
             (Path(target)/'attempt.json').write_text('{}', encoding='utf-8')
             raise OSError(5, 'Input/output error (Drive)')
         return real(source, target, *args, **kwargs)
-    monkeypatch.setattr(ds.shutil, 'copytree', flaky)
+    monkeypatch.setattr(ds, '_copy_tree', flaky)
     fresh = tmp_path/'fresh'
     restored = ds.restore_finished_attempts(drive, fresh, 'c')
     assert restored['restored_inprogress'] == [relative] and not restored['rejected']
     seed = (fresh/relative).parent
     assert [p.name for p in seed.iterdir()] == ['try_01']                  # no staging copy, old or new
-    staged = [Path(t) for t in calls if Path(t).parent == seed]       # copytree recurses into subfolders
+    staged = [Path(t) for t in calls if Path(t).parent == seed]
     assert len(staged) == 2 and all(t.name.startswith('.restoring_try_01_') for t in staged)  # hidden, not try_NN
 
 
@@ -276,7 +276,7 @@ def test_a_restore_that_keeps_failing_is_rejected_without_staging(tmp_path, monk
         tries.append(target)
         Path(target).mkdir(parents=True)
         raise OSError(5, 'Input/output error (Drive)')
-    monkeypatch.setattr(ds.shutil, 'copytree', broken)
+    monkeypatch.setattr(ds, '_copy_tree', broken)
     fresh = tmp_path/'fresh'
     restored = ds.restore_finished_attempts(drive, fresh, 'c')
     assert restored['rejected'] == {relative: ['untrusted_inprogress_copy:OSError']}

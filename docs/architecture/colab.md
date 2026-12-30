@@ -137,6 +137,11 @@ que usan la confianza y la evaluación congelada. En Drive no se borra nada, y l
 copia local lee de Drive los archivos que faltan, así que cada byte se sigue verificando. Un
 intento de la HPO de MAAC pasa de unos 2,1 GiB a 0,26 GiB en el disco de Colab.
 
+La restauración lee 6 archivos a la vez dentro de cada intento y escribe su avance cada minuto en
+líneas `[restauración]`: intentos hechos y total, lo leído de Drive y el tiempo que falta al ritmo
+medido (SPEC-018 D-18.43). El 29 de diciembre de 2026 pasó más de 3 horas sin imprimir nada. La
+verificación byte a byte no cambia, y la copia hacia Drive durante el entrenamiento tampoco.
+
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.

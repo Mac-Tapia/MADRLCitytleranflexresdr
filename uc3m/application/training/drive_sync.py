@@ -35,6 +35,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -71,6 +72,13 @@ LOCK_POLL_SECONDS = 1.0
 # the idle Colab session was closed before the training started. The attempts are now copied by this many workers
 # at once and each Drive copy is read once: the local copy is verified against the digest the manifest records.
 RESTORE_WORKERS = 8
+# SPEC-018 D-18.43: the restore of 2026-12-29 went on for more than three hours without printing a line. An attempt
+# holds many files of about 1 KB (one TensorBoard file per building and metric), each one a round trip to Drive, and
+# they were read one after another inside each attempt. Every restored attempt now reads this many files at once,
+# with the same byte check, and the restore prints its progress every PROGRESS_SECONDS.
+FILE_READERS = 6
+READ_AHEAD_BYTES = 4 * 2 ** 20     # a larger file is streamed, never held in memory
+PROGRESS_SECONDS = 60.0
 
 
 def is_staging_name(name: str) -> bool:
@@ -167,6 +175,76 @@ def drive_only_rule(attempt: Path) -> Optional[Callable[[str], bool]]:
     return drive_only
 
 
+class _Activity:
+    """Files and bytes read from Drive by the restore; only the progress line shows them (D-18.43)."""
+
+    def __init__(self):
+        self._guard, self.files, self.bytes = threading.Lock(), 0, 0
+
+    def add(self, size: int) -> None:
+        with self._guard:
+            self.files += 1
+            self.bytes += size
+
+
+_ACTIVITY = _Activity()
+
+
+def _small_file(path: Path) -> Optional[bytes]:
+    """The whole file, or None when it is larger than READ_AHEAD_BYTES (the caller streams it)."""
+    return path.read_bytes() if path.stat().st_size <= READ_AHEAD_BYTES else None
+
+
+def _read_ahead(files: List[Path]):
+    """``(file, its bytes or None)`` in the order of ``files``, reading FILE_READERS of them at once (D-18.43)."""
+    if not files:
+        return
+    waiting, rest = collections.deque(), iter(files)
+    with ThreadPoolExecutor(max_workers=max(1, FILE_READERS)) as pool:
+        try:
+            while True:
+                while len(waiting) < 2 * max(1, FILE_READERS):
+                    file = next(rest, None)
+                    if file is None:
+                        break
+                    waiting.append((file, pool.submit(_small_file, file)))
+                if not waiting:
+                    return
+                file, future = waiting.popleft()
+                yield file, future.result()
+        finally:
+            for _, future in waiting:
+                future.cancel()
+
+
+def _copy_tree(source: Path, target: Path, ignore=None) -> Path:
+    """``shutil.copytree`` for the restore, with FILE_READERS folders or files of the tree at once (D-18.43).
+
+    The caller verifies the copy; the first error stops it and is raised, as an OSError of the copy.
+    """
+    def listing(pair):
+        folder, copied = pair
+        with os.scandir(folder) as entries:
+            rows = sorted(((entry.name, entry.is_dir()) for entry in entries))
+        ignored = set(ignore(str(folder), [name for name, _ in rows])) if ignore else set()
+        copied.mkdir(parents=True)
+        return [(folder/name, copied/name, is_dir) for name, is_dir in rows if name not in ignored]
+
+    def copy(pair):
+        shutil.copy2(*pair)
+        _ACTIVITY.add(pair[1].stat().st_size)
+
+    target, files, folders = Path(target), [], [(Path(source), Path(target))]
+    with ThreadPoolExecutor(max_workers=max(1, FILE_READERS)) as pool:
+        while folders:
+            found = [row for rows in pool.map(listing, folders) for row in rows]
+            folders = [(origin, copied) for origin, copied, is_dir in found if is_dir]
+            files += [(origin, copied) for origin, copied, is_dir in found if not is_dir]
+        for _ in pool.map(copy, files):
+            pass
+    return target
+
+
 def _combined_digests(local: Path, drive: Path, drive_only, *, with_drive: bool = False):
     """``(digest of local completed by drive, digest of drive or None)``, training snapshot scope (D-18.41).
 
@@ -185,19 +263,29 @@ def _combined_digests(local: Path, drive: Path, drive_only, *, with_drive: bool 
             if with_drive or (relative not in rows and drive_only(relative)):
                 rows.setdefault(relative, [None, None])[1] = file
     mine, theirs = hashlib.sha256(), hashlib.sha256()
+    plan = []
     for relative in sorted(rows, key=_posix_key):
         here, there = rows[relative]
         mine_from = here if here is not None else (there if there is not None and drive_only(relative) else None)
         theirs_from = there if with_drive else None
         reads = ([(mine_from, [mine, theirs])] if mine_from is not None and mine_from is theirs_from else
                  [(file, [hasher]) for file, hasher in ((mine_from, mine), (theirs_from, theirs)) if file is not None])
+        plan.append((relative, there, reads))
+    # D-18.43: the small files of the Drive copy are read several at once; they enter the digests in the same order.
+    ahead = _read_ahead([file for _, there, reads in plan for file, _ in reads if file is there])
+    for relative, there, reads in plan:
         for file, hashers in reads:
             for hasher in hashers:
                 hasher.update(relative.encode('utf-8') + b'\0')
-            with file.open('rb') as stream:
+            content = next(ahead)[1] if file is there else None
+            size = 0
+            with (io.BytesIO(content) if content is not None else file.open('rb')) as stream:
                 for block in iter(lambda: stream.read(1024*1024), b''):
+                    size += len(block)
                     for hasher in hashers:
                         hasher.update(block)
+            if file is there:
+                _ACTIVITY.add(size)
             for hasher in hashers:
                 hasher.update(b'\0')
     return mine.hexdigest(), (theirs.hexdigest() if with_drive else None)
@@ -551,9 +639,10 @@ def _postprocessing_files(root, manifest):
         yield from _walk_files(entry.parent)
 
 
-def _copy_training(source, target, drive_only=None):
+def _copy_training(source, target, drive_only=None, tree=None):
     # A model snapshot is immutable; evaluations are appended separately. SPEC-018 D-18.41: ``drive_only`` (a
-    # drive_only_rule) leaves the files it names out of the copy; they stay in the Drive copy.
+    # drive_only_rule) leaves the files it names out of the copy; they stay in the Drive copy. The restore passes
+    # ``tree`` = _copy_tree (D-18.43); the copy to Drive while the campaign trains keeps shutil.copytree.
     source = Path(source)
 
     def ignore(path, names):
@@ -565,7 +654,7 @@ def _copy_training(source, target, drive_only=None):
             return []
         prefix = base.relative_to(source).as_posix()
         return [name for name in names if drive_only(f'{prefix}/{name}')]
-    return shutil.copytree(source, target, ignore=ignore)
+    return (tree or shutil.copytree)(source, target, ignore=ignore)
 
 
 def _snapshot_digest(path, manifest, relative):
@@ -1069,7 +1158,7 @@ def _series_cover_checkpoint(attempt: Path) -> bool:
 
 
 def _copy_inprogress_back(source: Path, target: Path) -> None:
-    shutil.copytree(source, target, ignore=_ignore_staging)
+    _copy_tree(source, target, ignore=_ignore_staging)
     _join_segments(target)
     for manifest in _resume_manifests(target):
         manifest.with_name(PREVIOUS_MANIFEST).unlink(missing_ok=True)
@@ -1077,7 +1166,7 @@ def _copy_inprogress_back(source: Path, target: Path) -> None:
 
 def _copy_previous_back(source: Path, target: Path) -> None:
     """The restored copy at its previous generation: the newest one never finished its upload."""
-    shutil.copytree(source, target, ignore=_ignore_staging)
+    _copy_tree(source, target, ignore=_ignore_staging)
     _join_segments(target, partial=True)
     for manifest in _resume_manifests(target):
         previous = manifest.with_name(PREVIOUS_MANIFEST)
@@ -1165,7 +1254,7 @@ def _fill_series_gap(output: Path, trace: Path, record: Dict[str, object]) -> Op
 
 def _copy_with_series_gap(source: Path, target: Path) -> None:
     """The newest checkpoint with a step trace Drive holds only in part; what is missing is declared."""
-    shutil.copytree(source, target, ignore=_ignore_staging)
+    _copy_tree(source, target, ignore=_ignore_staging)
     _join_segments(target, partial=True)
     gaps = {}
     for manifest in _resume_manifests(target):
@@ -1476,17 +1565,72 @@ def _best_inprogress_source(source: Path, recorded: Dict[str, int]):
     return (best[1], best[2]) if best else (None, None)
 
 
-def _parallel(work, items):
+def _duration(seconds: float) -> str:
+    minutes = int(round(seconds / 60))
+    if minutes < 1:
+        return 'menos de 1 min'
+    return f'{minutes} min' if minutes < 60 else f'{minutes // 60} h {minutes % 60:02d} min'
+
+
+class _Progress:
+    """One line on stderr when a phase of the restore starts, every PROGRESS_SECONDS, and when it ends (D-18.43)."""
+
+    def __init__(self, label: str, total: int):
+        self.label, self.total, self.done = label, total, 0
+        self._guard, self._stop, self._thread = threading.Lock(), threading.Event(), None
+
+    def step(self) -> None:
+        with self._guard:
+            self.done += 1
+
+    def line(self) -> str:
+        elapsed = time.monotonic() - self._began
+        text = (f'[restauración] {self.label}: {self.done} de {self.total} · leídos de Drive '
+                f'{_ACTIVITY.files - self._files} archivos y {(_ACTIVITY.bytes - self._bytes) / 2**30:.1f} GiB · '
+                f'{_duration(elapsed)}')
+        if RESTORE_WORKERS <= self.done < self.total:
+            text += f' · faltan unos {_duration(elapsed / self.done * (self.total - self.done))} a este ritmo'
+        return text
+
+    def _print(self) -> None:
+        print(self.line(), file=sys.stderr, flush=True)
+
+    def _beat(self) -> None:
+        while not self._stop.wait(PROGRESS_SECONDS):
+            self._print()
+
+    def __enter__(self):
+        self._began, self._files, self._bytes = time.monotonic(), _ACTIVITY.files, _ACTIVITY.bytes
+        if self.total:
+            self._print()
+            self._thread = threading.Thread(target=self._beat, daemon=True)
+            self._thread.start()
+        return self
+
+    def __exit__(self, *error):
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join()
+            self._print()
+
+
+def _parallel(work, items, label: str):
     """``work(item)`` for every item, by RESTORE_WORKERS threads; the results come back in the order of ``items``.
 
     SPEC-018 D-18.37: each item is a separate attempt folder (its own Drive source, staging sibling and target), so
     the copies never share a path; the caller merges the results into the report in its usual sorted order.
     """
     items = list(items)
-    if len(items) < 2 or RESTORE_WORKERS < 2:
-        return [work(item) for item in items]
-    with ThreadPoolExecutor(max_workers=min(RESTORE_WORKERS, len(items))) as pool:
-        return list(pool.map(work, items))
+    with _Progress(label, len(items)) as progress:
+        def counted(item):
+            try:
+                return work(item)
+            finally:
+                progress.step()
+        if len(items) < 2 or RESTORE_WORKERS < 2:
+            return [counted(item) for item in items]
+        with ThreadPoolExecutor(max_workers=min(RESTORE_WORKERS, len(items))) as pool:
+            return list(pool.map(counted, items))
 
 
 def _restore_inprogress(drive, artifacts, manifest, report):
@@ -1502,7 +1646,7 @@ def _restore_inprogress(drive, artifacts, manifest, report):
             report['rejected'][relative] = [f'untrusted_inprogress_copy:{type(exc).__name__}']
             continue
         pending.append((relative, marker, paths))
-    for partial in _parallel(lambda item: _restore_one_inprogress(*item), pending):
+    for partial in _parallel(lambda item: _restore_one_inprogress(*item), pending, 'intentos cortados'):
         for key, value in partial.items():
             if key == 'rejected':
                 report['rejected'].update(value)
@@ -1678,10 +1822,10 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
             reasons = trust(artifacts, campaign_id, target) if complete else []
             return ('rejected', list(reasons)) if reasons else ('present', None)
         if drive_only is not None:
-            copy = lambda origin, staged: _copy_training(origin, staged, drive_only)   # noqa: E731
+            copy = lambda origin, staged: _copy_training(origin, staged, drive_only, _copy_tree)   # noqa: E731
             verify = lambda copied: _combined_digests(copied, source, drive_only)[0] == digest   # noqa: E731
         else:
-            copy = _copy_training if scoped else shutil.copytree
+            copy = (lambda origin, staged: _copy_training(origin, staged, None, _copy_tree)) if scoped else _copy_tree
             verify = lambda copied: _snapshot_digest(copied, manifest, relative) == digest   # noqa: E731
         try:
             staging = _copy_verified(copy, source, target, 'restoring', verify, tries=1)
@@ -1711,6 +1855,27 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
         return ('restored_complete' if complete else 'restored_failed'), stats
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return 'rejected', [f'untrusted_copy:{type(exc).__name__}']
+
+
+def _restore_post_file(digest, paths) -> Optional[str]:
+    """The restore of one evaluation or analysis file: the report list it goes to, None when already present."""
+    if paths is None:
+        return 'conflicts'
+    source, target = paths
+    try:
+        if not source.is_file():
+            return 'conflicts'
+        if target.exists():
+            same = target.is_file() and _file_digest(target) == digest and _file_digest(source) == digest
+            return None if same else 'conflicts'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        staging = _copy_verified(shutil.copy2, source, target, 'restoring',
+                                 lambda copied: _file_digest(copied) == digest)
+        staging.rename(target)
+        _ACTIVITY.add(target.stat().st_size)
+        return 'files'
+    except (OSError, ValueError, TypeError):
+        return 'conflicts'
 
 
 def _restore(drive, artifacts, campaign_id, trust):
@@ -1764,7 +1929,8 @@ def _restore(drive, artifacts, campaign_id, trust):
         except (OSError, ValueError) as exc:
             outcomes[relative] = ('rejected', [f'untrusted_copy:{type(exc).__name__}'])
     outcomes.update(zip((item[0] for item in items), _parallel(
-        lambda item: _restore_one_finished(artifacts, campaign_id, trust, manifest, *item), items)))
+        lambda item: _restore_one_finished(artifacts, campaign_id, trust, manifest, *item), items,
+        'intentos terminados')))
     for relative in sorted(outcomes):
         key, value = outcomes[relative]
         if key == 'rejected':
@@ -1780,29 +1946,24 @@ def _restore(drive, artifacts, campaign_id, trust):
     _quarantine_rejected(artifacts, report)
     if report['conflicts'] or set(report['rejected']) - set(report['quarantined']):
         return report
+    pending = []
     for relative, digest in sorted(manifest['post_files'].items()):
         if any(relative.startswith(rejected + '/') for rejected in report['rejected']):
             report.setdefault('post_files_skipped', []).append(relative)   # evaluation of a quarantined attempt
             continue
+        paths = None                    # refused: a conflict, reported below in the order of the manifest
         try:
-            parts = relative.split('/')
-            if not ((parts[0] == 'analysis') or any(
-                    relative.startswith(attempt+'/evaluation/') for attempt in manifest['attempts'])):
-                raise ValueError('postprocessing path outside declared artifacts')
-            source, target = contained_path(drive, relative), contained_path(artifacts, relative)
-            if not source.is_file() or _file_digest(source) != digest:
-                raise ValueError('postprocessing digest mismatch')
-            if target.exists():
-                if not target.is_file() or _file_digest(target) != digest:
-                    raise ValueError('conflicting local postprocessing')
-            else:
-                target.parent.mkdir(parents=True, exist_ok=True)
-                staging = _copy_verified(shutil.copy2, source, target, 'restoring',
-                                         lambda copied: _file_digest(copied) == digest)
-                staging.rename(target)
-                report['files'].append(relative)
+            if relative.split('/')[0] == 'analysis' or any(
+                    relative.startswith(attempt+'/evaluation/') for attempt in manifest['attempts']):
+                paths = contained_path(drive, relative), contained_path(artifacts, relative)
         except (OSError, ValueError, TypeError):
-            report['conflicts'].append(relative)
+            pass
+        pending.append((relative, digest, paths))
+    # D-18.43: several evaluation files at once; each Drive file is read once and its local copy is the one verified.
+    for (relative, _, _), key in zip(pending, _parallel(lambda item: _restore_post_file(*item[1:]), pending,
+                                                        'archivos de evaluación')):
+        if key:
+            report[key].append(relative)
     return report
 
 

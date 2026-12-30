@@ -37,7 +37,8 @@ Si el planificador aplica un presupuesto de replay, cada intento conserva `phase
   porque el manifiesto las guarda en orden alfabético y el intento se lanza con el de
   `configs/algorithms/native.yaml` (SPEC-018 D-18.40). Un intento terminado se restaura
   sin su traza, sus modelos por episodio, `checkpoint_latest.pt` ni `native_cache`: quedan solo en Drive y
-  su huella se sigue comprobando entera (SPEC-018 D-18.41). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
+  su huella se sigue comprobando entera (SPEC-018 D-18.41). La 2.1 escribe su avance cada minuto en líneas
+  `[restauración]` (SPEC-018 D-18.43). Un intento que terminó con un fallo o con *salvage* queda como evidencia fallida y se
   lanza otro desde cero. Un intento matado desde fuera (SIGKILL o falta de memoria en el registro del
   kernel) no es un fallo: no recibe `completion.json`, queda en `interruptions.jsonl` y continúa desde
   su último episodio, y Drive solo libera su punto de control en `inprogress/` con una completion

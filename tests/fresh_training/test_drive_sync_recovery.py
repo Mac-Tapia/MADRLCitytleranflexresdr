@@ -187,13 +187,13 @@ def test_c1_a_rejected_drive_attempt_number_is_never_reused_by_the_relaunch(tmp_
     shutil.rmtree(campaign)
     campaign_id = json.loads((drive/'campaign_manifest.json').read_text(encoding='utf-8'))['campaign_id']
     monkeypatch.setattr(ds, 'COPY_BACKOFF_SECONDS', 0.0)
-    real = ds.shutil.copytree
+    real = ds._copy_tree                 # the copy of the restore (SPEC-018 D-18.43)
 
     def drive_read_error(source, target, *args, **kwargs):
         if ds.INPROGRESS in Path(source).parts:
             raise OSError(5, 'Input/output error (Drive)')
         return real(source, target, *args, **kwargs)
-    monkeypatch.setattr(ds.shutil, 'copytree', drive_read_error)
+    monkeypatch.setattr(ds, '_copy_tree', drive_read_error)
     code = ds.main(['--artifacts', str(campaign), '--drive', str(drive), '--campaign-id', campaign_id, '--restore'])
     report = json.loads(capsys.readouterr().out)
     assert list(report['rejected']) == [relative] and report.get('quarantined') == [relative]

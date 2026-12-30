@@ -133,14 +133,16 @@ MAAC en E1. El resto de la lista se sigue comparando en su posición exacta.
 Un intento terminado se restaura sin los archivos que solo Drive necesita guardar (SPEC-018
 D-18.41): su traza comprimida, sus modelos por episodio, `checkpoint_latest.pt` y `native_cache`.
 Conserva su evidencia, sus resultados y el modelo que nombra `learning_evidence.json`, que es lo
-que usan la confianza y la evaluación congelada. En Drive no se borra nada, y la huella de la
-copia local lee de Drive los archivos que faltan, así que cada byte se sigue verificando. Un
+que usan la confianza y la evaluación congelada. En Drive no se borra nada. La restauración verifica
+byte a byte lo que copia y comprueba por nombre y tamaño lo que se queda en Drive, sin descargarlo
+(D-18.44); si algo no coincide, vuelve a leer todos los bytes. Un
 intento de la HPO de MAAC pasa de unos 2,1 GiB a 0,26 GiB en el disco de Colab.
 
 La restauración lee 6 archivos a la vez dentro de cada intento y escribe su avance cada minuto en
 líneas `[restauración]`: intentos hechos y total, lo leído de Drive y el tiempo que falta al ritmo
 medido (SPEC-018 D-18.43). El 29 de diciembre de 2026 pasó más de 3 horas sin imprimir nada. La
-verificación byte a byte no cambia, y la copia hacia Drive durante el entrenamiento tampoco.
+copia hacia Drive durante el entrenamiento no cambia. De los unos 219 GiB que leía, unos 172 eran
+archivos que no copia; desde D-18.44 ya no los descarga.
 
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos

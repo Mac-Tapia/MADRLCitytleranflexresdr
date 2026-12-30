@@ -217,10 +217,22 @@ def _read_ahead(files: List[Path]):
                 future.cancel()
 
 
-def _copy_tree(source: Path, target: Path, ignore=None) -> Path:
+def _copy_hashed(source: Path, target: Path) -> str:
+    """Copy one file and return the sha256 of the bytes read from ``source`` (one read of the Drive file)."""
+    digest = hashlib.sha256()
+    with open(source, 'rb') as origin, open(target, 'wb') as copied:
+        for block in iter(lambda: origin.read(1024*1024), b''):
+            digest.update(block)
+            copied.write(block)
+    shutil.copystat(source, target)
+    return digest.hexdigest()
+
+
+def _copy_tree(source: Path, target: Path, ignore=None, hashes: Optional[Dict[Path, str]] = None) -> Path:
     """``shutil.copytree`` for the restore, with FILE_READERS folders or files of the tree at once (D-18.43).
 
-    The caller verifies the copy; the first error stops it and is raised, as an OSError of the copy.
+    The caller verifies the copy; the first error stops it and is raised, as an OSError of the copy. ``hashes``, when
+    given, receives the sha256 of the bytes read for each copied file (D-18.44).
     """
     def listing(pair):
         folder, copied = pair
@@ -231,7 +243,10 @@ def _copy_tree(source: Path, target: Path, ignore=None) -> Path:
         return [(folder/name, copied/name, is_dir) for name, is_dir in rows if name not in ignored]
 
     def copy(pair):
-        shutil.copy2(*pair)
+        if hashes is None:
+            shutil.copy2(*pair)
+        else:
+            hashes[pair[1]] = _copy_hashed(*pair)
         _ACTIVITY.add(pair[1].stat().st_size)
 
     target, files, folders = Path(target), [], [(Path(source), Path(target))]
@@ -664,10 +679,54 @@ def _snapshot_digest(path, manifest, relative):
 def _stat_fingerprint(path: Path, *, with_mtime: bool) -> str:
     """Names and sizes (and local mtimes) of the training snapshot, read without opening a file (D-M3-23)."""
     digest = hashlib.sha256()
-    for file in sorted(_walk_files(Path(path), exclude_root=('evaluation',))):
+    # D-18.44: the order of the posix parts, the one Colab always gave, also on a Windows checkout.
+    for file in sorted(_walk_files(Path(path), exclude_root=('evaluation',)),
+                       key=lambda item: _posix_key(item.relative_to(path).as_posix())):
         info = file.stat()
         fields = [file.relative_to(path).as_posix(), str(info.st_size)] + ([str(info.st_mtime_ns)] if with_mtime else [])
         digest.update('\0'.join(fields).encode('utf-8') + b'\n')
+    return digest.hexdigest()
+
+
+def _drive_fingerprint(path: Path) -> str:
+    """``_stat_fingerprint(path, with_mtime=False)`` listing FILE_READERS folders at once (D-18.44)."""
+    path = Path(path)
+    if _is_link(path):
+        raise ValueError('linked artifact root')
+
+    def listing(folder):
+        rows, folders = [], []
+        with os.scandir(folder) as entries:
+            for entry in entries:
+                child = folder/entry.name
+                is_dir = entry.is_dir()
+                if is_staging_name(entry.name) or (is_dir and folder == path and entry.name == 'evaluation'):
+                    continue
+                if _is_link(child):
+                    raise ValueError(f'linked artifact: {child}')
+                if is_dir:
+                    folders.append(child)
+                else:
+                    rows.append((child.relative_to(path).as_posix(), entry.stat().st_size))
+        return rows, folders
+    rows, folders = [], [path]
+    with ThreadPoolExecutor(max_workers=max(1, FILE_READERS)) as pool:
+        while folders:
+            found = list(pool.map(listing, folders))
+            rows += [row for files, _ in found for row in files]
+            folders = [folder for _, inner in found for folder in inner]
+    digest = hashlib.sha256()
+    for relative, size in sorted(rows, key=lambda row: _posix_key(row[0])):
+        digest.update(f'{relative}\0{size}'.encode('utf-8') + b'\n')
+    return digest.hexdigest()
+
+
+def _kept_digest(path: Path, drive_only) -> str:
+    """The digest of the files of a completed attempt that its restore copies (D-18.44)."""
+    digest, path = hashlib.sha256(), Path(path)
+    names = [file.relative_to(path).as_posix() for file in _walk_files(path, exclude_root=('evaluation',))]
+    for relative in sorted((name for name in names if not drive_only(name)), key=_posix_key):
+        digest.update(relative.encode('utf-8') + b'\0' + bytes.fromhex(_file_digest(path/relative)))
     return digest.hexdigest()
 
 
@@ -769,6 +828,9 @@ def _sync_finished_attempt(artifacts, drive, manifest, report, attempt, deep=Fal
             report['copied'].append(relative)
         stats = {'local': _stat_fingerprint(attempt, with_mtime=True),
                  'drive': _stat_fingerprint(target, with_mtime=False), **_root_stats(attempt, target)}
+        rule = drive_only_rule(attempt)
+        if rule is not None:
+            stats['kept'] = _kept_digest(attempt, rule)      # D-18.44: what a later restore verifies
     except (OSError, _CopyMismatch):
         # A Drive error before the rename, or a copy that failed its digest (D-M3-22, D-M3-23 C5): nothing was
         # published, so the half copy and its write-ahead entry go and the next sync copies the attempt again.
@@ -1791,6 +1853,49 @@ def restore_finished_attempts(drive: Path, artifacts: Path, campaign_id: str, *,
         return _restore(drive, artifacts, campaign_id, trust or _trust_reasons)
 
 
+# SPEC-018 D-18.44: measured on Drive on 2026-12-29, the restore of factura_v31 read about 219 GiB, of which 172 GiB were
+# the files D-18.41 leaves in Drive (step traces, per-episode models, CSV caches), read only to rebuild the digest of the
+# whole attempt. A completed attempt whose Drive copy still has the names and sizes recorded when it was verified byte by
+# byte is now restored reading only the files it copies. These are verified byte by byte: against the digest ``kept``
+# recorded with the attempt, or, for an attempt recorded before D-18.44, against the bytes read from Drive, and ``kept``
+# is recorded then. The Drive-only files are verified whole by the read-only mirror of the thesis, which is what reads
+# them. Any difference falls back to the full check of every byte.
+def _restore_kept(artifacts, campaign_id, trust, manifest, relative, source, target, drive_only):
+    """The outcome of ``_restore_one_finished`` reading only the copied files; None when the full check is needed."""
+    recorded = manifest['attempt_stats'].get(relative)
+    if not isinstance(recorded, dict) or not recorded.get('drive') or recorded['drive'] != _drive_fingerprint(source):
+        return None
+    kept = recorded.get('kept')
+    if target.exists():
+        if not target.is_dir() or _kept_digest(target, drive_only) != (kept or _kept_digest(source, drive_only)):
+            return None
+        reasons = trust(artifacts, campaign_id, target)
+        return ('rejected', list(reasons)) if reasons else ('present', None)
+    hashes: Dict[Path, str] = {}
+
+    def copy(origin, staged):
+        hashes.clear()
+        tree = _copy_tree if kept else (lambda *args, **named: _copy_tree(*args, hashes=hashes, **named))
+        _copy_training(origin, staged, drive_only, tree)
+
+    def verify(copied):
+        if kept:
+            return _kept_digest(copied, drive_only) == kept
+        return all(_file_digest(file) == digest for file, digest in hashes.items())
+    try:
+        staging = _copy_verified(copy, source, target, 'restoring', verify, tries=1)
+    except (OSError, ValueError):
+        return None
+    reasons = trust(artifacts, campaign_id, staging)
+    if reasons:
+        _remove_staging(staging)
+        return 'rejected', list(reasons)
+    stats = {'kept': kept or _kept_digest(staging, drive_only)}
+    staging.rename(target)
+    stats.update(local=_stat_fingerprint(target, with_mtime=True), drive=recorded['drive'], **_root_stats(target, source))
+    return 'restored_complete', stats
+
+
 def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, digest, source, target):
     """The restore of one recorded attempt: ``(report key, reasons or stats)`` (SPEC-018 D-18.37: run by _parallel).
 
@@ -1808,6 +1913,10 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
         scoped = manifest['attempt_scopes'].get(relative) == 'training_v1'
         # SPEC-018 D-18.41: a completed attempt is restored without the files that stay only in Drive.
         drive_only = drive_only_rule(source) if scoped else None
+        if drive_only is not None:
+            outcome = _restore_kept(artifacts, campaign_id, trust, manifest, relative, source, target, drive_only)
+            if outcome is not None:
+                return outcome
         if target.exists():
             if drive_only is not None and target.is_dir():
                 local, remote = _combined_digests(target, source, drive_only, with_drive=True)
@@ -1852,6 +1961,8 @@ def _restore_one_finished(artifacts, campaign_id, trust, manifest, relative, dig
             # D-M3-23 (C3): both sides were just verified byte by byte; the next sync compares stats only.
             stats = {'local': _stat_fingerprint(target, with_mtime=True),
                      'drive': _stat_fingerprint(source, with_mtime=False), **_root_stats(target, source)}
+            if drive_only is not None:
+                stats['kept'] = _kept_digest(target, drive_only)
         return ('restored_complete' if complete else 'restored_failed'), stats
     except (OSError, ValueError, KeyError, TypeError) as exc:
         return 'rejected', [f'untrusted_copy:{type(exc).__name__}']

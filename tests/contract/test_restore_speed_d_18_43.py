@@ -62,16 +62,24 @@ def _peak(monkeypatch, owner, name, applies):
     return peak
 
 
+def test_the_full_check_reads_the_small_drive_only_files_at_once(synced, monkeypatch):
+    manifest = ds._read_manifest(synced/'drive')
+    manifest['attempt_stats'].clear()                  # no recorded names and sizes: every byte is read
+    ds._write_manifest(synced/'drive', manifest)
+    reads = _peak(monkeypatch, ds, '_small_file', lambda path: True)
+    report = ds.restore_finished_attempts(synced/'drive', synced/'fresh', 'c', trust=_trusted)
+    assert report['restored_complete'] == [RELATIVE] and 1 < reads[0] <= 6
+
+
 def test_one_attempt_reads_several_files_at_once_with_the_same_result(synced, monkeypatch):
     drive = synced/'drive'
     monkeypatch.setattr(ds, 'FILE_READERS', 1)
     serial = ds.restore_finished_attempts(drive, synced/'serial', 'c', trust=_trusted)
     monkeypatch.setattr(ds, 'FILE_READERS', 6)
     copies = _peak(monkeypatch, ds.shutil, 'copy2', lambda source, *rest: 'tfevents' in str(source))
-    reads = _peak(monkeypatch, ds, '_small_file', lambda path: True)
     parallel = ds.restore_finished_attempts(drive, synced/'parallel', 'c', trust=_trusted)
     assert parallel == serial and parallel['restored_complete'] == [RELATIVE]
-    assert 1 < copies[0] <= 6 and 1 < reads[0] <= 6
+    assert 1 < copies[0] <= 6
 
     def content(root):
         return {p.relative_to(root).as_posix(): p.read_bytes() for p in (root/RELATIVE).rglob('*') if p.is_file()}
@@ -87,6 +95,10 @@ def test_a_changed_drive_file_is_still_rejected(synced, monkeypatch, name, limit
     monkeypatch.setattr(ds, 'READ_AHEAD_BYTES', limit)
     path = synced/'drive'/RELATIVE/name
     path.write_bytes(b'X' + path.read_bytes()[1:])
+    if 'tfevents' not in name:                         # a file that is not copied: the full check (D-18.44)
+        manifest = ds._read_manifest(synced/'drive')
+        manifest['attempt_stats'].clear()
+        ds._write_manifest(synced/'drive', manifest)
     report = ds.restore_finished_attempts(synced/'drive', synced/'fresh', 'c', trust=_trusted)
     assert report['rejected'] == {RELATIVE: ['drive_copy_digest_mismatch']}
     assert not (synced/'fresh'/RELATIVE).exists()

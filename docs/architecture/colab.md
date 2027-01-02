@@ -144,6 +144,15 @@ medido (SPEC-018 D-18.43). El 29 de diciembre de 2026 pasó más de 3 horas sin 
 copia hacia Drive durante el entrenamiento no cambia. De los unos 219 GiB que leía, unos 172 eran
 archivos que no copia; desde D-18.44 ya no los descarga.
 
+La evaluación congelada corre un proceso por CPU con un solo hilo cada uno
+(`stage_environment` en `tools/colab/colab_session.py`). El 1 de enero de 2027, sin ese límite,
+47 procesos llevaron 48 CPU a una carga de 690 y los de MAAC en `test_2025` avanzaban unas 630
+horas simuladas por hora. El entrenamiento ya usaba un hilo y no cambia. Una sesión nueva ejecuta
+las celdas de siempre hasta la 7.2 y, en cola detrás, las secciones 8, 9 y 10: conserva las
+evaluaciones terminadas, hace solo las que faltan y, con la campaña cerrada, elige la prueba
+final, corre la puerta de software y publica la entrega sin editar nada. Si el informe estadístico
+derivado se rechaza en otro servidor por el redondeo, el cierre lo avisa y sigue.
+
 La preparación no demuestra paridad de optimizador/RNG/replay, validez de una
 campaña multisemilla ni un mejor modelo final. El manifiesto mantiene esos
 pendientes explícitos y no los cierra con un smoke.

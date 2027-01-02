@@ -170,6 +170,30 @@ def test_launch_tutorial_contains_guarded_post_training_workflow():
     assert (namespace['EVAL_STAGE'], namespace['EVAL_SPLIT']) == ('pilot', 'validation_2024')
 
 
+@pytest.mark.parametrize('gate, delivered, calls', [(None, False, 0), ('gate.json', True, 0), ('gate.json', False, 1)])
+def test_a_closed_campaign_reads_the_final_test_and_delivers_once_without_edits(tmp_path, gate, delivered, calls):
+    # Owner, 2027-01-01: everything left runs in one session, in order and without editing switches.
+    from types import SimpleNamespace
+    sources = [_source(c) for c in json.loads(builder.TUTORIAL.read_text(encoding='utf-8'))['cells']
+               if c['cell_type'] == 'code']
+    evaluation = next(s for s in sources if s.startswith('# [C9]'))
+    delivery = next(s for s in sources if s.startswith('# [C11]'))
+    launched = []
+    closed = tmp_path/'analysis'/'confirm_test_2025'
+    closed.mkdir(parents=True)
+    (closed/'analysis_manifest.json').write_text('{}', encoding='utf-8')
+    if delivered:
+        (tmp_path/'drive'/'delivery').mkdir(parents=True)
+    namespace = {'ARTIFACT_ROOT': tmp_path, 'DRIVE_ROOT': tmp_path/'drive'/'outputs', 'SYNC_COMMAND': ['sync'],
+                 'MANIFEST_PATH': tmp_path/'m.json', 'PYTHON': 'python', 'PROJECT_ROOT': tmp_path, 'json': json,
+                 'GATE_REPORT': gate,
+                 'cs': SimpleNamespace(run_cli=lambda argv, **k: launched.append(argv) or SimpleNamespace(report={}))}
+    exec(compile(evaluation, 'tutorial-8.3', 'exec'), namespace)
+    assert (namespace['EVAL_STAGE'], namespace['EVAL_SPLIT']) == ('confirm', 'test_2025') and not launched
+    exec(compile(delivery, 'tutorial-10.1', 'exec'), namespace)
+    assert len(launched) == calls and all('deliver' in argv for argv in launched)
+
+
 def test_launch_tutorial_displays_all_kpi_catalog_sections():
     tutorial = json.loads(builder.TUTORIAL.read_text(encoding='utf-8'))
     catalog = yaml.safe_load((REPO/'configs/evaluation/kpis.yaml').read_text(encoding='utf-8'))

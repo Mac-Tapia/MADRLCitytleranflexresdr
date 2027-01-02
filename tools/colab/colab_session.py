@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import stat
 import subprocess
@@ -513,6 +514,22 @@ def final_sync_argv(sync_argv: Sequence[str]) -> List[str]:
 STOP_SYNC_WAIT_SECONDS = 60   # WP-BACK hallazgo 6: how long a stop waits for a periodic copy before ending it
 
 
+THREAD_VARIABLES = ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'NUMEXPR_NUM_THREADS')
+
+
+def stage_environment(stage_argv: Sequence[str]) -> Optional[Dict[str, str]]:
+    """One thread per process for ``pipeline evaluate``; None (the inherited environment) for anything else.
+
+    The evaluation runs one process per CPU and each opened one thread per CPU: on 2027-01-01 (factura_v31, test_2025)
+    47 processes kept 48 CPUs at a load of 690 and the MAAC policies waited at every small tensor operation, about 630
+    simulated hours per hour. Training already fixes one thread (``torch_threads``); its environment is not touched.
+    """
+    argv = [str(part) for part in stage_argv]
+    if 'uc3m.application.pipeline' not in argv or 'evaluate' not in argv:
+        return None
+    return {**os.environ, **dict.fromkeys(THREAD_VARIABLES, '1')}
+
+
 def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, cwd: Path,
                         interval_seconds: int = 60, on_line=print, allowed=(0,), gpu_peak_path: Optional[Path] = None,
                         gpu_query=gpu_memory_mib, gpu_interval_seconds: float = 30,
@@ -577,7 +594,7 @@ def run_stage_with_sync(stage_argv: Sequence[str], sync_argv: Sequence[str], *, 
                                                                  gpu_interval_seconds, on_line), daemon=True)
         watcher.start()
     child = subprocess.Popen(list(stage_argv), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                             text=True, bufsize=1)
+                             text=True, bufsize=1, env=stage_environment(stage_argv))
     lines: List[str] = []
     final_ok = False
     try:

@@ -1404,7 +1404,10 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
         if 'uc3m.application.pipeline' in argv:
             return pipeline(argv)
         if 'tools/eval/build_campaign_statistical_report.py' in argv:
-            events.append(('report', option(argv, '--stage'), option(argv, '--split')))
+            key = ('report', option(argv, '--stage'), option(argv, '--split'))
+            events.append(key)
+            if outcomes.get(key):
+                raise real_cs.CliRefused(outcomes[key], None, 'analysis not usable')
             folder = tmp_path / 'reports' / f"{option(argv, '--stage')}_{option(argv, '--split')}"
             folder.mkdir(parents=True)
             (folder / 'campaign_statistical_report.json').write_text('{}', encoding='utf-8')
@@ -1432,7 +1435,7 @@ def _chained_stage_cell(campaign, outcomes, tmp_path, run_stage='pilot', gate=No
     namespace = {'CAMPAIGN_ID': campaign, 'IN_COLAB': True, 'PROJECT_ROOT': tmp_path, 'PYTHON': 'python',
                  'SYNC_COMMAND': ['sync'], 'ARTIFACT_ROOT': tmp_path, 'MANIFEST_PATH': manifest_path,
                  'CAMPAIGN_CONFIG': CAMPAIGN_CONFIG, 'events': events,
-                 'cs': SimpleNamespace(run_cli=run_cli, phase_plan_lines=lambda *a: [],
+                 'cs': SimpleNamespace(run_cli=run_cli, CliRefused=real_cs.CliRefused, phase_plan_lines=lambda *a: [],
                                        stage_result_lines=lambda *a: ['resumen de la etapa'],
                                        run_stage_with_sync=run_stage_with_sync,
                                        # the chain readers of the cell are the real ones (D-18.29(8))
@@ -1502,6 +1505,17 @@ def test_tutorial_relaunch_reuses_the_freeze_the_analyses_and_the_selection(tmp_
     assert 'stopped' not in namespace, namespace.get('stopped')
     assert [name for name, _ in launched] == ['confirm', 'sensitivity']
     assert namespace['events'] == ['confirm', 'sensitivity'] + [e for e in WHOLE_CAMPAIGN[7:] if e[0] == 'evaluate']
+
+
+def test_tutorial_a_refused_statistical_report_is_shown_and_the_test_still_runs(tmp_path, capsys):
+    # factura_v31, 2027-01-01: a session on another server recomputes the last decimals of a published analysis and
+    # the derived report is refused. It is shown; the evaluation and the analysis of test_2025 still run.
+    campaign = yaml.safe_load((REPO/CAMPAIGN_CONFIG).read_text(encoding='utf-8'))['campaign_id']
+    refused = ('report', 'confirm', 'validation_2024')
+    namespace, _ = _chained_stage_cell(campaign, {**ALL_STAGES_PASS, refused: 2}, tmp_path)
+    assert 'stopped' not in namespace, namespace.get('stopped')
+    assert namespace['events'] == WHOLE_CAMPAIGN
+    assert 'AVISO: sin informe estadístico de confirm en validation_2024' in capsys.readouterr().out
 
 
 @pytest.mark.parametrize('refused, last', [

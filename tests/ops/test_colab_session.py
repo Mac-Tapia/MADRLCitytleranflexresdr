@@ -122,6 +122,24 @@ def test_c6_interrupt_terminates_child_and_syncs(tmp_path):
     assert marker.read_text() == 'x'                     # one final sync even when interrupted
 
 
+def test_an_evaluation_runs_with_one_thread_per_process_and_training_keeps_its_environment(tmp_path, monkeypatch):
+    # factura_v31, 2027-01-01: 47 evaluation processes opened one thread per CPU each (load 690 on 48 CPUs). The 22
+    # MAAC ones advanced 630 simulated hours per hour; training already fixes one thread, the evaluation did not.
+    names = ('OMP_NUM_THREADS', 'MKL_NUM_THREADS', 'OPENBLAS_NUM_THREADS', 'NUMEXPR_NUM_THREADS')
+    for name in names:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv('KEPT_BY_THE_CHILD', 'yes')
+    code = f"import json, os; print(json.dumps({{n: os.environ.get(n) for n in {names + ('KEPT_BY_THE_CHILD',)!r}}}))"
+
+    def environment_of(*arguments):
+        return cs.run_stage_with_sync([sys.executable, '-c', code, *arguments], [sys.executable, '-c', ''], cwd=tmp_path,
+                                      interval_seconds=3600, on_line=lambda line: None).report
+    evaluation = environment_of('-m', 'uc3m.application.pipeline', 'evaluate', '--stage', 'confirm')
+    assert evaluation == {**dict.fromkeys(names, '1'), 'KEPT_BY_THE_CHILD': 'yes'}
+    training = environment_of('-m', 'uc3m.application.training.cli', '--stage', 'campaign')
+    assert training == {**dict.fromkeys(names), 'KEPT_BY_THE_CHILD': 'yes'}
+
+
 def test_a_failed_copy_is_shown_and_returned_without_stopping_the_stage(tmp_path):
     stage = [sys.executable, '-c', "print('{\"status\": \"complete\"}')"]
     failing = [sys.executable, '-c', "import sys; print('{\"conflicts\": [\"a\"]}'); sys.exit(2)"]

@@ -8,6 +8,7 @@ on in the tutorial tests below and in tests/fresh_training/test_tutorial_noteboo
 import json
 import re
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -192,6 +193,22 @@ def test_a_closed_campaign_reads_the_final_test_and_delivers_once_without_edits(
     assert (namespace['EVAL_STAGE'], namespace['EVAL_SPLIT']) == ('confirm', 'test_2025') and not launched
     exec(compile(delivery, 'tutorial-10.1', 'exec'), namespace)
     assert len(launched) == calls and all('deliver' in argv for argv in launched)
+
+
+def test_the_clone_cell_refuses_a_bundle_without_the_evaluation_fix_before_anything_is_installed():
+    # 2027-01-01: a reused Colab server kept its old ZIP in /content and the new notebook ran the old code.
+    sys.path.insert(0, str(REPO/'tools/colab'))
+    import colab_session
+    source = next(_source(c) for c in json.loads(builder.TUTORIAL.read_text(encoding='utf-8'))['cells']
+                  if c['cell_type'] == 'code' and _source(c).startswith('# 1.2  '))
+    lines = source.splitlines()
+    start = next(i for i, line in enumerate(lines) if "hasattr(cs, 'stage_environment')" in line)
+    end = next(i for i, line in enumerate(lines) if 'VERSIÓN CORREGIDA' in line)
+    check = compile(textwrap.dedent('\n'.join(lines[start:end + 1])), 'tutorial-1.2', 'exec')
+    state = {'commit': '53c0b347' + '0' * 32, 'bundle_manifest': {'alias': 'a'}}
+    with pytest.raises(RuntimeError, match='ZIP ANTIGUO .commit 53c0b347'):
+        exec(check, {**state, 'cs': object()})
+    exec(check, {**state, 'cs': colab_session})
 
 
 def test_launch_tutorial_displays_all_kpi_catalog_sections():

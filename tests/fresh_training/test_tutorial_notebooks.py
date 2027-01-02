@@ -456,7 +456,8 @@ def test_tutorial_checkout_recovers_a_partial_clone(tmp_path, monkeypatch, capsy
         bundle.writestr('colab_bundle_manifest.json', json.dumps({'commit': commit, 'submodules': {}, 'alias': 'a'}))
     cell = _code_cell('# 1.2 ').replace("'/content/", f"'{content.as_posix()}/")
     cell = re.sub(r"^REPO_URL = '[^']+'", lambda _: f'REPO_URL = {str(origin)!r}', cell, count=1, flags=re.MULTILINE)
-    session = types.SimpleNamespace(apply_overlay=lambda bundle, project: None, verify_checkout=lambda *a, **k: [])
+    session = types.SimpleNamespace(apply_overlay=lambda bundle, project: None, verify_checkout=lambda *a, **k: [],
+                                    stage_environment=lambda argv: None)   # 1.2 refuses a ZIP without it
     monkeypatch.setattr(colab_package, 'colab_session', session, raising=False)
     monkeypatch.setattr(sys, 'path', list(sys.path))
     monkeypatch.chdir(tmp_path)
